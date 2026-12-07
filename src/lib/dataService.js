@@ -32,6 +32,17 @@ function isMissingTableError(error) {
   );
 }
 
+function isMissingColumnError(error) {
+  if (!error) return false;
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    msg.includes("column") ||
+    msg.includes("schema cache")
+  );
+}
+
 function readLocalStore() {
   const defaults = defaultProfilesMap();
   try {
@@ -64,6 +75,10 @@ function readLocalStore() {
           raw.officialVotes && typeof raw.officialVotes === "object"
             ? raw.officialVotes
             : {},
+        marketOdds:
+          raw.marketOdds && typeof raw.marketOdds === "object"
+            ? raw.marketOdds
+            : {},
       };
     }
   } catch {
@@ -77,6 +92,7 @@ function readLocalStore() {
     savedMultis: [],
     ineligible: {},
     officialVotes: {},
+    marketOdds: {},
   };
 }
 
@@ -111,6 +127,7 @@ function normalizePredictionsFromRows(rows = []) {
       v2: row.v2 || "",
       v1: row.v1 || "",
       ok: Boolean(row.ok),
+      note: row.note || "",
     };
   });
   return pred;
@@ -146,6 +163,21 @@ function normalizeOfficialFromRows(rows = []) {
   return map;
 }
 
+function normalizeMarketOddsFromRows(rows = []) {
+  const map = {};
+  rows.forEach((row) => {
+    if (row?.price_key && Number(row.odds) > 1) {
+      map[row.price_key] = {
+        price_key: row.price_key,
+        odds: Number(row.odds),
+        updated_by: row.updated_by || "Gunners",
+        updated_at: row.updated_at || null,
+      };
+    }
+  });
+  return map;
+}
+
 function normalizeMultiRow(row) {
   return {
     id: row.id,
@@ -153,6 +185,7 @@ function normalizeMultiRow(row) {
     created_by: row.created_by || CONFIG.USERS[0],
     bookmaker: row.bookmaker || "Sportsbet",
     stake: Number(row.stake) || 0,
+    status: row.status === "placed" ? "placed" : "watchlist",
     legs: Array.isArray(row.legs) ? row.legs : [],
     notes: row.notes || "",
     created_at: row.created_at || new Date().toISOString(),
@@ -187,6 +220,29 @@ export const dataService = {
     }
   },
 
+  getBankroll(seat) {
+    try {
+      const val = Number(
+        localStorage.getItem(`${CONFIG.LOCAL_STORAGE_KEY}_bankroll_${seat || "default"}`)
+      );
+      return Number.isFinite(val) && val > 0 ? val : 200;
+    } catch {
+      return 200;
+    }
+  },
+
+  setBankroll(seat, amount) {
+    try {
+      const n = Math.max(0, Number(amount) || 0);
+      localStorage.setItem(
+        `${CONFIG.LOCAL_STORAGE_KEY}_bankroll_${seat || "default"}`,
+        String(n)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  },
+
   async bootstrap() {
     const currentSeat = this.getSavedSeat();
     const local = readLocalStore();
@@ -200,6 +256,7 @@ export const dataService = {
         savedMultis: local.savedMultis,
         ineligible: local.ineligible,
         officialVotes: local.officialVotes,
+        marketOdds: local.marketOdds,
         phase2CloudReady: false,
       };
     }
@@ -227,6 +284,7 @@ export const dataService = {
       multisRes,
       ineligRes,
       officialRes,
+      oddsRes,
     ] = await Promise.all([
       supabase
         .from("app_settings")
@@ -241,11 +299,13 @@ export const dataService = {
         .order("created_at", { ascending: false }),
       supabase.from("ineligible_players").select("*"),
       supabase.from("official_votes").select("*"),
+      supabase.from("market_odds").select("*"),
     ]);
 
     const multisMissing = isMissingTableError(multisRes.error);
     const ineligMissing = isMissingTableError(ineligRes.error);
     const officialMissing = isMissingTableError(officialRes.error);
+    const oddsMissing = isMissingTableError(oddsRes.error);
 
     return {
       currentSeat,
@@ -261,7 +321,11 @@ export const dataService = {
       officialVotes: officialMissing
         ? local.officialVotes
         : normalizeOfficialFromRows(officialRes.data || []),
-      phase2CloudReady: !multisMissing && !ineligMissing && !officialMissing,
+      marketOdds: oddsMissing
+        ? local.marketOdds
+        : normalizeMarketOddsFromRows(oddsRes.data || []),
+      phase2CloudReady:
+        !multisMissing && !ineligMissing && !officialMissing && !oddsMissing,
     };
   },
 
@@ -321,6 +385,7 @@ export const dataService = {
   },
 
   async upsertPrediction(predictor, matchId, entry) {
+    const cleanNote = String(entry.note || "").slice(0, 160);
     if (!isSupabaseConfigured) {
       const local = readLocalStore();
       if (!local.predictions[predictor]) local.predictions[predictor] = {};
@@ -329,24 +394,36 @@ export const dataService = {
         v2: entry.v2 || "",
         v1: entry.v1 || "",
         ok: Boolean(entry.ok),
+        note: cleanNote,
       };
       writeLocalStore(local);
       return;
     }
 
-    const { error } = await supabase.from("predictions").upsert(
-      {
-        predictor,
-        match_id: matchId,
-        v3: entry.v3 || "",
-        v2: entry.v2 || "",
-        v1: entry.v1 || "",
-        ok: Boolean(entry.ok),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "predictor,match_id" }
-    );
-    if (error) throw new Error(error.message);
+    const baseRow = {
+      predictor,
+      match_id: matchId,
+      v3: entry.v3 || "",
+      v2: entry.v2 || "",
+      v1: entry.v1 || "",
+      ok: Boolean(entry.ok),
+      updated_at: new Date().toISOString(),
+    };
+
+    const { error } = await supabase
+      .from("predictions")
+      .upsert({ ...baseRow, note: cleanNote }, { onConflict: "predictor,match_id" });
+
+    if (error) {
+      if (isMissingColumnError(error)) {
+        const retry = await supabase
+          .from("predictions")
+          .upsert(baseRow, { onConflict: "predictor,match_id" });
+        if (retry.error) throw new Error(retry.error.message);
+        return;
+      }
+      throw new Error(error.message);
+    }
   },
 
   async bulkUpsertPredictions(rows) {
@@ -360,6 +437,7 @@ export const dataService = {
           v2: r.v2 || "",
           v1: r.v1 || "",
           ok: Boolean(r.ok),
+          note: String(r.note || "").slice(0, 160),
         };
       });
       writeLocalStore(local);
@@ -367,23 +445,34 @@ export const dataService = {
     }
 
     const now = new Date().toISOString();
-    const payload = rows.map((r) => ({
+    const payloadWithNote = rows.map((r) => ({
       predictor: r.predictor,
       match_id: r.match_id,
       v3: r.v3 || "",
       v2: r.v2 || "",
       v1: r.v1 || "",
       ok: Boolean(r.ok),
+      note: String(r.note || "").slice(0, 160),
       updated_at: now,
     }));
 
     const chunkSize = 250;
-    for (let i = 0; i < payload.length; i += chunkSize) {
-      const chunk = payload.slice(i, i + chunkSize);
+    for (let i = 0; i < payloadWithNote.length; i += chunkSize) {
+      const chunk = payloadWithNote.slice(i, i + chunkSize);
       const { error } = await supabase
         .from("predictions")
         .upsert(chunk, { onConflict: "predictor,match_id" });
-      if (error) throw new Error(error.message);
+      if (error) {
+        if (isMissingColumnError(error)) {
+          const stripped = chunk.map(({ note: _n, ...rest }) => rest);
+          const retry = await supabase
+            .from("predictions")
+            .upsert(stripped, { onConflict: "predictor,match_id" });
+          if (retry.error) throw new Error(retry.error.message);
+        } else {
+          throw new Error(error.message);
+        }
+      }
     }
   },
 
@@ -524,6 +613,14 @@ export const dataService = {
       if (isMissingTableError(error)) {
         saveLocal();
         return { record, cloudSynced: false };
+      }
+      if (isMissingColumnError(error)) {
+        const { status: _s, ...legacyRecord } = record;
+        const retry = await supabase
+          .from("saved_multis")
+          .upsert(legacyRecord, { onConflict: "id" });
+        if (retry.error) throw new Error(retry.error.message);
+        return { record, cloudSynced: true };
       }
       throw new Error(error.message);
     }
@@ -681,6 +778,68 @@ export const dataService = {
     }
   },
 
+  async upsertMarketOdds(priceKey, odds, updatedBy = "Gunners") {
+    const now = new Date().toISOString();
+    const num = Number(odds);
+    const record = {
+      price_key: priceKey,
+      odds: Math.round(num * 100) / 100,
+      updated_by: updatedBy,
+      updated_at: now,
+    };
+
+    const saveLocal = () => {
+      const local = readLocalStore();
+      local.marketOdds[priceKey] = record;
+      writeLocalStore(local);
+    };
+
+    if (!isSupabaseConfigured) {
+      saveLocal();
+      return { record, cloudSynced: false };
+    }
+
+    const { error } = await supabase
+      .from("market_odds")
+      .upsert(record, { onConflict: "price_key" });
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        saveLocal();
+        return { record, cloudSynced: false };
+      }
+      throw new Error(error.message);
+    }
+
+    return { record, cloudSynced: true };
+  },
+
+  async deleteMarketOdds(priceKey) {
+    const delLocal = () => {
+      const local = readLocalStore();
+      delete local.marketOdds[priceKey];
+      writeLocalStore(local);
+    };
+
+    if (!isSupabaseConfigured) {
+      delLocal();
+      return;
+    }
+
+    const { error } = await supabase
+      .from("market_odds")
+      .delete()
+      .eq("price_key", priceKey);
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        delLocal();
+        return;
+      }
+      throw new Error(error.message);
+    }
+  },
+
   subscribeRealtime({
     onPredictionChange,
     onProfileChange,
@@ -688,6 +847,7 @@ export const dataService = {
     onMultiChange,
     onIneligibleChange,
     onOfficialVoteChange,
+    onMarketOddsChange,
     onStatusChange,
   }) {
     if (!isSupabaseConfigured) return () => {};
@@ -723,6 +883,11 @@ export const dataService = {
         "postgres_changes",
         { event: "*", schema: "public", table: "official_votes" },
         (payload) => onOfficialVoteChange?.(payload)
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "market_odds" },
+        (payload) => onMarketOddsChange?.(payload)
       )
       .subscribe((status) => {
         onStatusChange?.(status);

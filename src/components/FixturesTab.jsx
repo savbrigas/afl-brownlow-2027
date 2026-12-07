@@ -50,46 +50,51 @@ function MatchRevealPanel({
           {reveal.entries.map((row) => (
             <div
               key={row.source}
-              className={`reveal-row ${row.isViewer ? "is-me" : ""}`}
+              className={`reveal-entry ${row.isViewer ? "is-me" : ""}`}
             >
-              <div className="reveal-who">
-                <span>{row.label}</span>
-                {row.isViewer && <span className="reveal-me-tag">You</span>}
-              </div>
-              {row.ok ? (
-                <div className="reveal-picks">
-                  {[
-                    { pts: 3, name: row.v3, cls: "rv-3", mine: userEntry.v3 },
-                    { pts: 2, name: row.v2, cls: "rv-2", mine: userEntry.v2 },
-                    { pts: 1, name: row.v1, cls: "rv-1", mine: userEntry.v1 },
-                  ].map((pick) => {
-                    const matched = !row.isViewer && pick.name === pick.mine;
-                    const club = PLAYER_TO_CLUB[pick.name];
-                    return (
-                      <button
-                        key={`${row.source}-${pick.pts}`}
-                        type="button"
-                        className={`rv-chip ${pick.cls} ${
-                          matched ? "rv-match" : ""
-                        }`}
-                        title={
-                          matched
-                            ? `Exact ${pick.pts}-vote match with your tip!`
-                            : `${row.label}: ${pick.pts} votes — ${pick.name}`
-                        }
-                        onClick={() => onOpenPlayer?.(pick.name)}
-                      >
-                        <span className="rv-pts">{pick.pts}</span>
-                        <span className="rv-name">
-                          {pick.name.split(" ").slice(-1)[0]}
-                        </span>
-                        {club && <span className="rv-club">{club}</span>}
-                      </button>
-                    );
-                  })}
+              <div className="reveal-row">
+                <div className="reveal-who">
+                  <span>{row.label}</span>
+                  {row.isViewer && <span className="reveal-me-tag">You</span>}
                 </div>
-              ) : (
-                <span className="reveal-pending">Pending</span>
+                {row.ok ? (
+                  <div className="reveal-picks">
+                    {[
+                      { pts: 3, name: row.v3, cls: "rv-3", mine: userEntry.v3 },
+                      { pts: 2, name: row.v2, cls: "rv-2", mine: userEntry.v2 },
+                      { pts: 1, name: row.v1, cls: "rv-1", mine: userEntry.v1 },
+                    ].map((pick) => {
+                      const matched = !row.isViewer && pick.name === pick.mine;
+                      const club = PLAYER_TO_CLUB[pick.name];
+                      return (
+                        <button
+                          key={`${row.source}-${pick.pts}`}
+                          type="button"
+                          className={`rv-chip ${pick.cls} ${
+                            matched ? "rv-match" : ""
+                          }`}
+                          title={
+                            matched
+                              ? `Exact ${pick.pts}-vote match with your tip!`
+                              : `${row.label}: ${pick.pts} votes — ${pick.name}`
+                          }
+                          onClick={() => onOpenPlayer?.(pick.name)}
+                        >
+                          <span className="rv-pts">{pick.pts}</span>
+                          <span className="rv-name">
+                            {pick.name.split(" ").slice(-1)[0]}
+                          </span>
+                          {club && <span className="rv-club">{club}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <span className="reveal-pending">Pending</span>
+                )}
+              </div>
+              {row.ok && row.note && (
+                <div className="banter-bubble">&ldquo;{row.note}&rdquo;</div>
               )}
             </div>
           ))}
@@ -113,6 +118,7 @@ export function FixturesTab({
     getActiveRoundForSeat(predictions, userSeat)
   );
   const [filter, setFilter] = useState("all");
+  const [draftNotes, setDraftNotes] = useState({});
 
   const activeMode = mode === CONFIG.AFL ? CONFIG.AFL : userSeat;
   const predMap = predictions[activeMode] || {};
@@ -481,12 +487,51 @@ export function FixturesTab({
                   </div>
                 )}
 
+                {activeMode !== CONFIG.AFL && (
+                  <div className="banter-input-wrap">
+                    <input
+                      type="text"
+                      maxLength={140}
+                      className="inp banter-inp"
+                      placeholder="Quick banter / why 3 votes? (optional, revealed after confirming)"
+                      aria-label={`Banter note for ${match.id}`}
+                      value={
+                        draftNotes[`${activeMode}:${match.id}`] ??
+                        entry.note ??
+                        ""
+                      }
+                      onChange={(e) =>
+                        setDraftNotes((prev) => ({
+                          ...prev,
+                          [`${activeMode}:${match.id}`]: e.target.value,
+                        }))
+                      }
+                      onBlur={(e) => {
+                        const nextNote = e.target.value.trim();
+                        if (nextNote !== (entry.note || "") && any) {
+                          onSaveVote(activeMode, match.id, {
+                            ...entry,
+                            note: nextNote,
+                          });
+                        }
+                      }}
+                    />
+                  </div>
+                )}
+
                 <div className="card-actions">
                   <button
                     type="button"
                     className="btn btn-sm"
-                    disabled={!any}
-                    onClick={() => onDeleteVote(activeMode, match.id)}
+                    disabled={!any && !(entry.note || draftNotes[`${activeMode}:${match.id}`])}
+                    onClick={() => {
+                      setDraftNotes((prev) => {
+                        const copy = { ...prev };
+                        delete copy[`${activeMode}:${match.id}`];
+                        return copy;
+                      });
+                      onDeleteVote(activeMode, match.id);
+                    }}
                   >
                     Clear
                   </button>
@@ -494,14 +539,20 @@ export function FixturesTab({
                     type="button"
                     className={`btn btn-sm ${isConfirmed ? "btn-ok" : "btn-p"}`}
                     disabled={!all || dup}
-                    onClick={() =>
+                    onClick={() => {
+                      const noteKey = `${activeMode}:${match.id}`;
+                      const finalNote = (
+                        draftNotes[noteKey] ??
+                        entry.note ??
+                        ""
+                      ).trim();
                       onSaveVote(
                         activeMode,
                         match.id,
-                        { ...entry, ok: true },
+                        { ...entry, note: finalNote, ok: true },
                         `${match.id} tips confirmed`
-                      )
-                    }
+                      );
+                    }}
                   >
                     {isConfirmed ? "✓ Confirmed" : "Confirm Tips"}
                   </button>

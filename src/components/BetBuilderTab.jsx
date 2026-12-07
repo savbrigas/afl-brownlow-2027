@@ -13,6 +13,7 @@ import {
   formatMoney,
   formatOdds,
   generateQuickMulti,
+  generateValueMulti,
   legTypeLabel,
   makeLegId,
   makeMultiId,
@@ -23,8 +24,10 @@ import { calcOfficialStandings } from "../lib/analytics";
 import {
   buildOddsModel,
   calcLegModelOdds,
+  calcQuarterKellyStake,
   calcValueEdgePct,
 } from "../lib/oddsModel";
+import { dataService } from "../lib/dataService";
 import { shortPlayerName } from "../lib/format";
 import { ClubBadge } from "./ClubBadge";
 
@@ -34,6 +37,7 @@ const SORTED_CLUBS = Object.keys(CONFIG.CLUBS).sort((a, b) =>
 
 const QUICK_MARKET_OPTIONS = [
   { id: "mix", label: "Mix All Markets" },
+  { id: "value_ev", label: "Pure +EV Value Bets" },
   { id: "h2h", label: "Only Head to Head" },
   { id: "club_top", label: "Only Club Votes" },
   { id: "over_under", label: "Only Over / Unders" },
@@ -135,10 +139,13 @@ export function BetBuilderTab({
   officialVotes = {},
   savedMultis,
   ineligible,
+  marketOdds = {},
   isCloudMode,
   phase2CloudReady,
   onSaveMulti,
   onDeleteMulti,
+  onSaveMarketOdds,
+  onDeleteMarketOdds,
   onOpenPlayer,
   onToast,
 }) {
@@ -223,21 +230,60 @@ export function BetBuilderTab({
   const [quickMarket, setQuickMarket] = useState("mix");
   const [quickRoll, setQuickRoll] = useState(0);
 
-  // Value Finder state
+  // Value Finder state (persisted marketOdds + local typing drafts)
   const [valMarket, setValMarket] = useState(LEG_TYPES.WINNER);
-  const [bookPrices, setBookPrices] = useState({});
+  const [draftOddsInputs, setDraftOddsInputs] = useState({});
   const [onlyPositiveEdge, setOnlyPositiveEdge] = useState(false);
+
+  // Per-seat bankroll for Quarter-Kelly staking & exposure tracking
+  const [bankrollMap, setBankrollMap] = useState({});
+  const bankroll =
+    bankrollMap[userSeat] ?? String(dataService.getBankroll(userSeat));
+  const bankrollNum = Math.max(0, Number(bankroll) || 0);
+
+  const handleBankrollChange = (rawVal) => {
+    setBankrollMap((prev) => ({ ...prev, [userSeat]: rawVal }));
+    const parsed = Number(rawVal);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      dataService.setBankroll(userSeat, parsed);
+    }
+  };
+
+  // Merge persisted Sportsbet odds with in-progress typed inputs
+  const effectiveBookPrices = useMemo(() => {
+    const merged = {};
+    Object.entries(marketOdds || {}).forEach(([k, rec]) => {
+      if (rec && Number(rec.odds) > 1) {
+        merged[k] = String(rec.odds);
+      }
+    });
+    Object.entries(draftOddsInputs).forEach(([k, raw]) => {
+      if (raw === "") {
+        delete merged[k];
+      } else {
+        merged[k] = raw;
+      }
+    });
+    return merged;
+  }, [marketOdds, draftOddsInputs]);
+
+  const savedOddsCount = useMemo(
+    () => Object.keys(marketOdds || {}).length,
+    [marketOdds]
+  );
 
   // Active slip state
   const [editingId, setEditingId] = useState(null);
   const [multiName, setMultiName] = useState("");
   const [multiNotes, setMultiNotes] = useState("");
+  const [multiStatus, setMultiStatus] = useState("watchlist");
   const [stake, setStake] = useState("10");
   const [legs, setLegs] = useState([]);
   const [saving, setSaving] = useState(false);
 
-  // Saved multis filter
+  // Saved multis filters
   const [ownerFilter, setOwnerFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
 
   // Build preview leg object from current inputs
   const draftLeg = useMemo(() => {
@@ -362,6 +408,32 @@ export function BetBuilderTab({
       onToast?.("Confirm at least 1 round of tips (or load sample data) first");
       return;
     }
+    if (quickMarket === "value_ev") {
+      const generated = generateValueMulti({
+        model,
+        bookPrices: effectiveBookPrices,
+        legCount: quickLegs,
+        minEdgePct: 5,
+      });
+      if (!generated.length) {
+        onToast?.(
+          "No +5% Sportsbet value bets yet — enter Sportsbet odds in Odds & Value Finder first"
+        );
+        return;
+      }
+      setEditingId(null);
+      setLegs(generated);
+      setMultiStatus("watchlist");
+      setMultiName(`${userSeat}'s +EV Value ${generated.length}-Leg Multi`);
+      setQuickRoll(nextRoll);
+      onToast?.(
+        `Built ${generated.length}-leg Pure +EV Value Multi @ ${formatOdds(
+          calcMultiOdds(generated)
+        )}`
+      );
+      return;
+    }
+
     const generated = generateQuickMulti({
       model,
       risk: quickRisk,
@@ -381,6 +453,7 @@ export function BetBuilderTab({
         : "Medium";
     setEditingId(null);
     setLegs(generated);
+    setMultiStatus("watchlist");
     setMultiName(
       `${userSeat}'s ${riskTitle} ${generated.length}-Leg Multi`
     );
@@ -388,6 +461,58 @@ export function BetBuilderTab({
     onToast?.(
       `Generated ${generated.length}-leg ${riskTitle} multi (${formatOdds(calcMultiOdds(generated))} model odds)`
     );
+  };
+
+  const handleBuildValueMulti = (desiredLegs = 4) => {
+    if (!model.ready) return;
+    const targetLegs = Math.min(6, Math.max(2, desiredLegs));
+    const generated = generateValueMulti({
+      model,
+      bookPrices: effectiveBookPrices,
+      legCount: targetLegs,
+      minEdgePct: 5,
+    });
+    if (!generated.length) {
+      onToast?.("Enter Sportsbet odds with +5% edge to build a value multi");
+      return;
+    }
+    setEditingId(null);
+    setLegs(generated);
+    setMultiStatus("watchlist");
+    setMultiName(`${userSeat}'s +EV Value ${generated.length}-Leg Multi`);
+    setSubView("builder");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    onToast?.(
+      `Loaded ${generated.length}-leg +EV Value Multi @ ${formatOdds(
+        calcMultiOdds(generated)
+      )} into slip`
+    );
+  };
+
+  const handleOddsBlur = (priceKey, rawVal) => {
+    const trimmed = String(rawVal ?? "").trim();
+    setDraftOddsInputs((prev) => {
+      if (!(priceKey in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[priceKey];
+      return copy;
+    });
+
+    if (!trimmed) {
+      if (marketOdds?.[priceKey]) {
+        onDeleteMarketOdds?.(priceKey);
+      }
+      return;
+    }
+
+    const parsed = parseOdds(trimmed);
+    if (!parsed) {
+      onToast?.("Enter valid Sportsbet decimal odds above 1.00");
+      return;
+    }
+    if (marketOdds?.[priceKey]?.odds !== parsed) {
+      onSaveMarketOdds?.(priceKey, parsed);
+    }
   };
 
   const handleRemoveLeg = (id) => {
@@ -434,12 +559,14 @@ export function BetBuilderTab({
         created_by: userSeat,
         bookmaker: "Sportsbet",
         stake: stakeNum,
+        status: multiStatus,
         legs: validSlipLegs,
         notes: multiNotes.trim(),
       });
       setEditingId(null);
       setMultiName("");
       setMultiNotes("");
+      setMultiStatus("watchlist");
       setLegs([]);
       setStake("10");
     } finally {
@@ -447,11 +574,20 @@ export function BetBuilderTab({
     }
   };
 
+  const handleToggleMultiStatus = async (multi) => {
+    const nextStatus = multi.status === "placed" ? "watchlist" : "placed";
+    await onSaveMulti({
+      ...multi,
+      status: nextStatus,
+    });
+  };
+
   const handleLoadIntoBuilder = (multi, asEdit = false) => {
     setSubView("builder");
     setEditingId(asEdit ? multi.id : null);
     setMultiName(asEdit ? multi.name : `${multi.name} (Copy)`);
     setMultiNotes(multi.notes || "");
+    setMultiStatus(multi.status === "placed" ? "placed" : "watchlist");
     setStake(String(multi.stake ?? 10));
     setLegs(
       (multi.legs || []).map((l) => ({
@@ -477,10 +613,85 @@ export function BetBuilderTab({
     }
   };
 
-  const filteredMultis = useMemo(() => {
+  const ownerScopedMultis = useMemo(() => {
     if (ownerFilter === "ALL") return savedMultis;
     return savedMultis.filter((m) => m.created_by === ownerFilter);
   }, [savedMultis, ownerFilter]);
+
+  const filteredMultis = useMemo(() => {
+    if (statusFilter === "ALL") return ownerScopedMultis;
+    return ownerScopedMultis.filter(
+      (m) => (m.status === "placed" ? "placed" : "watchlist") === statusFilter
+    );
+  }, [ownerScopedMultis, statusFilter]);
+
+  const ledger = useMemo(() => {
+    let placedCount = 0;
+    let watchCount = 0;
+    let placedStake = 0;
+    let watchStake = 0;
+    let placedPotential = 0;
+    let placedOnTrack = 0;
+    let settledStake = 0;
+    let settledReturn = 0;
+    let settledCount = 0;
+
+    const hasOfficial = officialStandings.scoredGames > 0;
+
+    ownerScopedMultis.forEach((m) => {
+      const ev = evaluateMulti(m, standings, dec, ineligible);
+      const isPlaced = m.status === "placed";
+      if (isPlaced) {
+        placedCount += 1;
+        placedStake += ev.stake;
+        placedPotential += ev.payout;
+        if (ev.evals.length > 0 && ev.loses === 0 && ev.wins > 0) {
+          placedOnTrack += 1;
+        }
+        if (hasOfficial) {
+          const offEv = evaluateMulti(m, officialStandings, false, ineligible);
+          if (offEv.evals.length > 0) {
+            if (offEv.wins === offEv.evals.length) {
+              settledCount += 1;
+              settledStake += offEv.stake;
+              settledReturn += offEv.payout;
+            } else if (offEv.loses > 0) {
+              settledCount += 1;
+              settledStake += offEv.stake;
+            }
+          }
+        }
+      } else {
+        watchCount += 1;
+        watchStake += ev.stake;
+      }
+    });
+
+    const exposurePct =
+      bankrollNum > 0
+        ? Math.round((placedStake / bankrollNum) * 1000) / 10
+        : 0;
+    const netPnl = Math.round((settledReturn - settledStake) * 100) / 100;
+    const roiPct =
+      settledStake > 0
+        ? Math.round(((settledReturn - settledStake) / settledStake) * 1000) /
+          10
+        : null;
+
+    return {
+      placedCount,
+      watchCount,
+      placedStake: Math.round(placedStake * 100) / 100,
+      watchStake: Math.round(watchStake * 100) / 100,
+      placedPotential: Math.round(placedPotential * 100) / 100,
+      placedOnTrack,
+      exposurePct,
+      hasOfficial,
+      settledCount,
+      netPnl,
+      roiPct,
+    };
+  }, [ownerScopedMultis, standings, dec, ineligible, officialStandings, bankrollNum]);
 
   const draftIneligibleWarning = useMemo(() => {
     if (!draftLeg) return null;
@@ -529,10 +740,15 @@ export function BetBuilderTab({
       const prob = rec.probs[valMarket] || 0;
       const fairOdds = rec.fairOdds[valMarket];
       const priceKey = `${valMarket}:${rec.p}`;
-      const rawBook = bookPrices[priceKey] ?? "";
+      const rawBook = effectiveBookPrices[priceKey] ?? "";
       const bookOdds = parseOdds(rawBook);
       const edgePct =
         bookOdds && fairOdds ? calcValueEdgePct(bookOdds, fairOdds) : null;
+      const kellyStake =
+        bookOdds && prob > 0
+          ? calcQuarterKellyStake(prob, bookOdds, bankrollNum)
+          : 0;
+      const meta = marketOdds?.[priceKey] || null;
       return {
         rec,
         prob,
@@ -541,6 +757,8 @@ export function BetBuilderTab({
         rawBook,
         bookOdds,
         edgePct,
+        kellyStake,
+        updatedBy: meta?.updated_by || null,
       };
     });
 
@@ -560,13 +778,20 @@ export function BetBuilderTab({
       }
       return b.prob - a.prob || b.rec.tot - a.rec.tot;
     });
-  }, [model, valMarket, bookPrices, onlyPositiveEdge]);
+  }, [
+    model,
+    valMarket,
+    effectiveBookPrices,
+    onlyPositiveEdge,
+    bankrollNum,
+    marketOdds,
+  ]);
 
   // Summarize all entered positive-edge value bets across EVERY market
   const bestValueBets = useMemo(() => {
     if (!model.ready) return [];
     const hits = [];
-    Object.entries(bookPrices).forEach(([key, raw]) => {
+    Object.entries(effectiveBookPrices).forEach(([key, raw]) => {
       const bookOdds = parseOdds(raw);
       if (!bookOdds) return;
       const [mkt, ...rest] = key.split(":");
@@ -574,14 +799,23 @@ export function BetBuilderTab({
       const rec = model.players[player];
       if (!rec) return;
       const fairOdds = rec.fairOdds[mkt];
+      const prob = rec.probs[mkt] || 0;
       if (!fairOdds) return;
       const edgePct = calcValueEdgePct(bookOdds, fairOdds);
       if (edgePct != null && edgePct >= 5) {
-        hits.push({ mkt, rec, bookOdds, fairOdds, edgePct });
+        hits.push({
+          mkt,
+          rec,
+          prob,
+          bookOdds,
+          fairOdds,
+          edgePct,
+          kellyStake: calcQuarterKellyStake(prob, bookOdds, bankrollNum),
+        });
       }
     });
     return hits.sort((a, b) => b.edgePct - a.edgePct).slice(0, 6);
-  }, [model, bookPrices]);
+  }, [model, effectiveBookPrices, bankrollNum]);
 
   return (
     <section>
@@ -1185,6 +1419,26 @@ export function BetBuilderTab({
 
               <div className="bb-totals">
                 <div className="bb-stake-row">
+                  <label>Ticket Status</label>
+                  <div className="seg" aria-label="Multi ticket status">
+                    <button
+                      type="button"
+                      className={multiStatus === "watchlist" ? "active" : ""}
+                      onClick={() => setMultiStatus("watchlist")}
+                    >
+                      Watchlist
+                    </button>
+                    <button
+                      type="button"
+                      className={multiStatus === "placed" ? "active" : ""}
+                      onClick={() => setMultiStatus("placed")}
+                    >
+                      Placed Bet
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bb-stake-row">
                   <label htmlFor="multiStakeInput">Stake ($)</label>
                   <div className="bb-stake-controls">
                     <input
@@ -1242,6 +1496,7 @@ export function BetBuilderTab({
                     setEditingId(null);
                     setMultiName("");
                     setMultiNotes("");
+                    setMultiStatus("watchlist");
                     setLegs([]);
                   }}
                 >
@@ -1260,6 +1515,7 @@ export function BetBuilderTab({
                         created_by: userSeat,
                         bookmaker: "Sportsbet",
                         stake: stakeNum,
+                        status: multiStatus,
                         legs: validSlipLegs,
                         notes: multiNotes.trim(),
                       })
@@ -1277,18 +1533,20 @@ export function BetBuilderTab({
                       ? "Saving..."
                       : editingId
                       ? "Update Multi"
-                      : "Save Multi"}
+                      : multiStatus === "placed"
+                      ? "Save Placed Bet"
+                      : "Save to Watchlist"}
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* SAVED MULTIS TRACKER */}
+          {/* SAVED MULTIS & BANKROLL LEDGER */}
           <div className="card" style={{ marginTop: 16 }}>
             <div className="ch">
               <div>
-                <h3>Saved Multis ({filteredMultis.length})</h3>
+                <h3>Saved Multis &amp; Bankroll Ledger ({filteredMultis.length})</h3>
                 <p className="sub">
                   Live-tracked leg-by-leg against{" "}
                   <strong>
@@ -1301,46 +1559,162 @@ export function BetBuilderTab({
                   standings.
                 </p>
               </div>
-              <div className="seg">
-                <button
-                  type="button"
-                  className={ownerFilter === "ALL" ? "active" : ""}
-                  onClick={() => setOwnerFilter("ALL")}
-                >
-                  All ({savedMultis.length})
-                </button>
-                {CONFIG.USERS.map((u) => {
-                  const cnt = savedMultis.filter(
-                    (m) => m.created_by === u
-                  ).length;
-                  return (
+              <div className="bar-group">
+                <div className="seg" aria-label="Filter by ticket status">
+                  {[
+                    { id: "ALL", label: "All" },
+                    { id: "placed", label: `Placed (${ledger.placedCount})` },
+                    { id: "watchlist", label: `Watchlist (${ledger.watchCount})` },
+                  ].map((f) => (
                     <button
-                      key={u}
+                      key={f.id}
                       type="button"
-                      className={ownerFilter === u ? "active" : ""}
-                      onClick={() => setOwnerFilter(u)}
+                      className={statusFilter === f.id ? "active" : ""}
+                      onClick={() => setStatusFilter(f.id)}
                     >
-                      {u}
-                      {cnt ? ` (${cnt})` : ""}
+                      {f.label}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
+                <div className="seg" aria-label="Filter by mate">
+                  <button
+                    type="button"
+                    className={ownerFilter === "ALL" ? "active" : ""}
+                    onClick={() => setOwnerFilter("ALL")}
+                  >
+                    All ({savedMultis.length})
+                  </button>
+                  {CONFIG.USERS.map((u) => {
+                    const cnt = savedMultis.filter(
+                      (m) => m.created_by === u
+                    ).length;
+                    return (
+                      <button
+                        key={u}
+                        type="button"
+                        className={ownerFilter === u ? "active" : ""}
+                        onClick={() => setOwnerFilter(u)}
+                      >
+                        {u}
+                        {cnt ? ` (${cnt})` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Bankroll & Exposure Ledger Bar */}
+            <div className="bankroll-bar">
+              <div className="bankroll-input-box">
+                <label htmlFor="seatBankrollInput">
+                  {userSeat}&apos;s Brownlow Bankroll ($)
+                </label>
+                <div className="bb-stake-controls">
+                  <input
+                    id="seatBankrollInput"
+                    type="number"
+                    min="0"
+                    step="10"
+                    className="inp bb-stake-inp"
+                    value={bankroll}
+                    onChange={(e) => handleBankrollChange(e.target.value)}
+                  />
+                  {[100, 200, 500].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      className={`btn btn-sm ${
+                        bankrollNum === amt ? "btn-p" : ""
+                      }`}
+                      onClick={() => handleBankrollChange(String(amt))}
+                    >
+                      ${amt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="ledger-grid">
+                <div className="ledger-stat">
+                  <span className="sub">Placed Exposure</span>
+                  <strong>{formatMoney(ledger.placedStake)}</strong>
+                  <span className="sub" style={{ fontSize: 11 }}>
+                    {ledger.placedCount} ticket
+                    {ledger.placedCount === 1 ? "" : "s"}
+                    {bankrollNum > 0 ? ` · ${ledger.exposurePct}% of roll` : ""}
+                  </span>
+                </div>
+                <div className="ledger-stat">
+                  <span className="sub">Est. Placed Return</span>
+                  <strong className="bb-sum-win">
+                    {formatMoney(ledger.placedPotential)}
+                  </strong>
+                  <span className="sub" style={{ fontSize: 11 }}>
+                    {ledger.placedOnTrack}/{ledger.placedCount} on track
+                  </span>
+                </div>
+                <div className="ledger-stat">
+                  <span className="sub">Watchlist</span>
+                  <strong>{ledger.watchCount} drafts</strong>
+                  <span className="sub" style={{ fontSize: 11 }}>
+                    {formatMoney(ledger.watchStake)} planned
+                  </span>
+                </div>
+                <div className="ledger-stat">
+                  <span className="sub">
+                    {ledger.hasOfficial ? "Official P&L / ROI" : "Brownlow Night"}
+                  </span>
+                  {ledger.hasOfficial && ledger.settledCount > 0 ? (
+                    <>
+                      <strong
+                        style={{
+                          color:
+                            ledger.netPnl >= 0 ? "var(--ok)" : "var(--err)",
+                        }}
+                      >
+                        {ledger.netPnl >= 0 ? "+" : "-"}
+                        {formatMoney(Math.abs(ledger.netPnl))}
+                      </strong>
+                      <span className="sub" style={{ fontSize: 11 }}>
+                        ROI{" "}
+                        {ledger.roiPct != null
+                          ? `${ledger.roiPct > 0 ? "+" : ""}${ledger.roiPct}%`
+                          : "—"}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <strong>Awaiting Count</strong>
+                      <span className="sub" style={{ fontSize: 11 }}>
+                        Auto-settles on Official Count
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
 
             {filteredMultis.length === 0 ? (
               <div className="empty-state" style={{ padding: "24px 12px" }}>
                 <p className="sub">
-                  No saved multis yet
+                  No{" "}
+                  {statusFilter === "placed"
+                    ? "placed "
+                    : statusFilter === "watchlist"
+                    ? "watchlist "
+                    : "saved "}
+                  multis yet
                   {ownerFilter !== "ALL" ? ` for ${ownerFilter}` : ""}. Build
-                  one above and hit <strong>Save Multi</strong> to track it
-                  across the season.
+                  one above and hit <strong>Save</strong> to track it across the
+                  season.
                 </p>
               </div>
             ) : (
               <div className="bb-saved-grid">
                 {filteredMultis.map((multi) => {
                   const ev = evaluateMulti(multi, standings, dec, ineligible);
+                  const isPlaced = multi.status === "placed";
                   const toneCls =
                     ev.summary.tone === "ok"
                       ? "p-ok"
@@ -1351,10 +1725,26 @@ export function BetBuilderTab({
                       : "p-no";
 
                   return (
-                    <article key={multi.id} className="bb-saved-card">
+                    <article
+                      key={multi.id}
+                      className={`bb-saved-card ${
+                        isPlaced ? "bb-saved-placed" : ""
+                      }`}
+                    >
                       <div className="bb-saved-head">
                         <div>
-                          <div className="bb-saved-title">{multi.name}</div>
+                          <div className="bb-saved-title-row">
+                            <span className="bb-saved-title">{multi.name}</span>
+                            <span
+                              className={
+                                isPlaced
+                                  ? "status-pill-placed"
+                                  : "status-pill-watch"
+                              }
+                            >
+                              {isPlaced ? "Placed" : "Watchlist"}
+                            </span>
+                          </div>
                           <div className="sub" style={{ fontSize: 12 }}>
                             {multi.created_by} ·{" "}
                             {multi.bookmaker || "Sportsbet"} · {ev.evals.length}{" "}
@@ -1445,6 +1835,13 @@ export function BetBuilderTab({
                       <div className="bb-saved-actions">
                         <button
                           type="button"
+                          className={`btn btn-sm ${isPlaced ? "" : "btn-ok"}`}
+                          onClick={() => handleToggleMultiStatus(multi)}
+                        >
+                          {isPlaced ? "Move to Watchlist" : "Mark Placed"}
+                        </button>
+                        <button
+                          type="button"
                           className="btn btn-sm"
                           onClick={() => handleCopySlip(multi)}
                         >
@@ -1505,9 +1902,17 @@ export function BetBuilderTab({
                       <h3>Top Value Bets Found (+5% Edge vs Model)</h3>
                       <p className="sub">
                         Where Sportsbet is paying more than our Consensus model
-                        fair odds.
+                        fair odds (¼-Kelly sized to {formatMoney(bankrollNum)}{" "}
+                        bankroll).
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      className="btn btn-p btn-sm"
+                      onClick={() => handleBuildValueMulti(bestValueBets.length)}
+                    >
+                      Auto-Build +EV Value Multi
+                    </button>
                   </div>
                   <div className="val-hits-grid">
                     {bestValueBets.map((hit) => (
@@ -1530,6 +1935,15 @@ export function BetBuilderTab({
                         <div className="sub" style={{ fontSize: 12 }}>
                           Sportsbet <strong>{formatOdds(hit.bookOdds)}</strong>{" "}
                           vs Model <strong>{formatOdds(hit.fairOdds)}</strong>
+                          {hit.kellyStake > 0 && (
+                            <>
+                              {" "}
+                              ·{" "}
+                              <span className="kelly-val">
+                                ¼-Kelly {formatMoney(hit.kellyStake)}
+                              </span>
+                            </>
+                          )}
                         </div>
                         <button
                           type="button"
@@ -1558,19 +1972,33 @@ export function BetBuilderTab({
                     <h3>Model Fair Odds vs Sportsbet</h3>
                     <p className="sub">
                       Simulated from 1,500 Monte Carlo trials through Round{" "}
-                      {model.lastR} (factoring remaining rounds &amp; mate
-                      disagreement). Type Sportsbet&apos;s live price to spot
-                      positive value edges.
+                      {model.lastR}. Enter Sportsbet&apos;s live price — saved
+                      automatically for all 4 mates ({savedOddsCount} price
+                      {savedOddsCount === 1 ? "" : "s"} synced).
                     </p>
                   </div>
-                  <label className="elig-toggle">
-                    <input
-                      type="checkbox"
-                      checked={onlyPositiveEdge}
-                      onChange={(e) => setOnlyPositiveEdge(e.target.checked)}
-                    />
-                    <span>Value Bets Only (+5%)</span>
-                  </label>
+                  <div className="bar-group">
+                    <div className="val-bankroll-mini">
+                      <label htmlFor="valBankrollInput">Bankroll $</label>
+                      <input
+                        id="valBankrollInput"
+                        type="number"
+                        min="0"
+                        step="10"
+                        className="inp val-odds-inp"
+                        value={bankroll}
+                        onChange={(e) => handleBankrollChange(e.target.value)}
+                      />
+                    </div>
+                    <label className="elig-toggle">
+                      <input
+                        type="checkbox"
+                        checked={onlyPositiveEdge}
+                        onChange={(e) => setOnlyPositiveEdge(e.target.checked)}
+                      />
+                      <span>Value Only (+5%)</span>
+                    </label>
+                  </div>
                 </div>
 
                 <div className="seg bb-mkt-seg">
@@ -1596,6 +2024,9 @@ export function BetBuilderTab({
                         <th className="r">Fair Odds</th>
                         <th className="r">Sportsbet ($)</th>
                         <th className="r">Edge</th>
+                        <th className="r" title="Quarter-Kelly suggested stake">
+                          ¼-Kelly
+                        </th>
                         <th className="r">Multi</th>
                       </tr>
                     </thead>
@@ -1603,7 +2034,7 @@ export function BetBuilderTab({
                       {valueRows.length === 0 ? (
                         <tr>
                           <td
-                            colSpan={7}
+                            colSpan={8}
                             className="sub"
                             style={{ textAlign: "center", padding: 18 }}
                           >
@@ -1658,25 +2089,43 @@ export function BetBuilderTab({
                                 </strong>
                               </td>
                               <td className="r">
-                                <input
-                                  type="number"
-                                  step="0.05"
-                                  min="1.01"
-                                  className="inp val-odds-inp"
-                                  placeholder={
-                                    row.fairOdds
-                                      ? row.fairOdds.toFixed(2)
-                                      : "—"
-                                  }
-                                  value={row.rawBook}
-                                  aria-label={`Sportsbet odds for ${row.rec.p}`}
-                                  onChange={(e) =>
-                                    setBookPrices((prev) => ({
-                                      ...prev,
-                                      [row.priceKey]: e.target.value,
-                                    }))
-                                  }
-                                />
+                                <div className="val-odds-cell">
+                                  <input
+                                    type="number"
+                                    step="0.05"
+                                    min="1.01"
+                                    className="inp val-odds-inp"
+                                    placeholder={
+                                      row.fairOdds
+                                        ? row.fairOdds.toFixed(2)
+                                        : "—"
+                                    }
+                                    value={row.rawBook}
+                                    aria-label={`Sportsbet odds for ${row.rec.p}`}
+                                    onChange={(e) =>
+                                      setDraftOddsInputs((prev) => ({
+                                        ...prev,
+                                        [row.priceKey]: e.target.value,
+                                      }))
+                                    }
+                                    onBlur={(e) =>
+                                      handleOddsBlur(
+                                        row.priceKey,
+                                        e.target.value
+                                      )
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.currentTarget.blur();
+                                      }
+                                    }}
+                                  />
+                                  {row.updatedBy && (
+                                    <span className="val-by">
+                                      by {row.updatedBy}
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="r">
                                 {row.edgePct != null ? (
@@ -1686,6 +2135,15 @@ export function BetBuilderTab({
                                   >
                                     {row.edgePct > 0 ? "+" : ""}
                                     {row.edgePct}%
+                                  </span>
+                                ) : (
+                                  <span style={{ color: "var(--mut)" }}>—</span>
+                                )}
+                              </td>
+                              <td className="r">
+                                {row.kellyStake > 0 ? (
+                                  <span className="kelly-val">
+                                    {formatMoney(row.kellyStake)}
                                   </span>
                                 ) : (
                                   <span style={{ color: "var(--mut)" }}>—</span>

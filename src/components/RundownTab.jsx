@@ -9,6 +9,7 @@ import {
   calcProjectedPace,
 } from "../lib/insights";
 import { shortPlayerName } from "../lib/format";
+import { calcVoteStealers } from "../lib/analytics";
 import { ClubBadge } from "./ClubBadge";
 import { MovementBadge } from "./MovementBadge";
 import { VoteRaceChart } from "./VoteRaceChart";
@@ -123,6 +124,14 @@ function RundownTable({
   );
 }
 
+const DEFAULT_WEIGHTS = {
+  Gunners: 22.5,
+  Rags: 22.5,
+  Niko: 22.5,
+  Jarrod: 22.5,
+  AFL: 10,
+};
+
 export function RundownTab({
   predictions,
   ineligible = {},
@@ -135,10 +144,23 @@ export function RundownTab({
   const [lastW, setLastW] = useState(5);
   const [openClubs, setOpenClubs] = useState({});
   const [eligibleOnly, setEligibleOnly] = useState(false);
+  const [weightsOpen, setWeightsOpen] = useState(false);
+  const [weights, setWeights] = useState(() => ({ ...DEFAULT_WEIGHTS }));
+  const [stealerFilter, setStealerFilter] = useState("all");
+
+  const isCustomWeights = useMemo(
+    () =>
+      Object.keys(DEFAULT_WEIGHTS).some(
+        (k) => Math.abs((Number(weights[k]) || 0) - DEFAULT_WEIGHTS[k]) > 0.01
+      ),
+    [weights]
+  );
+
+  const activeWeights = isCustomWeights ? weights : null;
 
   const all = useMemo(
-    () => calcStandings(predictions, "Consensus", 1, 24),
-    [predictions]
+    () => calcStandings(predictions, "Consensus", 1, 24, activeWeights),
+    [predictions, activeWeights]
   );
 
   const lastR = all.lastR || 1;
@@ -146,9 +168,9 @@ export function RundownTab({
   const movementMap = useMemo(
     () =>
       all.list.length
-        ? calcMovementMap(predictions, "Consensus", lastR)
+        ? calcMovementMap(predictions, "Consensus", lastR, activeWeights)
         : {},
-    [predictions, all.list.length, lastR]
+    [predictions, all.list.length, lastR, activeWeights]
   );
 
   const insights = useMemo(
@@ -158,6 +180,25 @@ export function RundownTab({
         : [],
     [predictions, lastR, all, movementMap]
   );
+
+  const voteStealers = useMemo(
+    () => calcVoteStealers(all.list),
+    [all.list]
+  );
+
+  const filteredStealers = useMemo(() => {
+    if (stealerFilter === "crowded") {
+      return voteStealers.filter(
+        (c) => c.category === "crowded" || c.category === "duo"
+      );
+    }
+    if (stealerFilter === "solo") {
+      return voteStealers
+        .filter((c) => c.category === "solo")
+        .sort((a, b) => b.topShare - a.topShare);
+    }
+    return voteStealers;
+  }, [voteStealers, stealerFilter]);
 
   if (!all.list.length) {
     return (
@@ -208,9 +249,21 @@ export function RundownTab({
     ? formatVotes(leader.tot - runner.tot, true)
     : formatVotes(leader.tot, true);
 
-  const firstN = calcStandings(predictions, "Consensus", 1, firstW);
+  const firstN = calcStandings(
+    predictions,
+    "Consensus",
+    1,
+    firstW,
+    activeWeights
+  );
   const lastStart = Math.max(1, lastR - lastW + 1);
-  const lastN = calcStandings(predictions, "Consensus", lastStart, lastR);
+  const lastN = calcStandings(
+    predictions,
+    "Consensus",
+    lastStart,
+    lastR,
+    activeWeights
+  );
 
   const byClub = {};
   Object.keys(CONFIG.CLUBS).forEach((c) => {
@@ -223,6 +276,11 @@ export function RundownTab({
   const clubsWithVotes = Object.keys(byClub).filter(
     (c) => byClub[c].length > 0
   ).length;
+
+  const totalSliderW = Object.values(weights).reduce(
+    (s, v) => s + (Number(v) || 0),
+    0
+  );
 
   const handleCopyRecap = async () => {
     const text = buildRoundRecapText(
@@ -246,8 +304,9 @@ export function RundownTab({
         <div>
           <h2>Season Rundown</h2>
           <p className="sub">
-            Consensus model: 90% Gunners, Rags, Niko &amp; Jarrod + 10%
-            AFL.com.au Control.
+            {isCustomWeights
+              ? "What-If Sandbox active — temporary custom weights applied."
+              : "Consensus model: 90% Gunners, Rags, Niko & Jarrod + 10% AFL.com.au Control."}
           </p>
         </div>
         <div className="bar-group">
@@ -263,6 +322,15 @@ export function RundownTab({
           )}
           <button
             type="button"
+            className={`btn btn-sm ${
+              weightsOpen || isCustomWeights ? "btn-p" : ""
+            }`}
+            onClick={() => setWeightsOpen((o) => !o)}
+          >
+            {isCustomWeights ? "What-If Active" : "What-If Weights"}
+          </button>
+          <button
+            type="button"
             className="btn btn-sm"
             onClick={handleCopyRecap}
             title="Copy formatted Round Recap for WhatsApp or iMessage"
@@ -271,6 +339,87 @@ export function RundownTab({
           </button>
         </div>
       </div>
+
+      {weightsOpen && (
+        <div className="card wi-card">
+          <div className="ch">
+            <div>
+              <h3>What-If Consensus Weighting Sandbox</h3>
+              <p className="sub">
+                Slide or mute any predictor to see how the leaderboard shifts
+                (temporary sandbox — does not change saved votes).
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!isCustomWeights}
+              onClick={() => setWeights({ ...DEFAULT_WEIGHTS })}
+            >
+              Reset 90/10 Default
+            </button>
+          </div>
+          <div className="wi-grid">
+            {[...CONFIG.USERS, CONFIG.AFL].map((src) => {
+              const raw = Number(weights[src]) || 0;
+              const share =
+                totalSliderW > 0 ? Math.round((raw / totalSliderW) * 100) : 0;
+              return (
+                <div key={src} className="wi-item">
+                  <div className="wi-top">
+                    <strong>{src === CONFIG.AFL ? "AFL.com.au" : src}</strong>
+                    <div className="bar-group" style={{ gap: 6 }}>
+                      <span className="wi-pct">{share}%</span>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${raw === 0 ? "btn-danger" : ""}`}
+                        style={{ padding: "2px 7px", fontSize: 11 }}
+                        onClick={() =>
+                          setWeights((prev) => ({
+                            ...prev,
+                            [src]: raw === 0 ? DEFAULT_WEIGHTS[src] : 0,
+                          }))
+                        }
+                      >
+                        {raw === 0 ? "Unmute" : "Mute"}
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="60"
+                    step="2.5"
+                    value={raw}
+                    aria-label={`${src} consensus weight`}
+                    onChange={(e) =>
+                      setWeights((prev) => ({
+                        ...prev,
+                        [src]: Number(e.target.value),
+                      }))
+                    }
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {isCustomWeights && !weightsOpen && (
+        <div className="notice-banner">
+          <span>
+            What-If Sandbox active — showing temporary custom predictor weights.
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setWeights({ ...DEFAULT_WEIGHTS })}
+          >
+            Reset Default
+          </button>
+        </div>
+      )}
 
       <div className="kpi-grid">
         <div className="kpi">
@@ -457,6 +606,119 @@ export function RundownTab({
           </div>
         </div>
       </div>
+
+      {voteStealers.length > 0 && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="ch">
+            <div>
+              <h3>Vote Stealers — Teammate Cannibalisation Radar</h3>
+              <p className="sub">
+                Spot Solo Stars hoovering club votes vs Crowded Midfields
+                splitting 3-2-1 votes among teammates.
+              </p>
+            </div>
+            <div className="seg">
+              {[
+                { id: "all", label: "All Clubs" },
+                { id: "crowded", label: "High Risk" },
+                { id: "solo", label: "Solo Stars" },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={stealerFilter === f.id ? "active" : ""}
+                  onClick={() => setStealerFilter(f.id)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="vs-grid">
+            {filteredStealers.map((item) => {
+              const toneCls =
+                item.tone === "ok"
+                  ? "p-ok"
+                  : item.tone === "err"
+                  ? "p-err"
+                  : item.tone === "warn"
+                  ? "p-warn"
+                  : "p-info";
+              const baseColor = clubColor(item.club);
+              return (
+                <div key={item.club} className="vs-card">
+                  <div className="vs-head">
+                    <div className="vs-club">
+                      <ClubBadge code={item.club} />
+                      <strong>{item.name}</strong>
+                    </div>
+                    <span
+                      className={`pill ${toneCls}`}
+                      style={{ fontSize: 10.5, padding: "2px 7px" }}
+                    >
+                      {item.tag}
+                    </span>
+                  </div>
+
+                  <div
+                    className="vs-bar"
+                    title={item.top3
+                      .map((x) => `${x.p}: ${x.pct}%`)
+                      .join(" · ")}
+                  >
+                    {item.top3.map((p, idx) => (
+                      <div
+                        key={p.p}
+                        className={`vs-seg vs-seg-${idx + 1}`}
+                        style={{
+                          width: `${Math.max(4, p.pct)}%`,
+                          background: baseColor,
+                          opacity: idx === 0 ? 1 : idx === 1 ? 0.62 : 0.34,
+                        }}
+                      />
+                    ))}
+                    {item.restPct > 0 && (
+                      <div
+                        className="vs-seg-rest"
+                        style={{ width: `${item.restPct}%` }}
+                      />
+                    )}
+                  </div>
+
+                  <div className="vs-players">
+                    {item.top3.map((p, idx) => (
+                      <button
+                        key={p.p}
+                        type="button"
+                        className="link-btn vs-p-row"
+                        onClick={() => onOpenPlayer?.(p.p)}
+                      >
+                        <span className="vs-p-left">
+                          <span
+                            className="vs-dot"
+                            style={{
+                              background: baseColor,
+                              opacity: idx === 0 ? 1 : idx === 1 ? 0.62 : 0.34,
+                            }}
+                          />
+                          <span className="name-full">{p.p}</span>
+                          <span className="name-short">
+                            {shortPlayerName(p.p)}
+                          </span>
+                        </span>
+                        <span className="vs-p-val">
+                          <strong>{p.pct}%</strong> ({formatVotes(p.tot, true)}v)
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <div className="ch">

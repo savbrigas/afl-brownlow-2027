@@ -54,6 +54,21 @@ export function calcValueEdgePct(bookOdds, modelFairOdds) {
 }
 
 /**
+ * Quarter-Kelly suggested stake ($) for disciplined Brownlow bankroll management.
+ * Returns 0 if no positive edge, capped at 10% of bankroll for safety.
+ */
+export function calcQuarterKellyStake(prob, bookOdds, bankroll = 200) {
+  const p = Number(prob);
+  const b = Number(bookOdds) - 1;
+  const br = Math.max(0, Number(bankroll) || 0);
+  if (!Number.isFinite(p) || !Number.isFinite(b) || b <= 0 || br <= 0) return 0;
+  const fullKelly = (p * (b + 1) - 1) / b;
+  if (fullKelly <= 0) return 0;
+  const qk = Math.min(0.1, fullKelly * 0.25);
+  return Math.round(qk * br * 2) / 2; // round to nearest $0.50
+}
+
+/**
  * Compute per-player season vote uncertainty (std dev) from:
  * 1) Remaining unplayed rounds (more remaining rounds -> higher variance)
  * 2) Disagreement across human predictors (wider spread across Gunners/Rags/Niko/Jarrod -> higher uncertainty)

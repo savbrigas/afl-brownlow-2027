@@ -30,6 +30,7 @@ export default function App() {
   const [savedMultis, setSavedMultis] = useState([]);
   const [ineligible, setIneligible] = useState({});
   const [officialVotes, setOfficialVotes] = useState({});
+  const [marketOdds, setMarketOdds] = useState({});
   const [phase2CloudReady, setPhase2CloudReady] = useState(true);
   const [theme, setTheme] = useState(DEFAULT_THEME);
   const [realtimeStatus, setRealtimeStatus] = useState("IDLE");
@@ -71,6 +72,7 @@ export default function App() {
       setSavedMultis(data.savedMultis || []);
       setIneligible(data.ineligible || {});
       setOfficialVotes(data.officialVotes || {});
+      setMarketOdds(data.marketOdds || {});
       setPhase2CloudReady(Boolean(data.phase2CloudReady));
       setTheme(data.theme || DEFAULT_THEME);
     } catch (err) {
@@ -96,6 +98,7 @@ export default function App() {
         setSavedMultis(data.savedMultis || []);
         setIneligible(data.ineligible || {});
         setOfficialVotes(data.officialVotes || {});
+        setMarketOdds(data.marketOdds || {});
         setPhase2CloudReady(Boolean(data.phase2CloudReady));
         setTheme(data.theme || DEFAULT_THEME);
         setPushStatus(status);
@@ -139,6 +142,7 @@ export default function App() {
                 v2: nextRow.v2 || "",
                 v1: nextRow.v1 || "",
                 ok: Boolean(nextRow.ok),
+                note: nextRow.note || "",
               },
             },
           }));
@@ -166,14 +170,18 @@ export default function App() {
         if (eventType === "DELETE" && oldRow?.id) {
           setSavedMultis((prev) => prev.filter((m) => m.id !== oldRow.id));
         } else if (nextRow?.id) {
+          const normalized = {
+            ...nextRow,
+            status: nextRow.status === "placed" ? "placed" : "watchlist",
+          };
           setSavedMultis((prev) => {
-            const idx = prev.findIndex((m) => m.id === nextRow.id);
+            const idx = prev.findIndex((m) => m.id === normalized.id);
             if (idx >= 0) {
               const copy = [...prev];
-              copy[idx] = nextRow;
+              copy[idx] = normalized;
               return copy;
             }
-            return [nextRow, ...prev];
+            return [normalized, ...prev];
           });
         }
       },
@@ -208,6 +216,26 @@ export default function App() {
               v2: nextRow.v2 || "",
               v1: nextRow.v1 || "",
               ok: Boolean(nextRow.ok),
+            },
+          }));
+        }
+      },
+      onMarketOddsChange: (payload) => {
+        const { eventType, new: nextRow, old: oldRow } = payload;
+        if (eventType === "DELETE" && oldRow?.price_key) {
+          setMarketOdds((prev) => {
+            const copy = { ...prev };
+            delete copy[oldRow.price_key];
+            return copy;
+          });
+        } else if (nextRow?.price_key && Number(nextRow.odds) > 1) {
+          setMarketOdds((prev) => ({
+            ...prev,
+            [nextRow.price_key]: {
+              price_key: nextRow.price_key,
+              odds: Number(nextRow.odds),
+              updated_by: nextRow.updated_by || "Gunners",
+              updated_at: nextRow.updated_at || null,
             },
           }));
         }
@@ -364,7 +392,13 @@ export default function App() {
     rows.forEach((r) => {
       nextPred[r.predictor] = {
         ...(nextPred[r.predictor] || {}),
-        [r.match_id]: { v3: r.v3, v2: r.v2, v1: r.v1, ok: true },
+        [r.match_id]: {
+          v3: r.v3,
+          v2: r.v2,
+          v1: r.v1,
+          ok: true,
+          note: r.note || prevPred[r.predictor]?.[r.match_id]?.note || "",
+        },
       };
     });
     setPredictions(nextPred);
@@ -732,6 +766,43 @@ export default function App() {
     }
   };
 
+  const handleSaveMarketOdds = async (priceKey, odds) => {
+    const updatedBy = currentSeat || CONFIG.USERS[0];
+    const optimistic = {
+      price_key: priceKey,
+      odds: Math.round(Number(odds) * 100) / 100,
+      updated_by: updatedBy,
+      updated_at: new Date().toISOString(),
+    };
+    setMarketOdds((prev) => ({ ...prev, [priceKey]: optimistic }));
+    try {
+      const { record, cloudSynced } = await dataService.upsertMarketOdds(
+        priceKey,
+        odds,
+        updatedBy
+      );
+      setMarketOdds((prev) => ({ ...prev, [priceKey]: record }));
+      if (isCloudMode && !cloudSynced) setPhase2CloudReady(false);
+    } catch (err) {
+      addToast(err.message || "Could not save Sportsbet odds");
+      hydrate();
+    }
+  };
+
+  const handleDeleteMarketOdds = async (priceKey) => {
+    setMarketOdds((prev) => {
+      const copy = { ...prev };
+      delete copy[priceKey];
+      return copy;
+    });
+    try {
+      await dataService.deleteMarketOdds(priceKey);
+    } catch (err) {
+      addToast(err.message || "Could not clear Sportsbet odds");
+      hydrate();
+    }
+  };
+
   return (
     <div className="app-shell">
       <Header
@@ -805,10 +876,13 @@ export default function App() {
                 officialVotes={officialVotes}
                 savedMultis={savedMultis}
                 ineligible={ineligible}
+                marketOdds={marketOdds}
                 isCloudMode={isCloudMode}
                 phase2CloudReady={phase2CloudReady}
                 onSaveMulti={handleSaveMulti}
                 onDeleteMulti={handleDeleteMulti}
+                onSaveMarketOdds={handleSaveMarketOdds}
+                onDeleteMarketOdds={handleDeleteMarketOdds}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
                 onToast={addToast}
               />

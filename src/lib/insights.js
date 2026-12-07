@@ -18,8 +18,19 @@ export function calcProjectedPace(tot, lastR) {
  * Returns a map keyed by player name:
  * { rank, prevRank, delta, isNewTop10, roundGain }
  */
-export function calcMovementMap(pred, view = "Consensus", lastR = 0) {
-  const current = calcStandings(pred, view, 1, lastR || TOTAL_ROUNDS);
+export function calcMovementMap(
+  pred,
+  view = "Consensus",
+  lastR = 0,
+  customWeights = null
+) {
+  const current = calcStandings(
+    pred,
+    view,
+    1,
+    lastR || TOTAL_ROUNDS,
+    customWeights
+  );
   const effectiveLastR = lastR || current.lastR;
   const result = {};
 
@@ -27,7 +38,7 @@ export function calcMovementMap(pred, view = "Consensus", lastR = 0) {
 
   const prev =
     effectiveLastR > 1
-      ? calcStandings(pred, view, 1, effectiveLastR - 1)
+      ? calcStandings(pred, view, 1, effectiveLastR - 1, customWeights)
       : { list: [] };
 
   const prevRankByPlayer = {};
@@ -77,6 +88,7 @@ export function getMatchReveal(pred, matchId, viewerMode) {
       v3: ok ? e.v3 : "",
       v2: ok ? e.v2 : "",
       v1: ok ? e.v1 : "",
+      note: ok ? (e.note || "").trim() : "",
     };
   });
 

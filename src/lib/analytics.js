@@ -320,7 +320,14 @@ export function calcMatchDebates(pred, roundFilter = "ALL") {
     const matePicks = CONFIG.USERS.map((u) => {
       const e = pred?.[u]?.[m.id];
       const ok = Boolean(e && e.ok && e.v3 && e.v2 && e.v1);
-      return { seat: u, ok, v3: ok ? e.v3 : "", v2: ok ? e.v2 : "", v1: ok ? e.v1 : "" };
+      return {
+        seat: u,
+        ok,
+        v3: ok ? e.v3 : "",
+        v2: ok ? e.v2 : "",
+        v1: ok ? e.v1 : "",
+        note: ok ? (e.note || "").trim() : "",
+      };
     }).filter((x) => x.ok);
 
     if (matePicks.length < 2) return;
@@ -672,4 +679,83 @@ export function getConsensusVsOfficialSummary(pred, officialVotes) {
     offLeader: off.list[0] || null,
     officialStandings: off,
   };
+}
+
+/**
+ * "Vote Stealers" Teammate Cannibalisation Radar:
+ * Analyses each AFL club's vote concentration across its Top 3 pollers.
+ * Tags clubs as:
+ *  - "Solo Star" (top player >= 46% of club votes or >= 18% ahead of #2)
+ *  - "1-2 Punch" (top 2 share >= 74% with #2 closely trailing #1)
+ *  - "Crowded Midfield" (high vote-stealing risk — top player < 38% across 3+ pollers)
+ */
+export function calcVoteStealers(standingsList = []) {
+  const byClub = {};
+  Object.keys(CONFIG.CLUBS).forEach((c) => {
+    byClub[c] = [];
+  });
+  standingsList.forEach((rec) => {
+    if (byClub[rec.c]) byClub[rec.c].push(rec);
+  });
+
+  const clubs = Object.keys(CONFIG.CLUBS)
+    .map((club) => {
+      const players = byClub[club] || [];
+      const totalVotes = players.reduce((s, r) => s + r.tot, 0);
+      if (totalVotes <= 0) return null;
+
+      const top3 = players.slice(0, 3).map((r) => ({
+        p: r.p,
+        tot: r.tot,
+        pct: Math.round((r.tot / totalVotes) * 100),
+      }));
+      const restVotes = Math.max(
+        0,
+        totalVotes - top3.reduce((s, x) => s + x.tot, 0)
+      );
+      const restPct = Math.max(
+        0,
+        100 - top3.reduce((s, x) => s + x.pct, 0)
+      );
+
+      const p1 = top3[0]?.pct || 0;
+      const p2 = top3[1]?.pct || 0;
+      const gap12 = p1 - p2;
+
+      let tag = "Balanced";
+      let category = "balanced";
+      let tone = "info";
+
+      if (p1 >= 46 || (players.length >= 2 && gap12 >= 18)) {
+        tag = "Solo Star";
+        category = "solo";
+        tone = "ok";
+      } else if (players.length >= 3 && p1 <= 38) {
+        tag = "Crowded Midfield";
+        category = "crowded";
+        tone = "err";
+      } else if (players.length >= 2 && p1 + p2 >= 72 && gap12 <= 14) {
+        tag = "1-2 Punch";
+        category = "duo";
+        tone = "warn";
+      }
+
+      return {
+        club,
+        name: clubName(club),
+        totalVotes,
+        playerCount: players.length,
+        top3,
+        restVotes,
+        restPct,
+        topShare: p1,
+        tag,
+        category,
+        tone,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.topShare - b.topShare || b.totalVotes - a.totalVotes);
+
+  return clubs;
 }

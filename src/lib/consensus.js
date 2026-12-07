@@ -22,17 +22,24 @@ export function createEmptyPredictions() {
 
 /**
  * Consensus engine:
- * 90% split equally across active human predictors (Gunners, Rags, Niko, Jarrod)
+ * Default: 90% split equally across active human predictors (Gunners, Rags, Niko, Jarrod)
  * + 10% AFL.com.au control votes.
+ * Optional `customWeights`: e.g. { Gunners: 22.5, Rags: 22.5, Niko: 22.5, Jarrod: 22.5, AFL: 10 }
  */
-export function calcStandings(pred, view = "Consensus", minR = 1, maxR = 24) {
+export function calcStandings(
+  pred,
+  view = "Consensus",
+  minR = 1,
+  maxR = 24,
+  customWeights = null
+) {
   const map = {};
   let lastR = 0;
   let scoredGames = 0;
   const activeUsersSet = new Set();
 
   const add = (player, fallbackClub, round, pts, tier, weight) => {
-    if (!player) return;
+    if (!player || weight <= 0) return;
     if (!map[player]) {
       map[player] = {
         p: player,
@@ -54,6 +61,36 @@ export function calcStandings(pred, view = "Consensus", minR = 1, maxR = 24) {
     if (m.r < minR || m.r > maxR) return;
 
     if (view === "Consensus") {
+      if (customWeights) {
+        const sources = [...CONFIG.USERS, CONFIG.AFL].filter((src) => {
+          const w = Number(customWeights[src]) || 0;
+          if (w <= 0) return false;
+          const e = pred?.[src]?.[m.id];
+          return Boolean(e && e.ok && e.v3 && e.v2 && e.v1);
+        });
+        if (!sources.length) return;
+        const totalW = sources.reduce(
+          (sum, src) => sum + (Number(customWeights[src]) || 0),
+          0
+        );
+        if (totalW <= 0) return;
+
+        scoredGames += 1;
+        sources.forEach((src) => {
+          if (CONFIG.USERS.includes(src)) activeUsersSet.add(src);
+        });
+        if (m.r > lastR) lastR = m.r;
+
+        sources.forEach((src) => {
+          const w = (Number(customWeights[src]) || 0) / totalW;
+          const e = pred[src][m.id];
+          add(e.v3, m.h, m.r, 3, "c3", w);
+          add(e.v2, m.h, m.r, 2, "c2", w);
+          add(e.v1, m.h, m.r, 1, "c1", w);
+        });
+        return;
+      }
+
       const activeUsers = CONFIG.USERS.filter((u) => {
         const e = pred?.[u]?.[m.id];
         return e && e.ok && e.v3 && e.v2 && e.v1;

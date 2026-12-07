@@ -233,6 +233,34 @@ create policy "Open write official_votes"
   using (true)
   with check (true);
 
+-- 8. Safe incremental column upgrades (Match Banter Notes & Bet Builder Placed/Watchlist status)
+alter table public.predictions add column if not exists note text not null default '';
+alter table public.saved_multis add column if not exists status text not null default 'watchlist';
+
+-- 9. Shared Sportsbet Market Odds (persisted across all devices for Value Finder)
+create table if not exists public.market_odds (
+  price_key text primary key,
+  odds numeric not null,
+  updated_by text not null default 'Gunners',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.market_odds enable row level security;
+
+drop policy if exists "Open read market_odds" on public.market_odds;
+drop policy if exists "Open write market_odds" on public.market_odds;
+
+create policy "Open read market_odds"
+  on public.market_odds for select
+  to anon, authenticated
+  using (true);
+
+create policy "Open write market_odds"
+  on public.market_odds for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
 -- Explicit SQL grants so anon/authenticated roles can read & write tables
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on table public.profiles to anon, authenticated;
@@ -242,6 +270,7 @@ grant select, insert, update, delete on table public.push_subscriptions to anon,
 grant select, insert, update, delete on table public.saved_multis to anon, authenticated;
 grant select, insert, update, delete on table public.ineligible_players to anon, authenticated;
 grant select, insert, update, delete on table public.official_votes to anon, authenticated;
+grant select, insert, update, delete on table public.market_odds to anon, authenticated;
 
 -- ============================================================================
 -- Enable Live Realtime Sync across all devices
@@ -288,5 +317,12 @@ begin
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'official_votes'
   ) then
     alter publication supabase_realtime add table public.official_votes;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'market_odds'
+  ) then
+    alter publication supabase_realtime add table public.market_odds;
   end if;
 end $$;

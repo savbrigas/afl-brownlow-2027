@@ -604,3 +604,61 @@ export function generateQuickMulti({
 
   return picked;
 }
+
+/**
+ * Pure +EV Value Multi Generator:
+ * Builds a multi strictly from legs where entered Sportsbet odds beat our Model Fair Odds.
+ */
+export function generateValueMulti({
+  model,
+  bookPrices = {},
+  legCount = 4,
+  minEdgePct = 5,
+}) {
+  if (!model?.ready) return [];
+
+  const candidates = [];
+  Object.entries(bookPrices).forEach(([key, raw]) => {
+    const bookOdds = parseOdds(raw);
+    if (!bookOdds) return;
+    const [mkt, ...rest] = key.split(":");
+    const player = rest.join(":");
+    const rec = model.players[player];
+    if (!rec) return;
+    const fairOdds = rec.fairOdds[mkt];
+    if (!fairOdds) return;
+    const edgePct = Math.round(((bookOdds / fairOdds) - 1) * 1000) / 10;
+    if (edgePct >= minEdgePct) {
+      candidates.push({
+        mkt,
+        rec,
+        bookOdds,
+        fairOdds,
+        edgePct,
+        key: mkt === LEG_TYPES.CLUB_TOP ? `club:${rec.c}` : `fin:${rec.p}`,
+      });
+    }
+  });
+
+  candidates.sort((a, b) => b.edgePct - a.edgePct);
+
+  const picked = [];
+  const usedKeys = new Set();
+  const usedPlayers = new Set();
+
+  for (const c of candidates) {
+    if (picked.length >= legCount) break;
+    if (usedKeys.has(c.key) || usedPlayers.has(c.rec.p)) continue;
+    picked.push({
+      id: makeLegId(),
+      type: c.mkt,
+      club: c.rec.c,
+      player: c.rec.p,
+      odds: c.bookOdds,
+    });
+    usedKeys.add(c.key);
+    usedPlayers.add(c.rec.p);
+  }
+
+  return picked;
+}

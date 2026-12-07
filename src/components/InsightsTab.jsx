@@ -646,26 +646,33 @@ export function InsightsTab({
 
                     <div className="reveal-body" style={{ padding: 0, borderTop: 0 }}>
                       {item.matePicks.map((p) => (
-                        <div key={p.seat} className="reveal-row">
-                          <div className="reveal-who">{p.seat}</div>
-                          <div className="reveal-picks">
-                            {[
-                              { pts: 3, name: p.v3, cls: "rv-3" },
-                              { pts: 2, name: p.v2, cls: "rv-2" },
-                              { pts: 1, name: p.v1, cls: "rv-1" },
-                            ].map((pk) => (
-                              <button
-                                key={`${p.seat}-${pk.pts}`}
-                                type="button"
-                                className={`rv-chip ${pk.cls}`}
-                                onClick={() => onOpenPlayer?.(pk.name)}
-                                title={`${p.seat}: ${pk.pts}v — ${pk.name}`}
-                              >
-                                <span className="rv-pts">{pk.pts}</span>
-                                <span>{pk.name.split(" ").slice(-1)[0]}</span>
-                              </button>
-                            ))}
+                        <div key={p.seat} className="reveal-entry">
+                          <div className="reveal-row">
+                            <div className="reveal-who">{p.seat}</div>
+                            <div className="reveal-picks">
+                              {[
+                                { pts: 3, name: p.v3, cls: "rv-3" },
+                                { pts: 2, name: p.v2, cls: "rv-2" },
+                                { pts: 1, name: p.v1, cls: "rv-1" },
+                              ].map((pk) => (
+                                <button
+                                  key={`${p.seat}-${pk.pts}`}
+                                  type="button"
+                                  className={`rv-chip ${pk.cls}`}
+                                  onClick={() => onOpenPlayer?.(pk.name)}
+                                  title={`${p.seat}: ${pk.pts}v — ${pk.name}`}
+                                >
+                                  <span className="rv-pts">{pk.pts}</span>
+                                  <span>{pk.name.split(" ").slice(-1)[0]}</span>
+                                </button>
+                              ))}
+                            </div>
                           </div>
+                          {p.note && (
+                            <div className="banter-bubble">
+                              &ldquo;{p.note}&rdquo;
+                            </div>
+                          )}
                         </div>
                       ))}
                       {item.aflPick && (
