@@ -1,0 +1,403 @@
+import { useState } from "react";
+import { CONFIG, clubColor, clubName } from "../data/config";
+import { FIXTURES } from "../data/fixtures";
+import { calcStandings, formatCount, formatVotes } from "../lib/consensus";
+import { ClubBadge } from "./ClubBadge";
+import { VoteRaceChart } from "./VoteRaceChart";
+
+function RundownTable({ rows, emptyMsg, maxTot, onOpenPlayer }) {
+  if (!rows.length) {
+    return (
+      <p className="sub" style={{ padding: "12px 0" }}>
+        {emptyMsg}
+      </p>
+    );
+  }
+  const top = maxTot || rows[0]?.tot || 1;
+
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table className="tbl">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Player</th>
+            <th className="r">3-2-1</th>
+            <th className="r">Votes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const pct = Math.max(4, Math.round((r.tot / top) * 100));
+            const rankCls =
+              i === 0 ? "rank-1" : i === 1 ? "rank-2" : i === 2 ? "rank-3" : "";
+            return (
+              <tr
+                key={r.p}
+                className="clickable"
+                onClick={() => onOpenPlayer(r.p)}
+              >
+                <td>
+                  <span className={`rank-badge ${rankCls}`}>{i + 1}</span>
+                </td>
+                <td>
+                  <div className="player-cell">
+                    <ClubBadge code={r.c} />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontWeight: 700 }}>{r.p}</div>
+                      <div className="player-bar-track">
+                        <div
+                          className="player-bar-fill"
+                          style={{
+                            width: `${pct}%`,
+                            background: i === 0 ? "var(--acc)" : clubColor(r.c),
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td className="r" style={{ color: "var(--mut)" }}>
+                  {formatCount(r.c3, true)}/{formatCount(r.c2, true)}/
+                  {formatCount(r.c1, true)}
+                </td>
+                <td className="r">
+                  <strong style={{ fontSize: 14 }}>
+                    {formatVotes(r.tot, true)}
+                  </strong>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function RundownTab({
+  predictions,
+  onGoFixtures,
+  onSeedDemo,
+  onOpenPlayer,
+}) {
+  const [firstW, setFirstW] = useState(5);
+  const [lastW, setLastW] = useState(5);
+  const [openClubs, setOpenClubs] = useState({});
+
+  const all = calcStandings(predictions, "Consensus", 1, 24);
+
+  if (!all.list.length) {
+    return (
+      <section>
+        <div className="head">
+          <div>
+            <h2>Season Rundown</h2>
+            <p className="sub">
+              Consensus model: 90% Gunners, Rags, Niko &amp; Jarrod + 10%
+              AFL.com.au Control.
+            </p>
+          </div>
+        </div>
+        <div className="card empty-state">
+          <h3>No confirmed votes yet</h3>
+          <p className="sub">
+            Confirm 3-2-1 tips in the Fixtures tab or load sample Rounds
+            1&ndash;5 data to preview the Consensus Rundown.
+          </p>
+          <div className="empty-actions">
+            <button type="button" className="btn btn-p" onClick={onGoFixtures}>
+              Go to Fixtures
+            </button>
+            <button type="button" className="btn" onClick={onSeedDemo}>
+              Load Sample Votes (R1&ndash;R5)
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const lastR = all.lastR || 1;
+  const leader = all.list[0];
+  const runner = all.list[1];
+  const margin = runner
+    ? formatVotes(leader.tot - runner.tot, true)
+    : formatVotes(leader.tot, true);
+
+  const firstN = calcStandings(predictions, "Consensus", 1, firstW);
+  const lastStart = Math.max(1, lastR - lastW + 1);
+  const lastN = calcStandings(predictions, "Consensus", lastStart, lastR);
+
+  const byClub = {};
+  Object.keys(CONFIG.CLUBS).forEach((c) => {
+    byClub[c] = [];
+  });
+  all.list.forEach((p) => {
+    if (byClub[p.c]) byClub[p.c].push(p);
+  });
+
+  const clubsWithVotes = Object.keys(byClub).filter(
+    (c) => byClub[c].length > 0
+  ).length;
+
+  return (
+    <section>
+      <div className="head">
+        <div>
+          <h2>Season Rundown</h2>
+          <p className="sub">
+            Consensus model: 90% Gunners, Rags, Niko &amp; Jarrod + 10%
+            AFL.com.au Control.
+          </p>
+        </div>
+      </div>
+
+      <div className="kpi-grid">
+        <div className="kpi">
+          <div className="kpi-lbl">Brownlow Leader</div>
+          <div className="kpi-val" style={{ fontSize: 17 }}>
+            {leader.p}
+          </div>
+          <div className="kpi-sub">
+            <ClubBadge code={leader.c} />{" "}
+            <strong>{formatVotes(leader.tot, true)}</strong> votes (+{margin})
+          </div>
+        </div>
+
+        <div className="kpi">
+          <div className="kpi-lbl">Season Progress</div>
+          <div className="kpi-val">
+            Round {lastR}{" "}
+            <span style={{ fontSize: 13, fontWeight: 600, color: "var(--mut)" }}>
+              / 24
+            </span>
+          </div>
+          <div className="kpi-sub">
+            {all.scoredGames} of {FIXTURES.length} matches scored
+          </div>
+        </div>
+
+        <div className="kpi">
+          <div className="kpi-lbl">Active Predictors</div>
+          <div className="kpi-val">
+            {all.activeUsers}{" "}
+            <span style={{ fontSize: 13, fontWeight: 600, color: "var(--mut)" }}>
+              / {CONFIG.USERS.length}
+            </span>
+          </div>
+          <div className="kpi-sub">90% Group + 10% AFL.com.au</div>
+        </div>
+
+        <div className="kpi">
+          <div className="kpi-lbl">Players Polled</div>
+          <div className="kpi-val">{all.list.length}</div>
+          <div className="kpi-sub">Across {clubsWithVotes} AFL clubs</div>
+        </div>
+      </div>
+
+      <VoteRaceChart
+        topPlayers={all.list}
+        lastRound={lastR}
+        onOpenPlayer={onOpenPlayer}
+      />
+
+      <div className="rd-top">
+        <div className="card">
+          <div className="ch">
+            <div>
+              <h3>Overall Consensus Top 10</h3>
+              <p className="sub">
+                Through Round {lastR} · Click any player for breakdown
+              </p>
+            </div>
+          </div>
+          <RundownTable
+            rows={all.list.slice(0, 10)}
+            emptyMsg="No votes yet."
+            maxTot={all.list[0]?.tot}
+            onOpenPlayer={onOpenPlayer}
+          />
+        </div>
+
+        <div className="rd-col">
+          <div className="card">
+            <div className="ch">
+              <div>
+                <h3>Leaders After First {firstW} Rounds</h3>
+                <p className="sub">Rounds 1&ndash;{firstW}</p>
+              </div>
+              <div className="seg">
+                <button
+                  type="button"
+                  className={firstW === 5 ? "active" : ""}
+                  onClick={() => setFirstW(5)}
+                >
+                  First 5
+                </button>
+                <button
+                  type="button"
+                  className={firstW === 10 ? "active" : ""}
+                  onClick={() => setFirstW(10)}
+                >
+                  First 10
+                </button>
+              </div>
+            </div>
+            <RundownTable
+              rows={firstN.list.slice(0, 5)}
+              emptyMsg={`No confirmed votes in Rounds 1–${firstW}.`}
+              maxTot={firstN.list[0]?.tot}
+              onOpenPlayer={onOpenPlayer}
+            />
+          </div>
+
+          <div className="card">
+            <div className="ch">
+              <div>
+                <h3>Best in Last {lastW} Rounds</h3>
+                <p className="sub">
+                  Rounds {lastStart}&ndash;{lastR}
+                </p>
+              </div>
+              <div className="seg">
+                <button
+                  type="button"
+                  className={lastW === 5 ? "active" : ""}
+                  onClick={() => setLastW(5)}
+                >
+                  Last 5
+                </button>
+                <button
+                  type="button"
+                  className={lastW === 10 ? "active" : ""}
+                  onClick={() => setLastW(10)}
+                >
+                  Last 10
+                </button>
+              </div>
+            </div>
+            <RundownTable
+              rows={lastN.list.slice(0, 5)}
+              emptyMsg={`No confirmed votes in Rounds ${lastStart}–${lastR}.`}
+              maxTot={lastN.list[0]?.tot}
+              onOpenPlayer={onOpenPlayer}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="ch">
+          <div>
+            <h3>Leaders per Club</h3>
+            <p className="sub">
+              Click any club card to expand the #2 and #3 vote-getters from that
+              club.
+            </p>
+          </div>
+        </div>
+        <div className="cg">
+          {Object.keys(CONFIG.CLUBS)
+            .sort()
+            .map((club) => {
+              const list = byClub[club] || [];
+              const top = list[0];
+              const next2 = list.slice(1, 3);
+              const isOpen = Boolean(openClubs[club]);
+
+              return (
+                <div key={club} className={`cc ${isOpen ? "open" : ""}`}>
+                  <button
+                    type="button"
+                    className="cc-h"
+                    aria-expanded={isOpen}
+                    onClick={() =>
+                      setOpenClubs((prev) => ({ ...prev, [club]: !prev[club] }))
+                    }
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        minWidth: 0,
+                      }}
+                    >
+                      <ClubBadge code={club} />
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            fontSize: 13,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          {top ? top.p : "No votes yet"}
+                        </div>
+                        <div className="sub" style={{ fontSize: 12 }}>
+                          {clubName(club)}
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <strong>{top ? formatVotes(top.tot, true) : "0"}</strong>
+                      <span className="chev">&#9662;</span>
+                    </div>
+                  </button>
+
+                  {isOpen && (
+                    <div className="cc-b">
+                      {top && (
+                        <div className="rn">
+                          <button
+                            type="button"
+                            className="link-btn"
+                            onClick={() => onOpenPlayer(top.p)}
+                          >
+                            <strong style={{ color: "var(--gold)" }}>#1</strong>{" "}
+                            {top.p}
+                          </button>
+                          <strong>{formatVotes(top.tot, true)}</strong>
+                        </div>
+                      )}
+                      {next2.length ? (
+                        next2.map((x, idx) => (
+                          <div key={x.p} className="rn">
+                            <button
+                              type="button"
+                              className="link-btn"
+                              onClick={() => onOpenPlayer(x.p)}
+                            >
+                              <strong style={{ color: "var(--mut)" }}>
+                                #{idx + 2}
+                              </strong>{" "}
+                              {x.p}
+                            </button>
+                            <strong>{formatVotes(x.tot, true)}</strong>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="rn" style={{ color: "var(--mut)" }}>
+                          No additional vote-getters yet.
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+        </div>
+      </div>
+    </section>
+  );
+}

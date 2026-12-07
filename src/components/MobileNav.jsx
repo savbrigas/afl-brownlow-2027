@@ -1,0 +1,68 @@
+export function MobileNav({ activeTab, onSelectTab, isAdmin, onOpenSettings }) {
+  return (
+    <nav className="mnav" aria-label="Mobile navigation">
+      <button
+        type="button"
+        className={activeTab === "fixtures" ? "active" : ""}
+        onClick={() => onSelectTab("fixtures")}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+        <span>Fixtures</span>
+      </button>
+
+      <button
+        type="button"
+        className={activeTab === "rundown" ? "active" : ""}
+        onClick={() => onSelectTab("rundown")}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+          <path d="M4 22h16" />
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+        </svg>
+        <span>Rundown</span>
+      </button>
+
+      <button
+        type="button"
+        className={activeTab === "leaderboard" ? "active" : ""}
+        onClick={() => onSelectTab("leaderboard")}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
+        </svg>
+        <span>Board</span>
+      </button>
+
+      {isAdmin && (
+        <button
+          type="button"
+          className={activeTab === "admin" ? "active" : ""}
+          onClick={() => onSelectTab("admin")}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 1v5m0 12v5m11-11h-5M6 12H1" />
+          </svg>
+          <span>Admin</span>
+        </button>
+      )}
+
+      <button type="button" onClick={onOpenSettings}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+        <span>Account</span>
+      </button>
+    </nav>
+  );
+}

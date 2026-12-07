@@ -1,0 +1,17 @@
+{
+  "name": "2027 AFL Brownlow Predictor",
+  "short_name": "Brownlow 2027",
+  "description": "Multi-device 2027 AFL Brownlow Medal consensus predictor for Gunners, Rags, Niko & Jarrod.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f2544",
+  "theme_color": "#0f2544",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

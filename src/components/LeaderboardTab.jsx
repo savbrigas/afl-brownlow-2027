@@ -1,0 +1,217 @@
+import { useState } from "react";
+import { CONFIG, clubName } from "../data/config";
+import { ROUNDS } from "../data/fixtures";
+import {
+  buildLeaderboardCsv,
+  calcStandings,
+  formatCount,
+  formatVotes,
+} from "../lib/consensus";
+import { ClubBadge } from "./ClubBadge";
+
+export function LeaderboardTab({
+  predictions,
+  onGoFixtures,
+  onSeedDemo,
+  onOpenPlayer,
+  onToast,
+}) {
+  const [view, setView] = useState("Consensus");
+  const [search, setSearch] = useState("");
+  const [clubFilter, setClubFilter] = useState("ALL");
+  const [sortKey, setSortKey] = useState("tot");
+
+  const views = [
+    { key: "Consensus", label: "Consensus" },
+    ...CONFIG.USERS.map((u) => ({ key: u, label: u })),
+    { key: CONFIG.AFL, label: "AFL.com.au" },
+  ];
+
+  const dec = view === "Consensus";
+  const { list } = calcStandings(predictions, view, 1, 24);
+  const query = search.trim().toLowerCase();
+
+  let rows = list.filter(
+    (p) =>
+      (clubFilter === "ALL" || p.c === clubFilter) &&
+      (!query || p.p.toLowerCase().includes(query))
+  );
+
+  if (sortKey !== "tot") {
+    rows = [...rows].sort(
+      (a, b) =>
+        b[sortKey] - a[sortKey] || b.tot - a.tot || a.p.localeCompare(b.p)
+    );
+  }
+
+  const handleExportCsv = () => {
+    if (!list.length) {
+      onToast("No confirmed votes to export");
+      return;
+    }
+    const csv = buildLeaderboardCsv(list, view);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `afl_brownlow_2027_${view.toLowerCase()}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    onToast(`Exported ${view} leaderboard CSV`);
+  };
+
+  const sortMark = (k) => (sortKey === k ? " ▾" : "");
+
+  return (
+    <section>
+      <div className="head">
+        <div>
+          <h2>Leaderboard &amp; Round Tracker</h2>
+          <p className="sub">
+            Switch between Consensus and individual predictors to inspect
+            R1&ndash;R24 votes. Click any player for full breakdown.
+          </p>
+        </div>
+        <button type="button" className="btn btn-sm" onClick={handleExportCsv}>
+          Export CSV
+        </button>
+      </div>
+
+      <div className="lb-bar">
+        <div className="seg">
+          {views.map((v) => (
+            <button
+              key={v.key}
+              type="button"
+              className={view === v.key ? "active" : ""}
+              onClick={() => setView(v.key)}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="lb-f">
+          <input
+            type="search"
+            className="inp"
+            placeholder="Search player..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search player"
+          />
+          <select
+            className="sel"
+            value={clubFilter}
+            onChange={(e) => setClubFilter(e.target.value)}
+            aria-label="Filter by club"
+          >
+            <option value="ALL">All Clubs</option>
+            {Object.keys(CONFIG.CLUBS)
+              .sort()
+              .map((c) => (
+                <option key={c} value={c}>
+                  {clubName(c)}
+                </option>
+              ))}
+          </select>
+        </div>
+      </div>
+
+      {!list.length ? (
+        <div className="card empty-state">
+          <h3>
+            No confirmed votes for{" "}
+            {(views.find((v) => v.key === view) || {}).label || view}
+          </h3>
+          <p className="sub">
+            Confirm 3-2-1 tips in the Fixtures tab to populate the R1&ndash;R24
+            tracker.
+          </p>
+          <div className="empty-actions">
+            <button type="button" className="btn btn-p" onClick={onGoFixtures}>
+              Go to Fixtures
+            </button>
+            <button type="button" className="btn" onClick={onSeedDemo}>
+              Load Sample Votes (R1&ndash;R5)
+            </button>
+          </div>
+        </div>
+      ) : !rows.length ? (
+        <div className="card empty-state">
+          <p className="sub">No players match your search or club filter.</p>
+        </div>
+      ) : (
+        <div className="tw">
+          <table className="tk">
+            <thead>
+              <tr>
+                <th className="sc1">Player</th>
+                <th
+                  className="sc2 sortable"
+                  onClick={() => setSortKey("tot")}
+                >
+                  Total{sortMark("tot")}
+                </th>
+                <th className="sortable" onClick={() => setSortKey("c3")}>
+                  3s{sortMark("c3")}
+                </th>
+                <th className="sortable" onClick={() => setSortKey("c2")}>
+                  2s{sortMark("c2")}
+                </th>
+                <th className="sortable" onClick={() => setSortKey("c1")}>
+                  1s{sortMark("c1")}
+                </th>
+                {ROUNDS.map((r) => (
+                  <th key={r}>R{r}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((p, idx) => (
+                <tr key={p.p} onClick={() => onOpenPlayer(p.p)}>
+                  <td className="sc1">
+                    <span
+                      style={{
+                        color: "var(--mut)",
+                        display: "inline-block",
+                        width: 24,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {idx + 1}
+                    </span>
+                    <ClubBadge code={p.c} />{" "}
+                    <strong style={{ marginLeft: 3 }}>{p.p}</strong>
+                  </td>
+                  <td className="sc2">{formatVotes(p.tot, dec)}</td>
+                  <td>{formatCount(p.c3, dec)}</td>
+                  <td>{formatCount(p.c2, dec)}</td>
+                  <td>{formatCount(p.c1, dec)}</td>
+                  {ROUNDS.map((r) => {
+                    const v = p.rnd[r] || 0;
+                    if (!v) {
+                      return (
+                        <td key={r} style={{ color: "var(--bd)" }}>
+                          &ndash;
+                        </td>
+                      );
+                    }
+                    const cls =
+                      v >= 2.5 ? "v-hi" : v >= 1.5 ? "v-md" : "v-lo";
+                    return (
+                      <td key={r}>
+                        <span className={`vc ${cls}`}>
+                          {formatVotes(v, dec)}
+                        </span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
