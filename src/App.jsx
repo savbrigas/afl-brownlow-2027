@@ -3,6 +3,7 @@ import { AdminTab } from "./components/AdminTab";
 import { BetBuilderTab } from "./components/BetBuilderTab";
 import { FixturesTab } from "./components/FixturesTab";
 import { Header } from "./components/Header";
+import { InsightsTab } from "./components/InsightsTab";
 import { LeaderboardTab } from "./components/LeaderboardTab";
 import { MobileNav } from "./components/MobileNav";
 import { PlayerModal } from "./components/PlayerModal";
@@ -28,6 +29,7 @@ export default function App() {
   const [predictions, setPredictions] = useState(createEmptyPredictions);
   const [savedMultis, setSavedMultis] = useState([]);
   const [ineligible, setIneligible] = useState({});
+  const [officialVotes, setOfficialVotes] = useState({});
   const [phase2CloudReady, setPhase2CloudReady] = useState(true);
   const [theme, setTheme] = useState(DEFAULT_THEME);
   const [realtimeStatus, setRealtimeStatus] = useState("IDLE");
@@ -68,6 +70,7 @@ export default function App() {
       setPredictions(data.predictions);
       setSavedMultis(data.savedMultis || []);
       setIneligible(data.ineligible || {});
+      setOfficialVotes(data.officialVotes || {});
       setPhase2CloudReady(Boolean(data.phase2CloudReady));
       setTheme(data.theme || DEFAULT_THEME);
     } catch (err) {
@@ -92,6 +95,7 @@ export default function App() {
         setPredictions(data.predictions);
         setSavedMultis(data.savedMultis || []);
         setIneligible(data.ineligible || {});
+        setOfficialVotes(data.officialVotes || {});
         setPhase2CloudReady(Boolean(data.phase2CloudReady));
         setTheme(data.theme || DEFAULT_THEME);
         setPushStatus(status);
@@ -185,6 +189,26 @@ export default function App() {
           setIneligible((prev) => ({
             ...prev,
             [nextRow.player]: nextRow,
+          }));
+        }
+      },
+      onOfficialVoteChange: (payload) => {
+        const { eventType, new: nextRow, old: oldRow } = payload;
+        if (eventType === "DELETE" && oldRow?.match_id) {
+          setOfficialVotes((prev) => {
+            const copy = { ...prev };
+            delete copy[oldRow.match_id];
+            return copy;
+          });
+        } else if (nextRow?.match_id) {
+          setOfficialVotes((prev) => ({
+            ...prev,
+            [nextRow.match_id]: {
+              v3: nextRow.v3 || "",
+              v2: nextRow.v2 || "",
+              v1: nextRow.v1 || "",
+              ok: Boolean(nextRow.ok),
+            },
           }));
         }
       },
@@ -556,6 +580,35 @@ export default function App() {
     }
   };
 
+  const handleSaveOfficialVote = async (matchId, entry, toastMsg) => {
+    setOfficialVotes((prev) => ({
+      ...prev,
+      [matchId]: entry,
+    }));
+    try {
+      const res = await dataService.upsertOfficialVote(matchId, entry);
+      if (isCloudMode && !res.cloudSynced) setPhase2CloudReady(false);
+      if (toastMsg) addToast(toastMsg);
+    } catch (err) {
+      addToast(err.message || "Could not save official votes");
+      hydrate();
+    }
+  };
+
+  const handleDeleteOfficialVote = async (matchId) => {
+    setOfficialVotes((prev) => {
+      const copy = { ...prev };
+      delete copy[matchId];
+      return copy;
+    });
+    try {
+      await dataService.deleteOfficialVote(matchId);
+    } catch (err) {
+      addToast(err.message || "Could not clear official votes");
+      hydrate();
+    }
+  };
+
   return (
     <div className="app-shell">
       <Header
@@ -626,12 +679,31 @@ export default function App() {
               <BetBuilderTab
                 currentSeat={currentSeat}
                 predictions={predictions}
+                officialVotes={officialVotes}
                 savedMultis={savedMultis}
                 ineligible={ineligible}
                 isCloudMode={isCloudMode}
                 phase2CloudReady={phase2CloudReady}
                 onSaveMulti={handleSaveMulti}
                 onDeleteMulti={handleDeleteMulti}
+                onOpenPlayer={(p) => setInspectPlayer(p)}
+                onToast={addToast}
+              />
+            )}
+
+            {activeTab === "insights" && (
+              <InsightsTab
+                currentSeat={currentSeat}
+                predictions={predictions}
+                officialVotes={officialVotes}
+                savedMultis={savedMultis}
+                ineligible={ineligible}
+                isCloudMode={isCloudMode}
+                phase2CloudReady={phase2CloudReady}
+                onSaveOfficialVote={handleSaveOfficialVote}
+                onDeleteOfficialVote={handleDeleteOfficialVote}
+                onGoFixtures={() => setActiveTab("fixtures")}
+                onSeedDemo={handleSeedDemo}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
                 onToast={addToast}
               />
@@ -664,10 +736,6 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         isAdmin={isAdmin}
-        onOpenSettings={() => {
-          refreshPushMeta();
-          setSettingsOpen(true);
-        }}
       />
 
       {!loading && !currentSeat && (

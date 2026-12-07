@@ -65,6 +65,13 @@ export function Header({
           >
             Bet Builder
           </button>
+          <button
+            type="button"
+            className={`nb ${activeTab === "insights" ? "active" : ""}`}
+            onClick={() => onSelectTab("insights")}
+          >
+            Insights
+          </button>
           {isAdmin && (
             <button
               type="button"

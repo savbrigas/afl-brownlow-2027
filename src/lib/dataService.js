@@ -56,6 +56,10 @@ function readLocalStore() {
           raw.ineligible && typeof raw.ineligible === "object"
             ? raw.ineligible
             : {},
+        officialVotes:
+          raw.officialVotes && typeof raw.officialVotes === "object"
+            ? raw.officialVotes
+            : {},
       };
     }
   } catch {
@@ -68,6 +72,7 @@ function readLocalStore() {
     theme: { ...DEFAULT_THEME },
     savedMultis: [],
     ineligible: {},
+    officialVotes: {},
   };
 }
 
@@ -116,6 +121,21 @@ function normalizeIneligibleFromRows(rows = []) {
         reason: row.reason || "Suspended",
         flagged_by: row.flagged_by || "Gunners",
         updated_at: row.updated_at || null,
+      };
+    }
+  });
+  return map;
+}
+
+function normalizeOfficialFromRows(rows = []) {
+  const map = {};
+  rows.forEach((row) => {
+    if (row?.match_id) {
+      map[row.match_id] = {
+        v3: row.v3 || "",
+        v2: row.v2 || "",
+        v1: row.v1 || "",
+        ok: Boolean(row.ok),
       };
     }
   });
@@ -175,6 +195,7 @@ export const dataService = {
         theme: local.theme,
         savedMultis: local.savedMultis,
         ineligible: local.ineligible,
+        officialVotes: local.officialVotes,
         phase2CloudReady: false,
       };
     }
@@ -185,6 +206,7 @@ export const dataService = {
       { data: predRows },
       multisRes,
       ineligRes,
+      officialRes,
     ] = await Promise.all([
       supabase
         .from("app_settings")
@@ -198,10 +220,12 @@ export const dataService = {
         .select("*")
         .order("created_at", { ascending: false }),
       supabase.from("ineligible_players").select("*"),
+      supabase.from("official_votes").select("*"),
     ]);
 
     const multisMissing = isMissingTableError(multisRes.error);
     const ineligMissing = isMissingTableError(ineligRes.error);
+    const officialMissing = isMissingTableError(officialRes.error);
 
     return {
       currentSeat,
@@ -214,7 +238,10 @@ export const dataService = {
       ineligible: ineligMissing
         ? local.ineligible
         : normalizeIneligibleFromRows(ineligRes.data || []),
-      phase2CloudReady: !multisMissing && !ineligMissing,
+      officialVotes: officialMissing
+        ? local.officialVotes
+        : normalizeOfficialFromRows(officialRes.data || []),
+      phase2CloudReady: !multisMissing && !ineligMissing && !officialMissing,
     };
   },
 
@@ -499,12 +526,80 @@ export const dataService = {
     return { cloudSynced: true };
   },
 
+  async upsertOfficialVote(matchId, entry) {
+    const clean = {
+      match_id: matchId,
+      v3: entry.v3 || "",
+      v2: entry.v2 || "",
+      v1: entry.v1 || "",
+      ok: Boolean(entry.ok),
+      updated_at: new Date().toISOString(),
+    };
+
+    const saveLocal = () => {
+      const local = readLocalStore();
+      local.officialVotes[matchId] = {
+        v3: clean.v3,
+        v2: clean.v2,
+        v1: clean.v1,
+        ok: clean.ok,
+      };
+      writeLocalStore(local);
+    };
+
+    if (!isSupabaseConfigured) {
+      saveLocal();
+      return { cloudSynced: false };
+    }
+
+    const { error } = await supabase
+      .from("official_votes")
+      .upsert(clean, { onConflict: "match_id" });
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        saveLocal();
+        return { cloudSynced: false };
+      }
+      throw new Error(error.message);
+    }
+
+    return { cloudSynced: true };
+  },
+
+  async deleteOfficialVote(matchId) {
+    const deleteLocal = () => {
+      const local = readLocalStore();
+      delete local.officialVotes[matchId];
+      writeLocalStore(local);
+    };
+
+    if (!isSupabaseConfigured) {
+      deleteLocal();
+      return;
+    }
+
+    const { error } = await supabase
+      .from("official_votes")
+      .delete()
+      .eq("match_id", matchId);
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        deleteLocal();
+        return;
+      }
+      throw new Error(error.message);
+    }
+  },
+
   subscribeRealtime({
     onPredictionChange,
     onProfileChange,
     onThemeChange,
     onMultiChange,
     onIneligibleChange,
+    onOfficialVoteChange,
     onStatusChange,
   }) {
     if (!isSupabaseConfigured) return () => {};
@@ -535,6 +630,11 @@ export const dataService = {
         "postgres_changes",
         { event: "*", schema: "public", table: "ineligible_players" },
         (payload) => onIneligibleChange?.(payload)
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "official_votes" },
+        (payload) => onOfficialVoteChange?.(payload)
       )
       .subscribe((status) => {
         onStatusChange?.(status);

@@ -17,6 +17,7 @@ import {
   parseOdds,
 } from "../lib/betBuilder";
 import { calcProjectedPace } from "../lib/insights";
+import { calcOfficialStandings } from "../lib/analytics";
 import { ClubBadge } from "./ClubBadge";
 
 const SORTED_CLUBS = Object.keys(CONFIG.CLUBS).sort((a, b) =>
@@ -105,6 +106,7 @@ function ClubPlayerSelect({
 export function BetBuilderTab({
   currentSeat,
   predictions,
+  officialVotes = {},
   savedMultis,
   ineligible,
   isCloudMode,
@@ -121,9 +123,17 @@ export function BetBuilderTab({
   // Builder state
   const [market, setMarket] = useState(LEG_TYPES.CLUB_TOP);
 
+  const officialStandings = useMemo(
+    () => calcOfficialStandings(officialVotes),
+    [officialVotes]
+  );
+
   const standings = useMemo(
-    () => calcStandings(predictions, basis, 1, 24),
-    [predictions, basis]
+    () =>
+      basis === "Official"
+        ? officialStandings
+        : calcStandings(predictions, basis, 1, 24),
+    [predictions, basis, officialStandings]
   );
   const dec = basis === "Consensus";
 
@@ -413,6 +423,15 @@ export function BetBuilderTab({
             >
               {userSeat}&apos;s Votes
             </button>
+            {officialStandings.scoredGames > 0 && (
+              <button
+                type="button"
+                className={basis === "Official" ? "active" : ""}
+                onClick={() => setBasis("Official")}
+              >
+                Official Count
+              </button>
+            )}
           </div>
           <label className="elig-toggle">
             <input

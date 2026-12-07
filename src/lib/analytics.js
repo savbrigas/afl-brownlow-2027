@@ -1,0 +1,673 @@
+import { CONFIG, clubName } from "../data/config";
+import { FIXTURES } from "../data/fixtures";
+import { PLAYER_TO_CLUB } from "../data/players";
+import { calcStandings, formatVotes } from "./consensus";
+import { LEG_TYPES, calcMultiOdds, evaluateLeg } from "./betBuilder";
+
+/**
+ * Helper: build a player-to-points map for a single confirmed entry { v3, v2, v1 }.
+ */
+function entryToPoints(entry) {
+  if (!entry || !entry.ok || !entry.v3 || !entry.v2 || !entry.v1) return null;
+  return { [entry.v3]: 3, [entry.v2]: 2, [entry.v1]: 1 };
+}
+
+/**
+ * Compute consensus-weighted player votes for a single match across all OTHER sources
+ * (or overall consensus) so we can compare a tipster against the group fairly.
+ */
+function matchConsensusPoints(pred, matchId) {
+  const activeUsers = CONFIG.USERS.filter((u) => {
+    const e = pred?.[u]?.[matchId];
+    return e && e.ok && e.v3 && e.v2 && e.v1;
+  });
+  const aflEntry = pred?.[CONFIG.AFL]?.[matchId];
+  const hasAfl = Boolean(
+    aflEntry && aflEntry.ok && aflEntry.v3 && aflEntry.v2 && aflEntry.v1
+  );
+  if (!activeUsers.length && !hasAfl) return null;
+
+  const userWeight = activeUsers.length
+    ? hasAfl
+      ? (1 - CONFIG.AFL_WEIGHT) / activeUsers.length
+      : 1 / activeUsers.length
+    : 0;
+  const aflWeight = hasAfl ? (activeUsers.length ? CONFIG.AFL_WEIGHT : 1) : 0;
+
+  const map = {};
+  const add = (p, pts) => {
+    if (!p) return;
+    map[p] = (map[p] || 0) + pts;
+  };
+  activeUsers.forEach((u) => {
+    const e = pred[u][matchId];
+    add(e.v3, 3 * userWeight);
+    add(e.v2, 2 * userWeight);
+    add(e.v1, 1 * userWeight);
+  });
+  if (hasAfl) {
+    add(aflEntry.v3, 3 * aflWeight);
+    add(aflEntry.v2, 2 * aflWeight);
+    add(aflEntry.v1, 1 * aflWeight);
+  }
+  return map;
+}
+
+/**
+ * Tipster Profile Insights for a given seat (Gunners, Rags, Niko, Jarrod).
+ * Calculates:
+ * - Favoured Players (highest positive delta vs Consensus on games the user tipped)
+ * - Cold Players (biggest negative delta vs Consensus on games the user tipped)
+ * - Favoured Clubs (club vote delta vs Consensus)
+ * - Risky vs Safe (Contrarian Score 0-100, label, v3 agreement %, lone wolf calls)
+ * - 3-Vote Specialist (player given most 3-vote games by this tipster)
+ * - Pairwise agreement with every other mate
+ */
+export function calcTipsterProfile(pred, seat) {
+  const userMap = pred?.[seat] || {};
+  const userVotesByPlayer = {};
+  const consVotesByPlayer = {};
+  const userVotesByClub = {};
+  const consVotesByClub = {};
+  const user3sByPlayer = {};
+
+  let confirmedGames = 0;
+  let sharedGames = 0;
+  let v3ConsensusMatches = 0;
+  let loneWolfCalls = 0;
+  let totalDivergence = 0;
+  let maxPossibleDivergence = 0;
+
+  const pairwise = {};
+  CONFIG.USERS.filter((u) => u !== seat).forEach((mate) => {
+    pairwise[mate] = { shared: 0, exactV3: 0, overlapSum: 0 };
+  });
+
+  FIXTURES.forEach((m) => {
+    const e = userMap[m.id];
+    const uPts = entryToPoints(e);
+    if (!uPts) return;
+
+    confirmedGames += 1;
+    user3sByPlayer[e.v3] = (user3sByPlayer[e.v3] || 0) + 1;
+
+    Object.entries(uPts).forEach(([p, pts]) => {
+      userVotesByPlayer[p] = (userVotesByPlayer[p] || 0) + pts;
+      const c = PLAYER_TO_CLUB[p] || m.h;
+      userVotesByClub[c] = (userVotesByClub[c] || 0) + pts;
+    });
+
+    // Compare against consensus on the exact same match so missing rounds don't skew bias
+    const cPts = matchConsensusPoints(pred, m.id);
+    if (cPts) {
+      Object.entries(cPts).forEach(([p, pts]) => {
+        consVotesByPlayer[p] = (consVotesByPlayer[p] || 0) + pts;
+        const c = PLAYER_TO_CLUB[p] || m.h;
+        consVotesByClub[c] = (consVotesByClub[c] || 0) + pts;
+      });
+    }
+
+    // Check other human mates on this match
+    const otherMates = CONFIG.USERS.filter((u) => {
+      if (u === seat) return false;
+      const oe = pred?.[u]?.[m.id];
+      return oe && oe.ok && oe.v3 && oe.v2 && oe.v1;
+    });
+
+    if (otherMates.length > 0 && cPts) {
+      sharedGames += 1;
+
+      // Consensus top-vote player for this game
+      const consTop = Object.entries(cPts).sort((a, b) => b[1] - a[1])[0]?.[0];
+      if (consTop === e.v3) v3ConsensusMatches += 1;
+
+      // Did NO other mate give 3 votes to our 3-vote pick?
+      const anyMateSameV3 = otherMates.some((u) => pred[u][m.id].v3 === e.v3);
+      if (!anyMateSameV3) loneWolfCalls += 1;
+
+      // L1 divergence between user's 3-2-1 vector and consensus vector (max L1 = 12)
+      const allPlayers = new Set([...Object.keys(uPts), ...Object.keys(cPts)]);
+      let l1 = 0;
+      allPlayers.forEach((p) => {
+        l1 += Math.abs((uPts[p] || 0) - (cPts[p] || 0));
+      });
+      totalDivergence += l1;
+      maxPossibleDivergence += 10; // practical ceiling for full disagreement
+    }
+
+    // Pairwise mate similarity
+    otherMates.forEach((mate) => {
+      const me = pred[mate][m.id];
+      pairwise[mate].shared += 1;
+      if (me.v3 === e.v3) pairwise[mate].exactV3 += 1;
+      const setA = new Set([e.v3, e.v2, e.v1]);
+      const overlap = [me.v3, me.v2, me.v1].filter((p) => setA.has(p)).length;
+      pairwise[mate].overlapSum += overlap / 3;
+    });
+  });
+
+  // Player deltas (user votes minus consensus votes on the matches the user tipped)
+  const allPlayerNames = new Set([
+    ...Object.keys(userVotesByPlayer),
+    ...Object.keys(consVotesByPlayer),
+  ]);
+  const playerDeltas = [...allPlayerNames].map((p) => {
+    const userV = userVotesByPlayer[p] || 0;
+    const consV = consVotesByPlayer[p] || 0;
+    return {
+      p,
+      c: PLAYER_TO_CLUB[p] || "",
+      userV,
+      consV,
+      delta: userV - consV,
+    };
+  });
+
+  const favouredPlayers = [...playerDeltas]
+    .filter((x) => x.delta > 0.05)
+    .sort((a, b) => b.delta - a.delta || b.userV - a.userV)
+    .slice(0, 6);
+
+  const coldPlayers = [...playerDeltas]
+    .filter((x) => x.delta < -0.05)
+    .sort((a, b) => a.delta - b.delta || b.consV - a.consV)
+    .slice(0, 6);
+
+  // Club deltas
+  const clubDeltas = Object.keys(CONFIG.CLUBS)
+    .map((c) => {
+      const userV = userVotesByClub[c] || 0;
+      const consV = consVotesByClub[c] || 0;
+      return {
+        c,
+        name: clubName(c),
+        userV,
+        consV,
+        delta: userV - consV,
+      };
+    })
+    .filter((x) => x.userV > 0 || x.consV > 0);
+
+  const favouredClubs = [...clubDeltas]
+    .filter((x) => x.delta > 0.05)
+    .sort((a, b) => b.delta - a.delta || b.userV - a.userV)
+    .slice(0, 5);
+
+  const fadedClubs = [...clubDeltas]
+    .filter((x) => x.delta < -0.05)
+    .sort((a, b) => a.delta - b.delta || b.consV - a.consV)
+    .slice(0, 5);
+
+  // Risky vs Safe Contrarian Score (0 = pure consensus, 100 = total rogue)
+  const riskScore =
+    sharedGames > 0
+      ? Math.min(
+          100,
+          Math.round((totalDivergence / Math.max(1, maxPossibleDivergence)) * 145)
+        )
+      : 0;
+
+  let style = { label: "Not Enough Data", tone: "neutral", blurb: "" };
+  if (sharedGames > 0) {
+    if (riskScore <= 26) {
+      style = {
+        label: "Consensus Anchor (Safe)",
+        tone: "ok",
+        blurb: "Rarely strays from the group — steady, high-floor Brownlow eye.",
+      };
+    } else if (riskScore <= 46) {
+      style = {
+        label: "Balanced Eye",
+        tone: "info",
+        blurb: "Mostly aligned with the boys, with selective bold 3-vote swings.",
+      };
+    } else if (riskScore <= 66) {
+      style = {
+        label: "Bold Caller (Spicy)",
+        tone: "warn",
+        blurb: "Loves backing pod midfielders and fading the consensus favourites.",
+      };
+    } else {
+      style = {
+        label: "Rogue Contrarian (High Risk)",
+        tone: "err",
+        blurb: "Marches to their own beat — massive upside if the umpires agree.",
+      };
+    }
+  }
+
+  const v3AgreementPct =
+    sharedGames > 0 ? Math.round((v3ConsensusMatches / sharedGames) * 100) : 0;
+
+  const top3VotePlayer = Object.entries(user3sByPlayer)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+
+  const mateSimilarity = Object.entries(pairwise)
+    .map(([mate, s]) => ({
+      mate,
+      shared: s.shared,
+      top3Pct: s.shared ? Math.round((s.overlapSum / s.shared) * 100) : 0,
+      exactV3Pct: s.shared ? Math.round((s.exactV3 / s.shared) * 100) : 0,
+    }))
+    .sort((a, b) => b.top3Pct - a.top3Pct || b.exactV3Pct - a.exactV3Pct);
+
+  return {
+    seat,
+    confirmedGames,
+    sharedGames,
+    uniquePlayers: Object.keys(userVotesByPlayer).length,
+    riskScore,
+    style,
+    v3AgreementPct,
+    loneWolfCalls,
+    top3VotePlayer: top3VotePlayer
+      ? {
+          p: top3VotePlayer[0],
+          c: PLAYER_TO_CLUB[top3VotePlayer[0]] || "",
+          count: top3VotePlayer[1],
+        }
+      : null,
+    favouredPlayers,
+    coldPlayers,
+    favouredClubs,
+    fadedClubs,
+    mateSimilarity,
+  };
+}
+
+/**
+ * 4x4 pairwise agreement matrix across all human predictors.
+ */
+export function calcAgreementMatrix(pred) {
+  const matrix = {};
+  CONFIG.USERS.forEach((uA) => {
+    matrix[uA] = {};
+    CONFIG.USERS.forEach((uB) => {
+      if (uA === uB) {
+        matrix[uA][uB] = { pct: 100, shared: 0, self: true };
+        return;
+      }
+      let shared = 0;
+      let overlapSum = 0;
+      FIXTURES.forEach((m) => {
+        const a = pred?.[uA]?.[m.id];
+        const b = pred?.[uB]?.[m.id];
+        if (!a?.ok || !b?.ok || !a.v3 || !b.v3) return;
+        shared += 1;
+        const setA = new Set([a.v3, a.v2, a.v1]);
+        const overlap = [b.v3, b.v2, b.v1].filter((p) => setA.has(p)).length;
+        overlapSum += overlap / 3;
+      });
+      matrix[uA][uB] = {
+        pct: shared ? Math.round((overlapSum / shared) * 100) : null,
+        shared,
+        self: false,
+      };
+    });
+  });
+  return matrix;
+}
+
+/**
+ * Match Consensus & Biggest Debates across all matches (or a specific round).
+ */
+export function calcMatchDebates(pred, roundFilter = "ALL") {
+  const games = [];
+
+  FIXTURES.forEach((m) => {
+    if (roundFilter !== "ALL" && m.r !== Number(roundFilter)) return;
+
+    const matePicks = CONFIG.USERS.map((u) => {
+      const e = pred?.[u]?.[m.id];
+      const ok = Boolean(e && e.ok && e.v3 && e.v2 && e.v1);
+      return { seat: u, ok, v3: ok ? e.v3 : "", v2: ok ? e.v2 : "", v1: ok ? e.v1 : "" };
+    }).filter((x) => x.ok);
+
+    if (matePicks.length < 2) return;
+
+    const afl = pred?.[CONFIG.AFL]?.[m.id];
+    const hasAfl = Boolean(afl && afl.ok && afl.v3 && afl.v2 && afl.v1);
+
+    const v3Counts = {};
+    const allPickedPlayers = new Set();
+    matePicks.forEach((p) => {
+      v3Counts[p.v3] = (v3Counts[p.v3] || 0) + 1;
+      allPickedPlayers.add(p.v3);
+      allPickedPlayers.add(p.v2);
+      allPickedPlayers.add(p.v1);
+    });
+
+    const uniqueV3 = Object.keys(v3Counts).length;
+    const topV3Entry = Object.entries(v3Counts).sort((a, b) => b[1] - a[1])[0];
+
+    // Pairwise average overlap among confirmed mates (0-100%)
+    let pairCount = 0;
+    let overlapAcc = 0;
+    for (let i = 0; i < matePicks.length; i += 1) {
+      for (let j = i + 1; j < matePicks.length; j += 1) {
+        const a = matePicks[i];
+        const b = matePicks[j];
+        const setA = new Set([a.v3, a.v2, a.v1]);
+        const overlap = [b.v3, b.v2, b.v1].filter((p) => setA.has(p)).length;
+        const v3Bonus = a.v3 === b.v3 ? 1 : 0;
+        overlapAcc += (overlap / 3) * 0.65 + v3Bonus * 0.35;
+        pairCount += 1;
+      }
+    }
+
+    const agreementPct = pairCount ? Math.round((overlapAcc / pairCount) * 100) : 0;
+    const controversy = 100 - agreementPct;
+
+    let category = "moderate";
+    let label = "Mixed Views";
+    let tone = "info";
+
+    if (uniqueV3 === 1 && agreementPct >= 80) {
+      category = "lock";
+      label =
+        matePicks.length === CONFIG.USERS.length
+          ? "Unanimous Lock"
+          : `${matePicks.length}/4 Unanimous`;
+      tone = "ok";
+    } else if (uniqueV3 >= 3 || agreementPct <= 50) {
+      category = "split";
+      label = uniqueV3 >= 4 ? "4-Way Chaos Split" : `Biggest Split (${uniqueV3} diff 3v)`;
+      tone = "err";
+    } else if (uniqueV3 === 2 && topV3Entry[1] === Math.floor(matePicks.length / 2)) {
+      category = "split";
+      label = "50/50 Split";
+      tone = "warn";
+    }
+
+    games.push({
+      match: m,
+      matePicks,
+      aflPick: hasAfl ? { v3: afl.v3, v2: afl.v2, v1: afl.v1 } : null,
+      uniqueV3,
+      topV3Player: topV3Entry[0],
+      topV3Count: topV3Entry[1],
+      totalUniquePlayers: allPickedPlayers.size,
+      agreementPct,
+      controversy,
+      category,
+      label,
+      tone,
+    });
+  });
+
+  const locksCount = games.filter((g) => g.category === "lock").length;
+  const splitsCount = games.filter((g) => g.category === "split").length;
+  const avgAgreement = games.length
+    ? Math.round(
+        games.reduce((sum, g) => sum + g.agreementPct, 0) / games.length
+      )
+    : 0;
+
+  return { games, locksCount, splitsCount, avgAgreement };
+}
+
+/**
+ * Standings computed strictly from Official Brownlow Night votes.
+ */
+export function calcOfficialStandings(officialVotes = {}) {
+  const map = {};
+  let lastR = 0;
+  let scoredGames = 0;
+
+  const add = (player, fallbackClub, round, pts, tier) => {
+    if (!player) return;
+    if (!map[player]) {
+      map[player] = {
+        p: player,
+        c: PLAYER_TO_CLUB[player] || fallbackClub || "",
+        tot: 0,
+        c3: 0,
+        c2: 0,
+        c1: 0,
+        rnd: {},
+      };
+    }
+    const rec = map[player];
+    rec.tot += pts;
+    rec[tier] += 1;
+    rec.rnd[round] = (rec.rnd[round] || 0) + pts;
+  };
+
+  FIXTURES.forEach((m) => {
+    const e = officialVotes?.[m.id];
+    if (!e || !e.ok || !e.v3 || !e.v2 || !e.v1) return;
+    scoredGames += 1;
+    if (m.r > lastR) lastR = m.r;
+    add(e.v3, m.h, m.r, 3, "c3");
+    add(e.v2, m.h, m.r, 2, "c2");
+    add(e.v1, m.h, m.r, 1, "c1");
+  });
+
+  const list = Object.values(map).sort(
+    (a, b) =>
+      b.tot - a.tot || b.c3 - a.c3 || b.c2 - a.c2 || a.p.localeCompare(b.p)
+  );
+
+  return {
+    list,
+    lastR,
+    scoredGames,
+    totalGames: FIXTURES.length,
+    isComplete: scoredGames >= FIXTURES.length,
+  };
+}
+
+/**
+ * Score Gunners, Rags, Niko, Jarrod, AFL.com.au, and Consensus against Official Brownlow Votes.
+ * Per-match accuracy points (max 6 pts per match):
+ *  - Exact 3v match: +3
+ *  - Exact 2v match: +2
+ *  - Exact 1v match: +1
+ *  - Player picked in your 3-2-1 who polled in official 3-2-1 (different slot): +1
+ */
+export function calcTipsterAccuracy(pred, officialVotes = {}) {
+  const officialMatches = FIXTURES.filter((m) => {
+    const o = officialVotes?.[m.id];
+    return o && o.ok && o.v3 && o.v2 && o.v1;
+  });
+
+  if (!officialMatches.length) return [];
+
+  const contestants = ["Consensus", ...CONFIG.USERS, CONFIG.AFL];
+
+  const rows = contestants.map((name) => {
+    let gamesScored = 0;
+    let points = 0;
+    let exactV3 = 0;
+    let exactAll = 0;
+    let top3Hits = 0;
+
+    officialMatches.forEach((m) => {
+      const off = officialVotes[m.id];
+      const offSet = new Set([off.v3, off.v2, off.v1]);
+
+      let pick = null;
+      if (name === "Consensus") {
+        const cPts = matchConsensusPoints(pred, m.id);
+        if (cPts) {
+          const top3 = Object.entries(cPts)
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+            .slice(0, 3)
+            .map(([p]) => p);
+          if (top3.length === 3) {
+            pick = { v3: top3[0], v2: top3[1], v1: top3[2] };
+          }
+        }
+      } else {
+        const e = pred?.[name]?.[m.id];
+        if (e && e.ok && e.v3 && e.v2 && e.v1) {
+          pick = { v3: e.v3, v2: e.v2, v1: e.v1 };
+        }
+      }
+
+      if (!pick) return;
+      gamesScored += 1;
+
+      if (pick.v3 === off.v3) {
+        points += 3;
+        exactV3 += 1;
+      } else if (offSet.has(pick.v3)) {
+        points += 1;
+      }
+
+      if (pick.v2 === off.v2) {
+        points += 2;
+      } else if (offSet.has(pick.v2)) {
+        points += 1;
+      }
+
+      if (pick.v1 === off.v1) {
+        points += 1;
+      } else if (offSet.has(pick.v1)) {
+        points += 1;
+      }
+
+      if (pick.v3 === off.v3 && pick.v2 === off.v2 && pick.v1 === off.v1) {
+        exactAll += 1;
+      }
+
+      const hits = [pick.v3, pick.v2, pick.v1].filter((p) =>
+        offSet.has(p)
+      ).length;
+      top3Hits += hits;
+    });
+
+    const maxPts = gamesScored * 6;
+    const accuracyPct = maxPts ? Math.round((points / maxPts) * 100) : 0;
+    const exactV3Pct = gamesScored
+      ? Math.round((exactV3 / gamesScored) * 100)
+      : 0;
+    const top3Pct = gamesScored
+      ? Math.round((top3Hits / (gamesScored * 3)) * 100)
+      : 0;
+
+    return {
+      name,
+      label: name === CONFIG.AFL ? "AFL.com.au" : name,
+      isConsensus: name === "Consensus",
+      gamesScored,
+      points,
+      maxPts,
+      accuracyPct,
+      exactV3,
+      exactV3Pct,
+      exactAll,
+      top3Pct,
+    };
+  });
+
+  return rows.sort(
+    (a, b) =>
+      b.points - a.points ||
+      b.exactV3 - a.exactV3 ||
+      b.accuracyPct - a.accuracyPct ||
+      a.label.localeCompare(b.label)
+  );
+}
+
+/**
+ * Evaluate a saved Bet Builder multi against Official Brownlow Night results.
+ * Auto-settles as WON / LOST once official count is complete (or early if Over cleared / Under busted).
+ */
+export function evaluateMultiOfficial(multi, officialStandings) {
+  const legs = multi.legs || [];
+  const isFinal = Boolean(officialStandings?.isComplete);
+
+  const legResults = legs.map((leg) => {
+    const live = evaluateLeg(leg, officialStandings, false);
+    const byPlayer = {};
+    (officialStandings?.list || []).forEach((r) => {
+      byPlayer[r.p] = r;
+    });
+
+    let settled = "live"; // 'won' | 'lost' | 'live'
+    if (leg.type === LEG_TYPES.OVER_UNDER) {
+      const cur = byPlayer[leg.player]?.tot || 0;
+      const line = Number(leg.line);
+      if (leg.direction !== "under") {
+        if (cur > line) settled = "won";
+        else if (isFinal) settled = "lost";
+      } else {
+        if (cur > line) settled = "lost";
+        else if (isFinal) settled = "won";
+      }
+    } else if (isFinal) {
+      settled = live.state === "win" ? "won" : "lost";
+    }
+
+    return { leg, live, settled };
+  });
+
+  const anyLost = legResults.some((r) => r.settled === "lost");
+  const allWon = legResults.length > 0 && legResults.every((r) => r.settled === "won");
+  const status = anyLost ? "lost" : allWon ? "won" : "live";
+
+  const combinedOdds = calcMultiOdds(legs);
+  const stake = Number(multi.stake) || 0;
+  const payout = Math.round(combinedOdds * stake * 100) / 100;
+  const netProfit =
+    status === "won"
+      ? Math.round((payout - stake) * 100) / 100
+      : status === "lost"
+      ? -stake
+      : 0;
+
+  return { legResults, status, combinedOdds, stake, payout, netProfit };
+}
+
+/**
+ * Copy-friendly WhatsApp banter summary for a Tipster Profile.
+ */
+export function buildTipsterProfileShareText(profile) {
+  if (!profile || !profile.confirmedGames) return "";
+  const lines = [
+    `📊 2027 Brownlow Tipster Profile — ${profile.seat}`,
+    `Style: ${profile.style.label} (Risk Score: ${profile.riskScore}/100)`,
+    `3-Vote Agreement w/ Group: ${profile.v3AgreementPct}% · Lone Wolf 3v Calls: ${profile.loneWolfCalls}`,
+  ];
+
+  if (profile.favouredPlayers.length) {
+    const top = profile.favouredPlayers[0];
+    lines.push(
+      `❤️ Most Favoured Player: ${top.p} (${formatVotes(top.userV, false)}v vs ${formatVotes(top.consV, true)}v group, +${formatVotes(top.delta, true)})`
+    );
+  }
+  if (profile.coldPlayers.length) {
+    const cold = profile.coldPlayers[0];
+    lines.push(
+      `🧊 Coldest On: ${cold.p} (${formatVotes(cold.userV, false)}v vs ${formatVotes(cold.consV, true)}v group, ${formatVotes(cold.delta, true)})`
+    );
+  }
+  if (profile.favouredClubs.length) {
+    const club = profile.favouredClubs[0];
+    lines.push(
+      `🏟️ Most Favoured Club: ${club.name} (+${formatVotes(club.delta, true)}v above group)`
+    );
+  }
+  if (profile.mateSimilarity[0]?.shared) {
+    const twin = profile.mateSimilarity[0];
+    lines.push(
+      `🤝 Closest Tipping Twin: ${twin.mate} (${twin.top3Pct}% top-3 overlap)`
+    );
+  }
+
+  return lines.join("\n");
+}
+
+/**
+ * Helper used in Brownlow Night to show consensus winner vs official winner.
+ */
+export function getConsensusVsOfficialSummary(pred, officialVotes) {
+  const cons = calcStandings(pred, "Consensus", 1, 24);
+  const off = calcOfficialStandings(officialVotes);
+  return {
+    consLeader: cons.list[0] || null,
+    offLeader: off.list[0] || null,
+    officialStandings: off,
+  };
+}

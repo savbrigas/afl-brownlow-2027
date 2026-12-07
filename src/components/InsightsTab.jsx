@@ -1,0 +1,1169 @@
+import { useMemo, useState } from "react";
+import { CONFIG, clubColor, clubName } from "../data/config";
+import { FIXTURES, ROUNDS } from "../data/fixtures";
+import { calcStandings, formatVotes } from "../lib/consensus";
+import {
+  buildTipsterProfileShareText,
+  calcAgreementMatrix,
+  calcMatchDebates,
+  calcOfficialStandings,
+  calcTipsterAccuracy,
+  calcTipsterProfile,
+  evaluateMultiOfficial,
+} from "../lib/analytics";
+import {
+  describeLeg,
+  formatMoney,
+  formatOdds,
+} from "../lib/betBuilder";
+import { ClubBadge } from "./ClubBadge";
+import { PlayerPicker } from "./PlayerPicker";
+
+function DeltaBarList({ items, positive, onOpenPlayer, isClub = false }) {
+  if (!items.length) {
+    return (
+      <p className="sub" style={{ padding: "8px 0" }}>
+        Not enough shared rounds yet to measure bias.
+      </p>
+    );
+  }
+  const maxAbs = Math.max(...items.map((x) => Math.abs(x.delta)), 1);
+
+  return (
+    <div className="prof-delta-list">
+      {items.map((item) => {
+        const pct = Math.max(8, Math.round((Math.abs(item.delta) / maxAbs) * 100));
+        const sign = item.delta > 0 ? "+" : "";
+        return (
+          <div
+            key={isClub ? item.c : item.p}
+            className={`prof-delta-row ${!isClub ? "clickable-row" : ""}`}
+            onClick={() => !isClub && onOpenPlayer?.(item.p)}
+          >
+            <div className="prof-delta-head">
+              <div className="prof-delta-who">
+                <ClubBadge code={item.c} />
+                <strong>{isClub ? item.name : item.p}</strong>
+              </div>
+              <div className="prof-delta-nums">
+                <span className="sub" style={{ fontSize: 11.5 }}>
+                  You {formatVotes(item.userV, false)}v vs Group{" "}
+                  {formatVotes(item.consV, true)}v
+                </span>
+                <span
+                  className={`mv-badge ${positive ? "mv-up" : "mv-down"}`}
+                >
+                  {sign}
+                  {formatVotes(item.delta, true)}v
+                </span>
+              </div>
+            </div>
+            <div className="prof-bar-track">
+              <div
+                className={`prof-bar-fill ${positive ? "bar-pos" : "bar-neg"}`}
+                style={{
+                  width: `${pct}%`,
+                  background: isClub ? clubColor(item.c) : undefined,
+                }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function InsightsTab({
+  currentSeat,
+  predictions,
+  officialVotes = {},
+  savedMultis = [],
+  ineligible = {},
+  isCloudMode,
+  phase2CloudReady,
+  onSaveOfficialVote,
+  onDeleteOfficialVote,
+  onGoFixtures,
+  onSeedDemo,
+  onOpenPlayer,
+  onToast,
+}) {
+  const defaultSeat = CONFIG.USERS.includes(currentSeat)
+    ? currentSeat
+    : CONFIG.USERS[0];
+  const [subTab, setSubTab] = useState("profiles");
+  const [selectedMate, setSelectedMate] = useState(defaultSeat);
+
+  // Debates filters
+  const [debateRound, setDebateRound] = useState("ALL");
+  const [debateCat, setDebateCat] = useState("all");
+  const [debateSort, setDebateSort] = useState("controversy");
+
+  // Brownlow Night official entry round
+  const [officialRound, setOfficialRound] = useState(ROUNDS[0] || 1);
+
+  const profile = useMemo(
+    () => calcTipsterProfile(predictions, selectedMate),
+    [predictions, selectedMate]
+  );
+
+  const matrix = useMemo(() => calcAgreementMatrix(predictions), [predictions]);
+
+  const debates = useMemo(
+    () => calcMatchDebates(predictions, debateRound),
+    [predictions, debateRound]
+  );
+
+  const officialStandings = useMemo(
+    () => calcOfficialStandings(officialVotes),
+    [officialVotes]
+  );
+
+  const accuracyBoard = useMemo(
+    () => calcTipsterAccuracy(predictions, officialVotes),
+    [predictions, officialVotes]
+  );
+
+  const hotPlayersByClub = useMemo(() => {
+    const standings = calcStandings(predictions, "Consensus", 1, 24).list;
+    const byClub = {};
+    standings.forEach((rec) => {
+      if (!byClub[rec.c]) byClub[rec.c] = [];
+      byClub[rec.c].push(rec);
+    });
+    return byClub;
+  }, [predictions]);
+
+  const filteredDebates = useMemo(() => {
+    let list = debates.games;
+    if (debateCat === "split") list = list.filter((g) => g.category === "split");
+    if (debateCat === "lock") list = list.filter((g) => g.category === "lock");
+    if (debateSort === "controversy") {
+      return [...list].sort(
+        (a, b) =>
+          b.controversy - a.controversy ||
+          b.uniqueV3 - a.uniqueV3 ||
+          b.match.r - a.match.r
+      );
+    }
+    return [...list].sort(
+      (a, b) => a.match.r - b.match.r || a.match.id.localeCompare(b.match.id)
+    );
+  }, [debates.games, debateCat, debateSort]);
+
+  const handleCopyProfile = async () => {
+    const text = buildTipsterProfileShareText(profile);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast?.(`Copied ${profile.seat}'s tipster profile`);
+    } catch {
+      onToast?.("Could not access clipboard on this browser");
+    }
+  };
+
+  const officialRoundGames = useMemo(
+    () => FIXTURES.filter((m) => m.r === officialRound),
+    [officialRound]
+  );
+
+  const settledMultis = useMemo(
+    () =>
+      savedMultis.map((m) => ({
+        multi: m,
+        res: evaluateMultiOfficial(m, officialStandings),
+      })),
+    [savedMultis, officialStandings]
+  );
+
+  const officialEligibleLeader = useMemo(
+    () => officialStandings.list.find((p) => !ineligible?.[p.p]) || null,
+    [officialStandings.list, ineligible]
+  );
+
+  const styleToneCls =
+    profile.style.tone === "ok"
+      ? "p-ok"
+      : profile.style.tone === "warn"
+      ? "p-warn"
+      : profile.style.tone === "err"
+      ? "p-err"
+      : profile.style.tone === "info"
+      ? "p-info"
+      : "p-no";
+
+  return (
+    <section>
+      <div className="head">
+        <div>
+          <h2>Tipster Insights &amp; Brownlow Night</h2>
+          <p className="sub">
+            Inspect personal biases, risky vs safe voting profiles, group match
+            debates, and live Brownlow Night accuracy.
+          </p>
+        </div>
+
+        <div className="seg" aria-label="Insights sub-navigation">
+          <button
+            type="button"
+            className={subTab === "profiles" ? "active" : ""}
+            onClick={() => setSubTab("profiles")}
+          >
+            Tipster Profiles
+          </button>
+          <button
+            type="button"
+            className={subTab === "debates" ? "active" : ""}
+            onClick={() => setSubTab("debates")}
+          >
+            Match Debates
+          </button>
+          <button
+            type="button"
+            className={subTab === "brownlow" ? "active" : ""}
+            onClick={() => setSubTab("brownlow")}
+          >
+            Brownlow Night
+            {officialStandings.scoredGames > 0
+              ? ` (${officialStandings.scoredGames})`
+              : ""}
+          </button>
+        </div>
+      </div>
+
+      {/* ============================================================
+          SUB-TAB 1: TIPSTER PROFILES
+          ============================================================ */}
+      {subTab === "profiles" && (
+        <>
+          <div className="bar">
+            <div className="seg">
+              {CONFIG.USERS.map((u) => (
+                <button
+                  key={u}
+                  type="button"
+                  className={selectedMate === u ? "active" : ""}
+                  onClick={() => setSelectedMate(u)}
+                >
+                  {u}
+                  {u === currentSeat ? " (You)" : ""}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!profile.confirmedGames}
+              onClick={handleCopyProfile}
+            >
+              Copy {selectedMate}&apos;s Profile
+            </button>
+          </div>
+
+          {!profile.confirmedGames ? (
+            <div className="card empty-state">
+              <h3>No confirmed tips for {selectedMate} yet</h3>
+              <p className="sub">
+                Confirm match votes in the Fixtures tab (or load sample R1–R5
+                data) to unlock {selectedMate}&apos;s personal profile insights.
+              </p>
+              <div className="empty-actions">
+                <button
+                  type="button"
+                  className="btn btn-p"
+                  onClick={onGoFixtures}
+                >
+                  Go to Fixtures
+                </button>
+                <button type="button" className="btn" onClick={onSeedDemo}>
+                  Load Sample Votes (R1&ndash;R5)
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Style & Risky vs Safe Contrarian Card */}
+              <div className="card prof-hero">
+                <div className="prof-hero-top">
+                  <div className="prof-hero-id">
+                    <span className="av prof-av">{profile.seat[0]}</span>
+                    <div>
+                      <div className="prof-hero-name">
+                        <h3>{profile.seat}&apos;s Tipping DNA</h3>
+                        <span className={`pill ${styleToneCls}`}>
+                          {profile.style.label}
+                        </span>
+                      </div>
+                      <p className="sub">{profile.style.blurb}</p>
+                    </div>
+                  </div>
+                  <div className="prof-risk-num">
+                    <span className="sub">Risk Score</span>
+                    <strong>{profile.riskScore} / 100</strong>
+                  </div>
+                </div>
+
+                <div className="risk-meter-wrap">
+                  <div className="risk-meter-labels">
+                    <span>Safe · Consensus Anchor</span>
+                    <span>Balanced</span>
+                    <span>Risky · Rogue Contrarian</span>
+                  </div>
+                  <div className="risk-meter-track">
+                    <div
+                      className="risk-meter-pin"
+                      style={{ left: `${profile.riskScore}%` }}
+                      title={`Risk Score: ${profile.riskScore}/100`}
+                    />
+                  </div>
+                </div>
+
+                <div className="kpi-grid" style={{ marginTop: 14, marginBottom: 0 }}>
+                  <div className="kpi">
+                    <div className="kpi-lbl">3-Vote Group Match</div>
+                    <div className="kpi-val">{profile.v3AgreementPct}%</div>
+                    <div className="kpi-sub">
+                      Across {profile.sharedGames} shared games
+                    </div>
+                  </div>
+                  <div className="kpi">
+                    <div className="kpi-lbl">Lone Wolf 3v Calls</div>
+                    <div className="kpi-val">{profile.loneWolfCalls}</div>
+                    <div className="kpi-sub">
+                      3-vote picks no other mate backed
+                    </div>
+                  </div>
+                  <div className="kpi">
+                    <div className="kpi-lbl">3-Vote Specialist</div>
+                    <div className="kpi-val" style={{ fontSize: 16 }}>
+                      {profile.top3VotePlayer ? profile.top3VotePlayer.p : "—"}
+                    </div>
+                    <div className="kpi-sub">
+                      {profile.top3VotePlayer ? (
+                        <>
+                          <ClubBadge code={profile.top3VotePlayer.c} />{" "}
+                          {profile.top3VotePlayer.count}x best-on-ground
+                        </>
+                      ) : (
+                        "No 3-vote calls yet"
+                      )}
+                    </div>
+                  </div>
+                  <div className="kpi">
+                    <div className="kpi-lbl">Closest Tipping Twin</div>
+                    <div className="kpi-val" style={{ fontSize: 17 }}>
+                      {profile.mateSimilarity[0]?.shared
+                        ? profile.mateSimilarity[0].mate
+                        : "—"}
+                    </div>
+                    <div className="kpi-sub">
+                      {profile.mateSimilarity[0]?.shared
+                        ? `${profile.mateSimilarity[0].top3Pct}% top-3 overlap · ${profile.mateSimilarity[0].exactV3Pct}% exact 3v`
+                        : "Waiting on mates' tips"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Players You Favour vs Cold On */}
+              <div className="prof-grid">
+                <div className="card">
+                  <div className="ch">
+                    <div>
+                      <h3>Players {profile.seat} Favours</h3>
+                      <p className="sub">
+                        Biggest positive vote difference vs Group Consensus
+                      </p>
+                    </div>
+                  </div>
+                  <DeltaBarList
+                    items={profile.favouredPlayers}
+                    positive
+                    onOpenPlayer={onOpenPlayer}
+                  />
+                </div>
+
+                <div className="card">
+                  <div className="ch">
+                    <div>
+                      <h3>Players {profile.seat} Is Cold On</h3>
+                      <p className="sub">
+                        Biggest negative vote difference vs Group Consensus
+                      </p>
+                    </div>
+                  </div>
+                  <DeltaBarList
+                    items={profile.coldPlayers}
+                    positive={false}
+                    onOpenPlayer={onOpenPlayer}
+                  />
+                </div>
+              </div>
+
+              {/* Clubs You Favour & Agreement Matrix */}
+              <div className="prof-grid">
+                <div className="card">
+                  <div className="ch">
+                    <div>
+                      <h3>Clubs {profile.seat} Favours</h3>
+                      <p className="sub">
+                        Clubs receiving more votes from {profile.seat} than the
+                        group average
+                      </p>
+                    </div>
+                  </div>
+                  <DeltaBarList
+                    items={profile.favouredClubs}
+                    positive
+                    isClub
+                  />
+                </div>
+
+                <div className="card">
+                  <div className="ch">
+                    <div>
+                      <h3>Mate Agreement Matrix</h3>
+                      <p className="sub">
+                        Average top-3 vote overlap % across shared matches
+                      </p>
+                    </div>
+                  </div>
+                  <div style={{ overflowX: "auto" }}>
+                    <table className="tbl mat-tbl">
+                      <thead>
+                        <tr>
+                          <th>Mate</th>
+                          {CONFIG.USERS.map((u) => (
+                            <th key={u} className="r">
+                              {u}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {CONFIG.USERS.map((rowU) => (
+                          <tr key={rowU}>
+                            <td>
+                              <strong>{rowU}</strong>
+                            </td>
+                            {CONFIG.USERS.map((colU) => {
+                              const cell = matrix[rowU]?.[colU];
+                              if (cell?.self) {
+                                return (
+                                  <td key={colU} className="r mat-self">
+                                    —
+                                  </td>
+                                );
+                              }
+                              const pct = cell?.pct;
+                              const cls =
+                                pct == null
+                                  ? ""
+                                  : pct >= 70
+                                  ? "mat-hi"
+                                  : pct >= 50
+                                  ? "mat-md"
+                                  : "mat-lo";
+                              return (
+                                <td
+                                  key={colU}
+                                  className="r"
+                                  title={
+                                    cell?.shared
+                                      ? `${cell.shared} shared matches`
+                                      : "No shared matches yet"
+                                  }
+                                >
+                                  {pct != null ? (
+                                    <span className={`mat-pill ${cls}`}>
+                                      {pct}%
+                                    </span>
+                                  ) : (
+                                    <span style={{ color: "var(--mut)" }}>
+                                      —
+                                    </span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {/* ============================================================
+          SUB-TAB 2: MATCH DEBATES (CONSENSUS LOCKS vs BIGGEST SPLITS)
+          ============================================================ */}
+      {subTab === "debates" && (
+        <>
+          <div className="kpi-grid">
+            <div className="kpi">
+              <div className="kpi-lbl">Matches Compared</div>
+              <div className="kpi-val">{debates.games.length}</div>
+              <div className="kpi-sub">With 2+ mates confirmed</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-lbl">Unanimous Locks</div>
+              <div className="kpi-val" style={{ color: "var(--ok)" }}>
+                {debates.locksCount}
+              </div>
+              <div className="kpi-sub">All mates agreed on 3v</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-lbl">Biggest Splits</div>
+              <div className="kpi-val" style={{ color: "var(--err)" }}>
+                {debates.splitsCount}
+              </div>
+              <div className="kpi-sub">Major group disagreements</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-lbl">Avg Group Agreement</div>
+              <div className="kpi-val">{debates.avgAgreement}%</div>
+              <div className="kpi-sub">Pairwise vote alignment</div>
+            </div>
+          </div>
+
+          <div className="bar">
+            <div className="bar-group">
+              <select
+                className="sel"
+                style={{ width: "auto", minWidth: 140 }}
+                value={debateRound}
+                onChange={(e) => setDebateRound(e.target.value)}
+                aria-label="Filter debates by round"
+              >
+                <option value="ALL">All Rounds</option>
+                {ROUNDS.map((r) => (
+                  <option key={r} value={String(r)}>
+                    Round {r}
+                  </option>
+                ))}
+              </select>
+
+              <div className="seg">
+                {[
+                  { id: "all", label: "All" },
+                  { id: "split", label: "Biggest Splits" },
+                  { id: "lock", label: "Unanimous Locks" },
+                ].map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={debateCat === c.id ? "active" : ""}
+                    onClick={() => setDebateCat(c.id)}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="seg">
+              <button
+                type="button"
+                className={debateSort === "controversy" ? "active" : ""}
+                onClick={() => setDebateSort("controversy")}
+              >
+                Most Divided
+              </button>
+              <button
+                type="button"
+                className={debateSort === "round" ? "active" : ""}
+                onClick={() => setDebateSort("round")}
+              >
+                By Round
+              </button>
+            </div>
+          </div>
+
+          {filteredDebates.length === 0 ? (
+            <div className="card empty-state">
+              <p className="sub">
+                No matches match this filter yet (at least 2 mates must confirm
+                a game to compare votes).
+              </p>
+            </div>
+          ) : (
+            <div className="grid">
+              {filteredDebates.map((item) => {
+                const toneCls =
+                  item.tone === "ok"
+                    ? "p-ok"
+                    : item.tone === "err"
+                    ? "p-err"
+                    : item.tone === "warn"
+                    ? "p-warn"
+                    : "p-info";
+                return (
+                  <article key={item.match.id} className="card">
+                    <div className="mh">
+                      <div>
+                        <div className="match-title">
+                          <span>
+                            <ClubBadge code={item.match.h} />{" "}
+                            {clubName(item.match.h)}
+                          </span>
+                          <span
+                            style={{
+                              color: "var(--mut)",
+                              fontWeight: 600,
+                              fontSize: 12,
+                            }}
+                          >
+                            vs
+                          </span>
+                          <span>
+                            <ClubBadge code={item.match.a} />{" "}
+                            {clubName(item.match.a)}
+                          </span>
+                        </div>
+                        <div className="match-meta">
+                          Round {item.match.r} · {item.agreementPct}% agreement
+                          · {item.totalUniquePlayers} players polled
+                        </div>
+                      </div>
+                      <span className={`pill ${toneCls}`}>{item.label}</span>
+                    </div>
+
+                    <div className="reveal-body" style={{ padding: 0, borderTop: 0 }}>
+                      {item.matePicks.map((p) => (
+                        <div key={p.seat} className="reveal-row">
+                          <div className="reveal-who">{p.seat}</div>
+                          <div className="reveal-picks">
+                            {[
+                              { pts: 3, name: p.v3, cls: "rv-3" },
+                              { pts: 2, name: p.v2, cls: "rv-2" },
+                              { pts: 1, name: p.v1, cls: "rv-1" },
+                            ].map((pk) => (
+                              <button
+                                key={`${p.seat}-${pk.pts}`}
+                                type="button"
+                                className={`rv-chip ${pk.cls}`}
+                                onClick={() => onOpenPlayer?.(pk.name)}
+                                title={`${p.seat}: ${pk.pts}v — ${pk.name}`}
+                              >
+                                <span className="rv-pts">{pk.pts}</span>
+                                <span>{pk.name.split(" ").slice(-1)[0]}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                      {item.aflPick && (
+                        <div className="reveal-row">
+                          <div className="reveal-who" style={{ color: "var(--mut)" }}>
+                            AFL.com.au
+                          </div>
+                          <div className="reveal-picks">
+                            {[
+                              { pts: 3, name: item.aflPick.v3, cls: "rv-3" },
+                              { pts: 2, name: item.aflPick.v2, cls: "rv-2" },
+                              { pts: 1, name: item.aflPick.v1, cls: "rv-1" },
+                            ].map((pk) => (
+                              <button
+                                key={`afl-${pk.pts}`}
+                                type="button"
+                                className={`rv-chip ${pk.cls}`}
+                                onClick={() => onOpenPlayer?.(pk.name)}
+                              >
+                                <span className="rv-pts">{pk.pts}</span>
+                                <span>{pk.name.split(" ").slice(-1)[0]}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ============================================================
+          SUB-TAB 3: BROWNLOW NIGHT OFFICIAL COUNT & ACCURACY
+          ============================================================ */}
+      {subTab === "brownlow" && (
+        <>
+          {isCloudMode && !phase2CloudReady && (
+            <div className="notice-banner">
+              <span>
+                Official Brownlow Night votes are currently saved locally on
+                this device. Run the updated <code>supabase/schema.sql</code> in
+                Supabase SQL Editor for live multi-device sync on Brownlow
+                Night.
+              </span>
+            </div>
+          )}
+
+          <div className="kpi-grid">
+            <div className="kpi">
+              <div className="kpi-lbl">Official Medal Leader</div>
+              <div className="kpi-val" style={{ fontSize: 17 }}>
+                {officialEligibleLeader ? officialEligibleLeader.p : "—"}
+              </div>
+              <div className="kpi-sub">
+                {officialEligibleLeader ? (
+                  <>
+                    <ClubBadge code={officialEligibleLeader.c} />{" "}
+                    <strong>{officialEligibleLeader.tot}</strong> official votes
+                  </>
+                ) : (
+                  "Enter official votes below"
+                )}
+              </div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-lbl">Official Count Progress</div>
+              <div className="kpi-val">
+                {officialStandings.scoredGames}{" "}
+                <span
+                  style={{ fontSize: 13, fontWeight: 600, color: "var(--mut)" }}
+                >
+                  / {officialStandings.totalGames}
+                </span>
+              </div>
+              <div className="kpi-sub">
+                {officialStandings.lastR
+                  ? `Through Round ${officialStandings.lastR}`
+                  : "Waiting for Round 1 read-out"}
+              </div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-lbl">Most Accurate Tipster</div>
+              <div className="kpi-val" style={{ fontSize: 17 }}>
+                {accuracyBoard[0] ? accuracyBoard[0].label : "—"}
+              </div>
+              <div className="kpi-sub">
+                {accuracyBoard[0]
+                  ? `${accuracyBoard[0].points} pts (${accuracyBoard[0].accuracyPct}% accuracy)`
+                  : "Ranked once official games are entered"}
+              </div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-lbl">Saved Multis Settled</div>
+              <div className="kpi-val">
+                {settledMultis.filter((x) => x.res.status === "won").length}W -{" "}
+                {settledMultis.filter((x) => x.res.status === "lost").length}L
+              </div>
+              <div className="kpi-sub">
+                {settledMultis.filter((x) => x.res.status === "live").length}{" "}
+                still live
+              </div>
+            </div>
+          </div>
+
+          <div className="rd-top">
+            {/* Tipster Accuracy Scoreboard */}
+            <div className="card">
+              <div className="ch">
+                <div>
+                  <h3>2027 Tipster Accuracy Scoreboard</h3>
+                  <p className="sub">
+                    Scoring: Exact 3v = 3pts · Exact 2v = 2pts · Exact 1v = 1pt
+                    · Right player wrong slot = 1pt (max 6/game)
+                  </p>
+                </div>
+              </div>
+              {accuracyBoard.length === 0 ? (
+                <p className="sub" style={{ padding: "12px 0" }}>
+                  Enter official AFL 3-2-1 votes below on Brownlow Night to
+                  score Gunners, Rags, Niko, Jarrod, AFL.com.au &amp; Consensus
+                  live!
+                </p>
+              ) : (
+                <div style={{ overflowX: "auto" }}>
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Tipster</th>
+                        <th className="r">Pts</th>
+                        <th className="r">Acc %</th>
+                        <th className="r">Exact 3v</th>
+                        <th className="r">Top-3 %</th>
+                        <th className="r">Perfect</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {accuracyBoard.map((row, idx) => (
+                        <tr
+                          key={row.name}
+                          className={row.isConsensus ? "acc-cons-row" : ""}
+                        >
+                          <td>
+                            <span
+                              className={`rank-badge ${
+                                idx === 0
+                                  ? "rank-1"
+                                  : idx === 1
+                                  ? "rank-2"
+                                  : idx === 2
+                                  ? "rank-3"
+                                  : ""
+                              }`}
+                            >
+                              {idx + 1}
+                            </span>
+                          </td>
+                          <td>
+                            <strong>{row.label}</strong>
+                            <div className="sub" style={{ fontSize: 11 }}>
+                              {row.gamesScored} games
+                            </div>
+                          </td>
+                          <td className="r">
+                            <strong>{row.points}</strong>
+                          </td>
+                          <td className="r">{row.accuracyPct}%</td>
+                          <td className="r">
+                            {row.exactV3} ({row.exactV3Pct}%)
+                          </td>
+                          <td className="r">{row.top3Pct}%</td>
+                          <td className="r">{row.exactAll}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Official Brownlow Top 10 */}
+            <div className="card">
+              <div className="ch">
+                <div>
+                  <h3>Official Count Top 10</h3>
+                  <p className="sub">Live official AFL votes entered</p>
+                </div>
+              </div>
+              {officialStandings.list.length === 0 ? (
+                <p className="sub" style={{ padding: "12px 0" }}>
+                  No official votes entered yet.
+                </p>
+              ) : (
+                <div style={{ overflowX: "auto" }}>
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Player</th>
+                        <th className="r">3-2-1</th>
+                        <th className="r">Votes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {officialStandings.list.slice(0, 10).map((r, i) => (
+                        <tr
+                          key={r.p}
+                          className="clickable"
+                          onClick={() => onOpenPlayer?.(r.p)}
+                        >
+                          <td>
+                            <span
+                              className={`rank-badge ${
+                                i === 0
+                                  ? "rank-1"
+                                  : i === 1
+                                  ? "rank-2"
+                                  : i === 2
+                                  ? "rank-3"
+                                  : ""
+                              }`}
+                            >
+                              {i + 1}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="player-cell">
+                              <ClubBadge code={r.c} />
+                              <strong>{r.p}</strong>
+                              {ineligible?.[r.p] && (
+                                <span className="inelig-pill">INELIGIBLE</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="r" style={{ color: "var(--mut)" }}>
+                            {r.c3}/{r.c2}/{r.c1}
+                          </td>
+                          <td className="r">
+                            <strong>{r.tot}</strong>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Auto-Settled Bet Builder Multis */}
+          {settledMultis.length > 0 && (
+            <div className="card" style={{ marginBottom: 16 }}>
+              <div className="ch">
+                <div>
+                  <h3>Bet Builder Multi Settlement (Official Count)</h3>
+                  <p className="sub">
+                    Automatically settles Over/Under legs early and grades full
+                    multis Won/Lost on official votes.
+                  </p>
+                </div>
+              </div>
+              <div className="bb-saved-grid">
+                {settledMultis.map(({ multi, res }) => {
+                  const pillCls =
+                    res.status === "won"
+                      ? "p-ok"
+                      : res.status === "lost"
+                      ? "p-err"
+                      : "p-info";
+                  const statusLabel =
+                    res.status === "won"
+                      ? `WON +${formatMoney(res.netProfit)}`
+                      : res.status === "lost"
+                      ? `LOST (${formatMoney(res.netProfit)})`
+                      : "LIVE";
+                  return (
+                    <div key={multi.id} className="bb-saved-card">
+                      <div className="bb-saved-head">
+                        <div>
+                          <div className="bb-saved-title">{multi.name}</div>
+                          <div className="sub" style={{ fontSize: 12 }}>
+                            {multi.created_by} · {formatOdds(res.combinedOdds)}{" "}
+                            · Stake {formatMoney(res.stake)}
+                          </div>
+                        </div>
+                        <span className={`pill ${pillCls}`}>{statusLabel}</span>
+                      </div>
+                      <div className="bb-saved-legs">
+                        {res.legResults.map(({ leg, live, settled }, idx) => (
+                          <div key={leg.id || idx} className="bb-saved-leg">
+                            <div className="bb-saved-leg-top">
+                              <strong style={{ fontSize: 12.5 }}>
+                                {describeLeg(leg)}
+                              </strong>
+                              <span
+                                className={`pill ${
+                                  settled === "won"
+                                    ? "p-ok"
+                                    : settled === "lost"
+                                    ? "p-err"
+                                    : `bb-pill-${live.state}`
+                                }`}
+                                style={{ fontSize: 11, padding: "2px 7px" }}
+                              >
+                                {settled === "won"
+                                  ? "✓ WON"
+                                  : settled === "lost"
+                                  ? "✕ LOST"
+                                  : live.badge}
+                              </span>
+                            </div>
+                            <div className="sub" style={{ fontSize: 11.5 }}>
+                              {live.detail}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Official Round Entry Panel */}
+          <div className="card">
+            <div className="ch">
+              <div>
+                <h3>Enter Official AFL Votes (Live Brownlow Night)</h3>
+                <p className="sub">
+                  Punch in the official 3-2-1 votes round-by-round to update the
+                  accuracy scoreboard and settle multis live.
+                </p>
+              </div>
+              <div className="bar-group">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={officialRound <= ROUNDS[0]}
+                  onClick={() => setOfficialRound((r) => Math.max(ROUNDS[0], r - 1))}
+                >
+                  &larr;
+                </button>
+                <select
+                  className="sel"
+                  style={{ width: "auto", minWidth: 150, fontWeight: 700 }}
+                  value={officialRound}
+                  onChange={(e) => setOfficialRound(Number(e.target.value))}
+                  aria-label="Official count round"
+                >
+                  {ROUNDS.map((r) => {
+                    const rGames = FIXTURES.filter((m) => m.r === r);
+                    const done = rGames.filter(
+                      (m) => officialVotes[m.id]?.ok
+                    ).length;
+                    return (
+                      <option key={r} value={r}>
+                        Round {r} ({done}/{rGames.length})
+                      </option>
+                    );
+                  })}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={officialRound >= ROUNDS[ROUNDS.length - 1]}
+                  onClick={() =>
+                    setOfficialRound((r) =>
+                      Math.min(ROUNDS[ROUNDS.length - 1], r + 1)
+                    )
+                  }
+                >
+                  &rarr;
+                </button>
+              </div>
+            </div>
+
+            <div className="grid">
+              {officialRoundGames.map((match) => {
+                const entry = officialVotes[match.id] || {
+                  v3: "",
+                  v2: "",
+                  v1: "",
+                  ok: false,
+                };
+                const any = Boolean(entry.v3 || entry.v2 || entry.v1);
+                const all = Boolean(entry.v3 && entry.v2 && entry.v1);
+                const dup =
+                  all &&
+                  (entry.v3 === entry.v2 ||
+                    entry.v3 === entry.v1 ||
+                    entry.v2 === entry.v1);
+                const isOk = Boolean(entry.ok && all && !dup);
+
+                const update = (field, val) => {
+                  onSaveOfficialVote?.(match.id, {
+                    ...entry,
+                    [field]: val,
+                    ok: false,
+                  });
+                };
+
+                return (
+                  <article
+                    key={match.id}
+                    className={`card ${isOk ? "match-ok" : ""}`}
+                    style={{ background: "var(--sub)" }}
+                  >
+                    <div className="mh">
+                      <div className="match-title">
+                        <span>
+                          <ClubBadge code={match.h} /> {clubName(match.h)}
+                        </span>
+                        <span
+                          style={{
+                            color: "var(--mut)",
+                            fontWeight: 600,
+                            fontSize: 12,
+                          }}
+                        >
+                          vs
+                        </span>
+                        <span>
+                          <ClubBadge code={match.a} /> {clubName(match.a)}
+                        </span>
+                      </div>
+                      <span className={`pill ${isOk ? "p-ok" : "p-no"}`}>
+                        {isOk ? "✓ Official" : "Pending"}
+                      </span>
+                    </div>
+
+                    <div className="vr">
+                      <span className="vl vl-3">3 Votes</span>
+                      <PlayerPicker
+                        match={match}
+                        value={entry.v3}
+                        other1={entry.v2}
+                        other2={entry.v1}
+                        label={`Official 3 votes for ${match.id}`}
+                        hotPlayersByClub={hotPlayersByClub}
+                        onChange={(v) => update("v3", v)}
+                      />
+                    </div>
+                    <div className="vr">
+                      <span className="vl vl-2">2 Votes</span>
+                      <PlayerPicker
+                        match={match}
+                        value={entry.v2}
+                        other1={entry.v3}
+                        other2={entry.v1}
+                        label={`Official 2 votes for ${match.id}`}
+                        hotPlayersByClub={hotPlayersByClub}
+                        onChange={(v) => update("v2", v)}
+                      />
+                    </div>
+                    <div className="vr">
+                      <span className="vl vl-1">1 Vote</span>
+                      <PlayerPicker
+                        match={match}
+                        value={entry.v1}
+                        other1={entry.v3}
+                        other2={entry.v2}
+                        label={`Official 1 vote for ${match.id}`}
+                        hotPlayersByClub={hotPlayersByClub}
+                        onChange={(v) => update("v1", v)}
+                      />
+                    </div>
+
+                    {dup && (
+                      <div className="err">
+                        Pick 3 different players before locking official votes.
+                      </div>
+                    )}
+
+                    <div className="card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={!any}
+                        onClick={() => onDeleteOfficialVote?.(match.id)}
+                      >
+                        Clear
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${isOk ? "btn-ok" : "btn-p"}`}
+                        disabled={!all || dup}
+                        onClick={() =>
+                          onSaveOfficialVote?.(
+                            match.id,
+                            { ...entry, ok: true },
+                            `Official ${match.id} votes locked`
+                          )
+                        }
+                      >
+                        {isOk ? "✓ Locked" : "Lock Official"}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

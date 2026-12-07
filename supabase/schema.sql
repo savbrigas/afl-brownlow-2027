@@ -207,6 +207,32 @@ create policy "Open write ineligible_players"
   using (true)
   with check (true);
 
+-- 7. Official Brownlow Night Votes (entered live on Brownlow Night for accuracy & multi settlement)
+create table if not exists public.official_votes (
+  match_id text primary key,
+  v3 text not null default '',
+  v2 text not null default '',
+  v1 text not null default '',
+  ok boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.official_votes enable row level security;
+
+drop policy if exists "Open read official_votes" on public.official_votes;
+drop policy if exists "Open write official_votes" on public.official_votes;
+
+create policy "Open read official_votes"
+  on public.official_votes for select
+  to anon, authenticated
+  using (true);
+
+create policy "Open write official_votes"
+  on public.official_votes for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
 -- Explicit SQL grants so anon/authenticated roles can read & write tables
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on table public.profiles to anon, authenticated;
@@ -215,6 +241,7 @@ grant select, insert, update, delete on table public.app_settings to anon, authe
 grant select, insert, update, delete on table public.push_subscriptions to anon, authenticated;
 grant select, insert, update, delete on table public.saved_multis to anon, authenticated;
 grant select, insert, update, delete on table public.ineligible_players to anon, authenticated;
+grant select, insert, update, delete on table public.official_votes to anon, authenticated;
 
 -- ============================================================================
 -- Enable Live Realtime Sync across all devices
@@ -254,5 +281,12 @@ begin
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'ineligible_players'
   ) then
     alter publication supabase_realtime add table public.ineligible_players;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'official_votes'
+  ) then
+    alter publication supabase_realtime add table public.official_votes;
   end if;
 end $$;

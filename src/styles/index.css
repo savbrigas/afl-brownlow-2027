@@ -2414,5 +2414,196 @@ body {
   padding-top: 4px;
 }
 
+/* ==========================================================================
+   Phase 3 — Tipster Profiles, Risk Meter, Match Debates & Brownlow Night
+   ========================================================================== */
+
+.p-err {
+  color: var(--err);
+  background: var(--errb);
+}
+
+.prof-hero {
+  margin-bottom: 16px;
+}
+.prof-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.prof-hero-id {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.prof-av {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.prof-hero-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.prof-hero-name h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+.prof-risk-num {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+.prof-risk-num strong {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.risk-meter-wrap {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+}
+.risk-meter-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mut);
+  margin-bottom: 7px;
+  gap: 6px;
+}
+.risk-meter-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #16a34a 0%, #eab308 50%, #dc2626 100%);
+}
+.risk-meter-pin {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--sf);
+  border: 3px solid var(--ink);
+  transform: translate(-50%, -50%);
+  box-shadow: var(--shadow-md);
+  transition: left 0.25s ease;
+}
+
+.prof-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+@media (min-width: 860px) {
+  .prof-grid {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.prof-delta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.prof-delta-row {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+}
+.prof-delta-row.clickable-row {
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.prof-delta-row.clickable-row:hover {
+  border-color: var(--acc);
+}
+.prof-delta-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+.prof-delta-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+.prof-delta-nums {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.prof-bar-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--sf);
+  overflow: hidden;
+}
+.prof-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+.bar-pos {
+  background: var(--ok);
+}
+.bar-neg {
+  background: var(--err);
+}
+
+/* Agreement Matrix */
+.mat-tbl td,
+.mat-tbl th {
+  padding: 8px 6px;
+}
+.mat-self {
+  color: var(--mut);
+}
+.mat-pill {
+  display: inline-block;
+  min-width: 40px;
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.mat-hi {
+  background: var(--okb);
+  color: var(--ok);
+}
+.mat-md {
+  background: var(--infob);
+  color: var(--info);
+}
+.mat-lo {
+  background: var(--warnb);
+  color: var(--warn);
+}
+
+/* Accuracy Scoreboard Consensus Highlight */
+.acc-cons-row td {
+  background: var(--acc-soft);
+}
+
+
 
 
