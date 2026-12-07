@@ -16,6 +16,18 @@ function defaultProfilesMap() {
   return bySeat;
 }
 
+function isMissingTableError(error) {
+  if (!error) return false;
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    error.code === "42P01" ||
+    error.code === "PGRST205" ||
+    msg.includes("does not exist") ||
+    msg.includes("could not find the table") ||
+    msg.includes("schema cache")
+  );
+}
+
 function readLocalStore() {
   const defaults = defaultProfilesMap();
   try {
@@ -39,6 +51,11 @@ function readLocalStore() {
           raw.predictions || {}
         ),
         theme: { ...DEFAULT_THEME, ...(raw.theme || {}) },
+        savedMultis: Array.isArray(raw.savedMultis) ? raw.savedMultis : [],
+        ineligible:
+          raw.ineligible && typeof raw.ineligible === "object"
+            ? raw.ineligible
+            : {},
       };
     }
   } catch {
@@ -49,6 +66,8 @@ function readLocalStore() {
     profiles: defaults,
     predictions: createEmptyPredictions(),
     theme: { ...DEFAULT_THEME },
+    savedMultis: [],
+    ineligible: {},
   };
 }
 
@@ -88,6 +107,35 @@ function normalizePredictionsFromRows(rows = []) {
   return pred;
 }
 
+function normalizeIneligibleFromRows(rows = []) {
+  const map = {};
+  rows.forEach((row) => {
+    if (row?.player) {
+      map[row.player] = {
+        player: row.player,
+        reason: row.reason || "Suspended",
+        flagged_by: row.flagged_by || "Gunners",
+        updated_at: row.updated_at || null,
+      };
+    }
+  });
+  return map;
+}
+
+function normalizeMultiRow(row) {
+  return {
+    id: row.id,
+    name: row.name || "Untitled Multi",
+    created_by: row.created_by || CONFIG.USERS[0],
+    bookmaker: row.bookmaker || "Sportsbet",
+    stake: Number(row.stake) || 0,
+    legs: Array.isArray(row.legs) ? row.legs : [],
+    notes: row.notes || "",
+    created_at: row.created_at || new Date().toISOString(),
+    updated_at: row.updated_at || new Date().toISOString(),
+  };
+}
+
 /* === Unified Login-Free Data Service (Supabase Cloud OR Local Preview) === */
 export const dataService = {
   isCloudMode() {
@@ -117,33 +165,56 @@ export const dataService = {
 
   async bootstrap() {
     const currentSeat = this.getSavedSeat();
+    const local = readLocalStore();
 
     if (!isSupabaseConfigured) {
-      const local = readLocalStore();
       return {
         currentSeat,
         profiles: local.profiles,
         predictions: local.predictions,
         theme: local.theme,
+        savedMultis: local.savedMultis,
+        ineligible: local.ineligible,
+        phase2CloudReady: false,
       };
     }
 
-    const [{ data: themeRow }, { data: profileRows }, { data: predRows }] =
-      await Promise.all([
-        supabase
-          .from("app_settings")
-          .select("theme")
-          .eq("id", "global")
-          .maybeSingle(),
-        supabase.from("profiles").select("*"),
-        supabase.from("predictions").select("*"),
-      ]);
+    const [
+      { data: themeRow },
+      { data: profileRows },
+      { data: predRows },
+      multisRes,
+      ineligRes,
+    ] = await Promise.all([
+      supabase
+        .from("app_settings")
+        .select("theme")
+        .eq("id", "global")
+        .maybeSingle(),
+      supabase.from("profiles").select("*"),
+      supabase.from("predictions").select("*"),
+      supabase
+        .from("saved_multis")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      supabase.from("ineligible_players").select("*"),
+    ]);
+
+    const multisMissing = isMissingTableError(multisRes.error);
+    const ineligMissing = isMissingTableError(ineligRes.error);
 
     return {
       currentSeat,
       profiles: normalizeProfilesFromRows(profileRows || []),
       predictions: normalizePredictionsFromRows(predRows || []),
       theme: { ...DEFAULT_THEME, ...(themeRow?.theme || {}) },
+      savedMultis: multisMissing
+        ? local.savedMultis
+        : (multisRes.data || []).map(normalizeMultiRow),
+      ineligible: ineligMissing
+        ? local.ineligible
+        : normalizeIneligibleFromRows(ineligRes.data || []),
+      phase2CloudReady: !multisMissing && !ineligMissing,
     };
   },
 
@@ -309,10 +380,131 @@ export const dataService = {
     return demo;
   },
 
+  async upsertMulti(multi) {
+    const now = new Date().toISOString();
+    const record = normalizeMultiRow({
+      ...multi,
+      created_at: multi.created_at || now,
+      updated_at: now,
+    });
+
+    const saveLocal = () => {
+      const local = readLocalStore();
+      const idx = local.savedMultis.findIndex((m) => m.id === record.id);
+      if (idx >= 0) local.savedMultis[idx] = record;
+      else local.savedMultis.unshift(record);
+      writeLocalStore(local);
+    };
+
+    if (!isSupabaseConfigured) {
+      saveLocal();
+      return { record, cloudSynced: false };
+    }
+
+    const { error } = await supabase
+      .from("saved_multis")
+      .upsert(record, { onConflict: "id" });
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        saveLocal();
+        return { record, cloudSynced: false };
+      }
+      throw new Error(error.message);
+    }
+
+    return { record, cloudSynced: true };
+  },
+
+  async deleteMulti(multiId) {
+    const deleteLocal = () => {
+      const local = readLocalStore();
+      local.savedMultis = local.savedMultis.filter((m) => m.id !== multiId);
+      writeLocalStore(local);
+    };
+
+    if (!isSupabaseConfigured) {
+      deleteLocal();
+      return;
+    }
+
+    const { error } = await supabase
+      .from("saved_multis")
+      .delete()
+      .eq("id", multiId);
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        deleteLocal();
+        return;
+      }
+      throw new Error(error.message);
+    }
+  },
+
+  async setPlayerIneligible(player, isIneligible, reason = "Suspended", flaggedBy = "Gunners") {
+    const now = new Date().toISOString();
+    const saveLocal = () => {
+      const local = readLocalStore();
+      if (isIneligible) {
+        local.ineligible[player] = {
+          player,
+          reason: reason || "Suspended",
+          flagged_by: flaggedBy,
+          updated_at: now,
+        };
+      } else {
+        delete local.ineligible[player];
+      }
+      writeLocalStore(local);
+    };
+
+    if (!isSupabaseConfigured) {
+      saveLocal();
+      return { cloudSynced: false };
+    }
+
+    if (isIneligible) {
+      const { error } = await supabase.from("ineligible_players").upsert(
+        {
+          player,
+          reason: reason || "Suspended",
+          flagged_by: flaggedBy,
+          updated_at: now,
+        },
+        { onConflict: "player" }
+      );
+      if (error) {
+        if (isMissingTableError(error)) {
+          saveLocal();
+          return { cloudSynced: false };
+        }
+        throw new Error(error.message);
+      }
+      return { cloudSynced: true };
+    }
+
+    const { error } = await supabase
+      .from("ineligible_players")
+      .delete()
+      .eq("player", player);
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        saveLocal();
+        return { cloudSynced: false };
+      }
+      throw new Error(error.message);
+    }
+    return { cloudSynced: true };
+  },
+
   subscribeRealtime({
     onPredictionChange,
     onProfileChange,
     onThemeChange,
+    onMultiChange,
+    onIneligibleChange,
     onStatusChange,
   }) {
     if (!isSupabaseConfigured) return () => {};
@@ -333,6 +525,16 @@ export const dataService = {
         "postgres_changes",
         { event: "*", schema: "public", table: "app_settings" },
         (payload) => onThemeChange?.(payload)
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "saved_multis" },
+        (payload) => onMultiChange?.(payload)
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "ineligible_players" },
+        (payload) => onIneligibleChange?.(payload)
       )
       .subscribe((status) => {
         onStatusChange?.(status);

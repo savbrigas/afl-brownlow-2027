@@ -13,6 +13,7 @@ import { MovementBadge } from "./MovementBadge";
 
 export function LeaderboardTab({
   predictions,
+  ineligible = {},
   onGoFixtures,
   onSeedDemo,
   onOpenPlayer,
@@ -22,6 +23,7 @@ export function LeaderboardTab({
   const [search, setSearch] = useState("");
   const [clubFilter, setClubFilter] = useState("ALL");
   const [sortKey, setSortKey] = useState("tot");
+  const [eligibleOnly, setEligibleOnly] = useState(false);
 
   const views = [
     { key: "Consensus", label: "Consensus" },
@@ -41,10 +43,12 @@ export function LeaderboardTab({
   );
 
   const query = search.trim().toLowerCase();
+  const ineligibleCount = Object.keys(ineligible || {}).length;
 
   let rows = list.filter(
     (p) =>
       (clubFilter === "ALL" || p.c === clubFilter) &&
+      (!eligibleOnly || !ineligible?.[p.p]) &&
       (!query || p.p.toLowerCase().includes(query))
   );
 
@@ -109,6 +113,16 @@ export function LeaderboardTab({
         </div>
 
         <div className="lb-f">
+          {ineligibleCount > 0 && (
+            <label className="elig-toggle">
+              <input
+                type="checkbox"
+                checked={eligibleOnly}
+                onChange={(e) => setEligibleOnly(e.target.checked)}
+              />
+              <span>Eligible Only</span>
+            </label>
+          )}
           <input
             type="search"
             className="inp"
@@ -190,13 +204,26 @@ export function LeaderboardTab({
             <tbody>
               {rows.map((p, idx) => {
                 const mv = movementMap[p.p];
+                const isSusp = Boolean(ineligible?.[p.p]);
                 return (
-                  <tr key={p.p} onClick={() => onOpenPlayer(p.p)}>
+                  <tr
+                    key={p.p}
+                    className={isSusp ? "row-inelig" : ""}
+                    onClick={() => onOpenPlayer(p.p)}
+                  >
                     <td className="sc1">
                       <div className="lb-player-cell">
                         <span className="lb-rank-num">{idx + 1}</span>
                         <ClubBadge code={p.c} />
                         <strong className="lb-player-name">{p.p}</strong>
+                        {isSusp && (
+                          <span
+                            className="inelig-pill"
+                            title={ineligible[p.p].reason || "Suspended"}
+                          >
+                            OUT
+                          </span>
+                        )}
                         <MovementBadge
                           movement={mv}
                           showNewTop10={view === "Consensus"}

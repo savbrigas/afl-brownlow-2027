@@ -154,12 +154,67 @@ create policy "Open write push_subscriptions"
   using (true)
   with check (true);
 
+-- 5. Saved Bet Builder Multis (Sportsbet multi legs synced across devices)
+create table if not exists public.saved_multis (
+  id text primary key,
+  name text not null,
+  created_by text not null check (created_by in ('Gunners', 'Rags', 'Niko', 'Jarrod')),
+  bookmaker text not null default 'Sportsbet',
+  stake numeric not null default 10,
+  legs jsonb not null default '[]'::jsonb,
+  notes text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.saved_multis enable row level security;
+
+drop policy if exists "Open read saved_multis" on public.saved_multis;
+drop policy if exists "Open write saved_multis" on public.saved_multis;
+
+create policy "Open read saved_multis"
+  on public.saved_multis for select
+  to anon, authenticated
+  using (true);
+
+create policy "Open write saved_multis"
+  on public.saved_multis for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+-- 6. Suspended / Ineligible Players (Brownlow medal eligibility flags)
+create table if not exists public.ineligible_players (
+  player text primary key,
+  reason text not null default 'Suspended',
+  flagged_by text not null default 'Gunners',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.ineligible_players enable row level security;
+
+drop policy if exists "Open read ineligible_players" on public.ineligible_players;
+drop policy if exists "Open write ineligible_players" on public.ineligible_players;
+
+create policy "Open read ineligible_players"
+  on public.ineligible_players for select
+  to anon, authenticated
+  using (true);
+
+create policy "Open write ineligible_players"
+  on public.ineligible_players for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
 -- Explicit SQL grants so anon/authenticated roles can read & write tables
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on table public.profiles to anon, authenticated;
 grant select, insert, update, delete on table public.predictions to anon, authenticated;
 grant select, insert, update, delete on table public.app_settings to anon, authenticated;
 grant select, insert, update, delete on table public.push_subscriptions to anon, authenticated;
+grant select, insert, update, delete on table public.saved_multis to anon, authenticated;
+grant select, insert, update, delete on table public.ineligible_players to anon, authenticated;
 
 -- ============================================================================
 -- Enable Live Realtime Sync across all devices
@@ -185,5 +240,19 @@ begin
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'app_settings'
   ) then
     alter publication supabase_realtime add table public.app_settings;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'saved_multis'
+  ) then
+    alter publication supabase_realtime add table public.saved_multis;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'ineligible_players'
+  ) then
+    alter publication supabase_realtime add table public.ineligible_players;
   end if;
 end $$;

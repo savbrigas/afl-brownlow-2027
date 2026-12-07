@@ -1843,4 +1843,576 @@ body {
   font-style: italic;
 }
 
+/* ==========================================================================
+   Phase 2 — Bet Builder Tab & Suspended / Ineligible Player Flags
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  .mnav button {
+    font-size: 11px;
+  }
+}
+
+.elig-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.elig-toggle input {
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+
+.player-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.inelig-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--errb);
+  color: var(--err);
+  border: 1px solid rgba(185, 28, 28, 0.25);
+  white-space: nowrap;
+}
+.row-inelig td {
+  opacity: 0.78;
+}
+
+.inelig-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  margin-bottom: 14px;
+}
+.inelig-bar.is-flagged {
+  background: var(--errb);
+  border-color: rgba(185, 28, 28, 0.3);
+}
+.inelig-bar-text {
+  font-size: 12.5px;
+  color: var(--err);
+}
+.inelig-reason-inp {
+  flex: 1;
+  min-width: 160px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+}
+
+/* Bet Builder layout */
+.bb-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 960px) {
+  .bb-grid {
+    grid-template-columns: 1.15fr 1fr;
+    align-items: start;
+  }
+}
+
+.bb-mkt-seg {
+  width: 100%;
+  margin-bottom: 14px;
+}
+.bb-mkt-seg button {
+  flex: 1;
+}
+
+.bb-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bb-pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 520px) {
+  .bb-pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.bb-h2h {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bb-h2h-side {
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.bb-side-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mut);
+  margin-bottom: 6px;
+}
+.bb-h2h-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bb-pick-btn {
+  flex: 1;
+  min-width: 140px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1.5px solid var(--bd);
+  background: var(--sf);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.bb-pick-btn:hover:not(:disabled) {
+  border-color: var(--bd-strong);
+}
+.bb-pick-btn.active {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+.bb-pick-v {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.bb-vs {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--mut);
+  text-transform: uppercase;
+}
+
+.bb-ou {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bb-ou-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 520px) {
+  .bb-ou-row {
+    grid-template-columns: 1fr 1.2fr;
+  }
+}
+.bb-line-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bb-preview {
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.bb-st-win {
+  border-left: 3.5px solid var(--ok);
+}
+.bb-st-lose {
+  border-left: 3.5px solid var(--err);
+}
+.bb-st-tied {
+  border-left: 3.5px solid var(--warn);
+}
+.bb-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+  font-size: 13px;
+}
+.bb-warn-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warnb);
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bb-pill-win {
+  background: var(--okb);
+  color: var(--ok);
+}
+.bb-pill-lose {
+  background: var(--errb);
+  color: var(--err);
+}
+.bb-pill-tied {
+  background: var(--warnb);
+  color: var(--warn);
+}
+.bb-pill-pending {
+  background: var(--sub);
+  color: var(--mut);
+  border: 1px solid var(--bd);
+}
+
+.bb-odds-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--bd);
+}
+.bb-odds-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.bb-dollar {
+  position: absolute;
+  left: 11px;
+  font-weight: 800;
+  color: var(--mut);
+  pointer-events: none;
+}
+.bb-odds-inp {
+  padding-left: 24px;
+  padding-right: 96px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.bb-implied {
+  position: absolute;
+  right: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mut);
+  pointer-events: none;
+}
+.bb-add-btn {
+  height: 38px;
+  padding: 0 16px;
+  white-space: nowrap;
+}
+
+/* Active Sportsbet Multi Slip */
+.bb-sb-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #0054a6;
+  color: #ffffff;
+}
+.bb-slip-empty {
+  text-align: center;
+  padding: 22px 14px;
+  border-radius: 9px;
+  border: 1.5px dashed var(--bd-strong);
+  background: var(--sub);
+}
+.bb-leg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bb-leg-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.bb-leg-main {
+  min-width: 0;
+  flex: 1;
+}
+.bb-leg-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+.bb-leg-num {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mut);
+}
+.bb-leg-type {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--sf);
+  border: 1px solid var(--bd);
+  color: var(--mut);
+}
+.bb-leg-desc {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.bb-leg-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.bb-mini-odds {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  font-weight: 800;
+  font-size: 12.5px;
+}
+.bb-mini-odds input {
+  width: 54px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.bb-rm-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--mut);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.bb-rm-btn:hover {
+  color: var(--err);
+  border-color: var(--err);
+  background: var(--errb);
+}
+
+.bb-totals {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.bb-stake-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.bb-stake-row label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mut);
+}
+.bb-stake-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.bb-stake-inp {
+  width: 78px;
+  padding: 5px 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.bb-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--bd);
+}
+.bb-sum-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--mut);
+}
+.bb-sum-val {
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bb-sum-win {
+  color: var(--ok);
+}
+.bb-slip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Saved Multis Grid */
+.bb-saved-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+@media (min-width: 860px) {
+  .bb-saved-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.bb-saved-card {
+  border: 1px solid var(--bd);
+  border-radius: var(--rad);
+  background: var(--sub);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bb-saved-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bb-saved-title {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+.bb-saved-kpi {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--sf);
+  border: 1px solid var(--bd);
+  font-variant-numeric: tabular-nums;
+}
+.bb-saved-kpi div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bb-saved-kpi strong {
+  font-size: 14px;
+}
+.bb-saved-legs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bb-saved-leg {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sf);
+  border: 1px solid var(--bd);
+}
+.bb-saved-leg-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.bb-leg-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.bb-saved-odds {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.bb-saved-leg-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bb-saved-notes {
+  font-size: 12px;
+  color: var(--mut);
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--sf);
+  border-left: 3px solid var(--acc);
+}
+.bb-saved-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AdminTab } from "./components/AdminTab";
+import { BetBuilderTab } from "./components/BetBuilderTab";
 import { FixturesTab } from "./components/FixturesTab";
 import { Header } from "./components/Header";
 import { LeaderboardTab } from "./components/LeaderboardTab";
@@ -25,6 +26,9 @@ export default function App() {
   const [currentSeat, setCurrentSeat] = useState(null);
   const [profiles, setProfiles] = useState({});
   const [predictions, setPredictions] = useState(createEmptyPredictions);
+  const [savedMultis, setSavedMultis] = useState([]);
+  const [ineligible, setIneligible] = useState({});
+  const [phase2CloudReady, setPhase2CloudReady] = useState(true);
   const [theme, setTheme] = useState(DEFAULT_THEME);
   const [realtimeStatus, setRealtimeStatus] = useState("IDLE");
   const [pushStatus, setPushStatus] = useState({
@@ -62,6 +66,9 @@ export default function App() {
       setCurrentSeat(data.currentSeat);
       setProfiles(data.profiles);
       setPredictions(data.predictions);
+      setSavedMultis(data.savedMultis || []);
+      setIneligible(data.ineligible || {});
+      setPhase2CloudReady(Boolean(data.phase2CloudReady));
       setTheme(data.theme || DEFAULT_THEME);
     } catch (err) {
       addToast(err.message || "Could not load season data");
@@ -83,6 +90,9 @@ export default function App() {
         setCurrentSeat(data.currentSeat);
         setProfiles(data.profiles);
         setPredictions(data.predictions);
+        setSavedMultis(data.savedMultis || []);
+        setIneligible(data.ineligible || {});
+        setPhase2CloudReady(Boolean(data.phase2CloudReady));
         setTheme(data.theme || DEFAULT_THEME);
         setPushStatus(status);
         setSubCounts(counts);
@@ -145,6 +155,37 @@ export default function App() {
       onThemeChange: (payload) => {
         if (payload.new?.theme) {
           setTheme({ ...DEFAULT_THEME, ...payload.new.theme });
+        }
+      },
+      onMultiChange: (payload) => {
+        const { eventType, new: nextRow, old: oldRow } = payload;
+        if (eventType === "DELETE" && oldRow?.id) {
+          setSavedMultis((prev) => prev.filter((m) => m.id !== oldRow.id));
+        } else if (nextRow?.id) {
+          setSavedMultis((prev) => {
+            const idx = prev.findIndex((m) => m.id === nextRow.id);
+            if (idx >= 0) {
+              const copy = [...prev];
+              copy[idx] = nextRow;
+              return copy;
+            }
+            return [nextRow, ...prev];
+          });
+        }
+      },
+      onIneligibleChange: (payload) => {
+        const { eventType, new: nextRow, old: oldRow } = payload;
+        if (eventType === "DELETE" && oldRow?.player) {
+          setIneligible((prev) => {
+            const copy = { ...prev };
+            delete copy[oldRow.player];
+            return copy;
+          });
+        } else if (nextRow?.player) {
+          setIneligible((prev) => ({
+            ...prev,
+            [nextRow.player]: nextRow,
+          }));
         }
       },
     });
@@ -446,6 +487,75 @@ export default function App() {
     }
   };
 
+  const handleSaveMulti = async (multi) => {
+    try {
+      const { record, cloudSynced } = await dataService.upsertMulti(multi);
+      setSavedMultis((prev) => {
+        const idx = prev.findIndex((m) => m.id === record.id);
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = record;
+          return copy;
+        }
+        return [record, ...prev];
+      });
+      if (isCloudMode && !cloudSynced) setPhase2CloudReady(false);
+      addToast(`Saved multi "${record.name}"`);
+    } catch (err) {
+      addToast(err.message || "Could not save multi");
+    }
+  };
+
+  const handleDeleteMulti = async (multiId) => {
+    setSavedMultis((prev) => prev.filter((m) => m.id !== multiId));
+    try {
+      await dataService.deleteMulti(multiId);
+      addToast("Deleted saved multi");
+    } catch (err) {
+      addToast(err.message || "Could not delete multi");
+      hydrate();
+    }
+  };
+
+  const handleToggleIneligible = async (
+    player,
+    makeIneligible,
+    reason = "Suspended"
+  ) => {
+    const flaggedBy = currentSeat || CONFIG.USERS[0];
+    setIneligible((prev) => {
+      const next = { ...prev };
+      if (makeIneligible) {
+        next[player] = {
+          player,
+          reason,
+          flagged_by: flaggedBy,
+          updated_at: new Date().toISOString(),
+        };
+      } else {
+        delete next[player];
+      }
+      return next;
+    });
+    try {
+      const res = await dataService.setPlayerIneligible(
+        player,
+        makeIneligible,
+        reason,
+        flaggedBy
+      );
+      if (isCloudMode && !res.cloudSynced) setPhase2CloudReady(false);
+      addToast(
+        makeIneligible
+          ? `${player} flagged as ineligible`
+          : `${player} restored as eligible`
+      );
+    } catch (err) {
+      addToast(err.message || "Could not update player eligibility");
+      hydrate();
+    }
+  };
+
   return (
     <div className="app-shell">
       <Header
@@ -493,6 +603,7 @@ export default function App() {
             {activeTab === "rundown" && (
               <RundownTab
                 predictions={predictions}
+                ineligible={ineligible}
                 onGoFixtures={() => setActiveTab("fixtures")}
                 onSeedDemo={handleSeedDemo}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
@@ -503,8 +614,24 @@ export default function App() {
             {activeTab === "leaderboard" && (
               <LeaderboardTab
                 predictions={predictions}
+                ineligible={ineligible}
                 onGoFixtures={() => setActiveTab("fixtures")}
                 onSeedDemo={handleSeedDemo}
+                onOpenPlayer={(p) => setInspectPlayer(p)}
+                onToast={addToast}
+              />
+            )}
+
+            {activeTab === "bets" && (
+              <BetBuilderTab
+                currentSeat={currentSeat}
+                predictions={predictions}
+                savedMultis={savedMultis}
+                ineligible={ineligible}
+                isCloudMode={isCloudMode}
+                phase2CloudReady={phase2CloudReady}
+                onSaveMulti={handleSaveMulti}
+                onDeleteMulti={handleDeleteMulti}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
                 onToast={addToast}
               />
@@ -517,9 +644,11 @@ export default function App() {
                 profiles={profiles}
                 predictions={predictions}
                 subCounts={subCounts}
+                ineligible={ineligible}
                 isCloudMode={isCloudMode}
                 onUpdateTheme={handleUpdateTheme}
                 onToggleAdmin={handleToggleAdmin}
+                onToggleIneligible={handleToggleIneligible}
                 onImportBackup={handleImportBackup}
                 onSeedDemo={handleSeedDemo}
                 onClearVotes={handleClearVotes}
@@ -568,6 +697,8 @@ export default function App() {
         <PlayerModal
           playerName={inspectPlayer}
           predictions={predictions}
+          ineligible={ineligible}
+          onToggleIneligible={handleToggleIneligible}
           onClose={() => setInspectPlayer(null)}
         />
       )}

@@ -58,6 +58,13 @@ export function Header({
           >
             Leaderboard
           </button>
+          <button
+            type="button"
+            className={`nb ${activeTab === "bets" ? "active" : ""}`}
+            onClick={() => onSelectTab("bets")}
+          >
+            Bet Builder
+          </button>
           {isAdmin && (
             <button
               type="button"

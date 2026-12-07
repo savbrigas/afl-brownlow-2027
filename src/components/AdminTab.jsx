@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { CONFIG, DEFAULT_THEME } from "../data/config";
+import { CONFIG, DEFAULT_THEME, clubName } from "../data/config";
+import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
+import { ClubBadge } from "./ClubBadge";
+
+const SORTED_CLUBS = Object.keys(CONFIG.CLUBS).sort((a, b) =>
+  clubName(a).localeCompare(clubName(b))
+);
 
 export function AdminTab({
   isAdmin,
@@ -7,9 +13,11 @@ export function AdminTab({
   profiles,
   predictions,
   subCounts,
+  ineligible = {},
   isCloudMode,
   onUpdateTheme,
   onToggleAdmin,
+  onToggleIneligible,
   onImportBackup,
   onSeedDemo,
   onClearVotes,
@@ -17,6 +25,11 @@ export function AdminTab({
   onToast,
 }) {
   const [reminding, setReminding] = useState(false);
+  const [flagClub, setFlagClub] = useState("COL");
+  const [flagPlayer, setFlagPlayer] = useState(
+    () => (PLAYERS_BY_TEAM.COL || [])[0] || ""
+  );
+  const [flagReason, setFlagReason] = useState("Suspended");
 
   if (!isAdmin) {
     return (
@@ -281,6 +294,100 @@ export function AdminTab({
                   : "Send Weekly Reminder Now"}
               </button>
             </div>
+          </div>
+
+          <div className="card">
+            <div className="ch">
+              <div>
+                <h3>Suspended / Ineligible Players</h3>
+                <p className="sub">
+                  Flag suspended players so they show as INELIGIBLE across
+                  leaderboards &amp; Bet Builder (you can also toggle from any
+                  player popup).
+                </p>
+              </div>
+            </div>
+            <div className="bb-pair" style={{ marginBottom: 8 }}>
+              <select
+                className="sel"
+                aria-label="Club to flag player"
+                value={flagClub}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setFlagClub(next);
+                  setFlagPlayer((PLAYERS_BY_TEAM[next] || [])[0] || "");
+                }}
+              >
+                {SORTED_CLUBS.map((c) => (
+                  <option key={c} value={c}>
+                    {clubName(c)}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="sel"
+                aria-label="Player to flag ineligible"
+                value={flagPlayer}
+                onChange={(e) => setFlagPlayer(e.target.value)}
+              >
+                {(PLAYERS_BY_TEAM[flagClub] || []).map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="bar-group" style={{ marginBottom: 10 }}>
+              <input
+                type="text"
+                className="inp"
+                style={{ flex: 1, minWidth: 140 }}
+                value={flagReason}
+                onChange={(e) => setFlagReason(e.target.value)}
+                placeholder="Reason (e.g. Suspended R6)"
+              />
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                disabled={!flagPlayer}
+                onClick={() =>
+                  onToggleIneligible?.(
+                    flagPlayer,
+                    true,
+                    flagReason.trim() || "Suspended"
+                  )
+                }
+              >
+                Flag Ineligible
+              </button>
+            </div>
+
+            {Object.keys(ineligible).length === 0 ? (
+              <p className="sub" style={{ fontSize: 12 }}>
+                No players currently flagged as ineligible.
+              </p>
+            ) : (
+              Object.values(ineligible).map((item) => (
+                <div key={item.player} className="u-row">
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <ClubBadge code={PLAYER_TO_CLUB[item.player] || ""} />
+                    <div>
+                      <strong>{item.player}</strong>
+                      <div className="sub" style={{ fontSize: 12 }}>
+                        {item.reason} · by {item.flagged_by}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onToggleIneligible?.(item.player, false)}
+                  >
+                    Restore
+                  </button>
+                </div>
+              ))
+            )}
           </div>
 
           <div className="card">

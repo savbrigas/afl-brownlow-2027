@@ -20,6 +20,7 @@ function RundownTable({
   movementMap = null,
   showNewTop10 = false,
   paceLastR = 0,
+  ineligible = {},
 }) {
   if (!rows.length) {
     return (
@@ -48,10 +49,11 @@ function RundownTable({
             const rankCls =
               i === 0 ? "rank-1" : i === 1 ? "rank-2" : i === 2 ? "rank-3" : "";
             const mv = movementMap ? movementMap[r.p] : null;
+            const isSusp = Boolean(ineligible?.[r.p]);
             return (
               <tr
                 key={r.p}
-                className="clickable"
+                className={`clickable ${isSusp ? "row-inelig" : ""}`}
                 onClick={() => onOpenPlayer(r.p)}
               >
                 <td>
@@ -71,6 +73,14 @@ function RundownTable({
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="player-name-line">
                         <span style={{ fontWeight: 700 }}>{r.p}</span>
+                        {isSusp && (
+                          <span
+                            className="inelig-pill"
+                            title={ineligible[r.p].reason || "Suspended"}
+                          >
+                            INELIGIBLE
+                          </span>
+                        )}
                       </div>
                       <div className="player-bar-track">
                         <div
@@ -109,6 +119,7 @@ function RundownTable({
 
 export function RundownTab({
   predictions,
+  ineligible = {},
   onGoFixtures,
   onSeedDemo,
   onOpenPlayer,
@@ -117,6 +128,7 @@ export function RundownTab({
   const [firstW, setFirstW] = useState(5);
   const [lastW, setLastW] = useState(5);
   const [openClubs, setOpenClubs] = useState({});
+  const [eligibleOnly, setEligibleOnly] = useState(false);
 
   const all = useMemo(
     () => calcStandings(predictions, "Consensus", 1, 24),
@@ -172,8 +184,13 @@ export function RundownTab({
     );
   }
 
-  const leader = all.list[0];
-  const runner = all.list[1];
+  const ineligibleCount = Object.keys(ineligible || {}).length;
+  const visibleList = eligibleOnly
+    ? all.list.filter((p) => !ineligible?.[p.p])
+    : all.list;
+
+  const leader = visibleList[0] || all.list[0];
+  const runner = visibleList[1];
   const margin = runner
     ? formatVotes(leader.tot - runner.tot, true)
     : formatVotes(leader.tot, true);
@@ -195,7 +212,12 @@ export function RundownTab({
   ).length;
 
   const handleCopyRecap = async () => {
-    const text = buildRoundRecapText(all, movementMap, insights, lastR);
+    const text = buildRoundRecapText(
+      { ...all, list: visibleList },
+      movementMap,
+      insights,
+      lastR
+    );
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -215,21 +237,47 @@ export function RundownTab({
             AFL.com.au Control.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={handleCopyRecap}
-          title="Copy formatted Round Recap for WhatsApp or iMessage"
-        >
-          Copy R{lastR} Recap
-        </button>
+        <div className="bar-group">
+          {ineligibleCount > 0 && (
+            <label className="elig-toggle">
+              <input
+                type="checkbox"
+                checked={eligibleOnly}
+                onChange={(e) => setEligibleOnly(e.target.checked)}
+              />
+              <span>Eligible Only ({ineligibleCount} out)</span>
+            </label>
+          )}
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={handleCopyRecap}
+            title="Copy formatted Round Recap for WhatsApp or iMessage"
+          >
+            Copy R{lastR} Recap
+          </button>
+        </div>
       </div>
 
       <div className="kpi-grid">
         <div className="kpi">
-          <div className="kpi-lbl">Brownlow Leader</div>
-          <div className="kpi-val" style={{ fontSize: 17 }}>
-            {leader.p}
+          <div className="kpi-lbl">
+            {eligibleOnly ? "Eligible Medal Leader" : "Brownlow Leader"}
+          </div>
+          <div
+            className="kpi-val"
+            style={{
+              fontSize: 17,
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              flexWrap: "wrap",
+            }}
+          >
+            <span>{leader.p}</span>
+            {ineligible?.[leader.p] && (
+              <span className="inelig-pill">INELIGIBLE</span>
+            )}
           </div>
           <div className="kpi-sub">
             <ClubBadge code={leader.c} />{" "}
@@ -295,7 +343,7 @@ export function RundownTab({
       )}
 
       <VoteRaceChart
-        topPlayers={all.list}
+        topPlayers={visibleList}
         lastRound={lastR}
         onOpenPlayer={onOpenPlayer}
       />
@@ -304,7 +352,11 @@ export function RundownTab({
         <div className="card">
           <div className="ch">
             <div>
-              <h3>Overall Consensus Top 10</h3>
+              <h3>
+                {eligibleOnly
+                  ? "Eligible Consensus Top 10"
+                  : "Overall Consensus Top 10"}
+              </h3>
               <p className="sub">
                 Through Round {lastR}
                 {lastR >= 2 ? ` · Movement vs Round ${lastR - 1}` : ""} · Click
@@ -313,13 +365,14 @@ export function RundownTab({
             </div>
           </div>
           <RundownTable
-            rows={all.list.slice(0, 10)}
+            rows={visibleList.slice(0, 10)}
             emptyMsg="No votes yet."
-            maxTot={all.list[0]?.tot}
+            maxTot={visibleList[0]?.tot}
             onOpenPlayer={onOpenPlayer}
             movementMap={movementMap}
             showNewTop10
             paceLastR={lastR}
+            ineligible={ineligible}
           />
         </div>
 
@@ -352,6 +405,7 @@ export function RundownTab({
               emptyMsg={`No confirmed votes in Rounds 1–${firstW}.`}
               maxTot={firstN.list[0]?.tot}
               onOpenPlayer={onOpenPlayer}
+              ineligible={ineligible}
             />
           </div>
 
@@ -385,6 +439,7 @@ export function RundownTab({
               emptyMsg={`No confirmed votes in Rounds ${lastStart}–${lastR}.`}
               maxTot={lastN.list[0]?.tot}
               onOpenPlayer={onOpenPlayer}
+              ineligible={ineligible}
             />
           </div>
         </div>

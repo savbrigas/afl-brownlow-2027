@@ -1,13 +1,23 @@
+import { useState } from "react";
 import { CONFIG, clubName } from "../data/config";
 import { FIXTURES } from "../data/fixtures";
 import { PLAYER_TO_CLUB } from "../data/players";
 import { calcStandings, formatCount, formatVotes } from "../lib/consensus";
 import { ClubBadge } from "./ClubBadge";
 
-export function PlayerModal({ playerName, predictions, onClose }) {
+export function PlayerModal({
+  playerName,
+  predictions,
+  ineligible,
+  onToggleIneligible,
+  onClose,
+}) {
+  const [reason, setReason] = useState("Suspended");
+
   if (!playerName) return null;
 
   const club = PLAYER_TO_CLUB[playerName] || "";
+  const ineligInfo = ineligible?.[playerName] || null;
   const cons = calcStandings(predictions, "Consensus", 1, 24).list.find(
     (x) => x.p === playerName
   );
@@ -55,12 +65,26 @@ export function PlayerModal({ playerName, predictions, onClose }) {
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <ClubBadge code={club} />
             <div>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
-                {playerName}
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 18,
+                  fontWeight: 800,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  flexWrap: "wrap",
+                }}
+              >
+                <span>{playerName}</span>
+                {ineligInfo && (
+                  <span className="inelig-pill">INELIGIBLE</span>
+                )}
               </h3>
               <div className="sub">
                 {clubName(club)} · Consensus Total:{" "}
-                <strong>{cons ? formatVotes(cons.tot, true) : "0"}</strong> votes
+                <strong>{cons ? formatVotes(cons.tot, true) : "0"}</strong>{" "}
+                votes
               </div>
             </div>
           </div>
@@ -73,6 +97,55 @@ export function PlayerModal({ playerName, predictions, onClose }) {
             &times;
           </button>
         </div>
+
+        {onToggleIneligible && (
+          <div
+            className={`inelig-bar ${ineligInfo ? "is-flagged" : ""}`}
+          >
+            {ineligInfo ? (
+              <>
+                <div className="inelig-bar-text">
+                  <strong>Ineligible for Brownlow Medal</strong>
+                  <span className="sub" style={{ fontSize: 12 }}>
+                    {" "}
+                    · {ineligInfo.reason} (flagged by {ineligInfo.flagged_by})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onToggleIneligible(playerName, false)}
+                >
+                  Restore Eligible
+                </button>
+              </>
+            ) : (
+              <>
+                <input
+                  type="text"
+                  className="inp inelig-reason-inp"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Reason (e.g. Suspended R6)"
+                  aria-label="Ineligibility reason"
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-danger"
+                  onClick={() =>
+                    onToggleIneligible(
+                      playerName,
+                      true,
+                      reason.trim() || "Suspended"
+                    )
+                  }
+                >
+                  Flag Ineligible
+                </button>
+              </>
+            )}
+          </div>
+        )}
 
         <div
           style={{
