@@ -18,13 +18,12 @@ export function Header({
     <header className="app-header">
       <div className="app-header-in">
         <div className="brand">
-          <div
-            className="mark"
-            style={{ background: theme.brand, borderColor: theme.acc }}
-            aria-hidden="true"
-          >
-            BM
-          </div>
+          <img
+            src="/logo.png"
+            alt="AFL Brownlow Predictor logo"
+            className="mark-img"
+            style={{ borderColor: theme.acc }}
+          />
           <div style={{ minWidth: 0 }}>
             <h1>AFL Brownlow Predictor</h1>
             <div className="brand-sub">

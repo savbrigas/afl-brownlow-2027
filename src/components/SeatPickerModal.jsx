@@ -11,13 +11,12 @@ export function SeatPickerModal({ onSelectSeat, isCloudMode }) {
       >
         <div className="mod-head" style={{ marginBottom: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div
-              className="mark"
-              style={{ width: 34, height: 34, fontSize: 12 }}
-              aria-hidden="true"
-            >
-              BM
-            </div>
+            <img
+              src="/logo.png"
+              alt="AFL Brownlow Predictor logo"
+              className="mark-img"
+              style={{ width: 38, height: 38 }}
+            />
             <div>
               <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
                 Who&apos;s Tipping?
