@@ -1,12 +1,30 @@
-import { clubName } from "../data/config";
+import { CONFIG, clubName } from "../data/config";
 import { formatVotes } from "./consensus";
 import { calcProjectedPace } from "./insights";
+import { calcLegModelOdds, probToFairOdds } from "./oddsModel";
 
 export const LEG_TYPES = {
+  WINNER: "winner",
+  TOP_2: "top_2",
+  TOP_3: "top_3",
+  TOP_5: "top_5",
+  TOP_10: "top_10",
   CLUB_TOP: "club_top",
   H2H: "h2h",
   OVER_UNDER: "over_under",
 };
+
+export const FINISH_MARKETS = [
+  { type: LEG_TYPES.WINNER, label: "Winner", short: "Winner", cutoff: 1 },
+  { type: LEG_TYPES.TOP_2, label: "Top 2 Finish", short: "Top 2", cutoff: 2 },
+  { type: LEG_TYPES.TOP_3, label: "Top 3 Finish", short: "Top 3", cutoff: 3 },
+  { type: LEG_TYPES.TOP_5, label: "Top 5 Finish", short: "Top 5", cutoff: 5 },
+  { type: LEG_TYPES.TOP_10, label: "Top 10 Finish", short: "Top 10", cutoff: 10 },
+];
+
+export function getFinishCutoff(type) {
+  return FINISH_MARKETS.find((m) => m.type === type)?.cutoff || 0;
+}
 
 export function makeLegId() {
   return `leg_${Date.now().toString(36)}_${Math.random()
@@ -48,6 +66,11 @@ export function formatMoney(amount) {
 }
 
 export function legTypeLabel(type) {
+  if (type === LEG_TYPES.WINNER) return "Winner";
+  if (type === LEG_TYPES.TOP_2) return "Top 2";
+  if (type === LEG_TYPES.TOP_3) return "Top 3";
+  if (type === LEG_TYPES.TOP_5) return "Top 5";
+  if (type === LEG_TYPES.TOP_10) return "Top 10";
   if (type === LEG_TYPES.CLUB_TOP) return "Club Leader";
   if (type === LEG_TYPES.H2H) return "Head to Head";
   if (type === LEG_TYPES.OVER_UNDER) return "Over / Under";
@@ -55,6 +78,13 @@ export function legTypeLabel(type) {
 }
 
 export function describeLeg(leg) {
+  if (leg.type === LEG_TYPES.WINNER) {
+    return `${leg.player} — Brownlow Winner`;
+  }
+  if (getFinishCutoff(leg.type) > 1) {
+    const cutoff = getFinishCutoff(leg.type);
+    return `${leg.player} — Top ${cutoff} Finish`;
+  }
   if (leg.type === LEG_TYPES.CLUB_TOP) {
     return `${leg.player} — ${clubName(leg.club)} Most Votes`;
   }
@@ -71,10 +101,10 @@ export function describeLeg(leg) {
 }
 
 /**
- * Evaluate a single Bet Builder leg against current standings (Consensus or a specific predictor).
+ * Evaluate a single Bet Builder leg against current standings (Consensus, a mate, or Official).
  * Returns { state: 'win' | 'tied' | 'lose' | 'pending', badge: string, detail: string }
  */
-export function evaluateLeg(leg, standings, dec = true) {
+export function evaluateLeg(leg, standings, dec = true, ineligible = {}) {
   const list = standings?.list || [];
   const lastR = standings?.lastR || 0;
 
@@ -90,6 +120,52 @@ export function evaluateLeg(leg, standings, dec = true) {
   list.forEach((rec, idx) => {
     byPlayer[rec.p] = { ...rec, rank: idx + 1 };
   });
+
+  // Medal / Finish markets (Winner, Top 2, Top 3, Top 5, Top 10) — eligible players only
+  const cutoff = getFinishCutoff(leg.type);
+  if (cutoff > 0) {
+    if (ineligible?.[leg.player]) {
+      return {
+        state: "lose",
+        badge: "Ineligible",
+        detail: `${leg.player} is suspended / ineligible for Brownlow finish markets`,
+      };
+    }
+
+    const eligibleList = list.filter((r) => !ineligible?.[r.p]);
+    const idx = eligibleList.findIndex((r) => r.p === leg.player);
+    const rank = idx >= 0 ? idx + 1 : null;
+    const targetTot = idx >= 0 ? eligibleList[idx].tot : 0;
+    const bubbleRec = eligibleList[cutoff - 1];
+    const nextOutside = eligibleList[cutoff];
+
+    if (rank && rank <= cutoff) {
+      if (nextOutside && Math.abs(targetTot - nextOutside.tot) < 0.05) {
+        return {
+          state: "tied",
+          badge: `Tied #${rank}`,
+          detail: `${formatVotes(targetTot, dec)}v · Level with #${cutoff + 1} ${nextOutside.p}`,
+        };
+      }
+      const buffer = nextOutside ? targetTot - nextOutside.tot : targetTot;
+      return {
+        state: "win",
+        badge: `#${rank} (+${formatVotes(buffer, dec)}v)`,
+        detail: nextOutside
+          ? `${formatVotes(targetTot, dec)}v · +${formatVotes(buffer, dec)}v clear of #${cutoff + 1} ${nextOutside.p}`
+          : `${formatVotes(targetTot, dec)}v · Inside Top ${cutoff}`,
+      };
+    }
+
+    const gap = bubbleRec ? bubbleRec.tot - targetTot : 0;
+    return {
+      state: "lose",
+      badge: rank ? `#${rank} (-${formatVotes(gap, dec)}v)` : `Unpolled`,
+      detail: bubbleRec
+        ? `${formatVotes(targetTot, dec)}v · ${formatVotes(gap, dec)}v behind #${cutoff} ${bubbleRec.p}`
+        : `No votes recorded yet`,
+    };
+  }
 
   if (leg.type === LEG_TYPES.CLUB_TOP) {
     const clubList = list.filter((r) => r.c === leg.club);
@@ -237,11 +313,11 @@ export function evaluateLeg(leg, standings, dec = true) {
 /**
  * Summarize overall health of a multi across all its legs.
  */
-export function evaluateMulti(multi, standings, dec = true) {
+export function evaluateMulti(multi, standings, dec = true, ineligible = {}) {
   const legs = multi.legs || [];
   const evals = legs.map((leg) => ({
     leg,
-    eval: evaluateLeg(leg, standings, dec),
+    eval: evaluateLeg(leg, standings, dec, ineligible),
   }));
   const wins = evals.filter((x) => x.eval.state === "win").length;
   const tied = evals.filter((x) => x.eval.state === "tied").length;
@@ -268,8 +344,8 @@ export function evaluateMulti(multi, standings, dec = true) {
 /**
  * Format a Sportsbet multi slip for WhatsApp / iMessage sharing.
  */
-export function buildMultiShareText(multi, standings, dec = true) {
-  const ev = evaluateMulti(multi, standings, dec);
+export function buildMultiShareText(multi, standings, dec = true, ineligible = {}) {
+  const ev = evaluateMulti(multi, standings, dec, ineligible);
   const lines = [
     `🎟️ ${multi.name || "2027 Brownlow Multi"} (${multi.bookmaker || "Sportsbet"})`,
     `Built by ${multi.created_by || "Mate"} · ${ev.evals.length} Legs @ ${formatOdds(ev.combinedOdds)}`,
@@ -298,4 +374,233 @@ export function buildMultiShareText(multi, standings, dec = true) {
   }
 
   return lines.join("\n");
+}
+
+/**
+ * Quick Multi Generator:
+ * Builds a tailored multi of `legCount` legs for risk level ("safe" | "medium" | "risky")
+ * and market filter ("mix" | "h2h" | "club_top" | "over_under" | "top_5_10" | "medal_top3").
+ */
+export function generateQuickMulti({
+  model,
+  risk = "medium",
+  legCount = 4,
+  marketFilter = "mix",
+  rollIndex = 0,
+}) {
+  if (!model?.ready || !model.ranked?.length) return [];
+
+  const probBand =
+    risk === "safe"
+      ? { min: 0.62, max: 0.94, target: 0.78 }
+      : risk === "risky"
+      ? { min: 0.14, max: 0.45, target: 0.28 }
+      : { min: 0.42, max: 0.68, target: 0.55 };
+
+  const candidates = [];
+
+  const allow = (group) => marketFilter === "mix" || marketFilter === group;
+
+  // 1. Club Top Vote Getter candidates
+  if (allow("club_top")) {
+    Object.keys(CONFIG.CLUBS).forEach((club) => {
+      const clubPlayers = model.byClub[club] || [];
+      clubPlayers.slice(0, 2).forEach((rec) => {
+        const prob = rec.probs.club_top || 0;
+        if (prob >= 0.12) {
+          candidates.push({
+            group: "club_top",
+            key: `club:${club}`,
+            playerKey: rec.p,
+            prob,
+            leg: {
+              type: LEG_TYPES.CLUB_TOP,
+              club,
+              player: rec.p,
+              odds: probToFairOdds(prob),
+            },
+          });
+        }
+      });
+    });
+  }
+
+  // 2. Head-to-Head candidates (pair top 24 players across distinct clubs)
+  if (allow("h2h")) {
+    const pool = model.ranked.slice(0, 22);
+    for (let i = 0; i < pool.length; i += 1) {
+      for (let j = i + 1; j < Math.min(pool.length, i + 7); j += 1) {
+        const a = pool[i];
+        const b = pool[j];
+        if (a.c === b.c) continue;
+        // Generate both favourite and underdog options
+        ["A", "B"].forEach((pick) => {
+          const leg = {
+            type: LEG_TYPES.H2H,
+            clubA: a.c,
+            playerA: a.p,
+            clubB: b.c,
+            playerB: b.p,
+            pick,
+          };
+          const mOdds = calcLegModelOdds(leg, model);
+          if (mOdds && mOdds.prob >= 0.16 && mOdds.prob <= 0.9) {
+            candidates.push({
+              group: "h2h",
+              key: `h2h:${[a.p, b.p].sort().join("|")}`,
+              playerKey: pick === "A" ? a.p : b.p,
+              oppKey: pick === "A" ? b.p : a.p,
+              prob: mOdds.prob,
+              leg: { ...leg, odds: mOdds.fairOdds },
+            });
+          }
+        });
+      }
+    }
+  }
+
+  // 3. Over / Under candidates
+  if (allow("over_under")) {
+    model.ranked.slice(0, 24).forEach((rec) => {
+      const baseLine = Math.max(5.5, Math.floor(rec.pace) + 0.5);
+      const offsets =
+        risk === "safe"
+          ? [
+              { dir: "over", line: Math.max(4.5, baseLine - 3) },
+              { dir: "under", line: baseLine + 3 },
+            ]
+          : risk === "risky"
+          ? [
+              { dir: "over", line: baseLine + 3 },
+              { dir: "under", line: Math.max(4.5, baseLine - 2) },
+            ]
+          : [
+              { dir: "over", line: Math.max(4.5, baseLine - 1) },
+              { dir: "under", line: baseLine + 1 },
+            ];
+
+      offsets.forEach((opt) => {
+        const leg = {
+          type: LEG_TYPES.OVER_UNDER,
+          club: rec.c,
+          player: rec.p,
+          direction: opt.dir,
+          line: opt.line,
+        };
+        const mOdds = calcLegModelOdds(leg, model);
+        if (mOdds && mOdds.prob >= 0.14 && mOdds.prob <= 0.92) {
+          candidates.push({
+            group: "over_under",
+            key: `ou:${rec.p}`,
+            playerKey: rec.p,
+            prob: mOdds.prob,
+            leg: { ...leg, odds: mOdds.fairOdds },
+          });
+        }
+      });
+    });
+  }
+
+  // 4. Top 5 / Top 10 Finish candidates (eligible players only)
+  if (allow("top_5_10")) {
+    model.ranked
+      .filter((r) => !r.ineligible)
+      .slice(0, 20)
+      .forEach((rec) => {
+        [LEG_TYPES.TOP_5, LEG_TYPES.TOP_10].forEach((type) => {
+          const prob = rec.probs[type] || 0;
+          if (prob >= 0.14) {
+            candidates.push({
+              group: "top_5_10",
+              key: `fin:${rec.p}`,
+              playerKey: rec.p,
+              prob,
+              leg: {
+                type,
+                club: rec.c,
+                player: rec.p,
+                odds: probToFairOdds(prob),
+              },
+            });
+          }
+        });
+      });
+  }
+
+  // 5. Winner / Top 2 / Top 3 Finish candidates (eligible players only)
+  if (allow("medal_top3")) {
+    model.ranked
+      .filter((r) => !r.ineligible)
+      .slice(0, 12)
+      .forEach((rec) => {
+        [LEG_TYPES.WINNER, LEG_TYPES.TOP_2, LEG_TYPES.TOP_3].forEach((type) => {
+          const prob = rec.probs[type] || 0;
+          if (prob >= 0.08) {
+            candidates.push({
+              group: "medal_top3",
+              key: `fin:${rec.p}`,
+              playerKey: rec.p,
+              prob,
+              leg: {
+                type,
+                club: rec.c,
+                player: rec.p,
+                odds: probToFairOdds(prob),
+              },
+            });
+          }
+        });
+      });
+  }
+
+  if (!candidates.length) return [];
+
+  // Prefer candidates inside the requested risk probability band, ranked by closeness to target
+  const inBand = candidates.filter(
+    (c) => c.prob >= probBand.min && c.prob <= probBand.max
+  );
+  const working = inBand.length >= legCount ? inBand : candidates;
+
+  const sorted = [...working].sort((a, b) => {
+    const da = Math.abs(a.prob - probBand.target);
+    const db = Math.abs(b.prob - probBand.target);
+    if (Math.abs(da - db) > 0.015) return da - db;
+    return a.playerKey.localeCompare(b.playerKey);
+  });
+
+  // Deterministic offset for Re-Roll button so users can cycle combos smoothly
+  const shift = sorted.length > 1 ? (rollIndex * 3) % Math.min(sorted.length, 15) : 0;
+  const rotated = [...sorted.slice(shift), ...sorted.slice(0, shift)];
+
+  const picked = [];
+  const usedKeys = new Set();
+  const usedPlayers = new Set();
+  const groupCounts = {};
+
+  const tryPick = (respectMixBalance) => {
+    for (const c of rotated) {
+      if (picked.length >= legCount) break;
+      if (usedKeys.has(c.key)) continue;
+      if (usedPlayers.has(c.playerKey)) continue;
+      if (c.oppKey && usedPlayers.has(c.oppKey)) continue;
+      if (
+        respectMixBalance &&
+        marketFilter === "mix" &&
+        (groupCounts[c.group] || 0) >= Math.max(1, Math.ceil(legCount / 3))
+      ) {
+        continue;
+      }
+
+      picked.push({ ...c.leg, id: makeLegId() });
+      usedKeys.add(c.key);
+      usedPlayers.add(c.playerKey);
+      if (c.oppKey) usedPlayers.add(c.oppKey);
+      groupCounts[c.group] = (groupCounts[c.group] || 0) + 1;
+    }
+  };
+
+  tryPick(true);
+  if (picked.length < legCount) tryPick(false);
+
+  return picked;
 }

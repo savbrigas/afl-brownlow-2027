@@ -172,9 +172,9 @@ export function InsightsTab({
     () =>
       savedMultis.map((m) => ({
         multi: m,
-        res: evaluateMultiOfficial(m, officialStandings),
+        res: evaluateMultiOfficial(m, officialStandings, ineligible),
       })),
-    [savedMultis, officialStandings]
+    [savedMultis, officialStandings, ineligible]
   );
 
   const officialEligibleLeader = useMemo(

@@ -3,6 +3,7 @@ import { CONFIG, clubName } from "../data/config";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
 import { calcStandings, formatVotes } from "../lib/consensus";
 import {
+  FINISH_MARKETS,
   LEG_TYPES,
   buildMultiShareText,
   calcMultiOdds,
@@ -11,6 +12,7 @@ import {
   evaluateMulti,
   formatMoney,
   formatOdds,
+  generateQuickMulti,
   legTypeLabel,
   makeLegId,
   makeMultiId,
@@ -18,11 +20,35 @@ import {
 } from "../lib/betBuilder";
 import { calcProjectedPace } from "../lib/insights";
 import { calcOfficialStandings } from "../lib/analytics";
+import {
+  buildOddsModel,
+  calcLegModelOdds,
+  calcValueEdgePct,
+} from "../lib/oddsModel";
+import { shortPlayerName } from "../lib/format";
 import { ClubBadge } from "./ClubBadge";
 
 const SORTED_CLUBS = Object.keys(CONFIG.CLUBS).sort((a, b) =>
   clubName(a).localeCompare(clubName(b))
 );
+
+const QUICK_MARKET_OPTIONS = [
+  { id: "mix", label: "Mix All Markets" },
+  { id: "h2h", label: "Only Head to Head" },
+  { id: "club_top", label: "Only Club Votes" },
+  { id: "over_under", label: "Only Over / Unders" },
+  { id: "top_5_10", label: "Only Top 5 / Top 10" },
+  { id: "medal_top3", label: "Winner / Top 2 / Top 3" },
+];
+
+const VALUE_MARKET_OPTIONS = [
+  { id: LEG_TYPES.WINNER, label: "Winner" },
+  { id: LEG_TYPES.TOP_2, label: "Top 2" },
+  { id: LEG_TYPES.TOP_3, label: "Top 3" },
+  { id: LEG_TYPES.TOP_5, label: "Top 5" },
+  { id: LEG_TYPES.TOP_10, label: "Top 10" },
+  { id: LEG_TYPES.CLUB_TOP, label: "Club Leaders" },
+];
 
 function ClubPlayerSelect({
   club,
@@ -117,11 +143,13 @@ export function BetBuilderTab({
   onToast,
 }) {
   const userSeat = currentSeat || CONFIG.USERS[0];
+  const [subView, setSubView] = useState("builder"); // "builder" | "value"
   const [basis, setBasis] = useState("Consensus");
   const [eligibleOnly, setEligibleOnly] = useState(false);
 
-  // Builder state
-  const [market, setMarket] = useState(LEG_TYPES.CLUB_TOP);
+  // Builder market group ("finish" | "club_top" | "h2h" | "over_under")
+  const [marketTab, setMarketTab] = useState("finish");
+  const [finishType, setFinishType] = useState(LEG_TYPES.TOP_5);
 
   const officialStandings = useMemo(
     () => calcOfficialStandings(officialVotes),
@@ -137,6 +165,16 @@ export function BetBuilderTab({
   );
   const dec = basis === "Consensus";
 
+  const model = useMemo(
+    () =>
+      buildOddsModel(
+        predictions,
+        basis === "Official" ? "Consensus" : basis,
+        ineligible
+      ),
+    [predictions, basis, ineligible]
+  );
+
   const votesByPlayer = useMemo(() => {
     const map = {};
     standings.list.forEach((rec, idx) => {
@@ -145,7 +183,6 @@ export function BetBuilderTab({
     return map;
   }, [standings.list]);
 
-  // Helper to get top player for a club as smart default
   const defaultPlayerForClub = (club) => {
     const roster = PLAYERS_BY_TEAM[club] || [];
     const sorted = [...roster].sort(
@@ -157,6 +194,9 @@ export function BetBuilderTab({
   };
 
   // Leg input states
+  const [finClub, setFinClub] = useState("COL");
+  const [finPlayer, setFinPlayer] = useState(() => defaultPlayerForClub("COL"));
+
   const [ctClub, setCtClub] = useState("COL");
   const [ctPlayer, setCtPlayer] = useState(() => defaultPlayerForClub("COL"));
 
@@ -177,6 +217,17 @@ export function BetBuilderTab({
 
   const [legOdds, setLegOdds] = useState("2.10");
 
+  // Quick Multi state
+  const [quickRisk, setQuickRisk] = useState("medium");
+  const [quickLegs, setQuickLegs] = useState(4);
+  const [quickMarket, setQuickMarket] = useState("mix");
+  const [quickRoll, setQuickRoll] = useState(0);
+
+  // Value Finder state
+  const [valMarket, setValMarket] = useState(LEG_TYPES.WINNER);
+  const [bookPrices, setBookPrices] = useState({});
+  const [onlyPositiveEdge, setOnlyPositiveEdge] = useState(false);
+
   // Active slip state
   const [editingId, setEditingId] = useState(null);
   const [multiName, setMultiName] = useState("");
@@ -191,7 +242,17 @@ export function BetBuilderTab({
   // Build preview leg object from current inputs
   const draftLeg = useMemo(() => {
     const parsedOdds = parseOdds(legOdds) || 1.01;
-    if (market === LEG_TYPES.CLUB_TOP) {
+    if (marketTab === "finish") {
+      if (!finClub || !finPlayer) return null;
+      return {
+        id: "preview",
+        type: finishType,
+        club: finClub,
+        player: finPlayer,
+        odds: parsedOdds,
+      };
+    }
+    if (marketTab === LEG_TYPES.CLUB_TOP) {
       if (!ctClub || !ctPlayer) return null;
       return {
         id: "preview",
@@ -201,7 +262,7 @@ export function BetBuilderTab({
         odds: parsedOdds,
       };
     }
-    if (market === LEG_TYPES.H2H) {
+    if (marketTab === LEG_TYPES.H2H) {
       if (!h2hPlayerA || !h2hPlayerB || h2hPlayerA === h2hPlayerB) return null;
       return {
         id: "preview",
@@ -214,7 +275,7 @@ export function BetBuilderTab({
         odds: parsedOdds,
       };
     }
-    if (market === LEG_TYPES.OVER_UNDER) {
+    if (marketTab === LEG_TYPES.OVER_UNDER) {
       const lineNum = Number(ouLine);
       if (!ouPlayer || !Number.isFinite(lineNum) || lineNum <= 0) return null;
       return {
@@ -229,7 +290,10 @@ export function BetBuilderTab({
     }
     return null;
   }, [
-    market,
+    marketTab,
+    finishType,
+    finClub,
+    finPlayer,
     ctClub,
     ctPlayer,
     h2hClubA,
@@ -245,21 +309,41 @@ export function BetBuilderTab({
   ]);
 
   const draftEval = useMemo(
-    () => (draftLeg ? evaluateLeg(draftLeg, standings, dec) : null),
-    [draftLeg, standings, dec]
+    () => (draftLeg ? evaluateLeg(draftLeg, standings, dec, ineligible) : null),
+    [draftLeg, standings, dec, ineligible]
+  );
+
+  const draftModelOdds = useMemo(
+    () => (draftLeg ? calcLegModelOdds(draftLeg, model) : null),
+    [draftLeg, model]
   );
 
   const parsedDraftOdds = parseOdds(legOdds);
   const impliedPct = parsedDraftOdds
     ? Math.round((100 / parsedDraftOdds) * 10) / 10
     : null;
+  const draftEdgePct =
+    parsedDraftOdds && draftModelOdds?.fairOdds
+      ? calcValueEdgePct(parsedDraftOdds, draftModelOdds.fairOdds)
+      : null;
 
   const ouPace = useMemo(() => {
     if (!ouPlayer || !standings.lastR) return 0;
     const cur = votesByPlayer[ouPlayer]?.tot || 0;
     const pace = calcProjectedPace(cur, standings.lastR);
-    return Math.round(pace * 2) / 2; // round to nearest 0.5
+    return Math.round(pace * 2) / 2;
   }, [ouPlayer, votesByPlayer, standings.lastR]);
+
+  const addLegObject = (legObj) => {
+    const sig = describeLeg(legObj);
+    if (legs.some((l) => describeLeg(l) === sig)) {
+      onToast?.("That exact leg is already in your multi slip");
+      return false;
+    }
+    setLegs((prev) => [...prev, { ...legObj, id: makeLegId() }]);
+    onToast?.(`Added leg: ${sig}`);
+    return true;
+  };
 
   const handleAddLeg = () => {
     if (!draftLeg) {
@@ -270,16 +354,40 @@ export function BetBuilderTab({
       onToast?.("Enter valid Sportsbet decimal odds above 1.00 (e.g. 2.15)");
       return;
     }
+    addLegObject({ ...draftLeg, odds: parsedDraftOdds });
+  };
 
-    const newLeg = { ...draftLeg, id: makeLegId(), odds: parsedDraftOdds };
-    const sig = describeLeg(newLeg);
-    if (legs.some((l) => describeLeg(l) === sig)) {
-      onToast?.("That exact leg is already in your multi slip");
+  const handleGenerateQuickMulti = (nextRoll) => {
+    if (!model.ready) {
+      onToast?.("Confirm at least 1 round of tips (or load sample data) first");
       return;
     }
-
-    setLegs((prev) => [...prev, newLeg]);
-    onToast?.(`Added leg: ${sig}`);
+    const generated = generateQuickMulti({
+      model,
+      risk: quickRisk,
+      legCount: quickLegs,
+      marketFilter: quickMarket,
+      rollIndex: nextRoll,
+    });
+    if (!generated.length) {
+      onToast?.("Not enough polled players for that filter yet");
+      return;
+    }
+    const riskTitle =
+      quickRisk === "safe"
+        ? "Safe"
+        : quickRisk === "risky"
+        ? "Risky"
+        : "Medium";
+    setEditingId(null);
+    setLegs(generated);
+    setMultiName(
+      `${userSeat}'s ${riskTitle} ${generated.length}-Leg Multi`
+    );
+    setQuickRoll(nextRoll);
+    onToast?.(
+      `Generated ${generated.length}-leg ${riskTitle} multi (${formatOdds(calcMultiOdds(generated))} model odds)`
+    );
   };
 
   const handleRemoveLeg = (id) => {
@@ -316,8 +424,7 @@ export function BetBuilderTab({
     }
 
     const finalName =
-      multiName.trim() ||
-      `${userSeat}'s ${legs.length}-Leg Brownlow Multi`;
+      multiName.trim() || `${userSeat}'s ${legs.length}-Leg Brownlow Multi`;
 
     setSaving(true);
     try {
@@ -341,6 +448,7 @@ export function BetBuilderTab({
   };
 
   const handleLoadIntoBuilder = (multi, asEdit = false) => {
+    setSubView("builder");
     setEditingId(asEdit ? multi.id : null);
     setMultiName(asEdit ? multi.name : `${multi.name} (Copy)`);
     setMultiNotes(multi.notes || "");
@@ -360,7 +468,7 @@ export function BetBuilderTab({
   };
 
   const handleCopySlip = async (multiObj) => {
-    const text = buildMultiShareText(multiObj, standings, dec);
+    const text = buildMultiShareText(multiObj, standings, dec, ineligible);
     try {
       await navigator.clipboard.writeText(text);
       onToast?.("Copied Sportsbet multi slip to clipboard");
@@ -376,6 +484,10 @@ export function BetBuilderTab({
 
   const draftIneligibleWarning = useMemo(() => {
     if (!draftLeg) return null;
+    const isFinish = FINISH_MARKETS.some((f) => f.type === draftLeg.type);
+    if (isFinish && ineligible?.[draftLeg.player]) {
+      return `${draftLeg.player} is INELIGIBLE (${ineligible[draftLeg.player].reason}) and cannot place in Winner / Top 2–10 Brownlow markets!`;
+    }
     if (draftLeg.type === LEG_TYPES.CLUB_TOP && ineligible?.[draftLeg.player]) {
       return `${draftLeg.player} is flagged INELIGIBLE (${ineligible[draftLeg.player].reason}). Check Sportsbet club-market rules.`;
     }
@@ -396,52 +508,148 @@ export function BetBuilderTab({
     return null;
   }, [draftLeg, ineligible]);
 
+  // Build Value Finder rows for selected market
+  const valueRows = useMemo(() => {
+    if (!model.ready) return [];
+
+    let list = [];
+    if (valMarket === LEG_TYPES.CLUB_TOP) {
+      SORTED_CLUBS.forEach((club) => {
+        (model.byClub[club] || []).slice(0, 2).forEach((rec) => {
+          list.push(rec);
+        });
+      });
+    } else {
+      list = model.ranked
+        .filter((r) => !r.ineligible)
+        .slice(0, valMarket === LEG_TYPES.TOP_10 ? 25 : 18);
+    }
+
+    const mapped = list.map((rec) => {
+      const prob = rec.probs[valMarket] || 0;
+      const fairOdds = rec.fairOdds[valMarket];
+      const priceKey = `${valMarket}:${rec.p}`;
+      const rawBook = bookPrices[priceKey] ?? "";
+      const bookOdds = parseOdds(rawBook);
+      const edgePct =
+        bookOdds && fairOdds ? calcValueEdgePct(bookOdds, fairOdds) : null;
+      return {
+        rec,
+        prob,
+        fairOdds,
+        priceKey,
+        rawBook,
+        bookOdds,
+        edgePct,
+      };
+    });
+
+    const filtered = onlyPositiveEdge
+      ? mapped.filter((x) => x.edgePct != null && x.edgePct >= 5)
+      : mapped;
+
+    return filtered.sort((a, b) => {
+      if (valMarket === LEG_TYPES.CLUB_TOP) {
+        return (
+          clubName(a.rec.c).localeCompare(clubName(b.rec.c)) ||
+          b.prob - a.prob
+        );
+      }
+      if (onlyPositiveEdge) {
+        return (b.edgePct ?? -999) - (a.edgePct ?? -999);
+      }
+      return b.prob - a.prob || b.rec.tot - a.rec.tot;
+    });
+  }, [model, valMarket, bookPrices, onlyPositiveEdge]);
+
+  // Summarize all entered positive-edge value bets across EVERY market
+  const bestValueBets = useMemo(() => {
+    if (!model.ready) return [];
+    const hits = [];
+    Object.entries(bookPrices).forEach(([key, raw]) => {
+      const bookOdds = parseOdds(raw);
+      if (!bookOdds) return;
+      const [mkt, ...rest] = key.split(":");
+      const player = rest.join(":");
+      const rec = model.players[player];
+      if (!rec) return;
+      const fairOdds = rec.fairOdds[mkt];
+      if (!fairOdds) return;
+      const edgePct = calcValueEdgePct(bookOdds, fairOdds);
+      if (edgePct != null && edgePct >= 5) {
+        hits.push({ mkt, rec, bookOdds, fairOdds, edgePct });
+      }
+    });
+    return hits.sort((a, b) => b.edgePct - a.edgePct).slice(0, 6);
+  }, [model, bookPrices]);
+
   return (
     <section>
       <div className="head">
         <div>
           <h2>Sportsbet Bet Builder</h2>
           <p className="sub">
-            Build Brownlow multis for Club Top Vote Getters, Head-to-Head
-            matchups, and Player Over/Unders with manual Sportsbet odds.
+            Build multis across Winner, Top 2/3/5/10, Club Leaders, Head-to-Head
+            &amp; Over/Unders — or scan for value vs Sportsbet odds.
           </p>
         </div>
 
         <div className="bar-group">
-          <div className="seg" aria-label="Evaluation basis">
+          <div className="seg" aria-label="Bet Builder view">
             <button
               type="button"
-              className={basis === "Consensus" ? "active" : ""}
-              onClick={() => setBasis("Consensus")}
+              className={subView === "builder" ? "active" : ""}
+              onClick={() => setSubView("builder")}
             >
-              Consensus
+              Multi Builder{legs.length ? ` (${legs.length})` : ""}
             </button>
             <button
               type="button"
-              className={basis === userSeat ? "active" : ""}
-              onClick={() => setBasis(userSeat)}
+              className={subView === "value" ? "active" : ""}
+              onClick={() => setSubView("value")}
             >
-              {userSeat}&apos;s Votes
+              Odds &amp; Value Finder
+              {bestValueBets.length ? ` (${bestValueBets.length})` : ""}
             </button>
-            {officialStandings.scoredGames > 0 && (
-              <button
-                type="button"
-                className={basis === "Official" ? "active" : ""}
-                onClick={() => setBasis("Official")}
-              >
-                Official Count
-              </button>
-            )}
           </div>
-          <label className="elig-toggle">
-            <input
-              type="checkbox"
-              checked={eligibleOnly}
-              onChange={(e) => setEligibleOnly(e.target.checked)}
-            />
-            <span>Hide Ineligible</span>
-          </label>
         </div>
+      </div>
+
+      <div className="bar">
+        <div className="seg" aria-label="Evaluation basis">
+          <button
+            type="button"
+            className={basis === "Consensus" ? "active" : ""}
+            onClick={() => setBasis("Consensus")}
+          >
+            Consensus
+          </button>
+          <button
+            type="button"
+            className={basis === userSeat ? "active" : ""}
+            onClick={() => setBasis(userSeat)}
+          >
+            {userSeat}&apos;s Votes
+          </button>
+          {officialStandings.scoredGames > 0 && (
+            <button
+              type="button"
+              className={basis === "Official" ? "active" : ""}
+              onClick={() => setBasis("Official")}
+            >
+              Official Count
+            </button>
+          )}
+        </div>
+
+        <label className="elig-toggle">
+          <input
+            type="checkbox"
+            checked={eligibleOnly}
+            onChange={(e) => setEligibleOnly(e.target.checked)}
+          />
+          <span>Hide Ineligible</span>
+        </label>
       </div>
 
       {isCloudMode && !phase2CloudReady && (
@@ -449,638 +657,1070 @@ export function BetBuilderTab({
           <span>
             Saved Multis are currently stored on this device. Run the updated{" "}
             <code>supabase/schema.sql</code> in Supabase SQL Editor to enable
-            live multi-device sync for Bet Builder &amp; Ineligible flags.
+            live multi-device sync.
           </span>
         </div>
       )}
 
-      <div className="bb-grid">
-        {/* LEFT: LEG BUILDER */}
-        <div className="card">
-          <div className="ch">
-            <div>
-              <h3>1. Add a Multi Leg</h3>
-              <p className="sub">
-                Pick a market, select players via club dropdowns, and enter
-                Sportsbet odds.
-              </p>
+      {/* ============================================================
+          VIEW 1: MULTI BUILDER (QUICK MULTI + MANUAL LEG + SLIP + SAVED)
+          ============================================================ */}
+      {subView === "builder" && (
+        <>
+          {/* QUICK MULTI GENERATOR */}
+          <div className="card qm-card">
+            <div className="ch">
+              <div>
+                <h3>Quick Multi Generator</h3>
+                <p className="sub">
+                  Pick a risk tier, leg count, and market focus to auto-build a
+                  model-backed multi with fair odds prefilled.
+                </p>
+              </div>
+              <div className="bar-group">
+                <button
+                  type="button"
+                  className="btn btn-p btn-sm"
+                  disabled={!model.ready}
+                  onClick={() => handleGenerateQuickMulti(0)}
+                >
+                  Generate Multi
+                </button>
+                {legs.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={!model.ready}
+                    onClick={() => handleGenerateQuickMulti(quickRoll + 1)}
+                  >
+                    Re-Roll
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="qm-controls">
+              <div className="fg" style={{ marginBottom: 0 }}>
+                <label>Risk Level</label>
+                <div className="seg" style={{ width: "100%" }}>
+                  {[
+                    { id: "safe", label: "Safe" },
+                    { id: "medium", label: "Medium" },
+                    { id: "risky", label: "Risky" },
+                  ].map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      style={{ flex: 1 }}
+                      className={quickRisk === r.id ? "active" : ""}
+                      onClick={() => setQuickRisk(r.id)}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="fg" style={{ marginBottom: 0 }}>
+                <label>Number of Legs</label>
+                <div className="qm-legs-row">
+                  {[2, 3, 4, 5, 6, 8].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className={`btn btn-sm ${
+                        quickLegs === n ? "btn-p" : ""
+                      }`}
+                      onClick={() => setQuickLegs(n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="fg" style={{ marginBottom: 0 }}>
+                <label htmlFor="qmMarketSel">Market Focus</label>
+                <select
+                  id="qmMarketSel"
+                  className="sel"
+                  value={quickMarket}
+                  onChange={(e) => setQuickMarket(e.target.value)}
+                >
+                  {QUICK_MARKET_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
-          <div className="seg bb-mkt-seg">
-            <button
-              type="button"
-              className={market === LEG_TYPES.CLUB_TOP ? "active" : ""}
-              onClick={() => setMarket(LEG_TYPES.CLUB_TOP)}
-            >
-              Club Top Vote Getter
-            </button>
-            <button
-              type="button"
-              className={market === LEG_TYPES.H2H ? "active" : ""}
-              onClick={() => setMarket(LEG_TYPES.H2H)}
-            >
-              Head to Head
-            </button>
-            <button
-              type="button"
-              className={market === LEG_TYPES.OVER_UNDER ? "active" : ""}
-              onClick={() => setMarket(LEG_TYPES.OVER_UNDER)}
-            >
-              Over / Under
-            </button>
-          </div>
-
-          <div className="bb-form">
-            {market === LEG_TYPES.CLUB_TOP && (
-              <ClubPlayerSelect
-                club={ctClub}
-                player={ctPlayer}
-                onClubChange={setCtClub}
-                onPlayerChange={setCtPlayer}
-                votesByPlayer={votesByPlayer}
-                ineligible={ineligible}
-                hideIneligible={eligibleOnly}
-                clubLabel="AFL Club"
-                playerLabel="Top Vote Getter"
-              />
-            )}
-
-            {market === LEG_TYPES.H2H && (
-              <div className="bb-h2h">
-                <div className="bb-h2h-side">
-                  <div className="bb-side-lbl">Player A</div>
-                  <ClubPlayerSelect
-                    club={h2hClubA}
-                    player={h2hPlayerA}
-                    onClubChange={setH2hClubA}
-                    onPlayerChange={setH2hPlayerA}
-                    votesByPlayer={votesByPlayer}
-                    ineligible={ineligible}
-                    excludePlayer={h2hPlayerB}
-                    hideIneligible={eligibleOnly}
-                    clubLabel="Club A"
-                    playerLabel="Player A"
-                  />
-                </div>
-
-                <div className="bb-h2h-side">
-                  <div className="bb-side-lbl">Player B</div>
-                  <ClubPlayerSelect
-                    club={h2hClubB}
-                    player={h2hPlayerB}
-                    onClubChange={setH2hClubB}
-                    onPlayerChange={setH2hPlayerB}
-                    votesByPlayer={votesByPlayer}
-                    ineligible={ineligible}
-                    excludePlayer={h2hPlayerA}
-                    hideIneligible={eligibleOnly}
-                    clubLabel="Club B"
-                    playerLabel="Player B"
-                  />
-                </div>
-
-                <div className="fg" style={{ marginBottom: 0 }}>
-                  <label>Pick H2H Winner (Most Brownlow Votes)</label>
-                  <div className="bb-h2h-pick">
-                    <button
-                      type="button"
-                      className={`bb-pick-btn ${
-                        h2hPick === "A" ? "active" : ""
-                      }`}
-                      onClick={() => setH2hPick("A")}
-                      disabled={!h2hPlayerA}
-                    >
-                      <ClubBadge code={h2hClubA} />
-                      <span>{h2hPlayerA || "Player A"}</span>
-                      {h2hPlayerA && votesByPlayer[h2hPlayerA] && (
-                        <span className="bb-pick-v">
-                          {formatVotes(votesByPlayer[h2hPlayerA].tot, dec)}v
-                        </span>
-                      )}
-                    </button>
-                    <span className="bb-vs">vs</span>
-                    <button
-                      type="button"
-                      className={`bb-pick-btn ${
-                        h2hPick === "B" ? "active" : ""
-                      }`}
-                      onClick={() => setH2hPick("B")}
-                      disabled={!h2hPlayerB}
-                    >
-                      <ClubBadge code={h2hClubB} />
-                      <span>{h2hPlayerB || "Player B"}</span>
-                      {h2hPlayerB && votesByPlayer[h2hPlayerB] && (
-                        <span className="bb-pick-v">
-                          {formatVotes(votesByPlayer[h2hPlayerB].tot, dec)}v
-                        </span>
-                      )}
-                    </button>
-                  </div>
+          <div className="bb-grid">
+            {/* LEFT: MANUAL LEG BUILDER */}
+            <div className="card">
+              <div className="ch">
+                <div>
+                  <h3>1. Add a Multi Leg</h3>
+                  <p className="sub">
+                    Select any Brownlow market, compare vs model fair odds, and
+                    enter Sportsbet odds.
+                  </p>
                 </div>
               </div>
-            )}
 
-            {market === LEG_TYPES.OVER_UNDER && (
-              <div className="bb-ou">
-                <ClubPlayerSelect
-                  club={ouClub}
-                  player={ouPlayer}
-                  onClubChange={setOuClub}
-                  onPlayerChange={setOuPlayer}
-                  votesByPlayer={votesByPlayer}
-                  ineligible={ineligible}
-                  hideIneligible={eligibleOnly}
-                  clubLabel="AFL Club"
-                  playerLabel="Player"
-                />
+              <div className="seg bb-mkt-seg">
+                <button
+                  type="button"
+                  className={marketTab === "finish" ? "active" : ""}
+                  onClick={() => setMarketTab("finish")}
+                >
+                  Winner / Top 2–10
+                </button>
+                <button
+                  type="button"
+                  className={marketTab === LEG_TYPES.CLUB_TOP ? "active" : ""}
+                  onClick={() => setMarketTab(LEG_TYPES.CLUB_TOP)}
+                >
+                  Club Leader
+                </button>
+                <button
+                  type="button"
+                  className={marketTab === LEG_TYPES.H2H ? "active" : ""}
+                  onClick={() => setMarketTab(LEG_TYPES.H2H)}
+                >
+                  Head to Head
+                </button>
+                <button
+                  type="button"
+                  className={marketTab === LEG_TYPES.OVER_UNDER ? "active" : ""}
+                  onClick={() => setMarketTab(LEG_TYPES.OVER_UNDER)}
+                >
+                  Over / Under
+                </button>
+              </div>
 
-                <div className="bb-ou-row">
-                  <div className="fg" style={{ marginBottom: 0 }}>
-                    <label>Selection</label>
-                    <div className="seg" style={{ width: "100%" }}>
-                      <button
-                        type="button"
-                        style={{ flex: 1 }}
-                        className={ouDir === "over" ? "active" : ""}
-                        onClick={() => setOuDir("over")}
-                      >
-                        Over
-                      </button>
-                      <button
-                        type="button"
-                        style={{ flex: 1 }}
-                        className={ouDir === "under" ? "active" : ""}
-                        onClick={() => setOuDir("under")}
-                      >
-                        Under
-                      </button>
+              <div className="bb-form">
+                {marketTab === "finish" && (
+                  <>
+                    <div className="fg" style={{ marginBottom: 0 }}>
+                      <label>Finishing Position Market</label>
+                      <div className="seg" style={{ width: "100%" }}>
+                        {FINISH_MARKETS.map((fm) => (
+                          <button
+                            key={fm.type}
+                            type="button"
+                            style={{ flex: 1 }}
+                            className={finishType === fm.type ? "active" : ""}
+                            onClick={() => setFinishType(fm.type)}
+                          >
+                            {fm.short}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <ClubPlayerSelect
+                      club={finClub}
+                      player={finPlayer}
+                      onClubChange={setFinClub}
+                      onPlayerChange={setFinPlayer}
+                      votesByPlayer={votesByPlayer}
+                      ineligible={ineligible}
+                      hideIneligible={eligibleOnly}
+                      clubLabel="AFL Club"
+                      playerLabel="Player"
+                    />
+                  </>
+                )}
+
+                {marketTab === LEG_TYPES.CLUB_TOP && (
+                  <ClubPlayerSelect
+                    club={ctClub}
+                    player={ctPlayer}
+                    onClubChange={setCtClub}
+                    onPlayerChange={setCtPlayer}
+                    votesByPlayer={votesByPlayer}
+                    ineligible={ineligible}
+                    hideIneligible={eligibleOnly}
+                    clubLabel="AFL Club"
+                    playerLabel="Top Vote Getter"
+                  />
+                )}
+
+                {marketTab === LEG_TYPES.H2H && (
+                  <div className="bb-h2h">
+                    <div className="bb-h2h-side">
+                      <div className="bb-side-lbl">Player A</div>
+                      <ClubPlayerSelect
+                        club={h2hClubA}
+                        player={h2hPlayerA}
+                        onClubChange={setH2hClubA}
+                        onPlayerChange={setH2hPlayerA}
+                        votesByPlayer={votesByPlayer}
+                        ineligible={ineligible}
+                        excludePlayer={h2hPlayerB}
+                        hideIneligible={eligibleOnly}
+                        clubLabel="Club A"
+                        playerLabel="Player A"
+                      />
+                    </div>
+
+                    <div className="bb-h2h-side">
+                      <div className="bb-side-lbl">Player B</div>
+                      <ClubPlayerSelect
+                        club={h2hClubB}
+                        player={h2hPlayerB}
+                        onClubChange={setH2hClubB}
+                        onPlayerChange={setH2hPlayerB}
+                        votesByPlayer={votesByPlayer}
+                        ineligible={ineligible}
+                        excludePlayer={h2hPlayerA}
+                        hideIneligible={eligibleOnly}
+                        clubLabel="Club B"
+                        playerLabel="Player B"
+                      />
+                    </div>
+
+                    <div className="fg" style={{ marginBottom: 0 }}>
+                      <label>Pick H2H Winner (Most Brownlow Votes)</label>
+                      <div className="bb-h2h-pick">
+                        <button
+                          type="button"
+                          className={`bb-pick-btn ${
+                            h2hPick === "A" ? "active" : ""
+                          }`}
+                          onClick={() => setH2hPick("A")}
+                          disabled={!h2hPlayerA}
+                        >
+                          <ClubBadge code={h2hClubA} />
+                          <span>{h2hPlayerA || "Player A"}</span>
+                          {h2hPlayerA && votesByPlayer[h2hPlayerA] && (
+                            <span className="bb-pick-v">
+                              {formatVotes(votesByPlayer[h2hPlayerA].tot, dec)}v
+                            </span>
+                          )}
+                        </button>
+                        <span className="bb-vs">vs</span>
+                        <button
+                          type="button"
+                          className={`bb-pick-btn ${
+                            h2hPick === "B" ? "active" : ""
+                          }`}
+                          onClick={() => setH2hPick("B")}
+                          disabled={!h2hPlayerB}
+                        >
+                          <ClubBadge code={h2hClubB} />
+                          <span>{h2hPlayerB || "Player B"}</span>
+                          {h2hPlayerB && votesByPlayer[h2hPlayerB] && (
+                            <span className="bb-pick-v">
+                              {formatVotes(votesByPlayer[h2hPlayerB].tot, dec)}v
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {marketTab === LEG_TYPES.OVER_UNDER && (
+                  <div className="bb-ou">
+                    <ClubPlayerSelect
+                      club={ouClub}
+                      player={ouPlayer}
+                      onClubChange={setOuClub}
+                      onPlayerChange={setOuPlayer}
+                      votesByPlayer={votesByPlayer}
+                      ineligible={ineligible}
+                      hideIneligible={eligibleOnly}
+                      clubLabel="AFL Club"
+                      playerLabel="Player"
+                    />
+
+                    <div className="bb-ou-row">
+                      <div className="fg" style={{ marginBottom: 0 }}>
+                        <label>Selection</label>
+                        <div className="seg" style={{ width: "100%" }}>
+                          <button
+                            type="button"
+                            style={{ flex: 1 }}
+                            className={ouDir === "over" ? "active" : ""}
+                            onClick={() => setOuDir("over")}
+                          >
+                            Over
+                          </button>
+                          <button
+                            type="button"
+                            style={{ flex: 1 }}
+                            className={ouDir === "under" ? "active" : ""}
+                            onClick={() => setOuDir("under")}
+                          >
+                            Under
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="fg" style={{ marginBottom: 0 }}>
+                        <label htmlFor="ouLineInput">Vote Line</label>
+                        <div className="bb-line-wrap">
+                          <input
+                            id="ouLineInput"
+                            type="number"
+                            step="0.5"
+                            min="0.5"
+                            max="60"
+                            className="inp"
+                            value={ouLine}
+                            onChange={(e) => setOuLine(e.target.value)}
+                          />
+                          {ouPace > 0 && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => setOuLine(String(ouPace))}
+                              title="Set line to current 24-round pace"
+                            >
+                              Pace ({ouPace})
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Live model preview & Fair Odds edge */}
+                {draftLeg && draftEval && (
+                  <div className={`bb-preview bb-st-${draftEval.state}`}>
+                    <div className="bb-preview-top">
+                      <strong>{describeLeg(draftLeg)}</strong>
+                      <span className={`pill bb-pill-${draftEval.state}`}>
+                        {draftEval.badge}
+                      </span>
+                    </div>
+                    <div className="sub" style={{ fontSize: 12 }}>
+                      {basis}: {draftEval.detail}
+                    </div>
+                    {draftModelOdds && (
+                      <div className="bb-model-row">
+                        <span>
+                          Model Fair Odds:{" "}
+                          <strong>{formatOdds(draftModelOdds.fairOdds)}</strong>{" "}
+                          ({Math.round(draftModelOdds.prob * 100)}%)
+                        </span>
+                        <div className="bar-group" style={{ gap: 6 }}>
+                          {draftEdgePct != null && (
+                            <span
+                              className={`pill ${
+                                draftEdgePct >= 5
+                                  ? "p-ok"
+                                  : draftEdgePct <= -5
+                                  ? "p-err"
+                                  : "p-no"
+                              }`}
+                              style={{ fontSize: 11, padding: "2px 7px" }}
+                            >
+                              {draftEdgePct > 0 ? "+" : ""}
+                              {draftEdgePct}% {draftEdgePct >= 5 ? "VALUE" : "Edge"}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ padding: "2px 7px", fontSize: 11 }}
+                            onClick={() =>
+                              setLegOdds(String(draftModelOdds.fairOdds))
+                            }
+                          >
+                            Use Model Odds
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {draftIneligibleWarning && (
+                  <div className="bb-warn-box">{draftIneligibleWarning}</div>
+                )}
+
+                {/* Sportsbet manual odds input */}
+                <div className="bb-odds-row">
+                  <div className="fg" style={{ marginBottom: 0, flex: 1 }}>
+                    <label htmlFor="sbOddsInput">
+                      Sportsbet Odds (Decimal, e.g. 2.40)
+                    </label>
+                    <div className="bb-odds-input-wrap">
+                      <span className="bb-dollar">$</span>
+                      <input
+                        id="sbOddsInput"
+                        type="number"
+                        step="0.01"
+                        min="1.01"
+                        placeholder="2.40"
+                        className="inp bb-odds-inp"
+                        value={legOdds}
+                        onChange={(e) => setLegOdds(e.target.value)}
+                      />
+                      {impliedPct && (
+                        <span className="bb-implied">
+                          {impliedPct}% implied
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  <div className="fg" style={{ marginBottom: 0 }}>
-                    <label htmlFor="ouLineInput">Vote Line</label>
-                    <div className="bb-line-wrap">
-                      <input
-                        id="ouLineInput"
-                        type="number"
-                        step="0.5"
-                        min="0.5"
-                        max="60"
-                        className="inp"
-                        value={ouLine}
-                        onChange={(e) => setOuLine(e.target.value)}
-                      />
-                      {ouPace > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-p bb-add-btn"
+                    onClick={handleAddLeg}
+                    disabled={!draftLeg || !parsedDraftOdds}
+                  >
+                    + Add Leg to Multi
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* RIGHT: ACTIVE MULTI SLIP */}
+            <div className="card bb-slip">
+              <div className="ch">
+                <div>
+                  <h3>
+                    2. {editingId ? "Edit Multi Slip" : "Sportsbet Multi Slip"}
+                  </h3>
+                  <p className="sub">
+                    {legs.length
+                      ? `${legs.length} leg${legs.length === 1 ? "" : "s"} · Combined odds ${formatOdds(combinedOdds)}`
+                      : "Add legs on the left or use Quick Multi above."}
+                  </p>
+                </div>
+                {legs.length > 0 && (
+                  <span className="bb-sb-badge">Sportsbet</span>
+                )}
+              </div>
+
+              <div className="fg">
+                <label htmlFor="multiNameInput">Multi Name</label>
+                <input
+                  id="multiNameInput"
+                  type="text"
+                  className="inp"
+                  placeholder={`${userSeat}'s Brownlow Value Multi`}
+                  value={multiName}
+                  onChange={(e) => setMultiName(e.target.value)}
+                />
+              </div>
+
+              {legs.length === 0 ? (
+                <div className="bb-slip-empty">
+                  <p className="sub">No legs added yet.</p>
+                  <p className="sub" style={{ fontSize: 12, marginTop: 4 }}>
+                    Mix Winner, Top 2/3/5/10, Club Leaders, H2H, and Over/Unders
+                    — odds multiply automatically.
+                  </p>
+                </div>
+              ) : (
+                <div className="bb-leg-list">
+                  {legs.map((leg, idx) => {
+                    const ev = evaluateLeg(leg, standings, dec, ineligible);
+                    return (
+                      <div key={leg.id} className="bb-leg-item">
+                        <div className="bb-leg-main">
+                          <div className="bb-leg-head">
+                            <span className="bb-leg-num">#{idx + 1}</span>
+                            <span className="bb-leg-type">
+                              {legTypeLabel(leg.type)}
+                            </span>
+                            <span className={`pill bb-pill-${ev.state}`}>
+                              {ev.badge}
+                            </span>
+                          </div>
+                          <div className="bb-leg-desc">{describeLeg(leg)}</div>
+                          <div className="sub" style={{ fontSize: 11.5 }}>
+                            {ev.detail}
+                          </div>
+                        </div>
+
+                        <div className="bb-leg-right">
+                          <div className="bb-mini-odds">
+                            <span>$</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="1.01"
+                              aria-label={`Sportsbet odds for leg ${idx + 1}`}
+                              value={leg.odds}
+                              onChange={(e) =>
+                                handleUpdateLegOdds(leg.id, e.target.value)
+                              }
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            className="bb-rm-btn"
+                            aria-label="Remove leg"
+                            onClick={() => handleRemoveLeg(leg.id)}
+                          >
+                            &times;
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="fg" style={{ marginTop: 12 }}>
+                <label htmlFor="multiNotesInput">Notes (optional)</label>
+                <input
+                  id="multiNotesInput"
+                  type="text"
+                  className="inp"
+                  placeholder="e.g. Placed with Sportsbet Same Game Multi boost"
+                  value={multiNotes}
+                  onChange={(e) => setMultiNotes(e.target.value)}
+                />
+              </div>
+
+              <div className="bb-totals">
+                <div className="bb-stake-row">
+                  <label htmlFor="multiStakeInput">Stake ($)</label>
+                  <div className="bb-stake-controls">
+                    <input
+                      id="multiStakeInput"
+                      type="number"
+                      min="0"
+                      step="1"
+                      className="inp bb-stake-inp"
+                      value={stake}
+                      onChange={(e) => setStake(e.target.value)}
+                    />
+                    {[5, 10, 25, 50].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        className={`btn btn-sm ${
+                          Number(stake) === amt ? "btn-p" : ""
+                        }`}
+                        onClick={() => setStake(String(amt))}
+                      >
+                        ${amt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bb-summary-grid">
+                  <div>
+                    <div className="bb-sum-lbl">Multi Odds</div>
+                    <div className="bb-sum-val">
+                      {legs.length ? formatOdds(combinedOdds) : "$0.00"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="bb-sum-lbl">Est. Payout</div>
+                    <div className="bb-sum-val bb-sum-win">
+                      {legs.length ? formatMoney(projectedReturn) : "$0.00"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="bb-sum-lbl">Est. Profit</div>
+                    <div className="bb-sum-val">
+                      +{legs.length ? formatMoney(projectedProfit) : "$0.00"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bb-slip-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={!legs.length && !editingId}
+                  onClick={() => {
+                    setEditingId(null);
+                    setMultiName("");
+                    setMultiNotes("");
+                    setLegs([]);
+                  }}
+                >
+                  {editingId ? "Cancel Edit" : "Clear"}
+                </button>
+                <div className="bar-group">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={!legs.length}
+                    onClick={() =>
+                      handleCopySlip({
+                        name:
+                          multiName.trim() ||
+                          `${userSeat}'s ${legs.length}-Leg Multi`,
+                        created_by: userSeat,
+                        bookmaker: "Sportsbet",
+                        stake: stakeNum,
+                        legs: validSlipLegs,
+                        notes: multiNotes.trim(),
+                      })
+                    }
+                  >
+                    Copy Slip
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-p btn-sm"
+                    disabled={!legs.length || saving}
+                    onClick={handleSaveMulti}
+                  >
+                    {saving
+                      ? "Saving..."
+                      : editingId
+                      ? "Update Multi"
+                      : "Save Multi"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* SAVED MULTIS TRACKER */}
+          <div className="card" style={{ marginTop: 16 }}>
+            <div className="ch">
+              <div>
+                <h3>Saved Multis ({filteredMultis.length})</h3>
+                <p className="sub">
+                  Live-tracked leg-by-leg against{" "}
+                  <strong>
+                    {basis === "Consensus"
+                      ? "Overall Consensus"
+                      : basis === "Official"
+                      ? "Official Brownlow Count"
+                      : `${basis}'s`}
+                  </strong>{" "}
+                  standings.
+                </p>
+              </div>
+              <div className="seg">
+                <button
+                  type="button"
+                  className={ownerFilter === "ALL" ? "active" : ""}
+                  onClick={() => setOwnerFilter("ALL")}
+                >
+                  All ({savedMultis.length})
+                </button>
+                {CONFIG.USERS.map((u) => {
+                  const cnt = savedMultis.filter(
+                    (m) => m.created_by === u
+                  ).length;
+                  return (
+                    <button
+                      key={u}
+                      type="button"
+                      className={ownerFilter === u ? "active" : ""}
+                      onClick={() => setOwnerFilter(u)}
+                    >
+                      {u}
+                      {cnt ? ` (${cnt})` : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {filteredMultis.length === 0 ? (
+              <div className="empty-state" style={{ padding: "24px 12px" }}>
+                <p className="sub">
+                  No saved multis yet
+                  {ownerFilter !== "ALL" ? ` for ${ownerFilter}` : ""}. Build
+                  one above and hit <strong>Save Multi</strong> to track it
+                  across the season.
+                </p>
+              </div>
+            ) : (
+              <div className="bb-saved-grid">
+                {filteredMultis.map((multi) => {
+                  const ev = evaluateMulti(multi, standings, dec, ineligible);
+                  const toneCls =
+                    ev.summary.tone === "ok"
+                      ? "p-ok"
+                      : ev.summary.tone === "warn"
+                      ? "p-warn"
+                      : ev.summary.tone === "info"
+                      ? "p-info"
+                      : "p-no";
+
+                  return (
+                    <article key={multi.id} className="bb-saved-card">
+                      <div className="bb-saved-head">
+                        <div>
+                          <div className="bb-saved-title">{multi.name}</div>
+                          <div className="sub" style={{ fontSize: 12 }}>
+                            {multi.created_by} ·{" "}
+                            {multi.bookmaker || "Sportsbet"} · {ev.evals.length}{" "}
+                            leg{ev.evals.length === 1 ? "" : "s"}
+                          </div>
+                        </div>
+                        <span className={`pill ${toneCls}`}>
+                          {ev.summary.label}
+                        </span>
+                      </div>
+
+                      <div className="bb-saved-kpi">
+                        <div>
+                          <span className="sub">Multi Odds</span>
+                          <strong>{formatOdds(ev.combinedOdds)}</strong>
+                        </div>
+                        <div>
+                          <span className="sub">Stake</span>
+                          <strong>{formatMoney(ev.stake)}</strong>
+                        </div>
+                        <div>
+                          <span className="sub">Est. Return</span>
+                          <strong className="bb-sum-win">
+                            {formatMoney(ev.payout)}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="bb-saved-legs">
+                        {ev.evals.map(({ leg, eval: legEval }, i) => {
+                          const mainPlayer =
+                            leg.type === LEG_TYPES.H2H
+                              ? leg.pick === "B"
+                                ? leg.playerB
+                                : leg.playerA
+                              : leg.player;
+                          const club =
+                            leg.type === LEG_TYPES.H2H
+                              ? PLAYER_TO_CLUB[mainPlayer] || leg.clubA
+                              : leg.club || PLAYER_TO_CLUB[mainPlayer];
+                          const isSusp = Boolean(ineligible?.[mainPlayer]);
+
+                          return (
+                            <div key={leg.id || i} className="bb-saved-leg">
+                              <div className="bb-saved-leg-top">
+                                <button
+                                  type="button"
+                                  className="link-btn bb-leg-link"
+                                  onClick={() =>
+                                    mainPlayer && onOpenPlayer?.(mainPlayer)
+                                  }
+                                >
+                                  {club && <ClubBadge code={club} />}
+                                  <span>{describeLeg(leg)}</span>
+                                  {isSusp && (
+                                    <span className="inelig-pill">
+                                      INELIGIBLE
+                                    </span>
+                                  )}
+                                </button>
+                                <span className="bb-saved-odds">
+                                  {formatOdds(leg.odds)}
+                                </span>
+                              </div>
+                              <div className="bb-saved-leg-sub">
+                                <span
+                                  className="sub"
+                                  style={{ fontSize: 11.5 }}
+                                >
+                                  {legEval.detail}
+                                </span>
+                                <span
+                                  className={`pill bb-pill-${legEval.state}`}
+                                  style={{ fontSize: 11, padding: "2px 7px" }}
+                                >
+                                  {legEval.badge}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {multi.notes && (
+                        <div className="bb-saved-notes">{multi.notes}</div>
+                      )}
+
+                      <div className="bb-saved-actions">
                         <button
                           type="button"
                           className="btn btn-sm"
-                          onClick={() => setOuLine(String(ouPace))}
-                          title="Set line to current 24-round pace"
+                          onClick={() => handleCopySlip(multi)}
                         >
-                          Pace ({ouPace})
+                          Copy Slip
                         </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => handleLoadIntoBuilder(multi, true)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger"
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Delete saved multi "${multi.name}"?`
+                              )
+                            ) {
+                              onDeleteMulti(multi.id);
+                            }
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
-
-            {/* Live model preview for the leg being built */}
-            {draftLeg && draftEval && (
-              <div className={`bb-preview bb-st-${draftEval.state}`}>
-                <div className="bb-preview-top">
-                  <strong>{describeLeg(draftLeg)}</strong>
-                  <span className={`pill bb-pill-${draftEval.state}`}>
-                    {draftEval.badge}
-                  </span>
-                </div>
-                <div className="sub" style={{ fontSize: 12 }}>
-                  {basis}: {draftEval.detail}
-                </div>
-              </div>
-            )}
-
-            {draftIneligibleWarning && (
-              <div className="bb-warn-box">{draftIneligibleWarning}</div>
-            )}
-
-            {/* Sportsbet manual odds input */}
-            <div className="bb-odds-row">
-              <div className="fg" style={{ marginBottom: 0, flex: 1 }}>
-                <label htmlFor="sbOddsInput">
-                  Sportsbet Odds (Decimal, e.g. 2.40)
-                </label>
-                <div className="bb-odds-input-wrap">
-                  <span className="bb-dollar">$</span>
-                  <input
-                    id="sbOddsInput"
-                    type="number"
-                    step="0.01"
-                    min="1.01"
-                    placeholder="2.40"
-                    className="inp bb-odds-inp"
-                    value={legOdds}
-                    onChange={(e) => setLegOdds(e.target.value)}
-                  />
-                  {impliedPct && (
-                    <span className="bb-implied">{impliedPct}% implied</span>
-                  )}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className="btn btn-p bb-add-btn"
-                onClick={handleAddLeg}
-                disabled={!draftLeg || !parsedDraftOdds}
-              >
-                + Add Leg to Multi
-              </button>
-            </div>
           </div>
-        </div>
+        </>
+      )}
 
-        {/* RIGHT: ACTIVE MULTI SLIP */}
-        <div className="card bb-slip">
-          <div className="ch">
-            <div>
-              <h3>
-                2. {editingId ? "Edit Multi Slip" : "Sportsbet Multi Slip"}
-              </h3>
+      {/* ============================================================
+          VIEW 2: MODEL ODDS & SPORTSBET VALUE FINDER
+          ============================================================ */}
+      {subView === "value" && (
+        <>
+          {!model.ready ? (
+            <div className="card empty-state">
+              <h3>No confirmed votes yet</h3>
               <p className="sub">
-                {legs.length
-                  ? `${legs.length} leg${legs.length === 1 ? "" : "s"} · Combined Sportsbet odds ${formatOdds(combinedOdds)}`
-                  : "Add legs on the left to build and save a multi."}
-              </p>
-            </div>
-            {legs.length > 0 && (
-              <span className="bb-sb-badge">Sportsbet</span>
-            )}
-          </div>
-
-          <div className="fg">
-            <label htmlFor="multiNameInput">Multi Name</label>
-            <input
-              id="multiNameInput"
-              type="text"
-              className="inp"
-              placeholder={`${userSeat}'s Brownlow Value Multi`}
-              value={multiName}
-              onChange={(e) => setMultiName(e.target.value)}
-            />
-          </div>
-
-          {legs.length === 0 ? (
-            <div className="bb-slip-empty">
-              <p className="sub">No legs added yet.</p>
-              <p className="sub" style={{ fontSize: 12, marginTop: 4 }}>
-                Mix Club Leaders, Head-to-Heads, and Over/Unders — odds multiply
-                automatically.
+                Confirm votes in Fixtures (or load Full Season sample data in
+                Admin) to generate 1,500-trial Brownlow fair odds and scan for
+                Sportsbet value.
               </p>
             </div>
           ) : (
-            <div className="bb-leg-list">
-              {legs.map((leg, idx) => {
-                const ev = evaluateLeg(leg, standings, dec);
-                return (
-                  <div key={leg.id} className="bb-leg-item">
-                    <div className="bb-leg-main">
-                      <div className="bb-leg-head">
-                        <span className="bb-leg-num">#{idx + 1}</span>
-                        <span className="bb-leg-type">
-                          {legTypeLabel(leg.type)}
-                        </span>
-                        <span className={`pill bb-pill-${ev.state}`}>
-                          {ev.badge}
-                        </span>
-                      </div>
-                      <div className="bb-leg-desc">{describeLeg(leg)}</div>
-                      <div className="sub" style={{ fontSize: 11.5 }}>
-                        {ev.detail}
-                      </div>
+            <>
+              {bestValueBets.length > 0 && (
+                <div className="card" style={{ marginBottom: 16 }}>
+                  <div className="ch">
+                    <div>
+                      <h3>Top Value Bets Found (+5% Edge vs Model)</h3>
+                      <p className="sub">
+                        Where Sportsbet is paying more than our Consensus model
+                        fair odds.
+                      </p>
                     </div>
-
-                    <div className="bb-leg-right">
-                      <div className="bb-mini-odds">
-                        <span>$</span>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="1.01"
-                          aria-label={`Sportsbet odds for leg ${idx + 1}`}
-                          value={leg.odds}
-                          onChange={(e) =>
-                            handleUpdateLegOdds(leg.id, e.target.value)
-                          }
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        className="bb-rm-btn"
-                        aria-label="Remove leg"
-                        onClick={() => handleRemoveLeg(leg.id)}
+                  </div>
+                  <div className="val-hits-grid">
+                    {bestValueBets.map((hit) => (
+                      <div
+                        key={`${hit.mkt}-${hit.rec.p}`}
+                        className="val-hit-card"
                       >
-                        &times;
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="fg" style={{ marginTop: 12 }}>
-            <label htmlFor="multiNotesInput">Notes (optional)</label>
-            <input
-              id="multiNotesInput"
-              type="text"
-              className="inp"
-              placeholder="e.g. Placed with Sportsbet Same Game Multi boost"
-              value={multiNotes}
-              onChange={(e) => setMultiNotes(e.target.value)}
-            />
-          </div>
-
-          <div className="bb-totals">
-            <div className="bb-stake-row">
-              <label htmlFor="multiStakeInput">Stake ($)</label>
-              <div className="bb-stake-controls">
-                <input
-                  id="multiStakeInput"
-                  type="number"
-                  min="0"
-                  step="1"
-                  className="inp bb-stake-inp"
-                  value={stake}
-                  onChange={(e) => setStake(e.target.value)}
-                />
-                {[5, 10, 25, 50].map((amt) => (
-                  <button
-                    key={amt}
-                    type="button"
-                    className={`btn btn-sm ${
-                      Number(stake) === amt ? "btn-p" : ""
-                    }`}
-                    onClick={() => setStake(String(amt))}
-                  >
-                    ${amt}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="bb-summary-grid">
-              <div>
-                <div className="bb-sum-lbl">Multi Odds</div>
-                <div className="bb-sum-val">
-                  {legs.length ? formatOdds(combinedOdds) : "$0.00"}
-                </div>
-              </div>
-              <div>
-                <div className="bb-sum-lbl">Est. Payout</div>
-                <div className="bb-sum-val bb-sum-win">
-                  {legs.length ? formatMoney(projectedReturn) : "$0.00"}
-                </div>
-              </div>
-              <div>
-                <div className="bb-sum-lbl">Est. Profit</div>
-                <div className="bb-sum-val">
-                  +{legs.length ? formatMoney(projectedProfit) : "$0.00"}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="bb-slip-actions">
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={!legs.length && !editingId}
-              onClick={() => {
-                setEditingId(null);
-                setMultiName("");
-                setMultiNotes("");
-                setLegs([]);
-              }}
-            >
-              {editingId ? "Cancel Edit" : "Clear"}
-            </button>
-            <div className="bar-group">
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={!legs.length}
-                onClick={() =>
-                  handleCopySlip({
-                    name:
-                      multiName.trim() ||
-                      `${userSeat}'s ${legs.length}-Leg Multi`,
-                    created_by: userSeat,
-                    bookmaker: "Sportsbet",
-                    stake: stakeNum,
-                    legs: validSlipLegs,
-                    notes: multiNotes.trim(),
-                  })
-                }
-              >
-                Copy Slip
-              </button>
-              <button
-                type="button"
-                className="btn btn-p btn-sm"
-                disabled={!legs.length || saving}
-                onClick={handleSaveMulti}
-              >
-                {saving
-                  ? "Saving..."
-                  : editingId
-                  ? "Update Multi"
-                  : "Save Multi"}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* SAVED MULTIS TRACKER */}
-      <div className="card" style={{ marginTop: 16 }}>
-        <div className="ch">
-          <div>
-            <h3>Saved Multis ({filteredMultis.length})</h3>
-            <p className="sub">
-              Live-tracked leg-by-leg against{" "}
-              <strong>
-                {basis === "Consensus" ? "Overall Consensus" : `${basis}'s`}
-              </strong>{" "}
-              standings.
-            </p>
-          </div>
-          <div className="seg">
-            <button
-              type="button"
-              className={ownerFilter === "ALL" ? "active" : ""}
-              onClick={() => setOwnerFilter("ALL")}
-            >
-              All ({savedMultis.length})
-            </button>
-            {CONFIG.USERS.map((u) => {
-              const cnt = savedMultis.filter((m) => m.created_by === u).length;
-              return (
-                <button
-                  key={u}
-                  type="button"
-                  className={ownerFilter === u ? "active" : ""}
-                  onClick={() => setOwnerFilter(u)}
-                >
-                  {u}
-                  {cnt ? ` (${cnt})` : ""}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {filteredMultis.length === 0 ? (
-          <div className="empty-state" style={{ padding: "24px 12px" }}>
-            <p className="sub">
-              No saved multis yet
-              {ownerFilter !== "ALL" ? ` for ${ownerFilter}` : ""}. Build one
-              above and hit <strong>Save Multi</strong> to track it across the
-              season.
-            </p>
-          </div>
-        ) : (
-          <div className="bb-saved-grid">
-            {filteredMultis.map((multi) => {
-              const ev = evaluateMulti(multi, standings, dec);
-              const toneCls =
-                ev.summary.tone === "ok"
-                  ? "p-ok"
-                  : ev.summary.tone === "warn"
-                  ? "p-warn"
-                  : ev.summary.tone === "info"
-                  ? "p-info"
-                  : "p-no";
-
-              return (
-                <article key={multi.id} className="bb-saved-card">
-                  <div className="bb-saved-head">
-                    <div>
-                      <div className="bb-saved-title">{multi.name}</div>
-                      <div className="sub" style={{ fontSize: 12 }}>
-                        {multi.created_by} · {multi.bookmaker || "Sportsbet"} ·{" "}
-                        {ev.evals.length} leg{ev.evals.length === 1 ? "" : "s"}
-                      </div>
-                    </div>
-                    <span className={`pill ${toneCls}`}>{ev.summary.label}</span>
-                  </div>
-
-                  <div className="bb-saved-kpi">
-                    <div>
-                      <span className="sub">Multi Odds</span>
-                      <strong>{formatOdds(ev.combinedOdds)}</strong>
-                    </div>
-                    <div>
-                      <span className="sub">Stake</span>
-                      <strong>{formatMoney(ev.stake)}</strong>
-                    </div>
-                    <div>
-                      <span className="sub">Est. Return</span>
-                      <strong className="bb-sum-win">
-                        {formatMoney(ev.payout)}
-                      </strong>
-                    </div>
-                  </div>
-
-                  <div className="bb-saved-legs">
-                    {ev.evals.map(({ leg, eval: legEval }, i) => {
-                      const mainPlayer =
-                        leg.type === LEG_TYPES.H2H
-                          ? leg.pick === "B"
-                            ? leg.playerB
-                            : leg.playerA
-                          : leg.player;
-                      const club =
-                        leg.type === LEG_TYPES.H2H
-                          ? PLAYER_TO_CLUB[mainPlayer] || leg.clubA
-                          : leg.club || PLAYER_TO_CLUB[mainPlayer];
-                      const isSusp = Boolean(ineligible?.[mainPlayer]);
-
-                      return (
-                        <div key={leg.id || i} className="bb-saved-leg">
-                          <div className="bb-saved-leg-top">
-                            <button
-                              type="button"
-                              className="link-btn bb-leg-link"
-                              onClick={() =>
-                                mainPlayer && onOpenPlayer?.(mainPlayer)
-                              }
-                            >
-                              {club && <ClubBadge code={club} />}
-                              <span>{describeLeg(leg)}</span>
-                              {isSusp && (
-                                <span className="inelig-pill">INELIGIBLE</span>
-                              )}
-                            </button>
-                            <span className="bb-saved-odds">
-                              {formatOdds(leg.odds)}
-                            </span>
-                          </div>
-                          <div className="bb-saved-leg-sub">
-                            <span className="sub" style={{ fontSize: 11.5 }}>
-                              {legEval.detail}
-                            </span>
-                            <span
-                              className={`pill bb-pill-${legEval.state}`}
-                              style={{ fontSize: 11, padding: "2px 7px" }}
-                            >
-                              {legEval.badge}
-                            </span>
-                          </div>
+                        <div className="val-hit-top">
+                          <span className="bb-leg-type">
+                            {legTypeLabel(hit.mkt)}
+                          </span>
+                          <span className="pill p-ok">
+                            +{hit.edgePct}% VALUE
+                          </span>
                         </div>
-                      );
-                    })}
+                        <div className="val-hit-who">
+                          <ClubBadge code={hit.rec.c} />
+                          <strong>{hit.rec.p}</strong>
+                        </div>
+                        <div className="sub" style={{ fontSize: 12 }}>
+                          Sportsbet <strong>{formatOdds(hit.bookOdds)}</strong>{" "}
+                          vs Model <strong>{formatOdds(hit.fairOdds)}</strong>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-p btn-sm"
+                          style={{ marginTop: 6 }}
+                          onClick={() => {
+                            addLegObject({
+                              type: hit.mkt,
+                              club: hit.rec.c,
+                              player: hit.rec.p,
+                              odds: hit.bookOdds,
+                            });
+                          }}
+                        >
+                          + Add to Multi
+                        </button>
+                      </div>
+                    ))}
                   </div>
+                </div>
+              )}
 
-                  {multi.notes && (
-                    <div className="bb-saved-notes">{multi.notes}</div>
-                  )}
-
-                  <div className="bb-saved-actions">
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => handleCopySlip(multi)}
-                    >
-                      Copy Slip
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => handleLoadIntoBuilder(multi, true)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-danger"
-                      onClick={() => {
-                        if (window.confirm(`Delete saved multi "${multi.name}"?`)) {
-                          onDeleteMulti(multi.id);
-                        }
-                      }}
-                    >
-                      Delete
-                    </button>
+              <div className="card">
+                <div className="ch">
+                  <div>
+                    <h3>Model Fair Odds vs Sportsbet</h3>
+                    <p className="sub">
+                      Simulated from 1,500 Monte Carlo trials through Round{" "}
+                      {model.lastR} (factoring remaining rounds &amp; mate
+                      disagreement). Type Sportsbet&apos;s live price to spot
+                      positive value edges.
+                    </p>
                   </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                  <label className="elig-toggle">
+                    <input
+                      type="checkbox"
+                      checked={onlyPositiveEdge}
+                      onChange={(e) => setOnlyPositiveEdge(e.target.checked)}
+                    />
+                    <span>Value Bets Only (+5%)</span>
+                  </label>
+                </div>
+
+                <div className="seg bb-mkt-seg">
+                  {VALUE_MARKET_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={valMarket === opt.id ? "active" : ""}
+                      onClick={() => setValMarket(opt.id)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ overflowX: "auto" }}>
+                  <table className="tbl val-tbl">
+                    <thead>
+                      <tr>
+                        <th>Player</th>
+                        <th className="r">Votes / Pace</th>
+                        <th className="r">Model %</th>
+                        <th className="r">Fair Odds</th>
+                        <th className="r">Sportsbet ($)</th>
+                        <th className="r">Edge</th>
+                        <th className="r">Multi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {valueRows.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={7}
+                            className="sub"
+                            style={{ textAlign: "center", padding: 18 }}
+                          >
+                            {onlyPositiveEdge
+                              ? "Enter Sportsbet odds in the column above to surface +5% value bets."
+                              : "No contenders available for this market yet."}
+                          </td>
+                        </tr>
+                      ) : (
+                        valueRows.map((row) => {
+                          const edgeCls =
+                            row.edgePct == null
+                              ? "p-no"
+                              : row.edgePct >= 5
+                              ? "p-ok"
+                              : row.edgePct <= -5
+                              ? "p-err"
+                              : "p-warn";
+                          return (
+                            <tr key={row.priceKey}>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="link-btn"
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 6,
+                                    fontWeight: 700,
+                                  }}
+                                  onClick={() => onOpenPlayer?.(row.rec.p)}
+                                >
+                                  <ClubBadge code={row.rec.c} />
+                                  <span className="name-full">{row.rec.p}</span>
+                                  <span className="name-short">
+                                    {shortPlayerName(row.rec.p)}
+                                  </span>
+                                </button>
+                              </td>
+                              <td className="r" style={{ color: "var(--mut)" }}>
+                                <strong>{formatVotes(row.rec.tot, dec)}</strong>{" "}
+                                / {formatVotes(row.rec.pace, true)}
+                              </td>
+                              <td className="r">
+                                {(row.prob * 100).toFixed(1)}%
+                              </td>
+                              <td className="r">
+                                <strong>
+                                  {row.fairOdds
+                                    ? formatOdds(row.fairOdds)
+                                    : "—"}
+                                </strong>
+                              </td>
+                              <td className="r">
+                                <input
+                                  type="number"
+                                  step="0.05"
+                                  min="1.01"
+                                  className="inp val-odds-inp"
+                                  placeholder={
+                                    row.fairOdds
+                                      ? row.fairOdds.toFixed(2)
+                                      : "—"
+                                  }
+                                  value={row.rawBook}
+                                  aria-label={`Sportsbet odds for ${row.rec.p}`}
+                                  onChange={(e) =>
+                                    setBookPrices((prev) => ({
+                                      ...prev,
+                                      [row.priceKey]: e.target.value,
+                                    }))
+                                  }
+                                />
+                              </td>
+                              <td className="r">
+                                {row.edgePct != null ? (
+                                  <span
+                                    className={`pill ${edgeCls}`}
+                                    style={{ fontSize: 11, padding: "2px 7px" }}
+                                  >
+                                    {row.edgePct > 0 ? "+" : ""}
+                                    {row.edgePct}%
+                                  </span>
+                                ) : (
+                                  <span style={{ color: "var(--mut)" }}>—</span>
+                                )}
+                              </td>
+                              <td className="r">
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  onClick={() => {
+                                    const useOdds =
+                                      row.bookOdds || row.fairOdds || 2.0;
+                                    addLegObject({
+                                      type: valMarket,
+                                      club: row.rec.c,
+                                      player: row.rec.p,
+                                      odds: useOdds,
+                                    });
+                                  }}
+                                >
+                                  + Multi
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      )}
     </section>
   );
 }

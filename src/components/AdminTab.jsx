@@ -1,11 +1,40 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CONFIG, DEFAULT_THEME, clubName } from "../data/config";
+import { ROUNDS } from "../data/fixtures";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
+import { parsePastedVotes } from "../lib/voteImporter";
 import { ClubBadge } from "./ClubBadge";
 
 const SORTED_CLUBS = Object.keys(CONFIG.CLUBS).sort((a, b) =>
   clubName(a).localeCompare(clubName(b))
 );
+
+const PUSH_TEMPLATES = [
+  {
+    id: "nudge",
+    label: "Weekly Nudge",
+    title: "Brownlow Tips Reminder",
+    body: "Boys — get your 3-2-1 votes locked in before the next round kicks off!",
+  },
+  {
+    id: "consensus",
+    label: "Leaderboard Shakeup",
+    title: "Consensus Leaderboard Updated",
+    body: "Big movement on the 2027 Brownlow Consensus board — jump in and check the new Top 10!",
+  },
+  {
+    id: "multi",
+    label: "Multi Time",
+    title: "Sportsbet Value Multi Ready",
+    body: "Check the Bet Builder tab — fresh value legs are up against Sportsbet odds.",
+  },
+  {
+    id: "night",
+    label: "Brownlow Night",
+    title: "Brownlow Night Live Count!",
+    body: "Count is live! Follow our Tipster Accuracy Scoreboard & Saved Multis in the Insights tab.",
+  },
+];
 
 export function AdminTab({
   isAdmin,
@@ -20,20 +49,45 @@ export function AdminTab({
   onToggleAdmin,
   onToggleIneligible,
   onImportBackup,
+  onBulkImportVotes,
   onSeedDemo,
   onSeedOfficialDemo,
   onClearVotes,
   onClearOfficialVotes,
   onRunWeeklyReminder,
+  onSendCustomPush,
   onToast,
 }) {
   const [reminding, setReminding] = useState(false);
+  const [sendingCustom, setSendingCustom] = useState(false);
+  const [pushTitle, setPushTitle] = useState("2027 AFL Brownlow Update");
+  const [pushBody, setPushBody] = useState(
+    "Don't forget to lock in your 3-2-1 votes for this round!"
+  );
+  const [pushTargets, setPushTargets] = useState(() => [...CONFIG.USERS]);
+
+  const [impTarget, setImpTarget] = useState(CONFIG.AFL);
+  const [impRound, setImpRound] = useState("AUTO");
+  const [impText, setImpText] = useState("");
+  const [importing, setImporting] = useState(false);
+
   const [seeding, setSeeding] = useState(null);
   const [flagClub, setFlagClub] = useState("COL");
   const [flagPlayer, setFlagPlayer] = useState(
     () => (PLAYERS_BY_TEAM.COL || [])[0] || ""
   );
   const [flagReason, setFlagReason] = useState("Suspended");
+
+  const impPreview = useMemo(
+    () =>
+      impText.trim()
+        ? parsePastedVotes(
+            impText,
+            impRound === "AUTO" ? null : Number(impRound)
+          )
+        : { parsed: [], errors: [] },
+    [impText, impRound]
+  );
 
   if (!isAdmin) {
     return (
@@ -281,22 +335,246 @@ export function AdminTab({
               <div>
                 <h3>Push Notifications</h3>
                 <p className="sub">
-                  Auto-triggers on Round Complete, New #1 Brownlow Leader, and
-                  every Sunday night (8 PM AEST / 9 PM AEDT).
+                  Compose &amp; send custom alerts immediately, or fire the
+                  smart weekly reminder for mates with pending tips.
                 </p>
               </div>
             </div>
+
+            <div className="push-tpl-row">
+              {PUSH_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setPushTitle(tpl.title);
+                    setPushBody(tpl.body);
+                  }}
+                >
+                  {tpl.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="fg">
+              <label htmlFor="pushTitleInp">Notification Title</label>
+              <input
+                id="pushTitleInp"
+                type="text"
+                className="inp"
+                value={pushTitle}
+                onChange={(e) => setPushTitle(e.target.value)}
+                placeholder="e.g. Round 8 Tips Reminder"
+              />
+            </div>
+
+            <div className="fg">
+              <label htmlFor="pushBodyInp">Message</label>
+              <textarea
+                id="pushBodyInp"
+                rows={2}
+                className="inp"
+                style={{ resize: "vertical" }}
+                value={pushBody}
+                onChange={(e) => setPushBody(e.target.value)}
+                placeholder="Write your push notification message..."
+              />
+            </div>
+
+            <div className="fg">
+              <label>Recipients</label>
+              <div className="push-rcpt-row">
+                <button
+                  type="button"
+                  className={`btn btn-sm ${
+                    pushTargets.length === CONFIG.USERS.length ? "btn-p" : ""
+                  }`}
+                  onClick={() =>
+                    setPushTargets(
+                      pushTargets.length === CONFIG.USERS.length
+                        ? []
+                        : [...CONFIG.USERS]
+                    )
+                  }
+                >
+                  All Mates
+                </button>
+                {CONFIG.USERS.map((seat) => {
+                  const checked = pushTargets.includes(seat);
+                  const devCount = subCounts?.[seat] || 0;
+                  return (
+                    <label
+                      key={seat}
+                      className={`elig-toggle ${checked ? "rcpt-on" : ""}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setPushTargets((prev) =>
+                            e.target.checked
+                              ? [...new Set([...prev, seat])]
+                              : prev.filter((s) => s !== seat)
+                          )
+                        }
+                      />
+                      <span>
+                        {seat} ({devCount})
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="bar-group">
               <button
                 type="button"
                 className="btn btn-sm btn-p"
+                disabled={
+                  sendingCustom ||
+                  !isCloudMode ||
+                  !pushTitle.trim() ||
+                  !pushBody.trim() ||
+                  pushTargets.length === 0
+                }
+                onClick={async () => {
+                  setSendingCustom(true);
+                  try {
+                    await onSendCustomPush?.({
+                      title: pushTitle.trim(),
+                      body: pushBody.trim(),
+                      targetSeats: pushTargets,
+                    });
+                  } finally {
+                    setSendingCustom(false);
+                  }
+                }}
+              >
+                {sendingCustom ? "Sending..." : "Send Push Now"}
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-sm"
                 disabled={reminding || !isCloudMode}
                 onClick={handleReminderClick}
               >
                 {reminding
-                  ? "Sending..."
+                  ? "Checking..."
                   : "Send Weekly Reminder Now"}
               </button>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="ch">
+              <div>
+                <h3>Quick Paste Importer (AFL.com.au &amp; Brownlow Night)</h3>
+                <p className="sub">
+                  Paste 3-2-1 votes copied from AFL.com.au or Brownlow Night
+                  text/CSV to bulk-lock an entire round in one tap. Also accepts
+                  automated pushes via <code>POST /api/sync-votes</code>.
+                </p>
+              </div>
+            </div>
+
+            <div className="bb-pair" style={{ marginBottom: 10 }}>
+              <div className="fg" style={{ marginBottom: 0 }}>
+                <label htmlFor="impTargetSel">Import Target</label>
+                <select
+                  id="impTargetSel"
+                  className="sel"
+                  value={impTarget}
+                  onChange={(e) => setImpTarget(e.target.value)}
+                >
+                  <option value={CONFIG.AFL}>AFL.com.au (10% Control)</option>
+                  <option value="official">Official Brownlow Night Votes</option>
+                </select>
+              </div>
+              <div className="fg" style={{ marginBottom: 0 }}>
+                <label htmlFor="impRoundSel">Round Hint</label>
+                <select
+                  id="impRoundSel"
+                  className="sel"
+                  value={impRound}
+                  onChange={(e) => setImpRound(e.target.value)}
+                >
+                  <option value="AUTO">Auto-detect from Match ID / Clubs</option>
+                  {ROUNDS.map((r) => (
+                    <option key={r} value={String(r)}>
+                      Round {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="fg">
+              <label htmlFor="impTextArea">Paste Votes (1 match per line)</label>
+              <textarea
+                id="impTextArea"
+                rows={4}
+                className="inp"
+                style={{ fontFamily: "monospace", fontSize: 12, resize: "vertical" }}
+                value={impText}
+                onChange={(e) => setImpText(e.target.value)}
+                placeholder={
+                  "SYD vs GEE: 3 Isaac Heeney, 2 Max Holmes, 1 Errol Gulden\nR01G02, Caleb Serong, Marcus Bontempelli, Andrew Brayshaw"
+                }
+              />
+            </div>
+
+            {impText.trim() && (
+              <div style={{ marginBottom: 10 }}>
+                {impPreview.parsed.length > 0 && (
+                  <div className="okm">
+                    Matched {impPreview.parsed.length} match
+                    {impPreview.parsed.length === 1 ? "" : "es"} ready to lock.
+                  </div>
+                )}
+                {impPreview.errors.slice(0, 3).map((err, i) => (
+                  <div key={i} className="err">
+                    {err}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="bar-group">
+              <button
+                type="button"
+                className="btn btn-sm btn-p"
+                disabled={importing || impPreview.parsed.length === 0}
+                onClick={async () => {
+                  setImporting(true);
+                  try {
+                    await onBulkImportVotes?.({
+                      target: impTarget,
+                      rows: impPreview.parsed,
+                    });
+                    setImpText("");
+                  } finally {
+                    setImporting(false);
+                  }
+                }}
+              >
+                {importing
+                  ? "Importing..."
+                  : `Import & Lock ${impPreview.parsed.length || ""} Match${
+                      impPreview.parsed.length === 1 ? "" : "es"
+                    }`}
+              </button>
+              {impText && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setImpText("")}
+                >
+                  Clear
+                </button>
+              )}
             </div>
           </div>
 

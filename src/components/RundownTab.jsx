@@ -8,6 +8,7 @@ import {
   calcMovementMap,
   calcProjectedPace,
 } from "../lib/insights";
+import { shortPlayerName } from "../lib/format";
 import { ClubBadge } from "./ClubBadge";
 import { MovementBadge } from "./MovementBadge";
 import { VoteRaceChart } from "./VoteRaceChart";
@@ -72,7 +73,12 @@ function RundownTable({
                     <ClubBadge code={r.c} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="player-name-line">
-                        <span style={{ fontWeight: 700 }}>{r.p}</span>
+                        <span style={{ fontWeight: 700 }} title={r.p}>
+                          <span className="name-full">{r.p}</span>
+                          <span className="name-short">
+                            {shortPlayerName(r.p)}
+                          </span>
+                        </span>
                         {isSusp && (
                           <span
                             className="inelig-pill"

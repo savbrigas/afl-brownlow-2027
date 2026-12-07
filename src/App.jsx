@@ -559,6 +559,81 @@ export default function App() {
     }
   };
 
+  const handleSendCustomPush = async ({ title, body, targetSeats }) => {
+    try {
+      const res = await pushService.triggerPush({
+        title,
+        body,
+        targetSeats,
+        tag: `admin-push-${Date.now()}`,
+      });
+      if (res?.sent > 0) {
+        addToast(
+          `Push sent to ${res.sent} device${res.sent === 1 ? "" : "s"}`
+        );
+      } else if (res?.failed > 0 && res?.errors?.length) {
+        addToast(`Push failed: ${res.errors[0]}`);
+      } else {
+        addToast("No subscribed devices found for selected recipients");
+      }
+    } catch (err) {
+      addToast(err.message || "Could not send push notification");
+    }
+  };
+
+  const handleBulkImportVotes = async ({ target, rows }) => {
+    if (!rows?.length) return;
+    try {
+      if (target === "official") {
+        await Promise.all(
+          rows.map((r) =>
+            dataService.upsertOfficialVote(r.match_id, {
+              v3: r.v3,
+              v2: r.v2,
+              v1: r.v1,
+              ok: true,
+            })
+          )
+        );
+        setOfficialVotes((prev) => {
+          const next = { ...prev };
+          rows.forEach((r) => {
+            next[r.match_id] = { v3: r.v3, v2: r.v2, v1: r.v1, ok: true };
+          });
+          return next;
+        });
+        addToast(
+          `Locked ${rows.length} Official Brownlow match${rows.length === 1 ? "" : "es"}`
+        );
+        return;
+      }
+
+      const payload = rows.map((r) => ({
+        predictor: target,
+        match_id: r.match_id,
+        v3: r.v3,
+        v2: r.v2,
+        v1: r.v1,
+        ok: true,
+      }));
+      await dataService.bulkUpsertPredictions(payload);
+      setPredictions((prev) => {
+        const next = { ...prev, [target]: { ...(prev[target] || {}) } };
+        rows.forEach((r) => {
+          next[target][r.match_id] = { v3: r.v3, v2: r.v2, v1: r.v1, ok: true };
+        });
+        return next;
+      });
+      addToast(
+        `Imported ${rows.length} ${
+          target === CONFIG.AFL ? "AFL.com.au" : target
+        } match${rows.length === 1 ? "" : "es"}`
+      );
+    } catch (err) {
+      addToast(err.message || "Could not import votes");
+    }
+  };
+
   const handleSaveMulti = async (multi) => {
     try {
       const { record, cloudSynced } = await dataService.upsertMulti(multi);
@@ -773,11 +848,13 @@ export default function App() {
                 onToggleAdmin={handleToggleAdmin}
                 onToggleIneligible={handleToggleIneligible}
                 onImportBackup={handleImportBackup}
+                onBulkImportVotes={handleBulkImportVotes}
                 onSeedDemo={handleSeedDemo}
                 onSeedOfficialDemo={handleSeedOfficialDemo}
                 onClearVotes={handleClearVotes}
                 onClearOfficialVotes={handleClearOfficialVotes}
                 onRunWeeklyReminder={handleRunWeeklyReminder}
+                onSendCustomPush={handleSendCustomPush}
                 onToast={addToast}
               />
             )}

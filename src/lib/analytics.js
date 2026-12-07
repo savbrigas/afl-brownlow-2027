@@ -574,19 +574,21 @@ export function calcTipsterAccuracy(pred, officialVotes = {}) {
  * Evaluate a saved Bet Builder multi against Official Brownlow Night results.
  * Auto-settles as WON / LOST once official count is complete (or early if Over cleared / Under busted).
  */
-export function evaluateMultiOfficial(multi, officialStandings) {
+export function evaluateMultiOfficial(multi, officialStandings, ineligible = {}) {
   const legs = multi.legs || [];
   const isFinal = Boolean(officialStandings?.isComplete);
 
   const legResults = legs.map((leg) => {
-    const live = evaluateLeg(leg, officialStandings, false);
+    const live = evaluateLeg(leg, officialStandings, false, ineligible);
     const byPlayer = {};
     (officialStandings?.list || []).forEach((r) => {
       byPlayer[r.p] = r;
     });
 
     let settled = "live"; // 'won' | 'lost' | 'live'
-    if (leg.type === LEG_TYPES.OVER_UNDER) {
+    if (live.badge === "Ineligible") {
+      settled = "lost";
+    } else if (leg.type === LEG_TYPES.OVER_UNDER) {
       const cur = byPlayer[leg.player]?.tot || 0;
       const line = Number(leg.line);
       if (leg.direction !== "under") {

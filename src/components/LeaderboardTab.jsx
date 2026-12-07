@@ -8,6 +8,7 @@ import {
   formatVotes,
 } from "../lib/consensus";
 import { calcMovementMap, calcProjectedPace } from "../lib/insights";
+import { shortPlayerName } from "../lib/format";
 import { ClubBadge } from "./ClubBadge";
 import { MovementBadge } from "./MovementBadge";
 
@@ -222,7 +223,12 @@ export function LeaderboardTab({
                       <div className="lb-player-cell">
                         <span className="lb-rank-num">{idx + 1}</span>
                         <ClubBadge code={p.c} />
-                        <strong className="lb-player-name">{p.p}</strong>
+                        <strong className="lb-player-name" title={p.p}>
+                          <span className="name-full">{p.p}</span>
+                          <span className="name-short">
+                            {shortPlayerName(p.p)}
+                          </span>
+                        </strong>
                         {isSusp && (
                           <span
                             className="inelig-pill"

@@ -2604,6 +2604,302 @@ body {
   background: var(--acc-soft);
 }
 
+/* ==========================================================================
+   Mobile Optimisation, Short Names (P. Cripps), Quick Multi & Value Finder
+   ========================================================================== */
+
+.name-short {
+  display: none;
+}
+
+/* Quick Multi Generator */
+.qm-card {
+  margin-bottom: 16px;
+}
+.qm-controls {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 780px) {
+  .qm-controls {
+    grid-template-columns: 1.15fr 1fr 1.15fr;
+    align-items: end;
+  }
+}
+.qm-legs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.qm-legs-row .btn {
+  flex: 1;
+  min-width: 36px;
+  padding: 6px 8px;
+}
+
+.bb-model-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--bd-strong);
+  font-size: 12px;
+}
+
+/* Value Finder */
+.val-hits-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 640px) {
+  .val-hits-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 980px) {
+  .val-hits-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.val-hit-card {
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  border-left: 3.5px solid var(--ok);
+  background: var(--sub);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.val-hit-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.val-hit-who {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.val-odds-inp {
+  width: 74px;
+  padding: 5px 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Admin Push Composer */
+.push-tpl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.push-rcpt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.rcpt-on {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+
+/* Comprehensive Mobile Layout Polish (< 768px) */
+@media (max-width: 767px) {
+  .name-full {
+    display: none;
+  }
+  .name-short {
+    display: inline;
+  }
+
+  .app-header-in {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .brand h1 {
+    font-size: 14px;
+  }
+  .brand-sub {
+    font-size: 11px;
+  }
+  .mark-img {
+    width: 34px;
+    height: 34px;
+  }
+  .chip {
+    padding: 3px 9px 3px 3px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .av {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+
+  .app-main {
+    padding: 12px 10px;
+  }
+  .head {
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+  .head h2 {
+    font-size: 18px;
+  }
+  .sub {
+    font-size: 12px;
+  }
+
+  .card {
+    padding: 12px;
+  }
+  .bar {
+    padding: 10px;
+    gap: 8px;
+  }
+  .seg button {
+    font-size: 12px;
+    padding: 5px 9px;
+  }
+
+  .kpi-grid {
+    gap: 8px;
+  }
+  .kpi {
+    padding: 10px 11px;
+  }
+  .kpi-val {
+    font-size: 17px;
+  }
+
+  /* Compact Leaderboard & Round Tracker sticky columns on mobile */
+  .lb-bar {
+    gap: 8px;
+  }
+  .lb-f {
+    width: 100%;
+  }
+  .lb-f .inp {
+    flex: 1;
+    min-width: 130px;
+    width: auto;
+  }
+  .lb-f .sel {
+    flex: 1;
+    min-width: 120px;
+  }
+  .tk {
+    font-size: 11.5px;
+  }
+  .tk th,
+  .tk td {
+    padding: 7px 6px;
+  }
+  .tk .sc1 {
+    min-width: 146px;
+    max-width: 158px;
+    padding: 7px 6px;
+  }
+  .tk .sc2 {
+    left: 146px;
+    min-width: 48px;
+    padding: 7px 5px;
+  }
+  .lb-player-cell {
+    gap: 4px;
+  }
+  .lb-rank-num {
+    width: 16px;
+    font-size: 11px;
+  }
+  .lb-player-name {
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tk .club {
+    font-size: 9.5px;
+    padding: 1.5px 4px;
+    min-width: 28px;
+  }
+  .tk .mv-badge {
+    font-size: 9.5px;
+    padding: 2px 4px;
+  }
+  .vc {
+    min-width: 24px;
+    padding: 2px 4px;
+    font-size: 11px;
+  }
+
+  /* Compact Rundown & Value tables on mobile */
+  .tbl th,
+  .tbl td {
+    padding: 7px 4px;
+    font-size: 12px;
+  }
+  .rank-badge {
+    width: 21px;
+    height: 21px;
+    font-size: 11px;
+  }
+  .rank-cell {
+    gap: 3px;
+  }
+
+  /* Fixtures & Reveal on mobile */
+  .vr-swap {
+    grid-template-columns: 62px 1fr 26px;
+    gap: 6px;
+  }
+  .vl {
+    font-size: 11px;
+    padding: 6px 4px;
+  }
+  .reveal-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .reveal-picks {
+    justify-content: flex-start;
+  }
+
+  /* Bet Builder on mobile */
+  .bb-summary-grid {
+    gap: 6px;
+  }
+  .bb-sum-val {
+    font-size: 15px;
+  }
+  .bb-odds-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .bb-add-btn {
+    width: 100%;
+  }
+  .val-odds-inp {
+    width: 62px;
+    padding: 4px 5px;
+    font-size: 11.5px;
+  }
+}
+
+
 
 
 
