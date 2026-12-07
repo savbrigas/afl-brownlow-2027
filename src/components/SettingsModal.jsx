@@ -1,14 +1,54 @@
+import { useState } from "react";
 import { CONFIG } from "../data/config";
+import { isIosNeedsHomeScreen, isVapidConfigured } from "../lib/pushService";
 
 export function SettingsModal({
   currentSeat,
   profile,
   isAdmin,
   isCloudMode,
+  pushStatus,
   onSwitchSeat,
   onToggleDark,
+  onEnablePush,
+  onDisablePush,
+  onSendTestPush,
   onClose,
 }) {
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushErr, setPushErr] = useState("");
+
+  const iosNeedsInstall = isIosNeedsHomeScreen();
+  const vapidReady = isVapidConfigured();
+
+  const handleTogglePush = async () => {
+    setPushErr("");
+    setPushBusy(true);
+    try {
+      if (pushStatus?.subscribed) {
+        await onDisablePush();
+      } else {
+        await onEnablePush();
+      }
+    } catch (err) {
+      setPushErr(err.message || "Could not update push notifications.");
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleTest = async () => {
+    setPushErr("");
+    setPushBusy(true);
+    try {
+      await onSendTestPush();
+    } catch (err) {
+      setPushErr(err.message || "Could not send test alert.");
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
   return (
     <div
       className="bd"
@@ -90,6 +130,7 @@ export function SettingsModal({
             justifyContent: "space-between",
             alignItems: "center",
             padding: "12px 0",
+            borderBottom: "1px solid var(--bd)",
           }}
         >
           <div>
@@ -104,7 +145,78 @@ export function SettingsModal({
           />
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}>
+        <div style={{ padding: "12px 0" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
+            <div>
+              <strong>Push Notifications</strong>
+              <div className="sub" style={{ fontSize: 12 }}>
+                Round complete, new #1 leader &amp; Sunday night reminders
+              </div>
+            </div>
+            {pushStatus?.subscribed && (
+              <span className="pill p-ok">On</span>
+            )}
+          </div>
+
+          {iosNeedsInstall ? (
+            <p className="sub" style={{ marginTop: 8, fontSize: 12 }}>
+              On iPhone/iPad, tap <strong>Share → Add to Home Screen</strong>,
+              then open the app from your Home Screen to enable push alerts.
+            </p>
+          ) : !pushStatus?.supported ? (
+            <p className="sub" style={{ marginTop: 8, fontSize: 12 }}>
+              Push notifications aren&apos;t supported in this browser.
+            </p>
+          ) : !vapidReady ? (
+            <p className="sub" style={{ marginTop: 8, fontSize: 12 }}>
+              Add <code>VITE_VAPID_PUBLIC_KEY</code> &amp;{" "}
+              <code>VAPID_PRIVATE_KEY</code> in Vercel Environment Variables to
+              activate push alerts.
+            </p>
+          ) : (
+            <div className="bar-group" style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  pushStatus?.subscribed ? "" : "btn-p"
+                }`}
+                disabled={pushBusy}
+                onClick={handleTogglePush}
+              >
+                {pushBusy
+                  ? "Working..."
+                  : pushStatus?.subscribed
+                  ? "Disable on This Device"
+                  : `Enable Alerts for ${currentSeat}`}
+              </button>
+              {pushStatus?.subscribed && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={pushBusy}
+                  onClick={handleTest}
+                >
+                  Send Test Alert
+                </button>
+              )}
+            </div>
+          )}
+
+          {pushErr && (
+            <div className="err" style={{ marginTop: 8, marginBottom: 0 }}>
+              {pushErr}
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
           <button type="button" className="btn btn-p" onClick={onClose}>
             Done
           </button>

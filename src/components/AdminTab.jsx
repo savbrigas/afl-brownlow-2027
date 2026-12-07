@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CONFIG, DEFAULT_THEME } from "../data/config";
 
 export function AdminTab({
@@ -5,14 +6,18 @@ export function AdminTab({
   theme,
   profiles,
   predictions,
+  subCounts,
   isCloudMode,
   onUpdateTheme,
   onToggleAdmin,
   onImportBackup,
   onSeedDemo,
   onClearVotes,
+  onRunWeeklyReminder,
   onToast,
 }) {
+  const [reminding, setReminding] = useState(false);
+
   if (!isAdmin) {
     return (
       <section>
@@ -51,6 +56,15 @@ export function AdminTab({
       onToast("Could not import JSON backup");
     }
     e.target.value = "";
+  };
+
+  const handleReminderClick = async () => {
+    setReminding(true);
+    try {
+      await onRunWeeklyReminder();
+    } finally {
+      setReminding(false);
+    }
   };
 
   return (
@@ -192,9 +206,9 @@ export function AdminTab({
           <div className="card">
             <div className="ch">
               <div>
-                <h3>Predictor Roles</h3>
+                <h3>Predictor Roles &amp; Alerts</h3>
                 <p className="sub">
-                  Choose which predictors can access the Admin tab.
+                  Admin privileges and subscribed push devices per predictor.
                 </p>
               </div>
             </div>
@@ -204,13 +218,17 @@ export function AdminTab({
               const votedCount = Object.values(predictions[seat] || {}).filter(
                 (e) => e && e.ok
               ).length;
+              const devices = subCounts?.[seat] || 0;
 
               return (
                 <div key={seat} className="u-row">
                   <div>
                     <strong>{seat}</strong>
                     <div className="sub" style={{ fontSize: 12 }}>
-                      {votedCount} confirmed match{votedCount === 1 ? "" : "es"}
+                      {votedCount} confirmed ·{" "}
+                      {devices > 0
+                        ? `${devices} alert device${devices === 1 ? "" : "s"}`
+                        : "Alerts off"}
                     </div>
                   </div>
                   <div>
@@ -239,6 +257,30 @@ export function AdminTab({
                 </div>
               );
             })}
+          </div>
+
+          <div className="card">
+            <div className="ch">
+              <div>
+                <h3>Push Notifications</h3>
+                <p className="sub">
+                  Auto-triggers on Round Complete, New #1 Brownlow Leader, and
+                  every Sunday night (8 PM AEST / 9 PM AEDT).
+                </p>
+              </div>
+            </div>
+            <div className="bar-group">
+              <button
+                type="button"
+                className="btn btn-sm btn-p"
+                disabled={reminding || !isCloudMode}
+                onClick={handleReminderClick}
+              >
+                {reminding
+                  ? "Sending..."
+                  : "Send Weekly Reminder Now"}
+              </button>
+            </div>
           </div>
 
           <div className="card">

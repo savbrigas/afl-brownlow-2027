@@ -9,8 +9,14 @@ import { RundownTab } from "./components/RundownTab";
 import { SeatPickerModal } from "./components/SeatPickerModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { CONFIG, DEFAULT_THEME } from "./data/config";
-import { createEmptyPredictions } from "./lib/consensus";
+import { FIXTURES } from "./data/fixtures";
+import {
+  calcStandings,
+  createEmptyPredictions,
+  formatVotes,
+} from "./lib/consensus";
 import { dataService } from "./lib/dataService";
+import { pushService } from "./lib/pushService";
 
 export default function App() {
   const isCloudMode = dataService.isCloudMode();
@@ -21,6 +27,12 @@ export default function App() {
   const [predictions, setPredictions] = useState(createEmptyPredictions);
   const [theme, setTheme] = useState(DEFAULT_THEME);
   const [realtimeStatus, setRealtimeStatus] = useState("IDLE");
+  const [pushStatus, setPushStatus] = useState({
+    supported: false,
+    subscribed: false,
+    permission: "default",
+  });
+  const [subCounts, setSubCounts] = useState({});
 
   const [activeTab, setActiveTab] = useState("fixtures");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -32,7 +44,16 @@ export default function App() {
     setToasts((prev) => [...prev, { id, msg }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 2400);
+    }, 2600);
+  }, []);
+
+  const refreshPushMeta = useCallback(async () => {
+    const [status, counts] = await Promise.all([
+      pushService.getSubscriptionStatus(),
+      pushService.fetchSubscriptionCounts(),
+    ]);
+    setPushStatus(status);
+    setSubCounts(counts);
   }, []);
 
   const hydrate = useCallback(async () => {
@@ -53,12 +74,18 @@ export default function App() {
     let active = true;
     (async () => {
       try {
-        const data = await dataService.bootstrap();
+        const [data, status, counts] = await Promise.all([
+          dataService.bootstrap(),
+          pushService.getSubscriptionStatus(),
+          pushService.fetchSubscriptionCounts(),
+        ]);
         if (!active) return;
         setCurrentSeat(data.currentSeat);
         setProfiles(data.profiles);
         setPredictions(data.predictions);
         setTheme(data.theme || DEFAULT_THEME);
+        setPushStatus(status);
+        setSubCounts(counts);
       } catch (err) {
         if (active) addToast(err.message || "Could not load season data");
       } finally {
@@ -150,9 +177,74 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Automatic push alerts for Round Complete & New Brownlow Leader
+  const checkAndSendVoteAlerts = useCallback(
+    async (prevPred, nextPred, predictor, matchIds) => {
+      if (!isCloudMode) return;
+
+      // 1. Round Complete alert (when one of the 4 mates finishes a round)
+      if (CONFIG.USERS.includes(predictor)) {
+        const touchedRounds = [
+          ...new Set(
+            matchIds
+              .map((id) => FIXTURES.find((m) => m.id === id)?.r)
+              .filter(Boolean)
+          ),
+        ];
+
+        for (const r of touchedRounds) {
+          const rGames = FIXTURES.filter((m) => m.r === r);
+          const wasDone = rGames.every((m) => prevPred[predictor]?.[m.id]?.ok);
+          const isNowDone = rGames.every((m) => nextPred[predictor]?.[m.id]?.ok);
+
+          if (!wasDone && isNowDone) {
+            const completedMates = CONFIG.USERS.filter((u) =>
+              rGames.every((m) => nextPred[u]?.[m.id]?.ok)
+            ).length;
+
+            if (completedMates === CONFIG.USERS.length) {
+              pushService
+                .triggerPush({
+                  title: `Round ${r} Complete! 🏆`,
+                  body: `All ${CONFIG.USERS.length} mates have locked in Round ${r} tips — check the updated Consensus Rundown.`,
+                  tag: `round-complete-${r}`,
+                })
+                .catch(() => {});
+            } else {
+              pushService
+                .triggerPush({
+                  title: `Round ${r} Update`,
+                  body: `${predictor} just completed Round ${r} tips (${completedMates}/${CONFIG.USERS.length} mates done).`,
+                  excludeSeat: predictor,
+                  tag: `round-mate-${r}-${predictor}`,
+                })
+                .catch(() => {});
+            }
+          }
+        }
+      }
+
+      // 2. New Brownlow Leader alert (Consensus #1 changes)
+      const prevLeader = calcStandings(prevPred, "Consensus", 1, 24).list[0];
+      const nextLeader = calcStandings(nextPred, "Consensus", 1, 24).list[0];
+
+      if (prevLeader && nextLeader && prevLeader.p !== nextLeader.p) {
+        pushService
+          .triggerPush({
+            title: `New Brownlow Leader! 🥇`,
+            body: `${nextLeader.p} (${formatVotes(nextLeader.tot, true)} votes) has overtaken ${prevLeader.p} at #1 on the Consensus leaderboard!`,
+            tag: `leader-${nextLeader.p}`,
+          })
+          .catch(() => {});
+      }
+    },
+    [isCloudMode]
+  );
+
   const handleSelectTab = (tab) => {
     if (tab === "admin" && !isAdmin) return;
     setActiveTab(tab);
+    if (tab === "admin") refreshPushMeta();
   };
 
   const handleSelectSeat = (seat) => {
@@ -161,20 +253,26 @@ export default function App() {
     const nextAdmin =
       CONFIG.ADMINS.includes(seat) || Boolean(profiles[seat]?.is_admin);
     if (activeTab === "admin" && !nextAdmin) setActiveTab("fixtures");
+    pushService.syncSeatIfSubscribed(seat).then(() => refreshPushMeta());
     addToast(`Tipping as ${seat}`);
   };
 
   const handleSaveVote = async (predictor, matchId, entry, toastMsg) => {
-    setPredictions((prev) => ({
-      ...prev,
+    const prevPred = predictions;
+    const nextPred = {
+      ...prevPred,
       [predictor]: {
-        ...(prev[predictor] || {}),
+        ...(prevPred[predictor] || {}),
         [matchId]: entry,
       },
-    }));
+    };
+    setPredictions(nextPred);
     try {
       await dataService.upsertPrediction(predictor, matchId, entry);
       if (toastMsg) addToast(toastMsg);
+      if (entry.ok) {
+        checkAndSendVoteAlerts(prevPred, nextPred, predictor, [matchId]);
+      }
     } catch (err) {
       addToast(err.message || "Could not save vote");
       hydrate();
@@ -196,21 +294,29 @@ export default function App() {
   };
 
   const handleBulkConfirm = async (rows, round) => {
-    setPredictions((prev) => {
-      const next = { ...prev };
-      rows.forEach((r) => {
-        next[r.predictor] = {
-          ...(next[r.predictor] || {}),
-          [r.match_id]: { v3: r.v3, v2: r.v2, v1: r.v1, ok: true },
-        };
-      });
-      return next;
+    const prevPred = predictions;
+    const nextPred = { ...prevPred };
+    rows.forEach((r) => {
+      nextPred[r.predictor] = {
+        ...(nextPred[r.predictor] || {}),
+        [r.match_id]: { v3: r.v3, v2: r.v2, v1: r.v1, ok: true },
+      };
     });
+    setPredictions(nextPred);
     try {
       await dataService.bulkUpsertPredictions(rows);
       addToast(
         `Confirmed ${rows.length} match${rows.length > 1 ? "es" : ""} in Round ${round}`
       );
+      const predictor = rows[0]?.predictor;
+      if (predictor) {
+        checkAndSendVoteAlerts(
+          prevPred,
+          nextPred,
+          predictor,
+          rows.map((r) => r.match_id)
+        );
+      }
     } catch (err) {
       addToast(err.message || "Could not confirm matches");
       hydrate();
@@ -297,6 +403,49 @@ export default function App() {
     }
   };
 
+  const handleEnablePush = async () => {
+    await pushService.subscribe(currentSeat);
+    await refreshPushMeta();
+    addToast(`Push alerts enabled for ${currentSeat}`);
+  };
+
+  const handleDisablePush = async () => {
+    await pushService.unsubscribe();
+    await refreshPushMeta();
+    addToast("Push alerts disabled on this device");
+  };
+
+  const handleSendTestPush = async () => {
+    const res = await pushService.triggerPush({
+      title: "2027 AFL Brownlow Predictor",
+      body: `Test alert for ${currentSeat} — push notifications are working!`,
+      targetSeats: [currentSeat],
+      tag: "brownlow-test",
+    });
+    if (res?.sent > 0) {
+      addToast(`Test alert sent to ${res.sent} device${res.sent === 1 ? "" : "s"}`);
+    } else {
+      addToast("No subscribed devices found for your seat yet");
+    }
+  };
+
+  const handleRunWeeklyReminder = async () => {
+    try {
+      const res = await pushService.triggerWeeklyReminderNow();
+      const sentTotal = (res.reminded || []).reduce(
+        (sum, r) => sum + (r.sent || 0),
+        0
+      );
+      addToast(
+        sentTotal > 0
+          ? `Sent Round ${res.activeRound} reminder to ${sentTotal} device${sentTotal === 1 ? "" : "s"}`
+          : `Checked Round ${res.activeRound} — no pending subscribed devices`
+      );
+    } catch (err) {
+      addToast(err.message || "Could not send weekly reminder");
+    }
+  };
+
   return (
     <div className="app-shell">
       <Header
@@ -304,7 +453,10 @@ export default function App() {
         onSelectTab={handleSelectTab}
         isAdmin={isAdmin}
         currentSeat={currentSeat}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => {
+          refreshPushMeta();
+          setSettingsOpen(true);
+        }}
         isCloudMode={isCloudMode}
         realtimeStatus={realtimeStatus}
         theme={theme}
@@ -362,12 +514,14 @@ export default function App() {
                 theme={theme}
                 profiles={profiles}
                 predictions={predictions}
+                subCounts={subCounts}
                 isCloudMode={isCloudMode}
                 onUpdateTheme={handleUpdateTheme}
                 onToggleAdmin={handleToggleAdmin}
                 onImportBackup={handleImportBackup}
                 onSeedDemo={handleSeedDemo}
                 onClearVotes={handleClearVotes}
+                onRunWeeklyReminder={handleRunWeeklyReminder}
                 onToast={addToast}
               />
             )}
@@ -379,7 +533,10 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         isAdmin={isAdmin}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => {
+          refreshPushMeta();
+          setSettingsOpen(true);
+        }}
       />
 
       {!loading && !currentSeat && (
@@ -395,8 +552,12 @@ export default function App() {
           profile={currentProfile}
           isAdmin={isAdmin}
           isCloudMode={isCloudMode}
+          pushStatus={pushStatus}
           onSwitchSeat={handleSelectSeat}
           onToggleDark={handleToggleDark}
+          onEnablePush={handleEnablePush}
+          onDisablePush={handleDisablePush}
+          onSendTestPush={handleSendTestPush}
           onClose={() => setSettingsOpen(false)}
         />
       )}

@@ -128,6 +128,39 @@ create policy "Open write settings"
   using (true)
   with check (true);
 
+-- 4. Push Notification Subscriptions (per device, linked to a seat)
+create table if not exists public.push_subscriptions (
+  endpoint text primary key,
+  seat text not null check (seat in ('Gunners', 'Rags', 'Niko', 'Jarrod')),
+  p256dh text not null,
+  auth text not null,
+  user_agent text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.push_subscriptions enable row level security;
+
+drop policy if exists "Open read push_subscriptions" on public.push_subscriptions;
+drop policy if exists "Open write push_subscriptions" on public.push_subscriptions;
+
+create policy "Open read push_subscriptions"
+  on public.push_subscriptions for select
+  to anon, authenticated
+  using (true);
+
+create policy "Open write push_subscriptions"
+  on public.push_subscriptions for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+-- Explicit SQL grants so anon/authenticated roles can read & write tables
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.profiles to anon, authenticated;
+grant select, insert, update, delete on table public.predictions to anon, authenticated;
+grant select, insert, update, delete on table public.app_settings to anon, authenticated;
+grant select, insert, update, delete on table public.push_subscriptions to anon, authenticated;
+
 -- ============================================================================
 -- Enable Live Realtime Sync across all devices
 -- ============================================================================
