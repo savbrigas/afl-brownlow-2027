@@ -144,60 +144,156 @@ export function buildLeaderboardCsv(list, view) {
   return rows.join("\n");
 }
 
+function hashInt(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+const DEMO_STAR_PRIORITY = {
+  ADE: ["Jordan Dawson", "Izak Rankine", "Rory Laird", "Ben Keays", "Jake Soligo"],
+  BRL: ["Will Ashcroft", "Hugh McCluggage", "Josh Dunkley", "Cam Rayner", "Dayne Zorko"],
+  CAR: ["Patrick Cripps", "Sam Walsh", "George Hewett", "Harry McKay", "Adam Cerra"],
+  COL: ["Nick Daicos", "Lachie Neale", "Josh Daicos", "Jordan de Goey", "Darcy Cameron"],
+  ESS: ["Darcy Parish", "Sam Durham", "Nic Martin", "Jye Caldwell", "Kyle Langford"],
+  FRE: ["Caleb Serong", "Andrew Brayshaw", "Hayden Young", "Shai Bolton", "Luke Jackson"],
+  GCS: ["Matt Rowell", "Noah Anderson", "Christian Petracca", "Touk Miller", "Jarrod Witts"],
+  GEE: ["Max Holmes", "Bailey Smith", "Jeremy Cameron", "Patrick Dangerfield", "Tom Stewart"],
+  GWS: ["Tom Green", "Clayton Oliver", "Finn Callaghan", "Josh Kelly", "Brent Daniels"],
+  HAW: ["Zach Merrett", "Will Day", "Jai Newcombe", "James Sicily", "Dylan Moore"],
+  MEL: ["Max Gawn", "Jack Steele", "Kysaiah Pickett", "Christian Salem", "Bayley Fritsch"],
+  NTH: ["Harry Sheezel", "Luke Davies-Uniacke", "Tristan Xerri", "George Wardlaw", "Nick Larkey"],
+  PTA: ["Connor Rozee", "Jason Horne-Francis", "Ollie Wines", "Miles Bergman", "Mitch Georgiades"],
+  RIC: ["Tim Taranto", "Jacob Hopper", "Dion Prestia", "Toby Nankervis", "Nick Vlastuin"],
+  STK: ["Nasiah Wanganeen-Milera", "Jack Sinclair", "Jack Macrae", "Sam Flanders", "Tom De Koning"],
+  SYD: ["Isaac Heeney", "Errol Gulden", "Chad Warner", "Brodie Grundy", "Charlie Curnow"],
+  WBD: ["Marcus Bontempelli", "Zak Butters", "Ed Richards", "Tom Liberatore", "Tim English"],
+  WCE: ["Harley Reid", "Elliot Yeo", "Tim Kelly", "Jack Viney", "Liam Baker"],
+};
+
+function getDemoPool(club) {
+  const roster = PLAYERS_BY_TEAM[club] || [];
+  const stars = (DEMO_STAR_PRIORITY[club] || []).filter((p) =>
+    roster.includes(p)
+  );
+  return stars.length >= 3 ? stars : roster.slice(0, 5);
+}
+
+function buildMatchCandidateOrder(match) {
+  const hPool = getDemoPool(match.h);
+  const aPool = getDemoPool(match.a);
+  const seed = hashInt(`${match.id}-${match.r}`);
+  const homeWins = seed % 100 < 56;
+  const winPool = homeWins ? hPool : aPool;
+  const losePool = homeWins ? aPool : hPool;
+
+  // Rotate which star dominates so votes spread realistically across 24 rounds
+  const rot = (seed >>> 4) % 3;
+  const ordered = [
+    winPool[rot % winPool.length],
+    winPool[(rot + 1) % winPool.length],
+    losePool[rot % losePool.length],
+    winPool[(rot + 2) % winPool.length],
+    losePool[(rot + 1) % losePool.length],
+    losePool[(rot + 2) % losePool.length],
+    winPool[(rot + 3) % winPool.length],
+    losePool[(rot + 3) % losePool.length],
+  ].filter(Boolean);
+
+  return [...new Set(ordered)];
+}
+
+function pickThreeFromOrder(order, offset3, offset2, offset1) {
+  const n = order.length;
+  const v3 = order[offset3 % n];
+  let v2 = order[offset2 % n];
+  if (v2 === v3) v2 = order.find((p) => p !== v3) || order[1];
+  let v1 = order[offset1 % n];
+  if (v1 === v3 || v1 === v2) {
+    v1 = order.find((p) => p !== v3 && p !== v2) || order[2];
+  }
+  return { v3, v2, v1, ok: true };
+}
+
 export function buildDemoPredictions(maxRound = 5) {
-  const starPriority = {
-    ADE: ["Jordan Dawson", "Izak Rankine", "Rory Laird", "Ben Keays", "Jake Soligo"],
-    BRL: ["Will Ashcroft", "Hugh McCluggage", "Josh Dunkley", "Cam Rayner", "Dayne Zorko"],
-    CAR: ["Patrick Cripps", "Sam Walsh", "George Hewett", "Harry McKay", "Lachie Whitfield"],
-    COL: ["Nick Daicos", "Lachie Neale", "Josh Daicos", "Jordan de Goey", "Darcy Cameron"],
-    ESS: ["Darcy Parish", "Sam Durham", "Nic Martin", "Jye Caldwell", "Kyle Langford"],
-    FRE: ["Caleb Serong", "Andrew Brayshaw", "Hayden Young", "Shai Bolton", "Luke Jackson"],
-    GCS: ["Matt Rowell", "Noah Anderson", "Christian Petracca", "Touk Miller", "Jarrod Witts"],
-    GEE: ["Max Holmes", "Bailey Smith", "Jeremy Cameron", "Patrick Dangerfield", "Tom Stewart"],
-    GWS: ["Tom Green", "Clayton Oliver", "Finn Callaghan", "Josh Kelly", "Brent Daniels"],
-    HAW: ["Zach Merrett", "Will Day", "Jai Newcombe", "James Sicily", "Dylan Moore"],
-    MEL: ["Max Gawn", "Jack Steele", "Kysaiah Pickett", "Christian Salem", "Bayley Fritsch"],
-    NTH: ["Harry Sheezel", "Luke Davies-Uniacke", "Tristan Xerri", "George Wardlaw", "Nick Larkey"],
-    PTA: ["Connor Rozee", "Jason Horne-Francis", "Ollie Wines", "Miles Bergman", "Mitch Georgiades"],
-    RIC: ["Tim Taranto", "Jacob Hopper", "Dion Prestia", "Toby Nankervis", "Nick Vlastuin"],
-    STK: ["Nasiah Wanganeen-Milera", "Jack Sinclair", "Jack Macrae", "Sam Flanders", "Tom De Koning"],
-    SYD: ["Isaac Heeney", "Errol Gulden", "Chad Warner", "Brodie Grundy", "Charlie Curnow"],
-    WBD: ["Marcus Bontempelli", "Zak Butters", "Ed Richards", "Tom Liberatore", "Tim English"],
-    WCE: ["Harley Reid", "Elliot Yeo", "Tim Kelly", "Jack Viney", "Liam Baker"],
-  };
-
-  const pickPool = (club) => {
-    const roster = PLAYERS_BY_TEAM[club] || [];
-    const stars = (starPriority[club] || []).filter((p) => roster.includes(p));
-    return stars.length >= 3 ? stars : roster.slice(0, 5);
-  };
-
   const pred = createEmptyPredictions();
   const predictors = [...CONFIG.USERS, CONFIG.AFL];
 
-  FIXTURES.filter((m) => m.r <= maxRound).forEach((m, gi) => {
-    const hPool = pickPool(m.h);
-    const aPool = pickPool(m.a);
-    const combined = [
-      hPool[0],
-      aPool[0],
-      hPool[1],
-      aPool[1],
-      hPool[2],
-      aPool[2],
-    ].filter(Boolean);
+  // Give each mate a distinct realistic tipping style (safe vs bold + slight club lean)
+  const riskChance = {
+    Gunners: 18, // Consensus Anchor (safe)
+    Rags: 42, // Bold Caller
+    Niko: 28, // Balanced
+    Jarrod: 58, // Contrarian
+    AFL: 22,
+  };
+  const favouriteClub = {
+    Gunners: "COL",
+    Rags: "SYD",
+    Niko: "CAR",
+    Jarrod: "WBD",
+    AFL: "",
+  };
+
+  FIXTURES.filter((m) => m.r <= maxRound).forEach((m) => {
+    const baseOrder = buildMatchCandidateOrder(m);
+    const matchSeed = hashInt(`lock-${m.id}`);
+    const isUnanimousLock = matchSeed % 5 === 0; // ~20% unanimous games
 
     predictors.forEach((pr, pi) => {
-      const shift = (gi + pi) % 3 === 0 ? 0 : pi % 2;
-      const v3 = combined[shift % combined.length];
-      const v2 = combined[(shift + 1 + (pi % 2)) % combined.length];
-      let v1 = combined[(shift + 2 + ((gi + pi) % 2)) % combined.length];
-      if (v1 === v3 || v1 === v2) {
-        v1 = combined.find((p) => p !== v3 && p !== v2) || combined[3];
+      if (isUnanimousLock) {
+        const alt = hashInt(`${m.id}-${pr}`) % 3 === 0 ? 3 : 2;
+        pred[pr][m.id] = pickThreeFromOrder(baseOrder, 0, 1, alt);
+        return;
       }
-      pred[pr][m.id] = { v3, v2, v1, ok: true };
+
+      const h = hashInt(`${m.id}-${pr}-${pi}`);
+      const order = [...baseOrder];
+
+      // Subtle club bias for each mate so Tipster Profiles show fun club leanings
+      const fav = favouriteClub[pr];
+      if (fav && (m.h === fav || m.a === fav) && h % 3 === 0) {
+        const favStar = getDemoPool(fav)[0];
+        if (favStar && order.includes(favStar)) {
+          const idx = order.indexOf(favStar);
+          order.splice(idx, 1);
+          order.unshift(favStar);
+        }
+      }
+
+      const isContrarian = h % 100 < (riskChance[pr] ?? 30);
+      if (!isContrarian) {
+        pred[pr][m.id] = pickThreeFromOrder(
+          order,
+          0,
+          1 + ((h >>> 3) % 2),
+          2 + ((h >>> 5) % 3)
+        );
+      } else {
+        const o3 = 1 + ((h >>> 2) % 3);
+        const o2 = (o3 + 1 + ((h >>> 4) % 2)) % order.length;
+        const o1 = (o2 + 1 + ((h >>> 6) % 3)) % order.length;
+        pred[pr][m.id] = pickThreeFromOrder(order, o3, o2, o1);
+      }
     });
   });
 
   return pred;
+}
+
+export function buildDemoOfficialVotes(maxRound = 24) {
+  const official = {};
+  FIXTURES.filter((m) => m.r <= maxRound).forEach((m) => {
+    const baseOrder = buildMatchCandidateOrder(m);
+    const h = hashInt(`umpire-${m.id}`);
+    const upset = h % 100 < 28;
+    const o3 = upset ? 1 + (h % 2) : 0;
+    const o2 = upset ? 0 : 1 + ((h >>> 3) % 2);
+    const o1 = 2 + ((h >>> 5) % 3);
+    official[m.id] = pickThreeFromOrder(baseOrder, o3, o2, o1);
+  });
+  return official;
 }

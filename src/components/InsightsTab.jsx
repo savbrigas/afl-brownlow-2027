@@ -276,8 +276,19 @@ export function InsightsTab({
                 >
                   Go to Fixtures
                 </button>
-                <button type="button" className="btn" onClick={onSeedDemo}>
-                  Load Sample Votes (R1&ndash;R5)
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => onSeedDemo(5)}
+                >
+                  Load Sample (R1&ndash;R5)
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => onSeedDemo(24)}
+                >
+                  Load Full Season (R1&ndash;R24)
                 </button>
               </div>
             </div>

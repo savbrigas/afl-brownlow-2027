@@ -18,7 +18,8 @@ export default async function handler(req, res) {
       .from("predictions")
       .select("predictor, match_id, ok")
       .eq("ok", true)
-      .in("predictor", CONFIG.USERS);
+      .in("predictor", CONFIG.USERS)
+      .limit(2000);
 
     if (error) throw new Error(error.message);
 
@@ -33,7 +34,7 @@ export default async function handler(req, res) {
     });
 
     // Pick the first round that isn't 100% completed by all 4 mates
-    let activeRound = ROUNDS[0] || 1;
+    let activeRound = null;
     for (const r of ROUNDS) {
       const rGames = FIXTURES.filter((m) => m.r === r);
       const allDone = CONFIG.USERS.every((u) =>
@@ -43,6 +44,15 @@ export default async function handler(req, res) {
         activeRound = r;
         break;
       }
+    }
+
+    if (activeRound === null) {
+      return res.status(200).json({
+        ok: true,
+        activeRound: ROUNDS[ROUNDS.length - 1] || 24,
+        allComplete: true,
+        reminded: [],
+      });
     }
 
     const roundGames = FIXTURES.filter((m) => m.r === activeRound);
@@ -66,6 +76,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       ok: true,
       activeRound,
+      allComplete: false,
       reminded: results,
     });
   } catch (err) {

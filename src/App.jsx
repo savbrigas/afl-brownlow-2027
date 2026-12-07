@@ -425,9 +425,10 @@ export default function App() {
     }
   };
 
-  const handleSeedDemo = async () => {
+  const handleSeedDemo = async (maxRound = 5) => {
+    const rounds = typeof maxRound === "number" ? maxRound : 5;
     try {
-      const demo = await dataService.seedDemoVotes();
+      const demo = await dataService.seedDemoVotes(rounds);
       setPredictions((prev) => {
         const merged = { ...prev };
         Object.keys(demo).forEach((k) => {
@@ -435,9 +436,36 @@ export default function App() {
         });
         return merged;
       });
-      addToast("Loaded sample votes for Rounds 1–5");
+      addToast(
+        rounds >= 24
+          ? "Loaded full-season sample votes (Rounds 1–24)"
+          : `Loaded sample votes for Rounds 1–${rounds}`
+      );
     } catch (err) {
       addToast(err.message || "Could not load sample votes");
+    }
+  };
+
+  const handleSeedOfficialDemo = async (maxRound = 24) => {
+    const rounds = typeof maxRound === "number" ? maxRound : 24;
+    try {
+      const { official, cloudSynced } =
+        await dataService.seedDemoOfficialVotes(rounds);
+      setOfficialVotes((prev) => ({ ...prev, ...official }));
+      if (isCloudMode && !cloudSynced) setPhase2CloudReady(false);
+      addToast(`Loaded sample official Brownlow count (Rounds 1–${rounds})`);
+    } catch (err) {
+      addToast(err.message || "Could not load sample official count");
+    }
+  };
+
+  const handleClearOfficialVotes = async () => {
+    try {
+      await dataService.clearAllOfficialVotes();
+      setOfficialVotes({});
+      addToast("Official Brownlow count cleared");
+    } catch (err) {
+      addToast(err.message || "Could not clear official count");
     }
   };
 
@@ -489,6 +517,8 @@ export default function App() {
     });
     if (res?.sent > 0) {
       addToast(`Test alert sent to ${res.sent} device${res.sent === 1 ? "" : "s"}`);
+    } else if (res?.failed > 0 && res?.errors?.length) {
+      addToast(`Push failed: ${res.errors[0]}`);
     } else {
       addToast("No subscribed devices found for your seat yet");
     }
@@ -497,15 +527,33 @@ export default function App() {
   const handleRunWeeklyReminder = async () => {
     try {
       const res = await pushService.triggerWeeklyReminderNow();
-      const sentTotal = (res.reminded || []).reduce(
-        (sum, r) => sum + (r.sent || 0),
-        0
-      );
-      addToast(
-        sentTotal > 0
-          ? `Sent Round ${res.activeRound} reminder to ${sentTotal} device${sentTotal === 1 ? "" : "s"}`
-          : `Checked Round ${res.activeRound} — no pending subscribed devices`
-      );
+      if (res.allComplete) {
+        addToast("All 24 rounds are already complete for all 4 mates!");
+        return;
+      }
+      const reminded = res.reminded || [];
+      const sentTotal = reminded.reduce((sum, r) => sum + (r.sent || 0), 0);
+      const failedTotal = reminded.reduce((sum, r) => sum + (r.failed || 0), 0);
+      const firstErr = reminded.find((r) => r.errors?.length)?.errors?.[0];
+
+      if (sentTotal > 0) {
+        const seats = reminded
+          .filter((r) => (r.sent || 0) > 0)
+          .map((r) => r.seat)
+          .join(", ");
+        addToast(
+          `Sent Round ${res.activeRound} reminder to ${sentTotal} device${sentTotal === 1 ? "" : "s"} (${seats})`
+        );
+      } else if (failedTotal > 0 && firstErr) {
+        addToast(`Reminder delivery failed: ${firstErr}`);
+      } else {
+        const pendingSeats = reminded.map((r) => r.seat).join(", ");
+        addToast(
+          pendingSeats
+            ? `Round ${res.activeRound}: no subscribed devices for pending mates (${pendingSeats})`
+            : `Checked Round ${res.activeRound} — no pending subscribed devices`
+        );
+      }
     } catch (err) {
       addToast(err.message || "Could not send weekly reminder");
     }
@@ -717,13 +765,18 @@ export default function App() {
                 predictions={predictions}
                 subCounts={subCounts}
                 ineligible={ineligible}
+                officialVotesCount={
+                  Object.values(officialVotes).filter((e) => e?.ok).length
+                }
                 isCloudMode={isCloudMode}
                 onUpdateTheme={handleUpdateTheme}
                 onToggleAdmin={handleToggleAdmin}
                 onToggleIneligible={handleToggleIneligible}
                 onImportBackup={handleImportBackup}
                 onSeedDemo={handleSeedDemo}
+                onSeedOfficialDemo={handleSeedOfficialDemo}
                 onClearVotes={handleClearVotes}
+                onClearOfficialVotes={handleClearOfficialVotes}
                 onRunWeeklyReminder={handleRunWeeklyReminder}
                 onToast={addToast}
               />

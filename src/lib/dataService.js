@@ -1,5 +1,9 @@
 import { CONFIG, DEFAULT_THEME } from "../data/config";
-import { buildDemoPredictions, createEmptyPredictions } from "./consensus";
+import {
+  buildDemoOfficialVotes,
+  buildDemoPredictions,
+  createEmptyPredictions,
+} from "./consensus";
 import { isSupabaseConfigured, supabase } from "./supabaseClient";
 
 const SEAT_STORAGE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_seat`;
@@ -200,10 +204,26 @@ export const dataService = {
       };
     }
 
+    const fetchAllPredictions = async () => {
+      const all = [];
+      const pageSize = 1000;
+      for (let from = 0; from < 5000; from += pageSize) {
+        const { data, error } = await supabase
+          .from("predictions")
+          .select("*")
+          .range(from, from + pageSize - 1);
+        if (error) throw new Error(error.message);
+        const batch = data || [];
+        all.push(...batch);
+        if (batch.length < pageSize) break;
+      }
+      return all;
+    };
+
     const [
       { data: themeRow },
       { data: profileRows },
-      { data: predRows },
+      predRows,
       multisRes,
       ineligRes,
       officialRes,
@@ -214,7 +234,7 @@ export const dataService = {
         .eq("id", "global")
         .maybeSingle(),
       supabase.from("profiles").select("*"),
-      supabase.from("predictions").select("*"),
+      fetchAllPredictions(),
       supabase
         .from("saved_multis")
         .select("*")
@@ -357,10 +377,14 @@ export const dataService = {
       updated_at: now,
     }));
 
-    const { error } = await supabase
-      .from("predictions")
-      .upsert(payload, { onConflict: "predictor,match_id" });
-    if (error) throw new Error(error.message);
+    const chunkSize = 250;
+    for (let i = 0; i < payload.length; i += chunkSize) {
+      const chunk = payload.slice(i, i + chunkSize);
+      const { error } = await supabase
+        .from("predictions")
+        .upsert(chunk, { onConflict: "predictor,match_id" });
+      if (error) throw new Error(error.message);
+    }
   },
 
   async deletePrediction(predictor, matchId) {
@@ -395,8 +419,8 @@ export const dataService = {
     if (error) throw new Error(error.message);
   },
 
-  async seedDemoVotes() {
-    const demo = buildDemoPredictions(5);
+  async seedDemoVotes(maxRound = 5) {
+    const demo = buildDemoPredictions(maxRound);
     const rows = [];
     Object.entries(demo).forEach(([predictor, matches]) => {
       Object.entries(matches).forEach(([match_id, e]) => {
@@ -405,6 +429,70 @@ export const dataService = {
     });
     await this.bulkUpsertPredictions(rows);
     return demo;
+  },
+
+  async seedDemoOfficialVotes(maxRound = 24) {
+    const demo = buildDemoOfficialVotes(maxRound);
+    const now = new Date().toISOString();
+    const payload = Object.entries(demo).map(([match_id, e]) => ({
+      match_id,
+      v3: e.v3 || "",
+      v2: e.v2 || "",
+      v1: e.v1 || "",
+      ok: Boolean(e.ok),
+      updated_at: now,
+    }));
+
+    const saveLocal = () => {
+      const local = readLocalStore();
+      local.officialVotes = { ...local.officialVotes, ...demo };
+      writeLocalStore(local);
+    };
+
+    if (!isSupabaseConfigured) {
+      saveLocal();
+      return { official: demo, cloudSynced: false };
+    }
+
+    const { error } = await supabase
+      .from("official_votes")
+      .upsert(payload, { onConflict: "match_id" });
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        saveLocal();
+        return { official: demo, cloudSynced: false };
+      }
+      throw new Error(error.message);
+    }
+
+    return { official: demo, cloudSynced: true };
+  },
+
+  async clearAllOfficialVotes() {
+    const clearLocal = () => {
+      const local = readLocalStore();
+      local.officialVotes = {};
+      writeLocalStore(local);
+    };
+
+    if (!isSupabaseConfigured) {
+      clearLocal();
+      return;
+    }
+
+    const { error } = await supabase
+      .from("official_votes")
+      .delete()
+      .neq("match_id", "");
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        clearLocal();
+        return;
+      }
+      throw new Error(error.message);
+    }
   },
 
   async upsertMulti(multi) {

@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import webpush from "web-push";
+import * as webpush from "web-push";
 
 export function getServerSupabase() {
   const url = (
@@ -62,12 +62,13 @@ export async function sendPushToSeats({
   const { data: subs, error } = await query;
   if (error) throw new Error(error.message);
   if (!subs || subs.length === 0) {
-    return { sent: 0, failed: 0, cleaned: 0 };
+    return { sent: 0, failed: 0, cleaned: 0, errors: [] };
   }
 
   const payload = JSON.stringify({ title, body, url, tag });
   let sent = 0;
   let failed = 0;
+  const errors = [];
   const expiredEndpoints = [];
 
   await Promise.all(
@@ -83,6 +84,7 @@ export async function sendPushToSeats({
         sent += 1;
       } catch (err) {
         failed += 1;
+        errors.push(err?.body || err?.message || `HTTP ${err?.statusCode || "error"}`);
         if (err?.statusCode === 404 || err?.statusCode === 410) {
           expiredEndpoints.push(sub.endpoint);
         }
@@ -97,5 +99,5 @@ export async function sendPushToSeats({
       .in("endpoint", expiredEndpoints);
   }
 
-  return { sent, failed, cleaned: expiredEndpoints.length };
+  return { sent, failed, cleaned: expiredEndpoints.length, errors };
 }

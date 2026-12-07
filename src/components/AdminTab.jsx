@@ -14,17 +14,21 @@ export function AdminTab({
   predictions,
   subCounts,
   ineligible = {},
+  officialVotesCount = 0,
   isCloudMode,
   onUpdateTheme,
   onToggleAdmin,
   onToggleIneligible,
   onImportBackup,
   onSeedDemo,
+  onSeedOfficialDemo,
   onClearVotes,
+  onClearOfficialVotes,
   onRunWeeklyReminder,
   onToast,
 }) {
   const [reminding, setReminding] = useState(false);
+  const [seeding, setSeeding] = useState(null);
   const [flagClub, setFlagClub] = useState("COL");
   const [flagPlayer, setFlagPlayer] = useState(
     () => (PLAYERS_BY_TEAM.COL || [])[0] || ""
@@ -395,8 +399,8 @@ export function AdminTab({
               <div>
                 <h3>Season Data &amp; Backup</h3>
                 <p className="sub">
-                  Export or import season JSON backups, or load sample R1&ndash;R5
-                  data.
+                  Export or import season JSON backups, or populate sample votes
+                  for Rounds 1&ndash;5 or the full 24-round season.
                 </p>
               </div>
             </div>
@@ -420,10 +424,68 @@ export function AdminTab({
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={onSeedDemo}
+                disabled={Boolean(seeding)}
+                onClick={async () => {
+                  setSeeding("r5");
+                  try {
+                    await onSeedDemo(5);
+                  } finally {
+                    setSeeding(null);
+                  }
+                }}
               >
-                Load Sample R1&ndash;R5
+                {seeding === "r5" ? "Loading R1–R5..." : "Load Sample R1–R5"}
               </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-p"
+                disabled={Boolean(seeding)}
+                onClick={async () => {
+                  if (
+                    !window.confirm(
+                      "Populate sample votes for all 24 rounds (207 matches across all 4 mates + AFL)?"
+                    )
+                  ) {
+                    return;
+                  }
+                  setSeeding("r24");
+                  try {
+                    await onSeedDemo(24);
+                  } finally {
+                    setSeeding(null);
+                  }
+                }}
+              >
+                {seeding === "r24"
+                  ? "Populating R1–R24..."
+                  : "Load Full Season (R1–R24)"}
+              </button>
+              {onSeedOfficialDemo && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={Boolean(seeding)}
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        "Populate sample Official Brownlow Night votes for Rounds 1–24?"
+                      )
+                    ) {
+                      return;
+                    }
+                    setSeeding("off24");
+                    try {
+                      await onSeedOfficialDemo(24);
+                    } finally {
+                      setSeeding(null);
+                    }
+                  }}
+                >
+                  {seeding === "off24"
+                    ? "Loading Official..."
+                    : "Load Sample Official (R1–R24)"}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-sm btn-danger"
@@ -439,6 +501,23 @@ export function AdminTab({
               >
                 Clear All Votes
               </button>
+              {officialVotesCount > 0 && onClearOfficialVotes && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-danger"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Clear all Official Brownlow Night votes?"
+                      )
+                    ) {
+                      onClearOfficialVotes();
+                    }
+                  }}
+                >
+                  Clear Official ({officialVotesCount})
+                </button>
+              )}
             </div>
           </div>
         </div>
