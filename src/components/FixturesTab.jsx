@@ -1,33 +1,101 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CONFIG, clubName } from "../data/config";
 import { FIXTURES, ROUNDS } from "../data/fixtures";
-import { PLAYERS_BY_TEAM } from "../data/players";
-import { matchConfirmationSummary } from "../lib/consensus";
+import { PLAYER_TO_CLUB } from "../data/players";
+import { calcStandings, matchConfirmationSummary } from "../lib/consensus";
+import {
+  getActiveRoundForSeat,
+  getMatchReveal,
+  getRoundCompletionByMate,
+} from "../lib/insights";
 import { ClubBadge } from "./ClubBadge";
+import { PlayerPicker } from "./PlayerPicker";
 
-function PlayerSelect({ match, value, other1, other2, onChange, label }) {
+function MatchRevealPanel({
+  predictions,
+  matchId,
+  activeMode,
+  userEntry,
+  onOpenPlayer,
+}) {
+  const [expanded, setExpanded] = useState(true);
+  const reveal = getMatchReveal(predictions, matchId, activeMode);
+
+  const toneCls =
+    reveal.agreement.tone === "ok"
+      ? "p-ok"
+      : reveal.agreement.tone === "warn"
+      ? "p-warn"
+      : reveal.agreement.tone === "info"
+      ? "p-info"
+      : "p-no";
+
   return (
-    <select
-      className="sel"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      aria-label={label}
-    >
-      <option value="">-- Select player --</option>
-      {[match.h, match.a].map((club) => (
-        <optgroup key={club} label={clubName(club)}>
-          {(PLAYERS_BY_TEAM[club] || []).map((player) => {
-            const used = (player === other1 || player === other2) && player !== value;
-            return (
-              <option key={`${club}-${player}`} value={player}>
-                {player}
-                {used ? " (already picked)" : ""}
-              </option>
-            );
-          })}
-        </optgroup>
-      ))}
-    </select>
+    <div className="reveal-box">
+      <button
+        type="button"
+        className="reveal-head"
+        onClick={() => setExpanded((e) => !e)}
+        aria-expanded={expanded}
+      >
+        <div className="reveal-head-left">
+          <span className="reveal-title">Mates&apos; Picks</span>
+          <span className={`pill ${toneCls}`}>{reveal.agreement.label}</span>
+        </div>
+        <span className={`chev ${expanded ? "chev-open" : ""}`}>&#9662;</span>
+      </button>
+
+      {expanded && (
+        <div className="reveal-body">
+          {reveal.entries.map((row) => (
+            <div
+              key={row.source}
+              className={`reveal-row ${row.isViewer ? "is-me" : ""}`}
+            >
+              <div className="reveal-who">
+                <span>{row.label}</span>
+                {row.isViewer && <span className="reveal-me-tag">You</span>}
+              </div>
+              {row.ok ? (
+                <div className="reveal-picks">
+                  {[
+                    { pts: 3, name: row.v3, cls: "rv-3", mine: userEntry.v3 },
+                    { pts: 2, name: row.v2, cls: "rv-2", mine: userEntry.v2 },
+                    { pts: 1, name: row.v1, cls: "rv-1", mine: userEntry.v1 },
+                  ].map((pick) => {
+                    const matched = !row.isViewer && pick.name === pick.mine;
+                    const club = PLAYER_TO_CLUB[pick.name];
+                    return (
+                      <button
+                        key={`${row.source}-${pick.pts}`}
+                        type="button"
+                        className={`rv-chip ${pick.cls} ${
+                          matched ? "rv-match" : ""
+                        }`}
+                        title={
+                          matched
+                            ? `Exact ${pick.pts}-vote match with your tip!`
+                            : `${row.label}: ${pick.pts} votes — ${pick.name}`
+                        }
+                        onClick={() => onOpenPlayer?.(pick.name)}
+                      >
+                        <span className="rv-pts">{pick.pts}</span>
+                        <span className="rv-name">
+                          {pick.name.split(" ").slice(-1)[0]}
+                        </span>
+                        {club && <span className="rv-club">{club}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <span className="reveal-pending">Pending</span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -37,10 +105,13 @@ export function FixturesTab({
   onSaveVote,
   onDeleteVote,
   onBulkConfirm,
+  onOpenPlayer,
 }) {
   const userSeat = currentSeat || CONFIG.USERS[0];
   const [mode, setMode] = useState(userSeat);
-  const [round, setRound] = useState(ROUNDS[0] || 1);
+  const [round, setRound] = useState(() =>
+    getActiveRoundForSeat(predictions, userSeat)
+  );
   const [filter, setFilter] = useState("all");
 
   const activeMode = mode === CONFIG.AFL ? CONFIG.AFL : userSeat;
@@ -48,6 +119,27 @@ export function FixturesTab({
   const games = FIXTURES.filter((m) => m.r === round);
   const confirmedCount = games.filter((m) => predMap[m.id]?.ok).length;
   const pct = games.length ? Math.round((confirmedCount / games.length) * 100) : 0;
+
+  const activeRound = useMemo(
+    () => getActiveRoundForSeat(predictions, activeMode),
+    [predictions, activeMode]
+  );
+
+  const mateProgress = useMemo(
+    () => getRoundCompletionByMate(predictions, round),
+    [predictions, round]
+  );
+
+  // Build club-indexed top consensus vote-getters so PlayerPicker can pin them at the top
+  const hotPlayersByClub = useMemo(() => {
+    const standings = calcStandings(predictions, "Consensus", 1, 24).list;
+    const byClub = {};
+    standings.forEach((rec) => {
+      if (!byClub[rec.c]) byClub[rec.c] = [];
+      byClub[rec.c].push(rec);
+    });
+    return byClub;
+  }, [predictions]);
 
   const readyRows = games
     .filter((m) => {
@@ -85,7 +177,8 @@ export function FixturesTab({
         <div>
           <h2>Round Fixtures &amp; Vote Input</h2>
           <p className="sub">
-            Assign 3, 2, and 1 Brownlow votes per match and confirm your tips.
+            Assign 3, 2, and 1 Brownlow votes per match. Confirm to lock in and
+            reveal what the boys picked.
           </p>
         </div>
         <div className="seg">
@@ -146,6 +239,17 @@ export function FixturesTab({
             &rarr;
           </button>
 
+          {activeRound !== round && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setRound(activeRound)}
+              title={`Jump to Round ${activeRound} (next round with pending tips)`}
+            >
+              Jump to R{activeRound}
+            </button>
+          )}
+
           <div className="seg">
             {[
               { id: "all", label: "All" },
@@ -197,6 +301,32 @@ export function FixturesTab({
         </div>
       </div>
 
+      {/* Round Completion "Who's Done" Strip */}
+      <div className="done-strip" aria-label={`Round ${round} mate completion`}>
+        <span className="done-strip-lbl">R{round} Status:</span>
+        <div className="done-strip-pills">
+          {mateProgress.map((m) => {
+            const cls = m.complete
+              ? "done-pill done-ok"
+              : m.done > 0
+              ? "done-pill done-part"
+              : "done-pill done-none";
+            return (
+              <span
+                key={m.seat}
+                className={`${cls} ${m.seat === activeMode ? "done-me" : ""}`}
+                title={`${m.label}: ${m.done} of ${m.total} confirmed in Round ${round}`}
+              >
+                <span className="done-name">{m.label}</span>
+                <span className="done-count">
+                  {m.complete ? "✓" : `${m.done}/${m.total}`}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+      </div>
+
       {filteredGames.length === 0 ? (
         <div className="card empty-state">
           <p className="sub">
@@ -220,6 +350,7 @@ export function FixturesTab({
               (entry.v3 === entry.v2 ||
                 entry.v3 === entry.v1 ||
                 entry.v2 === entry.v1);
+            const isConfirmed = Boolean(entry.ok && all && !dup);
 
             const updateField = (field, val) => {
               onSaveVote(activeMode, match.id, {
@@ -229,10 +360,24 @@ export function FixturesTab({
               });
             };
 
+            const swapFields = (fA, fB) => {
+              if (!entry[fA] && !entry[fB]) return;
+              onSaveVote(activeMode, match.id, {
+                ...entry,
+                [fA]: entry[fB],
+                [fB]: entry[fA],
+                ok: false,
+              });
+            };
+
+            const otherMatesConfirmed = CONFIG.USERS.filter(
+              (u) => u !== activeMode && predictions[u]?.[match.id]?.ok
+            ).length;
+
             return (
               <article
                 key={match.id}
-                className={`card ${entry.ok && all && !dup ? "match-ok" : ""}`}
+                className={`card ${isConfirmed ? "match-ok" : ""}`}
               >
                 <div className="mh">
                   <div>
@@ -261,7 +406,7 @@ export function FixturesTab({
                       </strong>
                     </div>
                   </div>
-                  {entry.ok && all && !dup ? (
+                  {isConfirmed ? (
                     <span className="pill p-ok">&#10003; Confirmed</span>
                   ) : (
                     <span className={`pill ${any ? "p-warn" : "p-no"}`}>
@@ -270,38 +415,64 @@ export function FixturesTab({
                   )}
                 </div>
 
-                <div className="vr">
+                <div className="vr vr-swap">
                   <span className="vl vl-3">3 Votes</span>
-                  <PlayerSelect
+                  <PlayerPicker
                     match={match}
                     value={entry.v3}
                     other1={entry.v2}
                     other2={entry.v1}
                     label={`3 votes for ${match.id}`}
+                    hotPlayersByClub={hotPlayersByClub}
                     onChange={(v) => updateField("v3", v)}
                   />
+                  <button
+                    type="button"
+                    className="swap-btn"
+                    title="Swap 3-vote and 2-vote players"
+                    aria-label="Swap 3-vote and 2-vote players"
+                    disabled={!entry.v3 && !entry.v2}
+                    onClick={() => swapFields("v3", "v2")}
+                  >
+                    &#8645;
+                  </button>
                 </div>
-                <div className="vr">
+
+                <div className="vr vr-swap">
                   <span className="vl vl-2">2 Votes</span>
-                  <PlayerSelect
+                  <PlayerPicker
                     match={match}
                     value={entry.v2}
                     other1={entry.v3}
                     other2={entry.v1}
                     label={`2 votes for ${match.id}`}
+                    hotPlayersByClub={hotPlayersByClub}
                     onChange={(v) => updateField("v2", v)}
                   />
+                  <button
+                    type="button"
+                    className="swap-btn"
+                    title="Swap 2-vote and 1-vote players"
+                    aria-label="Swap 2-vote and 1-vote players"
+                    disabled={!entry.v2 && !entry.v1}
+                    onClick={() => swapFields("v2", "v1")}
+                  >
+                    &#8645;
+                  </button>
                 </div>
-                <div className="vr">
+
+                <div className="vr vr-swap">
                   <span className="vl vl-1">1 Vote</span>
-                  <PlayerSelect
+                  <PlayerPicker
                     match={match}
                     value={entry.v1}
                     other1={entry.v3}
                     other2={entry.v2}
                     label={`1 vote for ${match.id}`}
+                    hotPlayersByClub={hotPlayersByClub}
                     onChange={(v) => updateField("v1", v)}
                   />
+                  <span className="swap-spacer" aria-hidden="true" />
                 </div>
 
                 {dup && (
@@ -321,7 +492,7 @@ export function FixturesTab({
                   </button>
                   <button
                     type="button"
-                    className={`btn btn-sm ${entry.ok ? "btn-ok" : "btn-p"}`}
+                    className={`btn btn-sm ${isConfirmed ? "btn-ok" : "btn-p"}`}
                     disabled={!all || dup}
                     onClick={() =>
                       onSaveVote(
@@ -332,9 +503,28 @@ export function FixturesTab({
                       )
                     }
                   >
-                    {entry.ok ? "✓ Confirmed" : "Confirm Tips"}
+                    {isConfirmed ? "✓ Confirmed" : "Confirm Tips"}
                   </button>
                 </div>
+
+                {isConfirmed ? (
+                  <MatchRevealPanel
+                    predictions={predictions}
+                    matchId={match.id}
+                    activeMode={activeMode}
+                    userEntry={entry}
+                    onOpenPlayer={onOpenPlayer}
+                  />
+                ) : (
+                  <div className="reveal-locked">
+                    <span aria-hidden="true">&#128274;</span>{" "}
+                    {otherMatesConfirmed > 0
+                      ? `${otherMatesConfirmed} mate${
+                          otherMatesConfirmed === 1 ? "" : "s"
+                        } locked in — confirm your tips to reveal their picks`
+                      : "Confirm your tips to unlock mates' picks for this game"}
+                  </div>
+                )}
               </article>
             );
           })}

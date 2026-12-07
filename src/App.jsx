@@ -486,6 +486,7 @@ export default function App() {
                 onSaveVote={handleSaveVote}
                 onDeleteVote={handleDeleteVote}
                 onBulkConfirm={handleBulkConfirm}
+                onOpenPlayer={(p) => setInspectPlayer(p)}
               />
             )}
 
@@ -495,6 +496,7 @@ export default function App() {
                 onGoFixtures={() => setActiveTab("fixtures")}
                 onSeedDemo={handleSeedDemo}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
+                onToast={addToast}
               />
             )}
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CONFIG, clubName } from "../data/config";
 import { ROUNDS } from "../data/fixtures";
 import {
@@ -7,7 +7,9 @@ import {
   formatCount,
   formatVotes,
 } from "../lib/consensus";
+import { calcMovementMap, calcProjectedPace } from "../lib/insights";
 import { ClubBadge } from "./ClubBadge";
+import { MovementBadge } from "./MovementBadge";
 
 export function LeaderboardTab({
   predictions,
@@ -28,7 +30,16 @@ export function LeaderboardTab({
   ];
 
   const dec = view === "Consensus";
-  const { list } = calcStandings(predictions, view, 1, 24);
+  const { list, lastR } = useMemo(
+    () => calcStandings(predictions, view, 1, 24),
+    [predictions, view]
+  );
+
+  const movementMap = useMemo(
+    () => (list.length ? calcMovementMap(predictions, view, lastR) : {}),
+    [predictions, view, lastR, list.length]
+  );
+
   const query = search.trim().toLowerCase();
 
   let rows = list.filter(
@@ -38,10 +49,16 @@ export function LeaderboardTab({
   );
 
   if (sortKey !== "tot") {
-    rows = [...rows].sort(
-      (a, b) =>
-        b[sortKey] - a[sortKey] || b.tot - a.tot || a.p.localeCompare(b.p)
-    );
+    rows = [...rows].sort((a, b) => {
+      if (sortKey === "pace") {
+        return (
+          calcProjectedPace(b.tot, lastR) - calcProjectedPace(a.tot, lastR) ||
+          b.tot - a.tot ||
+          a.p.localeCompare(b.p)
+        );
+      }
+      return b[sortKey] - a[sortKey] || b.tot - a.tot || a.p.localeCompare(b.p);
+    });
   }
 
   const handleExportCsv = () => {
@@ -68,7 +85,8 @@ export function LeaderboardTab({
           <h2>Leaderboard &amp; Round Tracker</h2>
           <p className="sub">
             Switch between Consensus and individual predictors to inspect
-            R1&ndash;R24 votes. Click any player for full breakdown.
+            R1&ndash;R24 votes
+            {lastR >= 2 ? ` · Arrows show movement vs R${lastR - 1}` : ""}.
           </p>
         </div>
         <button type="button" className="btn btn-sm" onClick={handleExportCsv}>
@@ -152,6 +170,9 @@ export function LeaderboardTab({
                 >
                   Total{sortMark("tot")}
                 </th>
+                <th className="sortable" onClick={() => setSortKey("pace")}>
+                  24R Pace{sortMark("pace")}
+                </th>
                 <th className="sortable" onClick={() => setSortKey("c3")}>
                   3s{sortMark("c3")}
                 </th>
@@ -167,47 +188,51 @@ export function LeaderboardTab({
               </tr>
             </thead>
             <tbody>
-              {rows.map((p, idx) => (
-                <tr key={p.p} onClick={() => onOpenPlayer(p.p)}>
-                  <td className="sc1">
-                    <span
-                      style={{
-                        color: "var(--mut)",
-                        display: "inline-block",
-                        width: 24,
-                        fontWeight: 700,
-                      }}
-                    >
-                      {idx + 1}
-                    </span>
-                    <ClubBadge code={p.c} />{" "}
-                    <strong style={{ marginLeft: 3 }}>{p.p}</strong>
-                  </td>
-                  <td className="sc2">{formatVotes(p.tot, dec)}</td>
-                  <td>{formatCount(p.c3, dec)}</td>
-                  <td>{formatCount(p.c2, dec)}</td>
-                  <td>{formatCount(p.c1, dec)}</td>
-                  {ROUNDS.map((r) => {
-                    const v = p.rnd[r] || 0;
-                    if (!v) {
+              {rows.map((p, idx) => {
+                const mv = movementMap[p.p];
+                return (
+                  <tr key={p.p} onClick={() => onOpenPlayer(p.p)}>
+                    <td className="sc1">
+                      <div className="lb-player-cell">
+                        <span className="lb-rank-num">{idx + 1}</span>
+                        <ClubBadge code={p.c} />
+                        <strong className="lb-player-name">{p.p}</strong>
+                        <MovementBadge
+                          movement={mv}
+                          showNewTop10={view === "Consensus"}
+                          compact
+                        />
+                      </div>
+                    </td>
+                    <td className="sc2">{formatVotes(p.tot, dec)}</td>
+                    <td style={{ color: "var(--mut)" }}>
+                      {formatVotes(calcProjectedPace(p.tot, lastR), true)}
+                    </td>
+                    <td>{formatCount(p.c3, dec)}</td>
+                    <td>{formatCount(p.c2, dec)}</td>
+                    <td>{formatCount(p.c1, dec)}</td>
+                    {ROUNDS.map((r) => {
+                      const v = p.rnd[r] || 0;
+                      if (!v) {
+                        return (
+                          <td key={r} style={{ color: "var(--bd)" }}>
+                            &ndash;
+                          </td>
+                        );
+                      }
+                      const cls =
+                        v >= 2.5 ? "v-hi" : v >= 1.5 ? "v-md" : "v-lo";
                       return (
-                        <td key={r} style={{ color: "var(--bd)" }}>
-                          &ndash;
+                        <td key={r}>
+                          <span className={`vc ${cls}`}>
+                            {formatVotes(v, dec)}
+                          </span>
                         </td>
                       );
-                    }
-                    const cls =
-                      v >= 2.5 ? "v-hi" : v >= 1.5 ? "v-md" : "v-lo";
-                    return (
-                      <td key={r}>
-                        <span className={`vc ${cls}`}>
-                          {formatVotes(v, dec)}
-                        </span>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -1,11 +1,26 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import { FIXTURES } from "../data/fixtures";
 import { calcStandings, formatCount, formatVotes } from "../lib/consensus";
+import {
+  buildRoundRecapText,
+  calcDynamicInsights,
+  calcMovementMap,
+  calcProjectedPace,
+} from "../lib/insights";
 import { ClubBadge } from "./ClubBadge";
+import { MovementBadge } from "./MovementBadge";
 import { VoteRaceChart } from "./VoteRaceChart";
 
-function RundownTable({ rows, emptyMsg, maxTot, onOpenPlayer }) {
+function RundownTable({
+  rows,
+  emptyMsg,
+  maxTot,
+  onOpenPlayer,
+  movementMap = null,
+  showNewTop10 = false,
+  paceLastR = 0,
+}) {
   if (!rows.length) {
     return (
       <p className="sub" style={{ padding: "12px 0" }}>
@@ -23,6 +38,7 @@ function RundownTable({ rows, emptyMsg, maxTot, onOpenPlayer }) {
             <th>#</th>
             <th>Player</th>
             <th className="r">3-2-1</th>
+            {paceLastR > 0 && <th className="r">24R Pace</th>}
             <th className="r">Votes</th>
           </tr>
         </thead>
@@ -31,6 +47,7 @@ function RundownTable({ rows, emptyMsg, maxTot, onOpenPlayer }) {
             const pct = Math.max(4, Math.round((r.tot / top) * 100));
             const rankCls =
               i === 0 ? "rank-1" : i === 1 ? "rank-2" : i === 2 ? "rank-3" : "";
+            const mv = movementMap ? movementMap[r.p] : null;
             return (
               <tr
                 key={r.p}
@@ -38,13 +55,23 @@ function RundownTable({ rows, emptyMsg, maxTot, onOpenPlayer }) {
                 onClick={() => onOpenPlayer(r.p)}
               >
                 <td>
-                  <span className={`rank-badge ${rankCls}`}>{i + 1}</span>
+                  <div className="rank-cell">
+                    <span className={`rank-badge ${rankCls}`}>{i + 1}</span>
+                    {mv && (
+                      <MovementBadge
+                        movement={mv}
+                        showNewTop10={showNewTop10}
+                      />
+                    )}
+                  </div>
                 </td>
                 <td>
                   <div className="player-cell">
                     <ClubBadge code={r.c} />
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 700 }}>{r.p}</div>
+                      <div className="player-name-line">
+                        <span style={{ fontWeight: 700 }}>{r.p}</span>
+                      </div>
                       <div className="player-bar-track">
                         <div
                           className="player-bar-fill"
@@ -61,6 +88,11 @@ function RundownTable({ rows, emptyMsg, maxTot, onOpenPlayer }) {
                   {formatCount(r.c3, true)}/{formatCount(r.c2, true)}/
                   {formatCount(r.c1, true)}
                 </td>
+                {paceLastR > 0 && (
+                  <td className="r" style={{ color: "var(--mut)" }}>
+                    {formatVotes(calcProjectedPace(r.tot, paceLastR), true)}
+                  </td>
+                )}
                 <td className="r">
                   <strong style={{ fontSize: 14 }}>
                     {formatVotes(r.tot, true)}
@@ -80,12 +112,34 @@ export function RundownTab({
   onGoFixtures,
   onSeedDemo,
   onOpenPlayer,
+  onToast,
 }) {
   const [firstW, setFirstW] = useState(5);
   const [lastW, setLastW] = useState(5);
   const [openClubs, setOpenClubs] = useState({});
 
-  const all = calcStandings(predictions, "Consensus", 1, 24);
+  const all = useMemo(
+    () => calcStandings(predictions, "Consensus", 1, 24),
+    [predictions]
+  );
+
+  const lastR = all.lastR || 1;
+
+  const movementMap = useMemo(
+    () =>
+      all.list.length
+        ? calcMovementMap(predictions, "Consensus", lastR)
+        : {},
+    [predictions, all.list.length, lastR]
+  );
+
+  const insights = useMemo(
+    () =>
+      all.list.length
+        ? calcDynamicInsights(predictions, lastR, all, movementMap)
+        : [],
+    [predictions, lastR, all, movementMap]
+  );
 
   if (!all.list.length) {
     return (
@@ -118,7 +172,6 @@ export function RundownTab({
     );
   }
 
-  const lastR = all.lastR || 1;
   const leader = all.list[0];
   const runner = all.list[1];
   const margin = runner
@@ -141,6 +194,17 @@ export function RundownTab({
     (c) => byClub[c].length > 0
   ).length;
 
+  const handleCopyRecap = async () => {
+    const text = buildRoundRecapText(all, movementMap, insights, lastR);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast?.(`Copied Round ${lastR} recap to clipboard`);
+    } catch {
+      onToast?.("Could not access clipboard on this browser");
+    }
+  };
+
   return (
     <section>
       <div className="head">
@@ -151,6 +215,14 @@ export function RundownTab({
             AFL.com.au Control.
           </p>
         </div>
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={handleCopyRecap}
+          title="Copy formatted Round Recap for WhatsApp or iMessage"
+        >
+          Copy R{lastR} Recap
+        </button>
       </div>
 
       <div className="kpi-grid">
@@ -161,7 +233,8 @@ export function RundownTab({
           </div>
           <div className="kpi-sub">
             <ClubBadge code={leader.c} />{" "}
-            <strong>{formatVotes(leader.tot, true)}</strong> votes (+{margin})
+            <strong>{formatVotes(leader.tot, true)}</strong> votes (+{margin}) ·
+            Pace {formatVotes(calcProjectedPace(leader.tot, lastR), true)}
           </div>
         </div>
 
@@ -196,6 +269,31 @@ export function RundownTab({
         </div>
       </div>
 
+      {insights.length > 0 && (
+        <div className="ins-grid" aria-label="Dynamic round insights">
+          {insights.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`ins-card ins-${item.accent}`}
+              onClick={() => item.player && onOpenPlayer(item.player)}
+            >
+              <div className="ins-top">
+                <span className={`ins-tag ins-tag-${item.accent}`}>
+                  {item.tag}
+                </span>
+                {item.club && <ClubBadge code={item.club} />}
+              </div>
+              <div className="ins-player">
+                {item.titleOverride || item.player}
+              </div>
+              <div className="ins-head">{item.headline}</div>
+              <div className="ins-sub">{item.detail}</div>
+            </button>
+          ))}
+        </div>
+      )}
+
       <VoteRaceChart
         topPlayers={all.list}
         lastRound={lastR}
@@ -208,7 +306,9 @@ export function RundownTab({
             <div>
               <h3>Overall Consensus Top 10</h3>
               <p className="sub">
-                Through Round {lastR} · Click any player for breakdown
+                Through Round {lastR}
+                {lastR >= 2 ? ` · Movement vs Round ${lastR - 1}` : ""} · Click
+                any player for breakdown
               </p>
             </div>
           </div>
@@ -217,6 +317,9 @@ export function RundownTab({
             emptyMsg="No votes yet."
             maxTot={all.list[0]?.tot}
             onOpenPlayer={onOpenPlayer}
+            movementMap={movementMap}
+            showNewTop10
+            paceLastR={lastR}
           />
         </div>
 

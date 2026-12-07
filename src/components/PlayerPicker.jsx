@@ -1,0 +1,213 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { clubName } from "../data/config";
+import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
+import { ClubBadge } from "./ClubBadge";
+
+export function PlayerPicker({
+  match,
+  value,
+  other1,
+  other2,
+  onChange,
+  label,
+  hotPlayersByClub,
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [clubTab, setClubTab] = useState("ALL");
+  const rootRef = useRef(null);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handleClickOutside = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open && inputRef.current && window.innerWidth >= 768) {
+      inputRef.current.focus();
+    }
+  }, [open]);
+
+  const clubs = useMemo(() => [match.h, match.a], [match.h, match.a]);
+
+  const quickStars = useMemo(() => {
+    if (!hotPlayersByClub) return [];
+    const hHot = (hotPlayersByClub[match.h] || []).slice(0, 3);
+    const aHot = (hotPlayersByClub[match.a] || []).slice(0, 3);
+    const merged = [...hHot, ...aHot].sort((a, b) => b.tot - a.tot).slice(0, 6);
+    if (clubTab !== "ALL") {
+      return merged.filter((p) => p.c === clubTab);
+    }
+    return merged;
+  }, [hotPlayersByClub, match.h, match.a, clubTab]);
+
+  const q = query.trim().toLowerCase();
+
+  const grouped = useMemo(() => {
+    const targetClubs = clubTab === "ALL" ? clubs : [clubTab];
+    return targetClubs
+      .map((club) => {
+        const players = (PLAYERS_BY_TEAM[club] || []).filter(
+          (p) => !q || p.toLowerCase().includes(q)
+        );
+        return { club, players };
+      })
+      .filter((g) => g.players.length > 0);
+  }, [clubs, clubTab, q]);
+
+  const selectedClub = value ? PLAYER_TO_CLUB[value] || "" : "";
+
+  const handleSelect = (player) => {
+    onChange(player);
+    setOpen(false);
+    setQuery("");
+    setClubTab("ALL");
+  };
+
+  return (
+    <div className="pp" ref={rootRef}>
+      <button
+        type="button"
+        className={`pp-trigger ${open ? "open" : ""} ${value ? "filled" : ""}`}
+        onClick={() => setOpen((o) => !o)}
+        aria-label={label}
+        aria-expanded={open}
+      >
+        <span className="pp-val">
+          {value ? (
+            <>
+              {selectedClub && <ClubBadge code={selectedClub} />}
+              <span className="pp-name">{value}</span>
+            </>
+          ) : (
+            <span className="pp-placeholder">-- Select player --</span>
+          )}
+        </span>
+        <span className="pp-caret" aria-hidden="true">
+          &#9662;
+        </span>
+      </button>
+
+      {open && (
+        <div className="pp-pop" role="listbox" aria-label={label}>
+          <div className="pp-top">
+            <input
+              ref={inputRef}
+              type="search"
+              className="inp pp-search"
+              placeholder="Search player name..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <div className="pp-clubs">
+              <button
+                type="button"
+                className={clubTab === "ALL" ? "active" : ""}
+                onClick={() => setClubTab("ALL")}
+              >
+                Both
+              </button>
+              {clubs.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={clubTab === c ? "active" : ""}
+                  onClick={() => setClubTab(c)}
+                >
+                  {c}
+                </button>
+              ))}
+              {value && (
+                <button
+                  type="button"
+                  className="pp-clear-btn"
+                  onClick={() => handleSelect("")}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="pp-list">
+            {!q && quickStars.length > 0 && (
+              <div className="pp-group">
+                <div className="pp-group-lbl">Top Vote-Getters So Far</div>
+                <div className="pp-quick-grid">
+                  {quickStars.map((star) => {
+                    const used =
+                      (star.p === other1 || star.p === other2) &&
+                      star.p !== value;
+                    return (
+                      <button
+                        key={`hot-${star.p}`}
+                        type="button"
+                        className={`pp-quick-chip ${
+                          star.p === value ? "selected" : ""
+                        } ${used ? "used" : ""}`}
+                        onClick={() => handleSelect(star.p)}
+                      >
+                        <ClubBadge code={star.c} />
+                        <span>{star.p}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {grouped.length === 0 ? (
+              <div className="pp-empty">No players match &ldquo;{query}&rdquo;</div>
+            ) : (
+              grouped.map((g) => (
+                <div key={g.club} className="pp-group">
+                  <div className="pp-group-lbl">
+                    <ClubBadge code={g.club} /> {clubName(g.club)}
+                  </div>
+                  {g.players.map((player) => {
+                    const used =
+                      (player === other1 || player === other2) &&
+                      player !== value;
+                    return (
+                      <button
+                        key={`${g.club}-${player}`}
+                        type="button"
+                        className={`pp-opt ${
+                          player === value ? "selected" : ""
+                        } ${used ? "used" : ""}`}
+                        onClick={() => handleSelect(player)}
+                      >
+                        <span>{player}</span>
+                        {player === value ? (
+                          <span className="pp-tag pp-tag-sel">&#10003;</span>
+                        ) : used ? (
+                          <span className="pp-tag">picked</span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
