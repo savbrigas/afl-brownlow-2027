@@ -61,7 +61,7 @@ export function AdminTab({
           <p className="sub">
             {isCloudMode
               ? "Changes sync live to Supabase for all connected devices."
-              : "Theme customisation, user role management, and season backup tools."}
+              : "Theme customisation, predictor roles, and season backup tools."}
           </p>
         </div>
       </div>
@@ -192,9 +192,9 @@ export function AdminTab({
           <div className="card">
             <div className="ch">
               <div>
-                <h3>User Accounts &amp; Roles</h3>
+                <h3>Predictor Roles</h3>
                 <p className="sub">
-                  Manage admin privileges for the 4 predictor seats.
+                  Choose which predictors can access the Admin tab.
                 </p>
               </div>
             </div>
@@ -210,10 +210,7 @@ export function AdminTab({
                   <div>
                     <strong>{seat}</strong>
                     <div className="sub" style={{ fontSize: 12 }}>
-                      {prof.claimed && prof.email
-                        ? prof.email
-                        : "Not signed up yet"}{" "}
-                      · {votedCount} confirmed
+                      {votedCount} confirmed match{votedCount === 1 ? "" : "es"}
                     </div>
                   </div>
                   <div>
@@ -227,13 +224,11 @@ export function AdminTab({
                           gap: 6,
                           fontSize: 12,
                           fontWeight: 600,
-                          cursor: prof.claimed ? "pointer" : "not-allowed",
-                          opacity: prof.claimed ? 1 : 0.55,
+                          cursor: "pointer",
                         }}
                       >
                         <input
                           type="checkbox"
-                          disabled={!prof.claimed}
                           checked={Boolean(prof.is_admin)}
                           onChange={(e) => onToggleAdmin(seat, e.target.checked)}
                         />

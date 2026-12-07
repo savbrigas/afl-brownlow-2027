@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { AdminTab } from "./components/AdminTab";
-import { AuthModal } from "./components/AuthModal";
 import { FixturesTab } from "./components/FixturesTab";
 import { Header } from "./components/Header";
 import { LeaderboardTab } from "./components/LeaderboardTab";
 import { MobileNav } from "./components/MobileNav";
 import { PlayerModal } from "./components/PlayerModal";
 import { RundownTab } from "./components/RundownTab";
+import { SeatPickerModal } from "./components/SeatPickerModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { CONFIG, DEFAULT_THEME } from "./data/config";
 import { createEmptyPredictions } from "./lib/consensus";
@@ -18,7 +18,6 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [currentSeat, setCurrentSeat] = useState(null);
   const [profiles, setProfiles] = useState({});
-  const [claimedSeats, setClaimedSeats] = useState([]);
   const [predictions, setPredictions] = useState(createEmptyPredictions);
   const [theme, setTheme] = useState(DEFAULT_THEME);
   const [realtimeStatus, setRealtimeStatus] = useState("IDLE");
@@ -43,7 +42,6 @@ export default function App() {
       setProfiles(data.profiles);
       setPredictions(data.predictions);
       setTheme(data.theme || DEFAULT_THEME);
-      setClaimedSeats(data.claimedSeats || []);
     } catch (err) {
       addToast(err.message || "Could not load season data");
     } finally {
@@ -61,7 +59,6 @@ export default function App() {
         setProfiles(data.profiles);
         setPredictions(data.predictions);
         setTheme(data.theme || DEFAULT_THEME);
-        setClaimedSeats(data.claimedSeats || []);
       } catch (err) {
         if (active) addToast(err.message || "Could not load season data");
       } finally {
@@ -75,7 +72,7 @@ export default function App() {
 
   // Live multi-device Realtime subscription when Supabase is configured
   useEffect(() => {
-    if (!isCloudMode || !currentSeat) return undefined;
+    if (!isCloudMode) return undefined;
 
     return dataService.subscribeRealtime({
       onStatusChange: (status) => setRealtimeStatus(status),
@@ -113,11 +110,8 @@ export default function App() {
           ...prev,
           [row.seat]: {
             seat: row.seat,
-            user_id: row.user_id,
-            email: row.email || "",
             is_admin: CONFIG.ADMINS.includes(row.seat) || Boolean(row.is_admin),
             dark_mode: Boolean(row.dark_mode),
-            claimed: true,
           },
         }));
       },
@@ -127,7 +121,7 @@ export default function App() {
         }
       },
     });
-  }, [isCloudMode, currentSeat]);
+  }, [isCloudMode]);
 
   const currentProfile = currentSeat ? profiles[currentSeat] : null;
   const isAdmin = Boolean(
@@ -136,7 +130,6 @@ export default function App() {
   );
   const isDark = Boolean(currentProfile?.dark_mode);
 
-  // Sync CSS custom properties and light/dark attribute to <html>
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-theme", isDark ? "dark" : "light");
@@ -146,7 +139,6 @@ export default function App() {
     root.style.setProperty("--rad", `${theme.rad || 12}px`);
   }, [isDark, theme]);
 
-  // Escape key closes modals
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") {
@@ -163,47 +155,16 @@ export default function App() {
     setActiveTab(tab);
   };
 
-  const handleSignIn = async ({ email, password }) => {
-    const res = await dataService.signIn({ email, password });
-    await hydrate();
-    if (res.seat) addToast(`Signed in as ${res.seat}`);
-  };
-
-  const handleSignUp = async ({ seat, email, password }) => {
-    const res = await dataService.signUp({ seat, email, password });
-    await hydrate();
-    if (!res.needsEmailConfirmation) {
-      addToast(`Welcome, ${seat}!`);
-    }
-    return res;
-  };
-
-  const handleQuickDemo = async (withSeed) => {
-    const data = await dataService.quickLocalDemo(withSeed);
-    setCurrentSeat(data.currentSeat);
-    setProfiles(data.profiles);
-    setPredictions(data.predictions);
-    setTheme(data.theme || DEFAULT_THEME);
-    setClaimedSeats(data.claimedSeats || []);
-    addToast(
-      withSeed
-        ? "Entered as Gunners with sample R1–R5 votes"
-        : "Entered as Gunners (Admin)"
-    );
-  };
-
-  const handleSignOut = async () => {
-    await dataService.signOut();
-    setSettingsOpen(false);
-    setCurrentSeat(null);
-    setActiveTab("fixtures");
-    const seats = await dataService.fetchClaimedSeats();
-    setClaimedSeats(seats);
-    addToast("Signed out");
+  const handleSelectSeat = (seat) => {
+    dataService.setSavedSeat(seat);
+    setCurrentSeat(seat);
+    const nextAdmin =
+      CONFIG.ADMINS.includes(seat) || Boolean(profiles[seat]?.is_admin);
+    if (activeTab === "admin" && !nextAdmin) setActiveTab("fixtures");
+    addToast(`Tipping as ${seat}`);
   };
 
   const handleSaveVote = async (predictor, matchId, entry, toastMsg) => {
-    // Optimistic UI update
     setPredictions((prev) => ({
       ...prev,
       [predictor]: {
@@ -247,7 +208,9 @@ export default function App() {
     });
     try {
       await dataService.bulkUpsertPredictions(rows);
-      addToast(`Confirmed ${rows.length} match${rows.length > 1 ? "es" : ""} in Round ${round}`);
+      addToast(
+        `Confirmed ${rows.length} match${rows.length > 1 ? "es" : ""} in Round ${round}`
+      );
     } catch (err) {
       addToast(err.message || "Could not confirm matches");
       hydrate();
@@ -351,8 +314,9 @@ export default function App() {
         {!isCloudMode && currentSeat && (
           <div className="notice-banner">
             <span>
-              Running in Local Preview Mode — add your Supabase URL &amp; Anon
-              Key to <code>.env</code> for live multi-device sync across phones.
+              Running in Local Preview Mode — add your Supabase URL &amp; Key in
+              Vercel Environment Variables (or <code>.env</code>) for live
+              multi-device sync.
             </span>
           </div>
         )}
@@ -419,12 +383,9 @@ export default function App() {
       />
 
       {!loading && !currentSeat && (
-        <AuthModal
-          claimedSeats={claimedSeats}
+        <SeatPickerModal
           isCloudMode={isCloudMode}
-          onSignIn={handleSignIn}
-          onSignUp={handleSignUp}
-          onQuickDemo={handleQuickDemo}
+          onSelectSeat={handleSelectSeat}
         />
       )}
 
@@ -434,15 +395,8 @@ export default function App() {
           profile={currentProfile}
           isAdmin={isAdmin}
           isCloudMode={isCloudMode}
+          onSwitchSeat={handleSelectSeat}
           onToggleDark={handleToggleDark}
-          onChangePassword={({ currentPassword, newPassword }) =>
-            dataService.changePassword({
-              seat: currentSeat,
-              currentPassword,
-              newPassword,
-            })
-          }
-          onSignOut={handleSignOut}
           onClose={() => setSettingsOpen(false)}
         />
       )}

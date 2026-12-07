@@ -74,10 +74,10 @@ export function Header({
           type="button"
           className="chip"
           onClick={onOpenSettings}
-          aria-label="Account settings"
+          aria-label="Switch predictor or settings"
         >
           <span className="av">{currentSeat ? currentSeat[0] : "?"}</span>
-          <span>{currentSeat || "Sign In"}</span>
+          <span>{currentSeat || "Pick Name"}</span>
         </button>
       </div>
     </header>

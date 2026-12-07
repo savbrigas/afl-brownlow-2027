@@ -1170,3 +1170,46 @@ body {
     transform: translateY(0);
   }
 }
+
+/* 1-tap Seat Picker */
+.seat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+.seat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 16px 12px;
+  border: 1.5px solid var(--bd);
+  border-radius: 12px;
+  background: var(--sub);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, transform 0.1s;
+}
+.seat-card:hover {
+  border-color: var(--acc);
+  background: var(--sf);
+}
+.seat-card:active {
+  transform: scale(0.98);
+}
+.seat-card.active {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+.seat-card-sm {
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: 9px 11px;
+  font-size: 13px;
+}
+
