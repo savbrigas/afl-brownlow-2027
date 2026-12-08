@@ -339,6 +339,10 @@ export default function App() {
     root.style.setProperty("--acc", theme.acc);
     root.style.setProperty("--bg", isDark ? theme.bgD : theme.bgL);
     root.style.setProperty("--rad", `${theme.rad || 12}px`);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute("content", isDark ? "#0f172a" : "#ffffff");
+    }
   }, [isDark, theme]);
 
   useEffect(() => {
