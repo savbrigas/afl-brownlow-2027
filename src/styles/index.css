@@ -5630,6 +5630,212 @@ a,
   color: #0f172a !important;
 }
 
+/* ==========================================================================
+   Wave 14 — Team & Player Lab: Club Power Rankings, Dynamic Duos,
+   Polarising vs Unanimous Players & Opponent Strength Splits
+   ========================================================================== */
+
+/* #1 Club Power Rankings tier border cues */
+.club-tier-top td:first-child {
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.club-tier-bot td:first-child {
+  box-shadow: inset 3px 0 0 var(--mut);
+}
+
+/* #2 Teammate Co-Polling Dynamic Duos */
+.duo-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 640px) {
+  .duo-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 1040px) {
+  .duo-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.duo-card {
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.duo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.duo-club {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.duo-names {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.duo-name-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  font-size: 13px;
+  color: var(--ink);
+  text-align: left;
+}
+.duo-name-r {
+  align-items: flex-end;
+  text-align: right;
+}
+.duo-tug-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bd);
+  overflow: hidden;
+  display: flex;
+}
+.duo-tug-a {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.duo-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+
+/* #3 Polarising vs Unanimous & #7 Big-Game vs Flat-Track Rows */
+.pol-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pol-row {
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s;
+}
+.pol-row:hover {
+  border-color: var(--acc);
+}
+.pol-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pol-mates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.pol-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--sf);
+  border: 1px solid var(--bd);
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.pol-chip strong {
+  color: var(--ink);
+}
+.pol-chip.pol-hi {
+  background: var(--okb);
+  border-color: rgba(22, 163, 74, 0.35);
+  color: var(--ok);
+}
+.pol-chip.pol-hi strong {
+  color: var(--ok);
+}
+.pol-chip.pol-lo {
+  background: var(--errb);
+  border-color: rgba(220, 38, 38, 0.35);
+  color: var(--err);
+}
+.pol-chip.pol-lo strong {
+  color: var(--err);
+}
+
+/* #7 Opponent Strength Split inside PlayerModal */
+.opp-split-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+@media (max-width: 520px) {
+  .opp-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.opp-tier-box {
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.opp-tier-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.opp-tier-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--mut);
+}
+.opp-tier-avg {
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.opp-tier-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bd);
+  overflow: hidden;
+}
+.opp-tier-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.opp-top {
+  background: var(--ok);
+}
+.opp-mid {
+  background: var(--acc);
+}
+.opp-bot {
+  background: #f59e0b;
+}
+
 
 
 

@@ -947,3 +947,404 @@ export function calcPlayerDeepStats(predictions, playerName) {
   };
 }
 
+/**
+ * #1 Club Vote Power Rankings (All 18 Clubs):
+ * Ranks every club by total consensus votes & votes/game (out of 6 max),
+ * plus unique vote-getters and Top-1 / Top-2 concentration %.
+ */
+export function calcClubPowerRankings(predictions) {
+  const standings = calcStandings(predictions, "Consensus", 1, 24);
+  const byClub = {};
+  const gamesByClub = {};
+
+  Object.keys(CONFIG.CLUBS).forEach((c) => {
+    byClub[c] = [];
+    gamesByClub[c] = 0;
+  });
+
+  FIXTURES.forEach((m) => {
+    const pts = matchConsensusPoints(predictions, m.id);
+    if (!pts) return;
+    if (gamesByClub[m.h] != null) gamesByClub[m.h] += 1;
+    if (gamesByClub[m.a] != null) gamesByClub[m.a] += 1;
+  });
+
+  standings.list.forEach((rec) => {
+    if (!byClub[rec.c]) byClub[rec.c] = [];
+    byClub[rec.c].push(rec);
+  });
+
+  const clubs = Object.keys(CONFIG.CLUBS)
+    .map((club) => {
+      const players = (byClub[club] || []).sort(
+        (a, b) => b.tot - a.tot || a.p.localeCompare(b.p)
+      );
+      const totalVotes =
+        Math.round(players.reduce((s, x) => s + x.tot, 0) * 100) / 100;
+      const gamesPlayed = gamesByClub[club] || 0;
+      const votesPerGame =
+        gamesPlayed > 0
+          ? Math.round((totalVotes / gamesPlayed) * 100) / 100
+          : 0;
+      const leader = players[0] || null;
+      const runnerUp = players[1] || null;
+      const top1SharePct =
+        totalVotes > 0 && leader
+          ? Math.round((leader.tot / totalVotes) * 100)
+          : 0;
+      const top2SharePct =
+        totalVotes > 0 && leader
+          ? Math.round(
+              ((leader.tot + (runnerUp?.tot || 0)) / totalVotes) * 100
+            )
+          : 0;
+
+      let profile = "Balanced";
+      let tone = "no";
+      if (totalVotes === 0) {
+        profile = "No Votes";
+        tone = "no";
+      } else if (top1SharePct >= 42) {
+        profile = "One-Man Show";
+        tone = "ok";
+      } else if (top2SharePct >= 62 && runnerUp) {
+        profile = "Two-Headed";
+        tone = "warn";
+      } else if (players.length >= 8) {
+        profile = "Wide Spread";
+        tone = "info";
+      }
+
+      return {
+        club,
+        name: clubName(club),
+        totalVotes,
+        gamesPlayed,
+        votesPerGame,
+        uniquePlayers: players.length,
+        leader,
+        runnerUp,
+        top1SharePct,
+        top2SharePct,
+        profile,
+        tone,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.totalVotes - a.totalVotes ||
+        b.votesPerGame - a.votesPerGame ||
+        a.name.localeCompare(b.name)
+    );
+
+  const clubTierMap = {};
+  clubs.forEach((item, idx) => {
+    clubTierMap[item.club] = idx < 6 ? "top6" : idx < 12 ? "mid6" : "bot6";
+  });
+
+  return {
+    clubs,
+    clubTierMap,
+    hasData: standings.list.length > 0,
+    maxVotes: Math.max(1, clubs[0]?.totalVotes || 1),
+  };
+}
+
+/**
+ * #2 Teammate Co-Polling Pairs ("Dynamic Duos"):
+ * Finds teammate pairs who poll in the exact same match most often,
+ * tracking who leads (takes the higher votes) when both poll together.
+ */
+export function calcDynamicDuos(predictions) {
+  const pairMap = {};
+
+  FIXTURES.forEach((m) => {
+    const pts = matchConsensusPoints(predictions, m.id);
+    if (!pts) return;
+
+    const byClub = {};
+    Object.entries(pts).forEach(([p, v]) => {
+      if (v <= 0) return;
+      const c = PLAYER_TO_CLUB[p];
+      if (!c) return;
+      if (!byClub[c]) byClub[c] = [];
+      byClub[c].push({ p, v });
+    });
+
+    Object.entries(byClub).forEach(([club, list]) => {
+      if (list.length < 2) return;
+      for (let i = 0; i < list.length; i += 1) {
+        for (let j = i + 1; j < list.length; j += 1) {
+          const [first, second] =
+            list[i].p.localeCompare(list[j].p) <= 0
+              ? [list[i], list[j]]
+              : [list[j], list[i]];
+          const key = `${club}::${first.p}::${second.p}`;
+          if (!pairMap[key]) {
+            pairMap[key] = {
+              club,
+              a: first.p,
+              b: second.p,
+              sharedGames: 0,
+              aLed: 0,
+              bLed: 0,
+              tied: 0,
+              aVotes: 0,
+              bVotes: 0,
+              rounds: [],
+            };
+          }
+          const rec = pairMap[key];
+          rec.sharedGames += 1;
+          rec.aVotes += first.v;
+          rec.bVotes += second.v;
+          rec.rounds.push(m.r);
+          if (first.v > second.v + 0.01) rec.aLed += 1;
+          else if (second.v > first.v + 0.01) rec.bLed += 1;
+          else rec.tied += 1;
+        }
+      }
+    });
+  });
+
+  const all = Object.values(pairMap).map((rec) => {
+    // Always orient playerA as the teammate who led more often (or polled more in shared games)
+    const swap =
+      rec.bLed > rec.aLed || (rec.bLed === rec.aLed && rec.bVotes > rec.aVotes);
+    const playerA = swap ? rec.b : rec.a;
+    const playerB = swap ? rec.a : rec.b;
+    const aLed = swap ? rec.bLed : rec.aLed;
+    const bLed = swap ? rec.aLed : rec.bLed;
+    const aVotes = Math.round((swap ? rec.bVotes : rec.aVotes) * 10) / 10;
+    const bVotes = Math.round((swap ? rec.aVotes : rec.bVotes) * 10) / 10;
+    const decided = aLed + bLed;
+    const aWinPct = decided > 0 ? Math.round((aLed / decided) * 100) : 50;
+
+    return {
+      key: `${rec.club}-${playerA}-${playerB}`,
+      club: rec.club,
+      clubName: clubName(rec.club),
+      playerA,
+      playerB,
+      sharedGames: rec.sharedGames,
+      aLed,
+      bLed,
+      tied: rec.tied,
+      aVotes,
+      bVotes,
+      combinedSharedVotes: Math.round((aVotes + bVotes) * 10) / 10,
+      aWinPct,
+      rounds: rec.rounds.sort((x, y) => x - y),
+    };
+  });
+
+  const sorted = all.sort(
+    (a, b) =>
+      b.sharedGames - a.sharedGames ||
+      b.combinedSharedVotes - a.combinedSharedVotes ||
+      a.playerA.localeCompare(b.playerA)
+  );
+
+  const multi = sorted.filter((x) => x.sharedGames >= 2);
+  return (multi.length >= 4 ? multi : sorted).slice(0, 14);
+}
+
+/**
+ * #3 Most Polarising Players vs Unanimous Darlings:
+ * Measures season-long total vote spread across active mates (Gunners, Rags, Niko, Jarrod).
+ */
+export function calcPolarisingPlayers(predictions) {
+  const activeMates = CONFIG.USERS.filter((u) =>
+    Object.values(predictions?.[u] || {}).some((e) => e && e.ok)
+  );
+  if (activeMates.length < 2) {
+    return { activeMates, polarising: [], unanimous: [] };
+  }
+
+  const cons = calcStandings(predictions, "Consensus", 1, 24);
+  const mateMaps = {};
+  activeMates.forEach((m) => {
+    const map = {};
+    calcStandings(predictions, m, 1, 24).list.forEach((rec) => {
+      map[rec.p] = rec.tot;
+    });
+    mateMaps[m] = map;
+  });
+
+  const minVotes = cons.lastR >= 6 ? 4 : 1.5;
+  const candidates = cons.list
+    .filter((rec) => rec.tot >= minVotes)
+    .slice(0, 60)
+    .map((rec) => {
+      const scores = activeMates.map((m) => ({
+        mate: m,
+        tot: mateMaps[m][rec.p] || 0,
+      }));
+      const sortedScores = [...scores].sort(
+        (a, b) => b.tot - a.tot || a.mate.localeCompare(b.mate)
+      );
+      const high = sortedScores[0];
+      const low = sortedScores[sortedScores.length - 1];
+      const spread = Math.round((high.tot - low.tot) * 10) / 10;
+
+      return {
+        p: rec.p,
+        c: rec.c,
+        consTot: rec.tot,
+        scores,
+        high,
+        low,
+        spread,
+        relSpread: rec.tot > 0 ? spread / rec.tot : 0,
+      };
+    });
+
+  const polarising = [...candidates]
+    .filter((x) => x.spread > 0)
+    .sort((a, b) => b.spread - a.spread || b.consTot - a.consTot)
+    .slice(0, 8);
+
+  const unanimousMin = cons.lastR >= 6 ? 7 : 2.5;
+  const unanimousPool = candidates.filter((x) => x.consTot >= unanimousMin);
+  const unanimous = [...(unanimousPool.length >= 4 ? unanimousPool : candidates)]
+    .sort(
+      (a, b) =>
+        a.relSpread - b.relSpread || a.spread - b.spread || b.consTot - a.consTot
+    )
+    .slice(0, 8);
+
+  return { activeMates, polarising, unanimous };
+}
+
+/**
+ * #7 Big-Game Pollers vs Flat-Track Bullies (Opponent Strength Split):
+ * Splits each player's votes by opponent tier (Top-6 vs Mid-6 vs Bottom-6 clubs
+ * ranked by total club votes) plus identifies their favourite opponent.
+ */
+export function calcOpponentStrengthSplits(predictions, clubTierMapInput = null) {
+  const clubTierMap =
+    clubTierMapInput || calcClubPowerRankings(predictions).clubTierMap;
+  const clubTierGames = {};
+  const playerMap = {};
+
+  Object.keys(CONFIG.CLUBS).forEach((c) => {
+    clubTierGames[c] = { top6: 0, mid6: 0, bot6: 0 };
+  });
+
+  FIXTURES.forEach((m) => {
+    const pts = matchConsensusPoints(predictions, m.id);
+    if (!pts) return;
+
+    const hOppTier = clubTierMap[m.a] || "mid6";
+    const aOppTier = clubTierMap[m.h] || "mid6";
+    if (clubTierGames[m.h]) clubTierGames[m.h][hOppTier] += 1;
+    if (clubTierGames[m.a]) clubTierGames[m.a][aOppTier] += 1;
+
+    Object.entries(pts).forEach(([p, v]) => {
+      if (v <= 0) return;
+      const c = PLAYER_TO_CLUB[p];
+      if (!c) return;
+      const opp = c === m.h ? m.a : c === m.a ? m.h : null;
+      if (!opp) return;
+      const tier = clubTierMap[opp] || "mid6";
+
+      if (!playerMap[p]) {
+        playerMap[p] = {
+          p,
+          c,
+          tot: 0,
+          top6Votes: 0,
+          mid6Votes: 0,
+          bot6Votes: 0,
+          byOpp: {},
+        };
+      }
+      const rec = playerMap[p];
+      rec.tot += v;
+      if (tier === "top6") rec.top6Votes += v;
+      else if (tier === "bot6") rec.bot6Votes += v;
+      else rec.mid6Votes += v;
+      rec.byOpp[opp] = (rec.byOpp[opp] || 0) + v;
+    });
+  });
+
+  const byPlayer = {};
+  const list = Object.values(playerMap).map((rec) => {
+    const cg = clubTierGames[rec.c] || { top6: 0, mid6: 0, bot6: 0 };
+    const top6Votes = Math.round(rec.top6Votes * 10) / 10;
+    const mid6Votes = Math.round(rec.mid6Votes * 10) / 10;
+    const bot6Votes = Math.round(rec.bot6Votes * 10) / 10;
+    const tot = Math.round(rec.tot * 10) / 10;
+
+    const top6Avg =
+      cg.top6 > 0 ? Math.round((top6Votes / cg.top6) * 100) / 100 : 0;
+    const mid6Avg =
+      cg.mid6 > 0 ? Math.round((mid6Votes / cg.mid6) * 100) / 100 : 0;
+    const bot6Avg =
+      cg.bot6 > 0 ? Math.round((bot6Votes / cg.bot6) * 100) / 100 : 0;
+    const diffAvg = Math.round((top6Avg - bot6Avg) * 100) / 100;
+
+    const topOppEntry = Object.entries(rec.byOpp).sort(
+      (a, b) => b[1] - a[1]
+    )[0];
+    const bestOpp = topOppEntry
+      ? {
+          club: topOppEntry[0],
+          name: clubName(topOppEntry[0]),
+          votes: Math.round(topOppEntry[1] * 10) / 10,
+        }
+      : null;
+
+    let tag = "All-Rounder";
+    let tone = "info";
+    if (cg.top6 >= 1 && cg.bot6 >= 1) {
+      if (diffAvg >= 0.45) {
+        tag = "Big-Game Poller";
+        tone = "ok";
+      } else if (diffAvg <= -0.45) {
+        tag = "Flat-Track Bully";
+        tone = "warn";
+      }
+    }
+
+    const enriched = {
+      p: rec.p,
+      c: rec.c,
+      tot,
+      top6Votes,
+      top6Games: cg.top6,
+      top6Avg,
+      mid6Votes,
+      mid6Games: cg.mid6,
+      mid6Avg,
+      bot6Votes,
+      bot6Games: cg.bot6,
+      bot6Avg,
+      diffAvg,
+      bestOpp,
+      tag,
+      tone,
+    };
+    byPlayer[rec.p] = enriched;
+    return enriched;
+  });
+
+  const qualified = list.filter((x) => x.tot >= 4);
+  const pool = qualified.length >= 6 ? qualified : list;
+
+  const bigGamePollers = [...pool]
+    .filter((x) => x.top6Games >= 1 && x.top6Votes > 0)
+    .sort((a, b) => b.top6Avg - a.top6Avg || b.top6Votes - a.top6Votes)
+    .slice(0, 7);
+
+  const flatTrackBullies = [...pool]
+    .filter((x) => x.bot6Games >= 1 && x.bot6Votes > 0)
+    .sort(
+      (a, b) =>
+        a.diffAvg - b.diffAvg || b.bot6Avg - a.bot6Avg || b.bot6Votes - a.bot6Votes
+    )
+    .slice(0, 7);
+
+  return { byPlayer, bigGamePollers, flatTrackBullies };
+}
+

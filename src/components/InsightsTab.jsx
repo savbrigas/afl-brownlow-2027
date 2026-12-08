@@ -5,8 +5,12 @@ import { calcStandings, formatVotes } from "../lib/consensus";
 import {
   buildTipsterProfileShareText,
   calcAgreementMatrix,
+  calcClubPowerRankings,
+  calcDynamicDuos,
   calcMatchDebates,
   calcOfficialStandings,
+  calcOpponentStrengthSplits,
+  calcPolarisingPlayers,
   calcTipsterAccuracy,
   calcTipsterProfile,
   evaluateMultiOfficial,
@@ -16,6 +20,7 @@ import {
   formatMoney,
   formatOdds,
 } from "../lib/betBuilder";
+import { shortPlayerName } from "../lib/format";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
 import { PlayerPicker } from "./PlayerPicker";
@@ -126,6 +131,26 @@ export function InsightsTab({
     [predictions, officialVotes]
   );
 
+  const clubPower = useMemo(
+    () => calcClubPowerRankings(predictions),
+    [predictions]
+  );
+
+  const dynamicDuos = useMemo(
+    () => calcDynamicDuos(predictions),
+    [predictions]
+  );
+
+  const polarisingData = useMemo(
+    () => calcPolarisingPlayers(predictions),
+    [predictions]
+  );
+
+  const oppSplits = useMemo(
+    () => calcOpponentStrengthSplits(predictions, clubPower.clubTierMap),
+    [predictions, clubPower.clubTierMap]
+  );
+
   const hotPlayersByClub = useMemo(() => {
     const standings = calcStandings(predictions, "Consensus", 1, 24).list;
     const byClub = {};
@@ -203,10 +228,10 @@ export function InsightsTab({
     <section>
       <div className="head" style={{ marginBottom: 8 }}>
         <div>
-          <h2>Tipster Insights &amp; Brownlow Night</h2>
+          <h2>Tipster Insights &amp; Breakdowns</h2>
           <p className="sub">
-            Inspect personal biases, risky vs safe voting profiles, group match
-            debates, and live Brownlow Night accuracy.
+            Inspect personal biases, club vote power rankings, teammate duos,
+            polarising players, match debates &amp; Brownlow Night accuracy.
           </p>
         </div>
       </div>
@@ -219,6 +244,13 @@ export function InsightsTab({
             onClick={() => handleSwitchSubTab("profiles")}
           >
             Tipster Profiles
+          </button>
+          <button
+            type="button"
+            className={subTab === "lab" ? "active" : ""}
+            onClick={() => handleSwitchSubTab("lab")}
+          >
+            Team &amp; Player Lab
           </button>
           <button
             type="button"
@@ -239,6 +271,480 @@ export function InsightsTab({
           </button>
         </div>
       </div>
+
+      {/* ============================================================
+          SUB-TAB 1B: TEAM & PLAYER LAB (#1, #2, #3, #7)
+          ============================================================ */}
+      {subTab === "lab" && (
+        <>
+          {!clubPower.hasData ? (
+            <div className="card empty-state">
+              <h3>No confirmed votes yet</h3>
+              <p className="sub">
+                Confirm match votes in the Fixtures tab (or load sample data) to
+                unlock Club Power Rankings, Dynamic Duos, Polarising Players,
+                and Opponent Strength Splits.
+              </p>
+              <div className="empty-actions">
+                <button
+                  type="button"
+                  className="btn btn-p"
+                  onClick={onGoFixtures}
+                >
+                  Go to Fixtures
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => onSeedDemo(5)}
+                >
+                  Load Sample (R1&ndash;R5)
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => onSeedDemo(24)}
+                >
+                  Load Full Season (R1&ndash;R24)
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* #1 Club Vote Power Rankings (All 18 Clubs) */}
+              <CollapsibleCard
+                title="Club Vote Power Rankings"
+                subtitle="All 18 AFL clubs ranked by total consensus votes & votes/game (out of 6 max), plus #1 concentration & unique vote-getters."
+                badge={`#1 ${clubPower.clubs[0]?.club || ""}`}
+                defaultOpenMobile
+                defaultOpenDesktop
+                style={{ marginBottom: 16 }}
+              >
+                <div style={{ overflowX: "auto" }}>
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Club</th>
+                        <th className="r">Votes</th>
+                        <th className="r">V/Game</th>
+                        <th className="r">Pollers</th>
+                        <th>#1 Star (% Share)</th>
+                        <th className="r">Spread</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {clubPower.clubs.map((c, idx) => {
+                        const barPct = Math.max(
+                          4,
+                          Math.round((c.totalVotes / clubPower.maxVotes) * 100)
+                        );
+                        const tierCls =
+                          idx < 6
+                            ? "club-tier-top"
+                            : idx >= 12
+                            ? "club-tier-bot"
+                            : "";
+                        const toneCls =
+                          c.tone === "ok"
+                            ? "p-ok"
+                            : c.tone === "warn"
+                            ? "p-warn"
+                            : c.tone === "info"
+                            ? "p-info"
+                            : "p-no";
+                        return (
+                          <tr key={c.club} className={tierCls}>
+                            <td>
+                              <span
+                                className={`rank-badge ${
+                                  idx === 0
+                                    ? "rank-1"
+                                    : idx === 1
+                                    ? "rank-2"
+                                    : idx === 2
+                                    ? "rank-3"
+                                    : ""
+                                }`}
+                              >
+                                {idx + 1}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="player-cell">
+                                <ClubBadge code={c.club} />
+                                <div style={{ minWidth: 0, flex: 1 }}>
+                                  <strong style={{ fontSize: 13 }}>
+                                    {c.name}
+                                  </strong>
+                                  <div className="player-bar-track">
+                                    <div
+                                      className="player-bar-fill"
+                                      style={{
+                                        width: `${barPct}%`,
+                                        background: clubColor(c.club),
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="r">
+                              <strong>{formatVotes(c.totalVotes, true)}</strong>
+                            </td>
+                            <td className="r" style={{ color: "var(--mut)" }}>
+                              {c.gamesPlayed > 0
+                                ? c.votesPerGame.toFixed(2)
+                                : "—"}
+                            </td>
+                            <td className="r" style={{ color: "var(--mut)" }}>
+                              {c.uniquePlayers}
+                            </td>
+                            <td>
+                              {c.leader ? (
+                                <button
+                                  type="button"
+                                  className="link-btn"
+                                  style={{ fontSize: 12.5, fontWeight: 700 }}
+                                  onClick={() => onOpenPlayer?.(c.leader.p)}
+                                >
+                                  <span className="name-full">
+                                    {c.leader.p}
+                                  </span>
+                                  <span className="name-short">
+                                    {shortPlayerName(c.leader.p)}
+                                  </span>{" "}
+                                  <span
+                                    className="sub"
+                                    style={{ fontSize: 11, fontWeight: 600 }}
+                                  >
+                                    ({c.top1SharePct}%)
+                                  </span>
+                                </button>
+                              ) : (
+                                <span className="sub">—</span>
+                              )}
+                            </td>
+                            <td className="r">
+                              <span
+                                className={`pill ${toneCls}`}
+                                style={{ fontSize: 10.5, padding: "2px 7px" }}
+                              >
+                                {c.profile}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </CollapsibleCard>
+
+              {/* #2 Teammate Co-Polling Pairs ("Dynamic Duos") */}
+              <CollapsibleCard
+                title="Teammate Co-Polling Pairs (Dynamic Duos)"
+                subtitle="Teammates who poll in the exact same match most often — and who takes the higher votes when both fire."
+                badge={
+                  dynamicDuos.length ? `${dynamicDuos.length} pairs` : null
+                }
+                defaultOpenMobile={false}
+                defaultOpenDesktop
+                style={{ marginBottom: 16 }}
+              >
+                {dynamicDuos.length === 0 ? (
+                  <p className="sub" style={{ padding: "8px 0" }}>
+                    No co-polling teammate pairs recorded yet.
+                  </p>
+                ) : (
+                  <div className="duo-grid">
+                    {dynamicDuos.map((d) => (
+                      <div key={d.key} className="duo-card">
+                        <div className="duo-head">
+                          <div className="duo-club">
+                            <ClubBadge code={d.club} />
+                            <span className="sub" style={{ fontSize: 11.5 }}>
+                              {d.clubName}
+                            </span>
+                          </div>
+                          <span className="pill p-info" style={{ fontSize: 10.5 }}>
+                            {d.sharedGames} shared game
+                            {d.sharedGames === 1 ? "" : "s"}
+                          </span>
+                        </div>
+
+                        <div className="duo-names">
+                          <button
+                            type="button"
+                            className="link-btn duo-name-btn"
+                            onClick={() => onOpenPlayer?.(d.playerA)}
+                          >
+                            <strong>{shortPlayerName(d.playerA)}</strong>
+                            <span className="sub" style={{ fontSize: 11 }}>
+                              {d.aLed}× led · {formatVotes(d.aVotes, true)}v
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="link-btn duo-name-btn duo-name-r"
+                            onClick={() => onOpenPlayer?.(d.playerB)}
+                          >
+                            <strong>{shortPlayerName(d.playerB)}</strong>
+                            <span className="sub" style={{ fontSize: 11 }}>
+                              {d.bLed}× led · {formatVotes(d.bVotes, true)}v
+                            </span>
+                          </button>
+                        </div>
+
+                        <div
+                          className="duo-tug-track"
+                          title={`${d.playerA} led ${d.aLed}x vs ${d.playerB} led ${d.bLed}x${
+                            d.tied ? ` (${d.tied} tied)` : ""
+                          }`}
+                        >
+                          <div
+                            className="duo-tug-a"
+                            style={{
+                              width: `${Math.max(12, Math.min(88, d.aWinPct))}%`,
+                              background: clubColor(d.club),
+                            }}
+                          />
+                        </div>
+                        <div className="duo-meta sub">
+                          <span>
+                            Combined {formatVotes(d.combinedSharedVotes, true)}v
+                            together
+                          </span>
+                          <span>
+                            R{d.rounds.slice(0, 6).join(", R")}
+                            {d.rounds.length > 6 ? "…" : ""}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CollapsibleCard>
+
+              {/* #3 Most Polarising Players vs Unanimous Darlings */}
+              <div className="prof-grid" style={{ marginBottom: 16 }}>
+                <CollapsibleCard
+                  title="Most Polarising Players"
+                  subtitle="Biggest season-long total vote gaps between the boys."
+                  badge={
+                    polarisingData.polarising[0]
+                      ? `${formatVotes(
+                          polarisingData.polarising[0].spread,
+                          false
+                        )}v max gap`
+                      : null
+                  }
+                  defaultOpenMobile={false}
+                  defaultOpenDesktop
+                >
+                  {polarisingData.polarising.length === 0 ? (
+                    <p className="sub" style={{ padding: "8px 0" }}>
+                      Need at least 2 mates with confirmed tips to measure
+                      season-long player disagreements.
+                    </p>
+                  ) : (
+                    <div className="pol-list">
+                      {polarisingData.polarising.map((item) => (
+                        <div
+                          key={item.p}
+                          className="pol-row clickable-row"
+                          onClick={() => onOpenPlayer?.(item.p)}
+                        >
+                          <div className="pol-head">
+                            <div className="prof-delta-who">
+                              <ClubBadge code={item.c} />
+                              <strong>{item.p}</strong>
+                            </div>
+                            <span className="pill p-err" style={{ fontSize: 11 }}>
+                              {formatVotes(item.spread, false)}v gap
+                            </span>
+                          </div>
+                          <div className="pol-mates">
+                            {item.scores.map((s) => {
+                              const isHi = s.mate === item.high.mate;
+                              const isLo = s.mate === item.low.mate;
+                              return (
+                                <span
+                                  key={s.mate}
+                                  className={`pol-chip ${
+                                    isHi ? "pol-hi" : isLo ? "pol-lo" : ""
+                                  }`}
+                                >
+                                  {s.mate}:{" "}
+                                  <strong>{formatVotes(s.tot, false)}</strong>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CollapsibleCard>
+
+                <CollapsibleCard
+                  title="Unanimous Darlings"
+                  subtitle="Contenders where all mates are tightly aligned."
+                  badge={
+                    polarisingData.unanimous.length
+                      ? `${polarisingData.unanimous.length} locks`
+                      : null
+                  }
+                  defaultOpenMobile={false}
+                  defaultOpenDesktop
+                >
+                  {polarisingData.unanimous.length === 0 ? (
+                    <p className="sub" style={{ padding: "8px 0" }}>
+                      Need at least 2 mates with confirmed tips to measure
+                      consensus alignment.
+                    </p>
+                  ) : (
+                    <div className="pol-list">
+                      {polarisingData.unanimous.map((item) => (
+                        <div
+                          key={item.p}
+                          className="pol-row clickable-row"
+                          onClick={() => onOpenPlayer?.(item.p)}
+                        >
+                          <div className="pol-head">
+                            <div className="prof-delta-who">
+                              <ClubBadge code={item.c} />
+                              <strong>{item.p}</strong>
+                            </div>
+                            <span className="pill p-ok" style={{ fontSize: 11 }}>
+                              ±{formatVotes(item.spread, false)}v ·{" "}
+                              {formatVotes(item.consTot, true)}v avg
+                            </span>
+                          </div>
+                          <div className="pol-mates">
+                            {item.scores.map((s) => (
+                              <span key={s.mate} className="pol-chip">
+                                {s.mate}:{" "}
+                                <strong>{formatVotes(s.tot, false)}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CollapsibleCard>
+              </div>
+
+              {/* #7 Big-Game Pollers vs Flat-Track Bullies */}
+              <div className="prof-grid">
+                <CollapsibleCard
+                  title="Big-Game Pollers (vs Top-6 Clubs)"
+                  subtitle="Players averaging the most votes per game against the Top-6 vote-polling clubs."
+                  badge={
+                    oppSplits.bigGamePollers[0]
+                      ? `${oppSplits.bigGamePollers[0].top6Avg.toFixed(2)}/g`
+                      : null
+                  }
+                  defaultOpenMobile={false}
+                  defaultOpenDesktop
+                >
+                  {oppSplits.bigGamePollers.length === 0 ? (
+                    <p className="sub" style={{ padding: "8px 0" }}>
+                      More rounds needed to compare vs Top-6 clubs.
+                    </p>
+                  ) : (
+                    <div className="pol-list">
+                      {oppSplits.bigGamePollers.map((item) => (
+                        <div
+                          key={item.p}
+                          className="pol-row clickable-row"
+                          onClick={() => onOpenPlayer?.(item.p)}
+                        >
+                          <div className="pol-head">
+                            <div className="prof-delta-who">
+                              <ClubBadge code={item.c} />
+                              <strong>{item.p}</strong>
+                            </div>
+                            <span className="pill p-ok" style={{ fontSize: 11 }}>
+                              {item.top6Avg.toFixed(2)}v/g vs Top-6
+                            </span>
+                          </div>
+                          <div className="sub" style={{ fontSize: 11.5 }}>
+                            Top-6: <strong>{formatVotes(item.top6Votes, true)}v</strong>{" "}
+                            ({item.top6Games}g) · Bot-6:{" "}
+                            <strong>{formatVotes(item.bot6Votes, true)}v</strong>{" "}
+                            ({item.bot6Games}g)
+                            {item.bestOpp
+                              ? ` · Fav: ${item.bestOpp.club} (${formatVotes(
+                                  item.bestOpp.votes,
+                                  true
+                                )}v)`
+                              : ""}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CollapsibleCard>
+
+                <CollapsibleCard
+                  title="Flat-Track Bullies (vs Bottom-6 Clubs)"
+                  subtitle="Players feasting on Bottom-6 clubs relative to their Top-6 output."
+                  badge={
+                    oppSplits.flatTrackBullies[0]
+                      ? `${oppSplits.flatTrackBullies[0].bot6Avg.toFixed(2)}/g`
+                      : null
+                  }
+                  defaultOpenMobile={false}
+                  defaultOpenDesktop
+                >
+                  {oppSplits.flatTrackBullies.length === 0 ? (
+                    <p className="sub" style={{ padding: "8px 0" }}>
+                      More rounds needed to compare vs Bottom-6 clubs.
+                    </p>
+                  ) : (
+                    <div className="pol-list">
+                      {oppSplits.flatTrackBullies.map((item) => (
+                        <div
+                          key={item.p}
+                          className="pol-row clickable-row"
+                          onClick={() => onOpenPlayer?.(item.p)}
+                        >
+                          <div className="pol-head">
+                            <div className="prof-delta-who">
+                              <ClubBadge code={item.c} />
+                              <strong>{item.p}</strong>
+                            </div>
+                            <span
+                              className="pill p-warn"
+                              style={{ fontSize: 11 }}
+                            >
+                              {item.bot6Avg.toFixed(2)}v/g vs Bot-6
+                            </span>
+                          </div>
+                          <div className="sub" style={{ fontSize: 11.5 }}>
+                            Bot-6: <strong>{formatVotes(item.bot6Votes, true)}v</strong>{" "}
+                            ({item.bot6Games}g) · Top-6:{" "}
+                            <strong>{formatVotes(item.top6Votes, true)}v</strong>{" "}
+                            ({item.top6Games}g)
+                            {item.bestOpp
+                              ? ` · Fav: ${item.bestOpp.club} (${formatVotes(
+                                  item.bestOpp.votes,
+                                  true
+                                )}v)`
+                              : ""}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CollapsibleCard>
+              </div>
+            </>
+          )}
+        </>
+      )}
 
       {/* ============================================================
           SUB-TAB 1: TIPSTER PROFILES

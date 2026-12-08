@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
-import { calcPlayerDeepStats } from "../lib/analytics";
+import {
+  calcOpponentStrengthSplits,
+  calcPlayerDeepStats,
+} from "../lib/analytics";
 import { formatCount, formatVotes } from "../lib/consensus";
 import { ClubBadge } from "./ClubBadge";
 
@@ -20,6 +23,11 @@ export function PlayerModal({
     () => (playerName ? calcPlayerDeepStats(predictions, playerName) : null),
     [predictions, playerName]
   );
+
+  const oppSplit = useMemo(() => {
+    if (!playerName) return null;
+    return calcOpponentStrengthSplits(predictions).byPlayer[playerName] || null;
+  }, [predictions, playerName]);
 
   if (!playerName || !stats) return null;
 
@@ -283,6 +291,90 @@ export function PlayerModal({
                 </span>
               </span>
             ))}
+          </div>
+        )}
+
+        {/* Opponent Strength Split (#7) */}
+        {oppSplit && oppSplit.tot > 0 && (
+          <div className="pm-section">
+            <div className="pm-sec-head">
+              <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+                <strong>Opponent Strength Split</strong>
+                <span
+                  className={`pill ${
+                    oppSplit.tone === "ok"
+                      ? "p-ok"
+                      : oppSplit.tone === "warn"
+                      ? "p-warn"
+                      : "p-info"
+                  }`}
+                  style={{ fontSize: 10.5, padding: "2px 7px" }}
+                >
+                  {oppSplit.tag}
+                </span>
+              </div>
+              {oppSplit.bestOpp && (
+                <span className="sub" style={{ fontSize: 11.5 }}>
+                  Fav opp: <ClubBadge code={oppSplit.bestOpp.club} />{" "}
+                  <strong>{formatVotes(oppSplit.bestOpp.votes, true)}v</strong>
+                </span>
+              )}
+            </div>
+            <div className="opp-split-grid">
+              {[
+                {
+                  lbl: "vs Top-6 Clubs",
+                  votes: oppSplit.top6Votes,
+                  games: oppSplit.top6Games,
+                  avg: oppSplit.top6Avg,
+                  cls: "opp-top",
+                },
+                {
+                  lbl: "vs Mid-6 Clubs",
+                  votes: oppSplit.mid6Votes,
+                  games: oppSplit.mid6Games,
+                  avg: oppSplit.mid6Avg,
+                  cls: "opp-mid",
+                },
+                {
+                  lbl: "vs Bottom-6 Clubs",
+                  votes: oppSplit.bot6Votes,
+                  games: oppSplit.bot6Games,
+                  avg: oppSplit.bot6Avg,
+                  cls: "opp-bot",
+                },
+              ].map((tier) => {
+                const maxAvg = Math.max(
+                  0.5,
+                  oppSplit.top6Avg,
+                  oppSplit.mid6Avg,
+                  oppSplit.bot6Avg
+                );
+                const pct =
+                  tier.avg > 0
+                    ? Math.max(10, Math.round((tier.avg / maxAvg) * 100))
+                    : 0;
+                return (
+                  <div key={tier.lbl} className="opp-tier-box">
+                    <div className="opp-tier-top">
+                      <span className="opp-tier-lbl">{tier.lbl}</span>
+                      <strong className="opp-tier-avg">
+                        {tier.games > 0 ? `${tier.avg.toFixed(2)}/g` : "—"}
+                      </strong>
+                    </div>
+                    <div className="opp-tier-track">
+                      <div
+                        className={`opp-tier-fill ${tier.cls}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="sub" style={{ fontSize: 11 }}>
+                      {formatVotes(tier.votes, true)}v in {tier.games}g
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
