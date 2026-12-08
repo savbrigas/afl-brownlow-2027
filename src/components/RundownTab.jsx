@@ -218,28 +218,17 @@ export function RundownTab({
     [predictions, lastR, all, movementMap]
   );
 
-  const voteStealers = useMemo(
-    () => calcVoteStealers(all.list),
-    [all.list]
-  );
-
-  const filteredStealers = useMemo(() => {
-    if (stealerFilter === "crowded") {
-      return voteStealers.filter(
-        (c) => c.category === "crowded" || c.category === "duo"
-      );
-    }
-    if (stealerFilter === "solo") {
-      return voteStealers
-        .filter((c) => c.category === "solo")
-        .sort((a, b) => b.topShare - a.topShare);
-    }
-    return voteStealers;
-  }, [voteStealers, stealerFilter]);
+  const stealerByClub = useMemo(() => {
+    const map = {};
+    calcVoteStealers(all.list).forEach((c) => {
+      map[c.club] = c;
+    });
+    return map;
+  }, [all.list]);
 
   if (!all.list.length) {
     return (
-      <section>
+      <section className="tab-pane">
         <div className="head">
           <div>
             <h2>Season Rundown</h2>
@@ -283,12 +272,6 @@ export function RundownTab({
     ? replayStandings.list.filter((p) => !ineligible?.[p.p])
     : replayStandings.list;
 
-  const leader = visibleList[0] || all.list[0];
-  const runner = visibleList[1];
-  const margin = runner
-    ? formatVotes(leader.tot - runner.tot, true)
-    : formatVotes(leader.tot, true);
-
   const firstN = calcStandings(
     predictions,
     "Consensus",
@@ -312,6 +295,53 @@ export function RundownTab({
   all.list.forEach((p) => {
     if (byClub[p.c]) byClub[p.c].push(p);
   });
+
+  const unifiedClubs = Object.keys(CONFIG.CLUBS)
+    .map((club) => {
+      const list = byClub[club] || [];
+      const top = list[0] || null;
+      const second = list[1] || null;
+      const gap = top ? (second ? Math.max(0, top.tot - second.tot) : top.tot) : 0;
+      const stealer = stealerByClub[club] || null;
+      return {
+        club,
+        name: clubName(club),
+        list,
+        top,
+        second,
+        next2: list.slice(1, 3),
+        gap,
+        stealer,
+      };
+    })
+    .filter((item) => {
+      if (stealerFilter === "crowded") {
+        return (
+          item.top &&
+          (item.stealer?.category === "crowded" ||
+            item.stealer?.category === "duo" ||
+            (item.second && item.gap < 3))
+        );
+      }
+      if (stealerFilter === "solo") {
+        return (
+          item.top &&
+          (item.stealer?.category === "solo" ||
+            (item.second && item.gap >= 4) ||
+            !item.second)
+        );
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (stealerFilter === "crowded") {
+        return a.gap - b.gap || b.top.tot - a.top.tot;
+      }
+      if (stealerFilter === "solo") {
+        return b.gap - a.gap || b.top.tot - a.top.tot;
+      }
+      return a.name.localeCompare(b.name);
+    });
 
   const clubsWithVotes = Object.keys(byClub).filter(
     (c) => byClub[c].length > 0
@@ -542,33 +572,7 @@ export function RundownTab({
         </div>
       )}
 
-      <div className="kpi-grid">
-        <div className="kpi">
-          <div className="kpi-lbl">
-            {eligibleOnly ? "Eligible Medal Leader" : "Brownlow Leader"}
-          </div>
-          <div
-            className="kpi-val"
-            style={{
-              fontSize: 17,
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              flexWrap: "wrap",
-            }}
-          >
-            <span>{leader.p}</span>
-            {ineligible?.[leader.p] && (
-              <span className="inelig-pill">INELIGIBLE</span>
-            )}
-          </div>
-          <div className="kpi-sub">
-            <ClubBadge code={leader.c} />{" "}
-            <strong>{formatVotes(leader.tot, true)}</strong> votes (+{margin}) ·
-            Pace {formatVotes(calcProjectedPace(leader.tot, lastR), true)}
-          </div>
-        </div>
-
+      <div className="kpi-grid kpi-grid-3">
         <div className="kpi">
           <div className="kpi-lbl">Season Progress</div>
           <div className="kpi-val">
@@ -791,229 +795,240 @@ export function RundownTab({
         </div>
       </div>
 
-      {voteStealers.length > 0 && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="ch">
-            <div>
-              <h3>Vote Stealers — Teammate Cannibalisation Radar</h3>
-              <p className="sub">
-                Spot Solo Stars hoovering club votes vs Crowded Midfields
-                splitting 3-2-1 votes among teammates.
-              </p>
-            </div>
-            <div className="seg">
-              {[
-                { id: "all", label: "All Clubs" },
-                { id: "crowded", label: "High Risk" },
-                { id: "solo", label: "Solo Stars" },
-              ].map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  className={stealerFilter === f.id ? "active" : ""}
-                  onClick={() => setStealerFilter(f.id)}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="vs-grid">
-            {filteredStealers.map((item) => {
-              const toneCls =
-                item.tone === "ok"
-                  ? "p-ok"
-                  : item.tone === "err"
-                  ? "p-err"
-                  : item.tone === "warn"
-                  ? "p-warn"
-                  : "p-info";
-              const baseColor = clubColor(item.club);
-              return (
-                <div key={item.club} className="vs-card">
-                  <div className="vs-head">
-                    <div className="vs-club">
-                      <ClubBadge code={item.club} />
-                      <strong>{item.name}</strong>
-                    </div>
-                    <span
-                      className={`pill ${toneCls}`}
-                      style={{ fontSize: 10.5, padding: "2px 7px" }}
-                    >
-                      {item.tag}
-                    </span>
-                  </div>
-
-                  <div
-                    className="vs-bar"
-                    title={item.top3
-                      .map((x) => `${x.p}: ${x.pct}%`)
-                      .join(" · ")}
-                  >
-                    {item.top3.map((p, idx) => (
-                      <div
-                        key={p.p}
-                        className={`vs-seg vs-seg-${idx + 1}`}
-                        style={{
-                          width: `${Math.max(4, p.pct)}%`,
-                          background: baseColor,
-                          opacity: idx === 0 ? 1 : idx === 1 ? 0.62 : 0.34,
-                        }}
-                      />
-                    ))}
-                    {item.restPct > 0 && (
-                      <div
-                        className="vs-seg-rest"
-                        style={{ width: `${item.restPct}%` }}
-                      />
-                    )}
-                  </div>
-
-                  <div className="vs-players">
-                    {item.top3.map((p, idx) => (
-                      <button
-                        key={p.p}
-                        type="button"
-                        className="link-btn vs-p-row"
-                        onClick={() => onOpenPlayer?.(p.p)}
-                      >
-                        <span className="vs-p-left">
-                          <span
-                            className="vs-dot"
-                            style={{
-                              background: baseColor,
-                              opacity: idx === 0 ? 1 : idx === 1 ? 0.62 : 0.34,
-                            }}
-                          />
-                          <span className="name-full">{p.p}</span>
-                          <span className="name-short">
-                            {shortPlayerName(p.p)}
-                          </span>
-                        </span>
-                        <span className="vs-p-val">
-                          <strong>{p.pct}%</strong> ({formatVotes(p.tot, true)}v)
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
+      {/* Unified Leaders per Club, Teammate Gap & Cannibalisation Radar */}
       <div className="card">
         <div className="ch">
           <div>
-            <h3>Leaders per Club</h3>
+            <h3>Leaders per Club &amp; Teammate Gap</h3>
             <p className="sub">
-              Click any club card to expand the #2 and #3 vote-getters from that
-              club.
+              Each club&apos;s #1 vote-getter and margin over #2, with teammate
+              cannibalisation tags. Tap any club to expand #2 and #3.
             </p>
           </div>
+          <div className="seg" aria-label="Filter club leaders">
+            {[
+              { id: "all", label: "All Clubs" },
+              { id: "crowded", label: "Close / Crowded" },
+              { id: "solo", label: "Solo Stars" },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={stealerFilter === f.id ? "active" : ""}
+                onClick={() => setStealerFilter(f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="cg">
-          {Object.keys(CONFIG.CLUBS)
-            .sort()
-            .map((club) => {
-              const list = byClub[club] || [];
-              const top = list[0];
-              const next2 = list.slice(1, 3);
+
+        {unifiedClubs.length === 0 ? (
+          <p className="sub" style={{ padding: "12px 0" }}>
+            No clubs match this filter yet.
+          </p>
+        ) : (
+          <div className="cl-grid">
+            {unifiedClubs.map((item) => {
+              const { club, name, top, second, next2, gap, stealer } = item;
               const isOpen = Boolean(openClubs[club]);
+              const baseColor = clubColor(club);
+              const toneCls =
+                stealer?.tone === "ok"
+                  ? "p-ok"
+                  : stealer?.tone === "err"
+                  ? "p-err"
+                  : stealer?.tone === "warn"
+                  ? "p-warn"
+                  : "p-info";
+
+              const isTied = Boolean(top && second && gap < 0.05);
+              const gapCls = !top
+                ? "cl-gap-none"
+                : isTied
+                ? "cl-gap-err"
+                : second && gap < 3
+                ? "cl-gap-warn"
+                : "cl-gap-ok";
+
+              const gapLabel = !top
+                ? "No votes yet"
+                : !second
+                ? "Sole club poller"
+                : isTied
+                ? `Tied #1 w/ ${shortPlayerName(second.p)}`
+                : `+${formatVotes(gap, true)}v over ${shortPlayerName(
+                    second.p
+                  )}`;
 
               return (
-                <div key={club} className={`cc ${isOpen ? "open" : ""}`}>
-                  <button
-                    type="button"
-                    className="cc-h"
-                    aria-expanded={isOpen}
-                    onClick={() =>
-                      setOpenClubs((prev) => ({ ...prev, [club]: !prev[club] }))
-                    }
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        minWidth: 0,
-                      }}
-                    >
+                <div
+                  key={club}
+                  className={`cl-card ${isOpen ? "open" : ""}`}
+                  style={{ "--cl-color": baseColor }}
+                >
+                  <div className="cl-head">
+                    <div className="cl-club">
                       <ClubBadge code={club} />
-                      <div style={{ minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontWeight: 700,
-                            fontSize: 13,
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          }}
-                        >
-                          {top ? top.p : "No votes yet"}
-                        </div>
-                        <div className="sub" style={{ fontSize: 12 }}>
-                          {clubName(club)}
-                        </div>
-                      </div>
+                      <strong>{name}</strong>
                     </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        flexShrink: 0,
-                      }}
-                    >
-                      <strong>{top ? formatVotes(top.tot, true) : "0"}</strong>
-                      <span className="chev">&#9662;</span>
-                    </div>
-                  </button>
+                    {stealer && (
+                      <span
+                        className={`pill ${toneCls}`}
+                        style={{ fontSize: 10, padding: "1.5px 6px" }}
+                        title={`${stealer.tag}: #1 holds ${stealer.topShare}% of club votes across ${stealer.playerCount} players`}
+                      >
+                        {stealer.tag === "Crowded Midfield"
+                          ? "Crowded"
+                          : stealer.tag}
+                      </span>
+                    )}
+                  </div>
 
-                  {isOpen && (
-                    <div className="cc-b">
-                      {top && (
-                        <div className="rn">
-                          <button
-                            type="button"
-                            className="link-btn"
-                            onClick={() => onOpenPlayer(top.p)}
-                          >
-                            <strong style={{ color: "var(--gold)" }}>#1</strong>{" "}
-                            {top.p}
-                          </button>
-                          <strong>{formatVotes(top.tot, true)}</strong>
-                        </div>
+                  {/* Primary Callout: Team Leader + Gap to #2 Teammate */}
+                  <div className="cl-leader-row">
+                    <div className="cl-leader-left">
+                      {top ? (
+                        <button
+                          type="button"
+                          className="link-btn cl-leader-name"
+                          onClick={() => onOpenPlayer(top.p)}
+                        >
+                          <span className="name-full">{top.p}</span>
+                          <span className="name-short">
+                            {shortPlayerName(top.p)}
+                          </span>
+                          {ineligible?.[top.p] && (
+                            <span className="inelig-pill">OUT</span>
+                          )}
+                        </button>
+                      ) : (
+                        <span className="sub">No votes yet</span>
                       )}
-                      {next2.length ? (
-                        next2.map((x, idx) => (
-                          <div key={x.p} className="rn">
+                      <span className={`cl-gap ${gapCls}`}>{gapLabel}</span>
+                    </div>
+
+                    <div className="cl-leader-right">
+                      <strong className="cl-leader-votes">
+                        {top ? formatVotes(top.tot, true) : "0"}
+                      </strong>
+                      {stealer && (
+                        <span className="sub" style={{ fontSize: 10.5 }}>
+                          {stealer.topShare}% share
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Compact Cannibalisation Share Bar */}
+                  {stealer && (
+                    <div
+                      className="vs-bar cl-bar"
+                      title={stealer.top3
+                        .map((x) => `${x.p}: ${x.pct}%`)
+                        .join(" · ")}
+                    >
+                      {stealer.top3.map((p, idx) => (
+                        <div
+                          key={p.p}
+                          className={`vs-seg vs-seg-${idx + 1}`}
+                          style={{
+                            width: `${Math.max(4, p.pct)}%`,
+                            background: baseColor,
+                            opacity: idx === 0 ? 1 : idx === 1 ? 0.58 : 0.3,
+                          }}
+                        />
+                      ))}
+                      {stealer.restPct > 0 && (
+                        <div
+                          className="vs-seg-rest"
+                          style={{ width: `${stealer.restPct}%` }}
+                        />
+                      )}
+                    </div>
+                  )}
+
+                  {/* Expand Toggle for #2 & #3 Teammates */}
+                  {top && (
+                    <button
+                      type="button"
+                      className="cl-expand-btn"
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setOpenClubs((prev) => ({
+                          ...prev,
+                          [club]: !prev[club],
+                        }))
+                      }
+                    >
+                      <span>
+                        {next2.length
+                          ? isOpen
+                            ? "Hide teammates"
+                            : `Teammates (${stealer?.playerCount || item.list.length} polled)`
+                          : "1 player polled"}
+                      </span>
+                      <span className="chev">&#9662;</span>
+                    </button>
+                  )}
+
+                  {isOpen && top && (
+                    <div className="cl-body">
+                      {[top, ...next2].map((p, idx) => {
+                        const shareRec = stealer?.top3?.[idx];
+                        const behind = idx === 0 ? 0 : Math.max(0, top.tot - p.tot);
+                        return (
+                          <div key={p.p} className="cl-mate-row">
                             <button
                               type="button"
-                              className="link-btn"
-                              onClick={() => onOpenPlayer(x.p)}
+                              className="link-btn cl-mate-who"
+                              onClick={() => onOpenPlayer(p.p)}
                             >
-                              <strong style={{ color: "var(--mut)" }}>
-                                #{idx + 2}
-                              </strong>{" "}
-                              {x.p}
+                              <span
+                                className="vs-dot"
+                                style={{
+                                  background: baseColor,
+                                  opacity: idx === 0 ? 1 : idx === 1 ? 0.58 : 0.3,
+                                }}
+                              />
+                              <strong
+                                style={{
+                                  color: idx === 0 ? "var(--gold)" : "var(--mut)",
+                                  fontSize: 11,
+                                }}
+                              >
+                                #{idx + 1}
+                              </strong>
+                              <span className="name-full">{p.p}</span>
+                              <span className="name-short">
+                                {shortPlayerName(p.p)}
+                              </span>
                             </button>
-                            <strong>{formatVotes(x.tot, true)}</strong>
+                            <span className="cl-mate-nums">
+                              <strong>{formatVotes(p.tot, true)}v</strong>
+                              {idx > 0 && (
+                                <span className="cl-mate-diff">
+                                  {behind < 0.05
+                                    ? "tied"
+                                    : `-${formatVotes(behind, true)}`}
+                                </span>
+                              )}
+                              {shareRec && (
+                                <span className="sub" style={{ fontSize: 10.5 }}>
+                                  ({shareRec.pct}%)
+                                </span>
+                              )}
+                            </span>
                           </div>
-                        ))
-                      ) : (
-                        <div className="rn" style={{ color: "var(--mut)" }}>
-                          No additional vote-getters yet.
-                        </div>
-                      )}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
               );
             })}
-        </div>
+          </div>
+        )}
       </div>
     </section>
   );
