@@ -51,6 +51,18 @@ export function MobileNav({
 
       <button
         type="button"
+        className={activeTab === "projections" && !settingsOpen ? "active" : ""}
+        onClick={() => onSelectTab("projections")}
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+          <polyline points="16 7 22 7 22 13" />
+        </svg>
+        <span>Project</span>
+      </button>
+
+      <button
+        type="button"
         className={activeTab === "bets" && !settingsOpen ? "active" : ""}
         onClick={() => onSelectTab("bets")}
       >

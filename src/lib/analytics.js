@@ -1348,3 +1348,144 @@ export function calcOpponentStrengthSplits(predictions, clubTierMapInput = null)
   return { byPlayer, bigGamePollers, flatTrackBullies };
 }
 
+/**
+ * #1 Round-by-Round "#1 Leader Timeline" (Who Wore the Medal):
+ * Traces cumulative Consensus standings after every round from R1 through lastR,
+ * counting total lead changes and rounds spent at #1 per player.
+ */
+export function calcLeaderTimeline(predictions) {
+  const full = calcStandings(predictions, "Consensus", 1, 24);
+  const lastR = full.lastR || 0;
+  if (lastR < 1 || !full.list.length) {
+    return { timeline: [], leadChanges: 0, weeksLed: [], lastR: 0 };
+  }
+
+  const timeline = [];
+  const ledCountMap = {};
+  let prevLeader = null;
+  let leadChanges = 0;
+
+  for (let r = 1; r <= lastR; r += 1) {
+    const st = calcStandings(predictions, "Consensus", 1, r);
+    const first = st.list[0];
+    const second = st.list[1];
+    if (!first) continue;
+
+    const changed = Boolean(prevLeader && prevLeader !== first.p);
+    if (changed) leadChanges += 1;
+    prevLeader = first.p;
+
+    const margin = second
+      ? Math.round((first.tot - second.tot) * 10) / 10
+      : first.tot;
+
+    timeline.push({
+      r,
+      leader: first.p,
+      club: first.c,
+      votes: first.tot,
+      runnerUp: second?.p || null,
+      margin,
+      changed,
+    });
+
+    if (!ledCountMap[first.p]) {
+      ledCountMap[first.p] = {
+        p: first.p,
+        c: first.c,
+        rounds: 0,
+        lastRoundLed: r,
+      };
+    }
+    ledCountMap[first.p].rounds += 1;
+    ledCountMap[first.p].lastRoundLed = r;
+  }
+
+  const weeksLed = Object.values(ledCountMap).sort(
+    (a, b) => b.rounds - a.rounds || b.lastRoundLed - a.lastRoundLed
+  );
+
+  return { timeline, leadChanges, weeksLed, lastR };
+}
+
+/**
+ * #2 Season Momentum Swings (Biggest Surgers vs Faders):
+ * Compares each player's Last 5 played rounds rate directly against their
+ * earlier-season rate to isolate peaking breakouts vs cooling faders.
+ */
+export function calcMomentumSwings(predictions) {
+  const full = calcStandings(predictions, "Consensus", 1, 24);
+  const lastR = full.lastR || 0;
+  if (lastR < 4 || !full.list.length) {
+    return { ready: false, windowSize: 5, surgers: [], faders: [], lastR };
+  }
+
+  const windowSize = lastR >= 7 ? 5 : Math.min(3, Math.floor(lastR / 2));
+  const splitR = lastR - windowSize;
+
+  // Count how many confirmed games each club played in early (1..splitR) and recent (splitR+1..lastR)
+  const clubGames = {};
+  Object.keys(CONFIG.CLUBS).forEach((c) => {
+    clubGames[c] = { early: 0, recent: 0 };
+  });
+
+  FIXTURES.forEach((m) => {
+    if (m.r > lastR) return;
+    const pts = matchConsensusPoints(predictions, m.id);
+    if (!pts) return;
+    const bucket = m.r <= splitR ? "early" : "recent";
+    if (clubGames[m.h]) clubGames[m.h][bucket] += 1;
+    if (clubGames[m.a]) clubGames[m.a][bucket] += 1;
+  });
+
+  const rows = full.list
+    .filter((rec) => rec.tot >= 3)
+    .map((rec) => {
+      let earlyVotes = 0;
+      let recentVotes = 0;
+      for (let r = 1; r <= lastR; r += 1) {
+        const v = Number(rec.rnd[r]) || 0;
+        if (r <= splitR) earlyVotes += v;
+        else recentVotes += v;
+      }
+      const cg = clubGames[rec.c] || { early: splitR, recent: windowSize };
+      const earlyG = Math.max(1, cg.early);
+      const recentG = Math.max(1, cg.recent);
+      const earlyAvg = Math.round((earlyVotes / earlyG) * 100) / 100;
+      const recentAvg = Math.round((recentVotes / recentG) * 100) / 100;
+      const swing = Math.round((recentAvg - earlyAvg) * 100) / 100;
+
+      return {
+        p: rec.p,
+        c: rec.c,
+        tot: rec.tot,
+        earlyVotes: Math.round(earlyVotes * 10) / 10,
+        recentVotes: Math.round(recentVotes * 10) / 10,
+        earlyG,
+        recentG,
+        earlyAvg,
+        recentAvg,
+        swing,
+      };
+    });
+
+  const surgers = [...rows]
+    .filter((x) => x.swing > 0.15 && x.recentVotes >= 2)
+    .sort((a, b) => b.swing - a.swing || b.recentVotes - a.recentVotes)
+    .slice(0, 7);
+
+  const faders = [...rows]
+    .filter((x) => x.swing < -0.15 && x.earlyVotes >= 3)
+    .sort((a, b) => a.swing - b.swing || b.earlyVotes - a.earlyVotes)
+    .slice(0, 7);
+
+  return {
+    ready: true,
+    windowSize,
+    splitR,
+    lastR,
+    surgers,
+    faders,
+  };
+}
+

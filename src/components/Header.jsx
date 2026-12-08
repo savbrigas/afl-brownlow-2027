@@ -73,6 +73,13 @@ export function Header({
           </button>
           <button
             type="button"
+            className={`nb ${activeTab === "projections" ? "active" : ""}`}
+            onClick={() => onSelectTab("projections")}
+          >
+            Projections
+          </button>
+          <button
+            type="button"
             className={`nb ${activeTab === "bets" ? "active" : ""}`}
             onClick={() => onSelectTab("bets")}
           >

@@ -7,7 +7,9 @@ import {
   calcAgreementMatrix,
   calcClubPowerRankings,
   calcDynamicDuos,
+  calcLeaderTimeline,
   calcMatchDebates,
+  calcMomentumSwings,
   calcOfficialStandings,
   calcOpponentStrengthSplits,
   calcPolarisingPlayers,
@@ -149,6 +151,16 @@ export function InsightsTab({
   const oppSplits = useMemo(
     () => calcOpponentStrengthSplits(predictions, clubPower.clubTierMap),
     [predictions, clubPower.clubTierMap]
+  );
+
+  const leaderTimeline = useMemo(
+    () => calcLeaderTimeline(predictions),
+    [predictions]
+  );
+
+  const momentumSwings = useMemo(
+    () => calcMomentumSwings(predictions),
+    [predictions]
   );
 
   const hotPlayersByClub = useMemo(() => {
@@ -741,6 +753,179 @@ export function InsightsTab({
                   )}
                 </CollapsibleCard>
               </div>
+
+              {/* #1 Round-by-Round #1 Leader Timeline */}
+              {leaderTimeline.timeline.length > 0 && (
+                <CollapsibleCard
+                  title="#1 Leader Timeline (Who Wore the Medal)"
+                  subtitle="Who held #1 overall on the Consensus leaderboard after every single round."
+                  badge={`${leaderTimeline.leadChanges} lead change${
+                    leaderTimeline.leadChanges === 1 ? "" : "s"
+                  }`}
+                  defaultOpenMobile={false}
+                  defaultOpenDesktop
+                  style={{ marginTop: 16, marginBottom: 16 }}
+                >
+                  <div className="lt-summary">
+                    {leaderTimeline.weeksLed.map((w, i) => (
+                      <button
+                        key={w.p}
+                        type="button"
+                        className={`lt-weeks-pill ${i === 0 ? "is-top" : ""}`}
+                        onClick={() => onOpenPlayer?.(w.p)}
+                      >
+                        <ClubBadge code={w.c} />
+                        <strong>{shortPlayerName(w.p)}</strong>
+                        <span className="lt-weeks-cnt">
+                          {w.rounds} rd{w.rounds === 1 ? "" : "s"} at #1
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="lt-strip" aria-label="Round by round medal leader timeline">
+                    {leaderTimeline.timeline.map((step) => (
+                      <button
+                        key={step.r}
+                        type="button"
+                        className={`lt-step ${step.changed ? "is-change" : ""}`}
+                        style={{
+                          borderTopColor: clubColor(step.club),
+                        }}
+                        onClick={() => onOpenPlayer?.(step.leader)}
+                        title={`Round ${step.r}: ${step.leader} (${formatVotes(
+                          step.votes,
+                          true
+                        )}v, +${formatVotes(step.margin, true)}v clear)${
+                          step.changed ? " — NEW LEADER" : ""
+                        }`}
+                      >
+                        <span className="lt-r">
+                          R{step.r}
+                          {step.changed ? " 👑" : ""}
+                        </span>
+                        <span className="lt-who">
+                          {shortPlayerName(step.leader)}
+                        </span>
+                        <span className="lt-v">
+                          {formatVotes(step.votes, true)}v
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </CollapsibleCard>
+              )}
+
+              {/* #2 Season Momentum Swings (Surgers vs Faders) */}
+              {momentumSwings.ready && (
+                <div className="prof-grid" style={{ marginTop: 16 }}>
+                  <CollapsibleCard
+                    title={`Biggest Surgers (Last ${momentumSwings.windowSize} vs Early)`}
+                    subtitle={`Players whose vote rate in R${
+                      momentumSwings.splitR + 1
+                    }–R${momentumSwings.lastR} jumped most over R1–R${
+                      momentumSwings.splitR
+                    }.`}
+                    badge={
+                      momentumSwings.surgers[0]
+                        ? `+${momentumSwings.surgers[0].swing.toFixed(2)}/g`
+                        : null
+                    }
+                    defaultOpenMobile={false}
+                    defaultOpenDesktop
+                  >
+                    {momentumSwings.surgers.length === 0 ? (
+                      <p className="sub" style={{ padding: "8px 0" }}>
+                        No major upward swings yet.
+                      </p>
+                    ) : (
+                      <div className="pol-list">
+                        {momentumSwings.surgers.map((item) => (
+                          <div
+                            key={item.p}
+                            className="pol-row clickable-row"
+                            onClick={() => onOpenPlayer?.(item.p)}
+                          >
+                            <div className="pol-head">
+                              <div className="prof-delta-who">
+                                <ClubBadge code={item.c} />
+                                <strong>{item.p}</strong>
+                              </div>
+                              <span
+                                className="pill p-ok"
+                                style={{ fontSize: 11 }}
+                              >
+                                +{item.swing.toFixed(2)}v/g surge
+                              </span>
+                            </div>
+                            <div className="sub" style={{ fontSize: 11.5 }}>
+                              Early: <strong>{item.earlyAvg.toFixed(2)}/g</strong>{" "}
+                              ({formatVotes(item.earlyVotes, true)}v) &rarr;
+                              Last {momentumSwings.windowSize}:{" "}
+                              <strong style={{ color: "var(--ok)" }}>
+                                {item.recentAvg.toFixed(2)}/g
+                              </strong>{" "}
+                              ({formatVotes(item.recentVotes, true)}v)
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CollapsibleCard>
+
+                  <CollapsibleCard
+                    title={`Biggest Faders (Last ${momentumSwings.windowSize} vs Early)`}
+                    subtitle={`Early-season flyers whose vote rate cooled off in R${
+                      momentumSwings.splitR + 1
+                    }–R${momentumSwings.lastR}.`}
+                    badge={
+                      momentumSwings.faders[0]
+                        ? `${momentumSwings.faders[0].swing.toFixed(2)}/g`
+                        : null
+                    }
+                    defaultOpenMobile={false}
+                    defaultOpenDesktop
+                  >
+                    {momentumSwings.faders.length === 0 ? (
+                      <p className="sub" style={{ padding: "8px 0" }}>
+                        No major late-season drop-offs yet.
+                      </p>
+                    ) : (
+                      <div className="pol-list">
+                        {momentumSwings.faders.map((item) => (
+                          <div
+                            key={item.p}
+                            className="pol-row clickable-row"
+                            onClick={() => onOpenPlayer?.(item.p)}
+                          >
+                            <div className="pol-head">
+                              <div className="prof-delta-who">
+                                <ClubBadge code={item.c} />
+                                <strong>{item.p}</strong>
+                              </div>
+                              <span
+                                className="pill p-err"
+                                style={{ fontSize: 11 }}
+                              >
+                                {item.swing.toFixed(2)}v/g drop
+                              </span>
+                            </div>
+                            <div className="sub" style={{ fontSize: 11.5 }}>
+                              Early: <strong>{item.earlyAvg.toFixed(2)}/g</strong>{" "}
+                              ({formatVotes(item.earlyVotes, true)}v) &rarr;
+                              Last {momentumSwings.windowSize}:{" "}
+                              <strong style={{ color: "var(--err)" }}>
+                                {item.recentAvg.toFixed(2)}/g
+                              </strong>{" "}
+                              ({formatVotes(item.recentVotes, true)}v)
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CollapsibleCard>
+                </div>
+              )}
             </>
           )}
         </>

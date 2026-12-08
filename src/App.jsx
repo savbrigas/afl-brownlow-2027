@@ -33,6 +33,11 @@ const LeaderboardTab = lazy(() =>
     default: m.LeaderboardTab,
   }))
 );
+const ProjectionCentreTab = lazy(() =>
+  import("./components/ProjectionCentreTab").then((m) => ({
+    default: m.ProjectionCentreTab,
+  }))
+);
 const RundownTab = lazy(() =>
   import("./components/RundownTab").then((m) => ({ default: m.RundownTab }))
 );
@@ -1089,6 +1094,17 @@ export default function App() {
                 onOpenPlayer={(p) => setInspectPlayer(p)}
                 onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
                 onToast={addToast}
+              />
+            )}
+
+            {activeTab === "projections" && (
+              <ProjectionCentreTab
+                predictions={predictions}
+                ineligible={ineligible}
+                onGoFixtures={() => handleSelectTab("fixtures")}
+                onSeedDemo={handleSeedDemo}
+                onOpenPlayer={(p) => setInspectPlayer(p)}
+                onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
               />
             )}
 
