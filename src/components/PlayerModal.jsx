@@ -8,6 +8,8 @@ export function PlayerModal({
   playerName,
   predictions,
   ineligible,
+  isWatchlisted = false,
+  onToggleWatchlist,
   onToggleIneligible,
   onComparePlayer,
   onClose,
@@ -83,6 +85,27 @@ export function PlayerModal({
                 <span className="pm-hero-votes-lbl">votes</span>
               </div>
               <div className="pm-hero-btns">
+                {onToggleWatchlist && (
+                  <button
+                    type="button"
+                    className={`btn btn-sm pm-hero-btn ${
+                      isWatchlisted ? "pm-hero-star-on" : ""
+                    }`}
+                    onClick={() => onToggleWatchlist(playerName)}
+                    title={
+                      isWatchlisted
+                        ? "Remove from Watchlist"
+                        : "Add to ★ Watchlist"
+                    }
+                    aria-label={
+                      isWatchlisted
+                        ? `Remove ${playerName} from Watchlist`
+                        : `Add ${playerName} to Watchlist`
+                    }
+                  >
+                    {isWatchlisted ? "★" : "☆"}
+                  </button>
+                )}
                 {onComparePlayer && (
                   <button
                     type="button"

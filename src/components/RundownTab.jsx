@@ -13,7 +13,7 @@ import { calcVoteStealers } from "../lib/analytics";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
 import { MovementBadge } from "./MovementBadge";
-import { Sparkline } from "./Sparkline";
+import { RecentForm } from "./RecentForm";
 import { VoteRaceChart } from "./VoteRaceChart";
 
 function RundownTable({
@@ -24,7 +24,7 @@ function RundownTable({
   movementMap = null,
   showNewTop10 = false,
   paceLastR = 0,
-  showSparkline = false,
+  showRecentForm = false,
   ineligible = {},
 }) {
   if (!rows.length) {
@@ -35,7 +35,7 @@ function RundownTable({
     );
   }
   const top = maxTot || rows[0]?.tot || 1;
-  const hasSpark = showSparkline && paceLastR >= 2;
+  const hasForm = showRecentForm && paceLastR >= 2;
 
   return (
     <div style={{ overflowX: "auto" }}>
@@ -44,7 +44,7 @@ function RundownTable({
           <tr>
             <th>#</th>
             <th>Player</th>
-            {hasSpark && <th className="r spark-col">Trend</th>}
+            {hasForm && <th className="r form-col">Last 5</th>}
             <th className="r">3-2-1</th>
             {paceLastR > 0 && <th className="r">24R Pace</th>}
             <th className="r">Votes</th>
@@ -116,13 +116,9 @@ function RundownTable({
                     </div>
                   </div>
                 </td>
-                {hasSpark && (
-                  <td className="r spark-col">
-                    <Sparkline
-                      rnd={r.rnd}
-                      lastR={paceLastR}
-                      color={i === 0 ? "var(--acc)" : clubColor(r.c)}
-                    />
+                {hasForm && (
+                  <td className="r form-col">
+                    <RecentForm rnd={r.rnd} lastR={paceLastR} dec />
                   </td>
                 )}
                 <td className="r" style={{ color: "var(--mut)" }}>
@@ -770,7 +766,7 @@ export function RundownTab({
             movementMap={replayMovement}
             showNewTop10
             paceLastR={displayRound}
-            showSparkline
+            showRecentForm
             ineligible={ineligible}
           />
         </div>

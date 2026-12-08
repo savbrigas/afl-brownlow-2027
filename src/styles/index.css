@@ -5366,6 +5366,261 @@ a,
   }
 }
 
+/* ==========================================================================
+   Wave 13 — Last 5 Games Form Callout, R1–R24 Round Grid Picker, Undo Toast
+   & Personal ★ Watchlist Controls
+   ========================================================================== */
+
+/* Last 5 Games Form Strip (replaces Sparkline) */
+.rf-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  white-space: nowrap;
+}
+.rf-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+}
+.rf-pip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.rf-hi {
+  background: var(--acc);
+  color: #ffffff;
+}
+.rf-md {
+  background: rgba(37, 99, 235, 0.16);
+  color: #1d4ed8;
+}
+[data-theme="dark"] .rf-md {
+  background: rgba(59, 130, 246, 0.24);
+  color: #93c5fd;
+}
+.rf-lo {
+  background: var(--sub);
+  color: var(--ink);
+  border: 1px solid var(--bd);
+}
+.rf-zero {
+  background: transparent;
+  color: var(--mut);
+  opacity: 0.45;
+  font-weight: 700;
+}
+.rf-sum {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--sub);
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.rf-sum.rf-hot {
+  background: var(--okb);
+  color: var(--ok);
+}
+.form-col {
+  white-space: nowrap;
+}
+@media (max-width: 580px) {
+  .tbl .form-col {
+    display: none;
+  }
+}
+
+/* #1 Visual R1–R24 Round Grid Picker */
+.fix-round-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 800;
+  min-width: 148px;
+}
+@media (max-width: 767px) {
+  .fix-round-btn {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.rg-modal {
+  max-width: 480px;
+}
+.rg-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+@media (min-width: 520px) {
+  .rg-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+.rg-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 4px;
+  border-radius: 10px;
+  border: 1.5px solid var(--bd);
+  background: var(--sub);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.15s, background-color 0.15s;
+}
+.rg-tile:hover {
+  border-color: var(--acc);
+}
+.rg-tile:active {
+  transform: scale(0.95);
+}
+.rg-tile.rg-ok {
+  background: var(--okb);
+  border-color: rgba(22, 163, 74, 0.35);
+  color: var(--ok);
+}
+.rg-tile.rg-part {
+  background: var(--warnb);
+  border-color: rgba(217, 119, 6, 0.38);
+  color: var(--warn);
+}
+.rg-tile.is-cur {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 28%, transparent);
+}
+.rg-num {
+  font-size: 13px;
+  font-weight: 900;
+}
+.rg-cnt {
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+.rg-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--bd);
+}
+.rg-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--mut);
+  font-weight: 600;
+}
+.rg-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rg-leg-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  display: inline-block;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.rg-leg-dot.rg-ok {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+.rg-leg-dot.rg-part {
+  background: var(--warn);
+  border-color: var(--warn);
+}
+
+/* #3 5-Second Undo Toast Action */
+.toast-with-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.toast-action-btn {
+  border: 0;
+  background: var(--acc);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.toast-action-btn:hover {
+  filter: brightness(1.08);
+}
+
+/* #4 Personal ★ Watchlist Controls */
+.watch-pill-btn {
+  color: var(--acc);
+  border-color: color-mix(in srgb, var(--acc) 45%, var(--bd));
+  font-weight: 800;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.watch-pill-btn.active {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: #ffffff;
+}
+.watch-col {
+  width: 30px;
+  padding-left: 2px !important;
+  padding-right: 2px !important;
+}
+.star-btn {
+  border: 0;
+  background: transparent;
+  color: var(--mut);
+  font-size: 15px;
+  line-height: 1;
+  padding: 4px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: color 0.15s, transform 0.12s;
+}
+.star-btn:hover {
+  color: var(--acc);
+}
+.star-btn.is-on {
+  color: #f59e0b;
+}
+.star-btn:active {
+  transform: scale(0.88);
+}
+.pm-hero-star-on {
+  background: #f59e0b !important;
+  border-color: #f59e0b !important;
+  color: #0f172a !important;
+}
+
 
 
 

@@ -1921,15 +1921,7 @@ export function BetBuilderTab({
                         <button
                           type="button"
                           className="btn btn-sm btn-danger"
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Delete saved multi "${multi.name}"?`
-                              )
-                            ) {
-                              onDeleteMulti(multi.id);
-                            }
-                          }}
+                          onClick={() => onDeleteMulti(multi.id)}
                         >
                           Delete
                         </button>

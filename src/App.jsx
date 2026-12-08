@@ -1,17 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
-import { AdminTab } from "./components/AdminTab";
-import { BetBuilderTab } from "./components/BetBuilderTab";
-import { CompareModal } from "./components/CompareModal";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { FixturesTab } from "./components/FixturesTab";
 import { Header } from "./components/Header";
-import { InsightsTab } from "./components/InsightsTab";
-import { LeaderboardTab } from "./components/LeaderboardTab";
 import { MobileNav } from "./components/MobileNav";
-import { PlayerModal } from "./components/PlayerModal";
-import { RundownTab } from "./components/RundownTab";
 import { SeatPickerModal } from "./components/SeatPickerModal";
-import { SettingsModal } from "./components/SettingsModal";
-import { SpotlightModal } from "./components/SpotlightModal";
 import { CONFIG, DEFAULT_THEME } from "./data/config";
 import { FIXTURES } from "./data/fixtures";
 import { describeLeg } from "./lib/betBuilder";
@@ -22,7 +13,45 @@ import {
   formatVotes,
 } from "./lib/consensus";
 import { dataService } from "./lib/dataService";
+import { hapticTap } from "./lib/haptics";
 import { pushService } from "./lib/pushService";
+import { readWatchlist, saveWatchlist } from "./lib/watchlist";
+
+const AdminTab = lazy(() =>
+  import("./components/AdminTab").then((m) => ({ default: m.AdminTab }))
+);
+const BetBuilderTab = lazy(() =>
+  import("./components/BetBuilderTab").then((m) => ({
+    default: m.BetBuilderTab,
+  }))
+);
+const InsightsTab = lazy(() =>
+  import("./components/InsightsTab").then((m) => ({ default: m.InsightsTab }))
+);
+const LeaderboardTab = lazy(() =>
+  import("./components/LeaderboardTab").then((m) => ({
+    default: m.LeaderboardTab,
+  }))
+);
+const RundownTab = lazy(() =>
+  import("./components/RundownTab").then((m) => ({ default: m.RundownTab }))
+);
+const CompareModal = lazy(() =>
+  import("./components/CompareModal").then((m) => ({ default: m.CompareModal }))
+);
+const PlayerModal = lazy(() =>
+  import("./components/PlayerModal").then((m) => ({ default: m.PlayerModal }))
+);
+const SettingsModal = lazy(() =>
+  import("./components/SettingsModal").then((m) => ({
+    default: m.SettingsModal,
+  }))
+);
+const SpotlightModal = lazy(() =>
+  import("./components/SpotlightModal").then((m) => ({
+    default: m.SpotlightModal,
+  }))
+);
 
 export default function App() {
   const isCloudMode = dataService.isCloudMode();
@@ -36,6 +65,7 @@ export default function App() {
   const [officialVotes, setOfficialVotes] = useState({});
   const [marketOdds, setMarketOdds] = useState({});
   const [slipLegs, setSlipLegs] = useState([]);
+  const [watchlist, setWatchlist] = useState(readWatchlist);
   const [phase2CloudReady, setPhase2CloudReady] = useState(true);
   const [theme, setTheme] = useState(DEFAULT_THEME);
   const [realtimeStatus, setRealtimeStatus] = useState("IDLE");
@@ -63,13 +93,48 @@ export default function App() {
   const [syncing, setSyncing] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
 
-  const addToast = useCallback((msg) => {
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const addToast = useCallback((msg, opts = null) => {
     const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev, { id, msg }]);
+    const duration =
+      opts?.duration || (opts?.onAction ? 5200 : 2600);
+    setToasts((prev) => [
+      ...prev,
+      {
+        id,
+        msg,
+        actionLabel: opts?.actionLabel || null,
+        onAction: opts?.onAction || null,
+      },
+    ]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 2600);
+    }, duration);
   }, []);
+
+  const handleToggleWatchlist = useCallback(
+    (playerName) => {
+      if (!playerName) return;
+      hapticTap(8);
+      setWatchlist((prev) => {
+        const exists = prev.includes(playerName);
+        const next = exists
+          ? prev.filter((p) => p !== playerName)
+          : [...prev, playerName];
+        saveWatchlist(next);
+        addToast(
+          exists
+            ? `Removed ${playerName} from Watchlist`
+            : `Added ${playerName} to ★ Watchlist`
+        );
+        return next;
+      });
+    },
+    [addToast]
+  );
 
   const refreshPushMeta = useCallback(async () => {
     const [status, counts] = await Promise.all([
@@ -429,6 +494,7 @@ export default function App() {
   };
 
   const handleDeleteVote = async (predictor, matchId) => {
+    const prevEntry = predictions[predictor]?.[matchId] || null;
     setPredictions((prev) => {
       const next = { ...prev, [predictor]: { ...(prev[predictor] || {}) } };
       delete next[predictor][matchId];
@@ -436,6 +502,18 @@ export default function App() {
     });
     try {
       await dataService.deletePrediction(predictor, matchId);
+      if (prevEntry && (prevEntry.v3 || prevEntry.v2 || prevEntry.v1)) {
+        addToast(`Cleared ${matchId} tips`, {
+          actionLabel: "Undo",
+          onAction: () =>
+            handleSaveVote(
+              predictor,
+              matchId,
+              prevEntry,
+              `Restored ${matchId} tips`
+            ),
+        });
+      }
     } catch (err) {
       addToast(err.message || "Could not clear vote");
       hydrate();
@@ -744,10 +822,19 @@ export default function App() {
   };
 
   const handleDeleteMulti = async (multiId) => {
+    const prevMulti = savedMultis.find((m) => m.id === multiId) || null;
     setSavedMultis((prev) => prev.filter((m) => m.id !== multiId));
     try {
       await dataService.deleteMulti(multiId);
-      addToast("Deleted saved multi");
+      addToast(
+        prevMulti ? `Deleted "${prevMulti.name}"` : "Deleted saved multi",
+        prevMulti
+          ? {
+              actionLabel: "Undo",
+              onAction: () => handleSaveMulti(prevMulti),
+            }
+          : null
+      );
     } catch (err) {
       addToast(err.message || "Could not delete multi");
       hydrate();
@@ -809,6 +896,7 @@ export default function App() {
   };
 
   const handleDeleteOfficialVote = async (matchId) => {
+    const prevEntry = officialVotes[matchId] || null;
     setOfficialVotes((prev) => {
       const copy = { ...prev };
       delete copy[matchId];
@@ -816,6 +904,17 @@ export default function App() {
     });
     try {
       await dataService.deleteOfficialVote(matchId);
+      if (prevEntry && (prevEntry.v3 || prevEntry.v2 || prevEntry.v1)) {
+        addToast(`Cleared official ${matchId} votes`, {
+          actionLabel: "Undo",
+          onAction: () =>
+            handleSaveOfficialVote(
+              matchId,
+              prevEntry,
+              `Restored official ${matchId} votes`
+            ),
+        });
+      }
     } catch (err) {
       addToast(err.message || "Could not clear official votes");
       hydrate();
@@ -931,7 +1030,22 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <>
+          <Suspense
+            fallback={
+              <div className="skel-wrap" aria-label="Loading view">
+                <div className="skel-bar" />
+                <div className="grid">
+                  {[1, 2].map((n) => (
+                    <div key={n} className="card skel-card">
+                      <div className="skel-line skel-md" />
+                      <div className="skel-line skel-full" />
+                      <div className="skel-line skel-full" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            }
+          >
             {activeTab === "fixtures" && (
               <FixturesTab
                 key={`${currentSeat || "none"}-${fixturesClubJump.nonce}`}
@@ -950,7 +1064,7 @@ export default function App() {
               <RundownTab
                 predictions={predictions}
                 ineligible={ineligible}
-                onGoFixtures={() => setActiveTab("fixtures")}
+                onGoFixtures={() => handleSelectTab("fixtures")}
                 onSeedDemo={handleSeedDemo}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
                 onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
@@ -963,8 +1077,10 @@ export default function App() {
                 key={`board-${boardClubJump.nonce}`}
                 predictions={predictions}
                 ineligible={ineligible}
+                watchlist={watchlist}
+                onToggleWatchlist={handleToggleWatchlist}
                 initialClubFilter={boardClubJump.club}
-                onGoFixtures={() => setActiveTab("fixtures")}
+                onGoFixtures={() => handleSelectTab("fixtures")}
                 onSeedDemo={handleSeedDemo}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
                 onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
@@ -1004,7 +1120,7 @@ export default function App() {
                 phase2CloudReady={phase2CloudReady}
                 onSaveOfficialVote={handleSaveOfficialVote}
                 onDeleteOfficialVote={handleDeleteOfficialVote}
-                onGoFixtures={() => setActiveTab("fixtures")}
+                onGoFixtures={() => handleSelectTab("fixtures")}
                 onSeedDemo={handleSeedDemo}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
                 onToast={addToast}
@@ -1037,7 +1153,7 @@ export default function App() {
                 onToast={addToast}
               />
             )}
-          </>
+          </Suspense>
         )}
       </main>
 
@@ -1057,66 +1173,70 @@ export default function App() {
         />
       )}
 
-      {settingsOpen && currentSeat && (
-        <SettingsModal
-          currentSeat={currentSeat}
-          profile={currentProfile}
-          isAdmin={isAdmin}
-          isCloudMode={isCloudMode}
-          pushStatus={pushStatus}
-          theme={theme}
-          onSwitchSeat={handleSelectSeat}
-          onToggleDark={handleToggleDark}
-          onUpdateTheme={handleUpdateTheme}
-          onEnablePush={handleEnablePush}
-          onDisablePush={handleDisablePush}
-          onSendTestPush={handleSendTestPush}
-          onOpenAdmin={() => handleSelectTab("admin")}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {settingsOpen && currentSeat && (
+          <SettingsModal
+            currentSeat={currentSeat}
+            profile={currentProfile}
+            isAdmin={isAdmin}
+            isCloudMode={isCloudMode}
+            pushStatus={pushStatus}
+            theme={theme}
+            onSwitchSeat={handleSelectSeat}
+            onToggleDark={handleToggleDark}
+            onUpdateTheme={handleUpdateTheme}
+            onEnablePush={handleEnablePush}
+            onDisablePush={handleDisablePush}
+            onSendTestPush={handleSendTestPush}
+            onOpenAdmin={() => handleSelectTab("admin")}
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
 
-      {inspectPlayer && (
-        <PlayerModal
-          playerName={inspectPlayer}
-          predictions={predictions}
-          ineligible={ineligible}
-          onToggleIneligible={handleToggleIneligible}
-          onComparePlayer={(p) => {
-            setInspectPlayer(null);
-            setCompareState({ playerA: p });
-          }}
-          onClose={() => setInspectPlayer(null)}
-        />
-      )}
+        {inspectPlayer && (
+          <PlayerModal
+            playerName={inspectPlayer}
+            predictions={predictions}
+            ineligible={ineligible}
+            isWatchlisted={watchlist.includes(inspectPlayer)}
+            onToggleWatchlist={handleToggleWatchlist}
+            onToggleIneligible={handleToggleIneligible}
+            onComparePlayer={(p) => {
+              setInspectPlayer(null);
+              setCompareState({ playerA: p });
+            }}
+            onClose={() => setInspectPlayer(null)}
+          />
+        )}
 
-      {compareState && (
-        <CompareModal
-          initialPlayerA={compareState.playerA}
-          predictions={predictions}
-          ineligible={ineligible}
-          onAddH2HLeg={handleAddH2HLeg}
-          onClose={() => setCompareState(null)}
-        />
-      )}
+        {compareState && (
+          <CompareModal
+            initialPlayerA={compareState.playerA}
+            predictions={predictions}
+            ineligible={ineligible}
+            onAddH2HLeg={handleAddH2HLeg}
+            onClose={() => setCompareState(null)}
+          />
+        )}
 
-      {searchOpen && (
-        <SpotlightModal
-          predictions={predictions}
-          ineligible={ineligible}
-          onOpenPlayer={(p) => setInspectPlayer(p)}
-          onComparePlayer={(p) => setCompareState({ playerA: p })}
-          onJumpClubFixtures={(club) => {
-            setFixturesClubJump((prev) => ({ club, nonce: prev.nonce + 1 }));
-            setActiveTab("fixtures");
-          }}
-          onJumpClubBoard={(club) => {
-            setBoardClubJump((prev) => ({ club, nonce: prev.nonce + 1 }));
-            setActiveTab("leaderboard");
-          }}
-          onClose={() => setSearchOpen(false)}
-        />
-      )}
+        {searchOpen && (
+          <SpotlightModal
+            predictions={predictions}
+            ineligible={ineligible}
+            onOpenPlayer={(p) => setInspectPlayer(p)}
+            onComparePlayer={(p) => setCompareState({ playerA: p })}
+            onJumpClubFixtures={(club) => {
+              setFixturesClubJump((prev) => ({ club, nonce: prev.nonce + 1 }));
+              handleSelectTab("fixtures");
+            }}
+            onJumpClubBoard={(club) => {
+              setBoardClubJump((prev) => ({ club, nonce: prev.nonce + 1 }));
+              handleSelectTab("leaderboard");
+            }}
+            onClose={() => setSearchOpen(false)}
+          />
+        )}
+      </Suspense>
 
       {showScrollTop && (
         <button
@@ -1132,8 +1252,23 @@ export default function App() {
 
       <div className="toast-wrap" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className="toast">
-            {t.msg}
+          <div
+            key={t.id}
+            className={`toast ${t.onAction ? "toast-with-action" : ""}`}
+          >
+            <span>{t.msg}</span>
+            {t.onAction && (
+              <button
+                type="button"
+                className="toast-action-btn"
+                onClick={() => {
+                  t.onAction();
+                  dismissToast(t.id);
+                }}
+              >
+                {t.actionLabel || "Undo"}
+              </button>
+            )}
           </div>
         ))}
       </div>

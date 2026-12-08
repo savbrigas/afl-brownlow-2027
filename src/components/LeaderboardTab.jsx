@@ -11,7 +11,7 @@ import { calcMovementMap, calcProjectedPace } from "../lib/insights";
 import { shortPlayerName } from "../lib/format";
 import { ClubBadge } from "./ClubBadge";
 import { MovementBadge } from "./MovementBadge";
-import { Sparkline } from "./Sparkline";
+import { RecentForm } from "./RecentForm";
 
 const BOARD_DENSITY_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_board_density`;
 
@@ -28,6 +28,8 @@ function readBoardDensity() {
 export function LeaderboardTab({
   predictions,
   ineligible = {},
+  watchlist = [],
+  onToggleWatchlist,
   initialClubFilter = "ALL",
   onGoFixtures,
   onSeedDemo,
@@ -40,7 +42,11 @@ export function LeaderboardTab({
   const [clubFilter, setClubFilter] = useState(initialClubFilter || "ALL");
   const [sortKey, setSortKey] = useState("tot");
   const [eligibleOnly, setEligibleOnly] = useState(false);
+  const [watchlistOnly, setWatchlistOnly] = useState(false);
   const [density, setDensity] = useState(readBoardDensity);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const watchSet = useMemo(() => new Set(watchlist), [watchlist]);
 
   const toggleDensity = (next) => {
     setDensity(next);
@@ -75,6 +81,7 @@ export function LeaderboardTab({
     (p) =>
       (clubFilter === "ALL" || p.c === clubFilter) &&
       (!eligibleOnly || !ineligible?.[p.p]) &&
+      (!watchlistOnly || watchSet.has(p.p)) &&
       (!query || p.p.toLowerCase().includes(query))
   );
 
@@ -106,10 +113,11 @@ export function LeaderboardTab({
     onToast(`Exported ${view} leaderboard CSV`);
   };
 
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const sortMark = (k) => (sortKey === k ? " ▾" : "");
   const activeFilterCount =
-    (clubFilter !== "ALL" ? 1 : 0) + (eligibleOnly ? 1 : 0);
+    (clubFilter !== "ALL" ? 1 : 0) +
+    (eligibleOnly ? 1 : 0) +
+    (watchlistOnly ? 1 : 0);
 
   return (
     <section className="tab-pane">
@@ -177,6 +185,18 @@ export function LeaderboardTab({
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search player"
           />
+          {(watchlist.length > 0 || watchlistOnly) && (
+            <button
+              type="button"
+              className={`btn btn-sm watch-pill-btn ${
+                watchlistOnly ? "active" : ""
+              }`}
+              onClick={() => setWatchlistOnly((w) => !w)}
+              title="Filter to your starred watchlist players"
+            >
+              ★ {watchlist.length}
+            </button>
+          )}
           <button
             type="button"
             className={`btn btn-sm mob-filter-toggle ${
@@ -286,7 +306,21 @@ export function LeaderboardTab({
         </div>
       ) : !rows.length ? (
         <div className="card empty-state">
-          <p className="sub">No players match your search or club filter.</p>
+          <p className="sub">
+            {watchlistOnly
+              ? "None of your starred watchlist players have polled votes yet in this view."
+              : "No players match your search or club filter."}
+          </p>
+          {watchlistOnly && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ marginTop: 8 }}
+              onClick={() => setWatchlistOnly(false)}
+            >
+              Show All Players
+            </button>
+          )}
         </div>
       ) : (
         <div className="tw">
@@ -300,10 +334,11 @@ export function LeaderboardTab({
                 >
                   Total{sortMark("tot")}
                 </th>
+                {onToggleWatchlist && <th title="Personal Watchlist">★</th>}
                 <th className="sortable" onClick={() => setSortKey("pace")}>
                   24R Pace{sortMark("pace")}
                 </th>
-                {lastR >= 2 && <th>Trend</th>}
+                {lastR >= 2 && <th>Last 5</th>}
                 <th className="sortable" onClick={() => setSortKey("c3")}>
                   3s{sortMark("c3")}
                 </th>
@@ -322,10 +357,14 @@ export function LeaderboardTab({
               {(() => {
                 const maxTot = Math.max(1, list[0]?.tot || rows[0]?.tot || 1);
                 const showMedals =
-                  sortKey === "tot" && !search.trim() && clubFilter === "ALL";
+                  sortKey === "tot" &&
+                  !search.trim() &&
+                  clubFilter === "ALL" &&
+                  !watchlistOnly;
                 return rows.map((p, idx) => {
                   const mv = movementMap[p.p];
                   const isSusp = Boolean(ineligible?.[p.p]);
+                  const isStar = watchSet.has(p.p);
                   const hasSubBadge = Boolean(
                     isSusp || (mv && (mv.delta !== 0 || mv.isNewTop10))
                   );
@@ -395,42 +434,62 @@ export function LeaderboardTab({
                           </div>
                         </div>
                       </td>
-                    <td style={{ color: "var(--mut)" }}>
-                      {formatVotes(calcProjectedPace(p.tot, lastR), true)}
-                    </td>
-                    {lastR >= 2 && (
-                      <td>
-                        <Sparkline
-                          rnd={p.rnd}
-                          lastR={lastR}
-                          color={clubColor(p.c)}
-                        />
+                      {onToggleWatchlist && (
+                        <td className="watch-col">
+                          <button
+                            type="button"
+                            className={`star-btn ${isStar ? "is-on" : ""}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleWatchlist(p.p);
+                            }}
+                            aria-label={
+                              isStar
+                                ? `Remove ${p.p} from Watchlist`
+                                : `Add ${p.p} to Watchlist`
+                            }
+                            title={
+                              isStar
+                                ? "Remove from Watchlist"
+                                : "Add to ★ Watchlist"
+                            }
+                          >
+                            {isStar ? "★" : "☆"}
+                          </button>
+                        </td>
+                      )}
+                      <td style={{ color: "var(--mut)" }}>
+                        {formatVotes(calcProjectedPace(p.tot, lastR), true)}
                       </td>
-                    )}
-                    <td>{formatCount(p.c3, dec)}</td>
-                    <td>{formatCount(p.c2, dec)}</td>
-                    <td>{formatCount(p.c1, dec)}</td>
-                    {ROUNDS.map((r) => {
-                      const v = p.rnd[r] || 0;
-                      if (!v) {
+                      {lastR >= 2 && (
+                        <td>
+                          <RecentForm rnd={p.rnd} lastR={lastR} dec={dec} />
+                        </td>
+                      )}
+                      <td>{formatCount(p.c3, dec)}</td>
+                      <td>{formatCount(p.c2, dec)}</td>
+                      <td>{formatCount(p.c1, dec)}</td>
+                      {ROUNDS.map((r) => {
+                        const v = p.rnd[r] || 0;
+                        if (!v) {
+                          return (
+                            <td key={r} style={{ color: "var(--bd)" }}>
+                              &ndash;
+                            </td>
+                          );
+                        }
+                        const cls =
+                          v >= 2.5 ? "v-hi" : v >= 1.5 ? "v-md" : "v-lo";
                         return (
-                          <td key={r} style={{ color: "var(--bd)" }}>
-                            &ndash;
+                          <td key={r}>
+                            <span className={`vc ${cls}`}>
+                              {formatVotes(v, dec)}
+                            </span>
                           </td>
                         );
-                      }
-                      const cls =
-                        v >= 2.5 ? "v-hi" : v >= 1.5 ? "v-md" : "v-lo";
-                      return (
-                        <td key={r}>
-                          <span className={`vc ${cls}`}>
-                            {formatVotes(v, dec)}
-                          </span>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
+                      })}
+                    </tr>
+                  );
                 });
               })()}
             </tbody>

@@ -132,6 +132,7 @@ export function FixturesTab({
   const [clubFilter, setClubFilter] = useState(initialClubFilter || "ALL");
   const [density, setDensity] = useState(readDensity);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [roundGridOpen, setRoundGridOpen] = useState(false);
   const [editingMatches, setEditingMatches] = useState({});
   const [jumpMatchId, setJumpMatchId] = useState(null);
   const touchStartRef = useRef(null);
@@ -164,6 +165,23 @@ export function FixturesTab({
   const confirmedCount = games.filter((m) => predMap[m.id]?.ok).length;
   const pct = games.length ? Math.round((confirmedCount / games.length) * 100) : 0;
   const activeFilterCount = (isClubMode ? 1 : 0) + (filter !== "all" ? 1 : 0);
+
+  const seasonProgress = useMemo(() => {
+    const map = predictions[activeMode] || {};
+    const byRound = ROUNDS.map((r) => {
+      const rGames = FIXTURES.filter((m) => m.r === r);
+      const rOk = rGames.filter((m) => map[m.id]?.ok).length;
+      return {
+        r,
+        done: rOk,
+        total: rGames.length,
+        complete: rGames.length > 0 && rOk === rGames.length,
+        partial: rOk > 0 && rOk < rGames.length,
+      };
+    });
+    const doneTotal = byRound.reduce((acc, item) => acc + item.done, 0);
+    return { doneTotal, totalGames: FIXTURES.length, byRound };
+  }, [predictions, activeMode]);
 
   const activeRound = useMemo(
     () => getActiveRoundForSeat(predictions, activeMode),
@@ -294,23 +312,22 @@ export function FixturesTab({
               >
                 &larr;
               </button>
-              <select
-                className="sel fix-round-sel"
-                style={{ width: "auto", minWidth: 150, fontWeight: 700 }}
-                value={round}
-                onChange={(e) => setRound(Number(e.target.value))}
-                aria-label="Select round"
+              <button
+                type="button"
+                className="btn fix-round-btn"
+                onClick={() => {
+                  hapticTap(6);
+                  setRoundGridOpen(true);
+                }}
+                aria-label="Open visual R1 to R24 round grid"
               >
-                {ROUNDS.map((r) => {
-                  const rGames = FIXTURES.filter((m) => m.r === r);
-                  const rOk = rGames.filter((m) => predMap[m.id]?.ok).length;
-                  return (
-                    <option key={r} value={r}>
-                      Round {r} ({rOk}/{rGames.length})
-                    </option>
-                  );
-                })}
-              </select>
+                <span>
+                  Round {round} ({confirmedCount}/{games.length})
+                </span>
+                <span className="chev" aria-hidden="true">
+                  &#9662;
+                </span>
+              </button>
               <button
                 type="button"
                 className="btn"
@@ -862,6 +879,101 @@ export function FixturesTab({
               {readyRows.length === 1 ? "Match" : "Matches"}
             </span>
           </button>
+        </div>
+      )}
+
+      {roundGridOpen && (
+        <div
+          className="bd bd-mob-sheet"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setRoundGridOpen(false);
+          }}
+        >
+          <div
+            className="mod mod-mob-sheet rg-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Select AFL Round"
+          >
+            <div className="sheet-handle mob-only-handle" aria-hidden="true" />
+            <div className="mod-head">
+              <div>
+                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
+                  2027 Season Rounds
+                </h3>
+                <div className="sub" style={{ marginTop: 2 }}>
+                  {activeMode === CONFIG.AFL ? "AFL.com.au" : activeMode}:{" "}
+                  <strong>
+                    {seasonProgress.doneTotal}/{seasonProgress.totalGames}
+                  </strong>{" "}
+                  matches confirmed
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setRoundGridOpen(false)}
+                aria-label="Close round picker"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="rg-grid">
+              {seasonProgress.byRound.map((item) => {
+                const stateCls = item.complete
+                  ? "rg-ok"
+                  : item.partial
+                  ? "rg-part"
+                  : "rg-open";
+                const isCur = item.r === round;
+                return (
+                  <button
+                    key={item.r}
+                    type="button"
+                    className={`rg-tile ${stateCls} ${isCur ? "is-cur" : ""}`}
+                    onClick={() => {
+                      hapticTap(6);
+                      setRound(item.r);
+                      setRoundGridOpen(false);
+                    }}
+                  >
+                    <span className="rg-num">R{item.r}</span>
+                    <span className="rg-cnt">
+                      {item.complete ? "✓" : `${item.done}/${item.total}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="rg-foot">
+              <div className="rg-legend">
+                <span className="rg-leg-item">
+                  <i className="rg-leg-dot rg-ok" /> Complete
+                </span>
+                <span className="rg-leg-item">
+                  <i className="rg-leg-dot rg-part" /> In Progress
+                </span>
+                <span className="rg-leg-item">
+                  <i className="rg-leg-dot rg-open" /> Pending
+                </span>
+              </div>
+              {activeRound !== round && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-p"
+                  onClick={() => {
+                    hapticTap(8);
+                    setRound(activeRound);
+                    setRoundGridOpen(false);
+                  }}
+                >
+                  Next Pending (R{activeRound})
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </section>
