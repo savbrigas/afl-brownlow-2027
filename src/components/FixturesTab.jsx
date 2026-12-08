@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { CONFIG, clubName } from "../data/config";
+import { useMemo, useRef, useState } from "react";
+import { CONFIG, clubColor, clubName } from "../data/config";
 import { FIXTURES, ROUNDS } from "../data/fixtures";
 import { PLAYER_TO_CLUB } from "../data/players";
 import { calcStandings, matchConfirmationSummary } from "../lib/consensus";
@@ -10,6 +10,18 @@ import {
 } from "../lib/insights";
 import { ClubBadge } from "./ClubBadge";
 import { PlayerPicker } from "./PlayerPicker";
+
+const DENSITY_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_density`;
+
+function readDensity() {
+  try {
+    return localStorage.getItem(DENSITY_KEY) === "compact"
+      ? "compact"
+      : "comfort";
+  } catch {
+    return "comfort";
+  }
+}
 
 function MatchRevealPanel({
   predictions,
@@ -50,51 +62,46 @@ function MatchRevealPanel({
           {reveal.entries.map((row) => (
             <div
               key={row.source}
-              className={`reveal-entry ${row.isViewer ? "is-me" : ""}`}
+              className={`reveal-row ${row.isViewer ? "is-me" : ""}`}
             >
-              <div className="reveal-row">
-                <div className="reveal-who">
-                  <span>{row.label}</span>
-                  {row.isViewer && <span className="reveal-me-tag">You</span>}
-                </div>
-                {row.ok ? (
-                  <div className="reveal-picks">
-                    {[
-                      { pts: 3, name: row.v3, cls: "rv-3", mine: userEntry.v3 },
-                      { pts: 2, name: row.v2, cls: "rv-2", mine: userEntry.v2 },
-                      { pts: 1, name: row.v1, cls: "rv-1", mine: userEntry.v1 },
-                    ].map((pick) => {
-                      const matched = !row.isViewer && pick.name === pick.mine;
-                      const club = PLAYER_TO_CLUB[pick.name];
-                      return (
-                        <button
-                          key={`${row.source}-${pick.pts}`}
-                          type="button"
-                          className={`rv-chip ${pick.cls} ${
-                            matched ? "rv-match" : ""
-                          }`}
-                          title={
-                            matched
-                              ? `Exact ${pick.pts}-vote match with your tip!`
-                              : `${row.label}: ${pick.pts} votes — ${pick.name}`
-                          }
-                          onClick={() => onOpenPlayer?.(pick.name)}
-                        >
-                          <span className="rv-pts">{pick.pts}</span>
-                          <span className="rv-name">
-                            {pick.name.split(" ").slice(-1)[0]}
-                          </span>
-                          {club && <span className="rv-club">{club}</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <span className="reveal-pending">Pending</span>
-                )}
+              <div className="reveal-who">
+                <span>{row.label}</span>
+                {row.isViewer && <span className="reveal-me-tag">You</span>}
               </div>
-              {row.ok && row.note && (
-                <div className="banter-bubble">&ldquo;{row.note}&rdquo;</div>
+              {row.ok ? (
+                <div className="reveal-picks">
+                  {[
+                    { pts: 3, name: row.v3, cls: "rv-3", mine: userEntry.v3 },
+                    { pts: 2, name: row.v2, cls: "rv-2", mine: userEntry.v2 },
+                    { pts: 1, name: row.v1, cls: "rv-1", mine: userEntry.v1 },
+                  ].map((pick) => {
+                    const matched = !row.isViewer && pick.name === pick.mine;
+                    const club = PLAYER_TO_CLUB[pick.name];
+                    return (
+                      <button
+                        key={`${row.source}-${pick.pts}`}
+                        type="button"
+                        className={`rv-chip ${pick.cls} ${
+                          matched ? "rv-match" : ""
+                        }`}
+                        title={
+                          matched
+                            ? `Exact ${pick.pts}-vote match with your tip!`
+                            : `${row.label}: ${pick.pts} votes — ${pick.name}`
+                        }
+                        onClick={() => onOpenPlayer?.(pick.name)}
+                      >
+                        <span className="rv-pts">{pick.pts}</span>
+                        <span className="rv-name">
+                          {pick.name.split(" ").slice(-1)[0]}
+                        </span>
+                        {club && <span className="rv-club">{club}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <span className="reveal-pending">Pending</span>
               )}
             </div>
           ))}
@@ -108,6 +115,7 @@ export function FixturesTab({
   currentSeat,
   predictions,
   ineligible = {},
+  initialClubFilter = "ALL",
   onSaveVote,
   onDeleteVote,
   onBulkConfirm,
@@ -119,8 +127,18 @@ export function FixturesTab({
     getActiveRoundForSeat(predictions, userSeat)
   );
   const [filter, setFilter] = useState("all");
-  const [clubFilter, setClubFilter] = useState("ALL");
-  const [draftNotes, setDraftNotes] = useState({});
+  const [clubFilter, setClubFilter] = useState(initialClubFilter || "ALL");
+  const [density, setDensity] = useState(readDensity);
+  const touchStartRef = useRef(null);
+
+  const toggleDensity = (next) => {
+    setDensity(next);
+    try {
+      localStorage.setItem(DENSITY_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const activeMode = mode === CONFIG.AFL ? CONFIG.AFL : userSeat;
   const predMap = predictions[activeMode] || {};
@@ -182,14 +200,47 @@ export function FixturesTab({
 
   const roundIndex = ROUNDS.indexOf(round);
 
+  const handleTouchStart = (e) => {
+    if (isClubMode || e.touches.length !== 1) return;
+    const tag = e.target?.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      t: Date.now(),
+    };
+  };
+
+  const handleTouchEnd = (e) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || isClubMode || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    const dt = Date.now() - start.t;
+    if (dt > 700 || Math.abs(dx) < 65 || Math.abs(dy) * 1.4 > Math.abs(dx)) {
+      return;
+    }
+    if (dx < 0 && roundIndex < ROUNDS.length - 1) {
+      setRound(ROUNDS[roundIndex + 1]);
+    } else if (dx > 0 && roundIndex > 0) {
+      setRound(ROUNDS[roundIndex - 1]);
+    }
+  };
+
   return (
-    <section>
+    <section
+      className="tab-pane"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
       <div className="head">
         <div>
           <h2>Round Fixtures &amp; Vote Input</h2>
           <p className="sub">
             Assign 3, 2, and 1 Brownlow votes per match. Confirm to lock in and
-            reveal what the boys picked.
+            reveal what the boys picked.{" "}
+            <span className="swipe-hint">Swipe ⇄ to change rounds.</span>
           </p>
         </div>
         <div className="seg">
@@ -311,6 +362,23 @@ export function FixturesTab({
               </button>
             ))}
           </div>
+
+          <div className="seg" aria-label="Card density">
+            <button
+              type="button"
+              className={density === "comfort" ? "active" : ""}
+              onClick={() => toggleDensity("comfort")}
+            >
+              Comfort
+            </button>
+            <button
+              type="button"
+              className={density === "compact" ? "active" : ""}
+              onClick={() => toggleDensity("compact")}
+            >
+              Compact
+            </button>
+          </div>
         </div>
 
         <div className="bar-group">
@@ -384,7 +452,7 @@ export function FixturesTab({
           </p>
         </div>
       ) : (
-        <div className="grid">
+        <div className={`grid ${density === "compact" ? "grid-compact" : ""}`}>
           {filteredGames.map((match) => {
             const entry = predMap[match.id] || {
               v3: "",
@@ -430,13 +498,26 @@ export function FixturesTab({
             return (
               <article
                 key={match.id}
-                className={`card ${isConfirmed ? "match-ok" : ""}`}
+                className={`card match-card ${isConfirmed ? "match-ok" : ""}`}
               >
+                <div
+                  className="match-accent"
+                  style={{
+                    background: `linear-gradient(90deg, ${clubColor(
+                      match.h
+                    )} 0%, ${clubColor(match.h)} 48%, ${clubColor(
+                      match.a
+                    )} 52%, ${clubColor(match.a)} 100%)`,
+                  }}
+                />
                 <div className="mh">
                   <div>
                     <div className="match-title">
                       {isClubMode && (
-                        <span className="pill p-info" style={{ fontSize: 10.5, padding: "1px 6px" }}>
+                        <span
+                          className="pill p-info"
+                          style={{ fontSize: 10.5, padding: "1px 6px" }}
+                        >
                           R{match.r}
                         </span>
                       )}
@@ -549,51 +630,12 @@ export function FixturesTab({
                   </div>
                 )}
 
-                {activeMode !== CONFIG.AFL && (
-                  <div className="banter-input-wrap">
-                    <input
-                      type="text"
-                      maxLength={140}
-                      className="inp banter-inp"
-                      placeholder="Quick banter / why 3 votes? (optional, revealed after confirming)"
-                      aria-label={`Banter note for ${match.id}`}
-                      value={
-                        draftNotes[`${activeMode}:${match.id}`] ??
-                        entry.note ??
-                        ""
-                      }
-                      onChange={(e) =>
-                        setDraftNotes((prev) => ({
-                          ...prev,
-                          [`${activeMode}:${match.id}`]: e.target.value,
-                        }))
-                      }
-                      onBlur={(e) => {
-                        const nextNote = e.target.value.trim();
-                        if (nextNote !== (entry.note || "") && any) {
-                          onSaveVote(activeMode, match.id, {
-                            ...entry,
-                            note: nextNote,
-                          });
-                        }
-                      }}
-                    />
-                  </div>
-                )}
-
                 <div className="card-actions">
                   <button
                     type="button"
                     className="btn btn-sm"
-                    disabled={!any && !(entry.note || draftNotes[`${activeMode}:${match.id}`])}
-                    onClick={() => {
-                      setDraftNotes((prev) => {
-                        const copy = { ...prev };
-                        delete copy[`${activeMode}:${match.id}`];
-                        return copy;
-                      });
-                      onDeleteVote(activeMode, match.id);
-                    }}
+                    disabled={!any}
+                    onClick={() => onDeleteVote(activeMode, match.id)}
                   >
                     Clear
                   </button>
@@ -601,20 +643,14 @@ export function FixturesTab({
                     type="button"
                     className={`btn btn-sm ${isConfirmed ? "btn-ok" : "btn-p"}`}
                     disabled={!all || dup}
-                    onClick={() => {
-                      const noteKey = `${activeMode}:${match.id}`;
-                      const finalNote = (
-                        draftNotes[noteKey] ??
-                        entry.note ??
-                        ""
-                      ).trim();
+                    onClick={() =>
                       onSaveVote(
                         activeMode,
                         match.id,
-                        { ...entry, note: finalNote, ok: true },
+                        { ...entry, ok: true },
                         `${match.id} tips confirmed`
-                      );
-                    }}
+                      )
+                    }
                   >
                     {isConfirmed ? "✓ Confirmed" : "Confirm Tips"}
                   </button>

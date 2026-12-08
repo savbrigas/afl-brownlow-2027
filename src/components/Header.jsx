@@ -4,6 +4,7 @@ export function Header({
   isAdmin,
   currentSeat,
   onOpenSettings,
+  onOpenSearch,
   isCloudMode,
   realtimeStatus,
   theme,
@@ -83,15 +84,41 @@ export function Header({
           )}
         </nav>
 
-        <button
-          type="button"
-          className="chip"
-          onClick={onOpenSettings}
-          aria-label="Switch predictor or settings"
-        >
-          <span className="av">{currentSeat ? currentSeat[0] : "?"}</span>
-          <span>{currentSeat || "Pick Name"}</span>
-        </button>
+        <div className="header-actions">
+          {onOpenSearch && (
+            <button
+              type="button"
+              className="search-trigger"
+              onClick={onOpenSearch}
+              aria-label="Quick search players and clubs"
+              title="Quick Search (Cmd/Ctrl + K)"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <span className="search-kbd">Search</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="chip"
+            onClick={onOpenSettings}
+            aria-label="Switch predictor or settings"
+          >
+            <span className="av">{currentSeat ? currentSeat[0] : "?"}</span>
+            <span>{currentSeat || "Pick Name"}</span>
+          </button>
+        </div>
       </div>
     </header>
   );

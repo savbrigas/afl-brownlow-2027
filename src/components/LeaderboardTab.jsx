@@ -12,9 +12,22 @@ import { shortPlayerName } from "../lib/format";
 import { ClubBadge } from "./ClubBadge";
 import { MovementBadge } from "./MovementBadge";
 
+const BOARD_DENSITY_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_board_density`;
+
+function readBoardDensity() {
+  try {
+    return localStorage.getItem(BOARD_DENSITY_KEY) === "compact"
+      ? "compact"
+      : "comfort";
+  } catch {
+    return "comfort";
+  }
+}
+
 export function LeaderboardTab({
   predictions,
   ineligible = {},
+  initialClubFilter = "ALL",
   onGoFixtures,
   onSeedDemo,
   onOpenPlayer,
@@ -23,9 +36,19 @@ export function LeaderboardTab({
 }) {
   const [view, setView] = useState("Consensus");
   const [search, setSearch] = useState("");
-  const [clubFilter, setClubFilter] = useState("ALL");
+  const [clubFilter, setClubFilter] = useState(initialClubFilter || "ALL");
   const [sortKey, setSortKey] = useState("tot");
   const [eligibleOnly, setEligibleOnly] = useState(false);
+  const [density, setDensity] = useState(readBoardDensity);
+
+  const toggleDensity = (next) => {
+    setDensity(next);
+    try {
+      localStorage.setItem(BOARD_DENSITY_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const views = [
     { key: "Consensus", label: "Consensus" },
@@ -85,7 +108,7 @@ export function LeaderboardTab({
   const sortMark = (k) => (sortKey === k ? " ▾" : "");
 
   return (
-    <section>
+    <section className="tab-pane">
       <div className="head">
         <div>
           <h2>Leaderboard &amp; Round Tracker</h2>
@@ -96,6 +119,22 @@ export function LeaderboardTab({
           </p>
         </div>
         <div className="bar-group">
+          <div className="seg" aria-label="Table density">
+            <button
+              type="button"
+              className={density === "comfort" ? "active" : ""}
+              onClick={() => toggleDensity("comfort")}
+            >
+              Comfort
+            </button>
+            <button
+              type="button"
+              className={density === "compact" ? "active" : ""}
+              onClick={() => toggleDensity("compact")}
+            >
+              Compact
+            </button>
+          </div>
           {onOpenCompare && list.length >= 2 && (
             <button
               type="button"
@@ -194,7 +233,7 @@ export function LeaderboardTab({
         </div>
       ) : (
         <div className="tw">
-          <table className="tk">
+          <table className={`tk ${density === "compact" ? "tk-compact" : ""}`}>
             <thead>
               <tr>
                 <th className="sc1">Player</th>

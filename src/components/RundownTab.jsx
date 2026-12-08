@@ -470,6 +470,78 @@ export function RundownTab({
         </div>
       )}
 
+      {/* Brownlow Medal Top 3 Podium Hero */}
+      {replayVisibleList.length >= 2 && (
+        <div
+          className="podium-grid"
+          aria-label="Brownlow Medal Top 3 Podium"
+        >
+          {[
+            { rec: replayVisibleList[1], place: 2, medal: "🥈", cls: "pod-2" },
+            { rec: replayVisibleList[0], place: 1, medal: "🥇", cls: "pod-1" },
+            { rec: replayVisibleList[2], place: 3, medal: "🥉", cls: "pod-3" },
+          ]
+            .filter((slot) => Boolean(slot.rec))
+            .map((slot) => {
+              const p = slot.rec;
+              const p1 = replayVisibleList[0];
+              const p2 = replayVisibleList[1];
+              const gapText =
+                slot.place === 1
+                  ? p2
+                    ? `+${formatVotes(p.tot - p2.tot, true)}v clear`
+                    : "Leader"
+                  : `-${formatVotes(p1.tot - p.tot, true)}v behind #1`;
+              const mv = replayMovement[p.p];
+              const isSusp = Boolean(ineligible?.[p.p]);
+              return (
+                <button
+                  key={`${slot.place}-${p.p}`}
+                  type="button"
+                  className={`podium-card ${slot.cls}`}
+                  style={{ "--pod-club": clubColor(p.c) }}
+                  onClick={() => onOpenPlayer(p.p)}
+                >
+                  <div className="pod-top">
+                    <span className="pod-rank">
+                      {slot.medal} #{slot.place}
+                    </span>
+                    <div className="bar-group" style={{ gap: 4 }}>
+                      {isSusp && <span className="inelig-pill">OUT</span>}
+                      {mv && (
+                        <MovementBadge movement={mv} showNewTop10 compact />
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pod-who">
+                    <ClubBadge code={p.c} size="lg" showCode={false} />
+                    <div className="pod-id">
+                      <div className="pod-name">{p.p}</div>
+                      <div className="sub" style={{ fontSize: 11.5 }}>
+                        {clubName(p.c)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pod-metrics">
+                    <div className="pod-votes">
+                      <strong>{formatVotes(p.tot, true)}</strong>
+                      <span>votes</span>
+                    </div>
+                    <div className="pod-meta">
+                      <span className="pod-gap">{gapText}</span>
+                      <span className="sub" style={{ fontSize: 11 }}>
+                        Pace {formatVotes(calcProjectedPace(p.tot, displayRound), true)}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+        </div>
+      )}
+
       <div className="kpi-grid">
         <div className="kpi">
           <div className="kpi-lbl">

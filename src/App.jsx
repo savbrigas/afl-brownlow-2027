@@ -11,9 +11,11 @@ import { PlayerModal } from "./components/PlayerModal";
 import { RundownTab } from "./components/RundownTab";
 import { SeatPickerModal } from "./components/SeatPickerModal";
 import { SettingsModal } from "./components/SettingsModal";
+import { SpotlightModal } from "./components/SpotlightModal";
 import { CONFIG, DEFAULT_THEME } from "./data/config";
 import { FIXTURES } from "./data/fixtures";
 import { describeLeg } from "./lib/betBuilder";
+import { fireConfetti } from "./lib/confetti";
 import {
   calcStandings,
   createEmptyPredictions,
@@ -48,6 +50,15 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [inspectPlayer, setInspectPlayer] = useState(null);
   const [compareState, setCompareState] = useState(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [fixturesClubJump, setFixturesClubJump] = useState({
+    club: "ALL",
+    nonce: 0,
+  });
+  const [boardClubJump, setBoardClubJump] = useState({
+    club: "ALL",
+    nonce: 0,
+  });
   const [toasts, setToasts] = useState([]);
 
   const addToast = useCallback((msg) => {
@@ -265,9 +276,15 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+        return;
+      }
       if (e.key === "Escape") {
         setInspectPlayer(null);
         setCompareState(null);
+        setSearchOpen(false);
         setSettingsOpen(false);
       }
     };
@@ -275,12 +292,10 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Automatic push alerts for Round Complete & New Brownlow Leader
+  // Round-complete confetti celebration + automatic push alerts
   const checkAndSendVoteAlerts = useCallback(
     async (prevPred, nextPred, predictor, matchIds) => {
-      if (!isCloudMode) return;
-
-      // 1. Round Complete alert (when one of the 4 mates finishes a round)
+      // 1. Round Complete check (confetti locally + push in cloud mode)
       if (CONFIG.USERS.includes(predictor)) {
         const touchedRounds = [
           ...new Set(
@@ -296,31 +311,38 @@ export default function App() {
           const isNowDone = rGames.every((m) => nextPred[predictor]?.[m.id]?.ok);
 
           if (!wasDone && isNowDone) {
-            const completedMates = CONFIG.USERS.filter((u) =>
-              rGames.every((m) => nextPred[u]?.[m.id]?.ok)
-            ).length;
+            fireConfetti();
+            addToast(`Round ${r} complete! All ${rGames.length} games locked in.`);
 
-            if (completedMates === CONFIG.USERS.length) {
-              pushService
-                .triggerPush({
-                  title: `Round ${r} Complete! 🏆`,
-                  body: `All ${CONFIG.USERS.length} mates have locked in Round ${r} tips — check the updated Consensus Rundown.`,
-                  tag: `round-complete-${r}`,
-                })
-                .catch(() => {});
-            } else {
-              pushService
-                .triggerPush({
-                  title: `Round ${r} Update`,
-                  body: `${predictor} just completed Round ${r} tips (${completedMates}/${CONFIG.USERS.length} mates done).`,
-                  excludeSeat: predictor,
-                  tag: `round-mate-${r}-${predictor}`,
-                })
-                .catch(() => {});
+            if (isCloudMode) {
+              const completedMates = CONFIG.USERS.filter((u) =>
+                rGames.every((m) => nextPred[u]?.[m.id]?.ok)
+              ).length;
+
+              if (completedMates === CONFIG.USERS.length) {
+                pushService
+                  .triggerPush({
+                    title: `Round ${r} Complete! 🏆`,
+                    body: `All ${CONFIG.USERS.length} mates have locked in Round ${r} tips — check the updated Consensus Rundown.`,
+                    tag: `round-complete-${r}`,
+                  })
+                  .catch(() => {});
+              } else {
+                pushService
+                  .triggerPush({
+                    title: `Round ${r} Update`,
+                    body: `${predictor} just completed Round ${r} tips (${completedMates}/${CONFIG.USERS.length} mates done).`,
+                    excludeSeat: predictor,
+                    tag: `round-mate-${r}-${predictor}`,
+                  })
+                  .catch(() => {});
+              }
             }
           }
         }
       }
+
+      if (!isCloudMode) return;
 
       // 2. New Brownlow Leader alert (Consensus #1 changes)
       const prevLeader = calcStandings(prevPred, "Consensus", 1, 24).list[0];
@@ -336,7 +358,7 @@ export default function App() {
           .catch(() => {});
       }
     },
-    [isCloudMode]
+    [isCloudMode, addToast]
   );
 
   const handleSelectTab = (tab) => {
@@ -837,6 +859,7 @@ export default function App() {
         isAdmin={isAdmin}
         currentSeat={currentSeat}
         onOpenSettings={handleOpenSettings}
+        onOpenSearch={() => setSearchOpen(true)}
         isCloudMode={isCloudMode}
         realtimeStatus={realtimeStatus}
         theme={theme}
@@ -854,17 +877,37 @@ export default function App() {
         )}
 
         {loading ? (
-          <div className="card empty-state">
-            <p className="sub">Loading 2027 AFL Brownlow Predictor...</p>
+          <div className="skel-wrap" aria-label="Loading 2027 AFL Brownlow Predictor">
+            <div className="skel-bar" />
+            <div className="kpi-grid">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="card skel-kpi">
+                  <div className="skel-line skel-sm" />
+                  <div className="skel-line skel-lg" />
+                  <div className="skel-line skel-md" />
+                </div>
+              ))}
+            </div>
+            <div className="grid">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="card skel-card">
+                  <div className="skel-line skel-md" />
+                  <div className="skel-line skel-full" />
+                  <div className="skel-line skel-full" />
+                  <div className="skel-line skel-full" />
+                </div>
+              ))}
+            </div>
           </div>
         ) : (
           <>
             {activeTab === "fixtures" && (
               <FixturesTab
-                key={currentSeat || "none"}
+                key={`${currentSeat || "none"}-${fixturesClubJump.nonce}`}
                 currentSeat={currentSeat}
                 predictions={predictions}
                 ineligible={ineligible}
+                initialClubFilter={fixturesClubJump.club}
                 onSaveVote={handleSaveVote}
                 onDeleteVote={handleDeleteVote}
                 onBulkConfirm={handleBulkConfirm}
@@ -886,8 +929,10 @@ export default function App() {
 
             {activeTab === "leaderboard" && (
               <LeaderboardTab
+                key={`board-${boardClubJump.nonce}`}
                 predictions={predictions}
                 ineligible={ineligible}
+                initialClubFilter={boardClubJump.club}
                 onGoFixtures={() => setActiveTab("fixtures")}
                 onSeedDemo={handleSeedDemo}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
@@ -988,8 +1033,10 @@ export default function App() {
           isAdmin={isAdmin}
           isCloudMode={isCloudMode}
           pushStatus={pushStatus}
+          theme={theme}
           onSwitchSeat={handleSelectSeat}
           onToggleDark={handleToggleDark}
+          onUpdateTheme={handleUpdateTheme}
           onEnablePush={handleEnablePush}
           onDisablePush={handleDisablePush}
           onSendTestPush={handleSendTestPush}
@@ -1019,6 +1066,24 @@ export default function App() {
           ineligible={ineligible}
           onAddH2HLeg={handleAddH2HLeg}
           onClose={() => setCompareState(null)}
+        />
+      )}
+
+      {searchOpen && (
+        <SpotlightModal
+          predictions={predictions}
+          ineligible={ineligible}
+          onOpenPlayer={(p) => setInspectPlayer(p)}
+          onComparePlayer={(p) => setCompareState({ playerA: p })}
+          onJumpClubFixtures={(club) => {
+            setFixturesClubJump((prev) => ({ club, nonce: prev.nonce + 1 }));
+            setActiveTab("fixtures");
+          }}
+          onJumpClubBoard={(club) => {
+            setBoardClubJump((prev) => ({ club, nonce: prev.nonce + 1 }));
+            setActiveTab("leaderboard");
+          }}
+          onClose={() => setSearchOpen(false)}
         />
       )}
 

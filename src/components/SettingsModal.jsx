@@ -8,8 +8,10 @@ export function SettingsModal({
   isAdmin,
   isCloudMode,
   pushStatus,
+  theme,
   onSwitchSeat,
   onToggleDark,
+  onUpdateTheme,
   onEnablePush,
   onDisablePush,
   onSendTestPush,
@@ -135,7 +137,7 @@ export function SettingsModal({
           }}
         >
           <div>
-            <strong>Dark Mode</strong>
+            <strong>Stadium-Night Dark Mode</strong>
             <div className="sub">Saved for {currentSeat}</div>
           </div>
           <input
@@ -145,6 +147,52 @@ export function SettingsModal({
             style={{ width: 19, height: 19, cursor: "pointer" }}
           />
         </div>
+
+        {isAdmin && onUpdateTheme && (
+          <div
+            style={{
+              padding: "12px 0",
+              borderBottom: "1px solid var(--bd)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 8,
+              }}
+            >
+              <strong>1-Tap Club &amp; App Themes</strong>
+              <span className="sub" style={{ fontSize: 11 }}>
+                Syncs to all mates
+              </span>
+            </div>
+            <div className="theme-preset-strip">
+              {CONFIG.PRESETS.map((p) => {
+                const isActive = theme?.id === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`theme-chip ${isActive ? "active" : ""}`}
+                    onClick={() =>
+                      onUpdateTheme({ ...p }, `Theme switched to ${p.name}`)
+                    }
+                  >
+                    <span
+                      className="theme-dot"
+                      style={{
+                        background: `linear-gradient(135deg, ${p.brand} 50%, ${p.acc} 50%)`,
+                      }}
+                    />
+                    <span>{p.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div style={{ padding: "12px 0" }}>
           <div
