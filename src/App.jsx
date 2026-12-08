@@ -60,6 +60,8 @@ export default function App() {
     nonce: 0,
   });
   const [toasts, setToasts] = useState([]);
+  const [syncing, setSyncing] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
   const addToast = useCallback((msg) => {
     const id = Date.now() + Math.random();
@@ -273,6 +275,26 @@ export default function App() {
     root.style.setProperty("--bg", isDark ? theme.bgD : theme.bgL);
     root.style.setProperty("--rad", `${theme.rad || 12}px`);
   }, [isDark, theme]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowScrollTop(window.scrollY > 360);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const handleManualRefresh = useCallback(async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      await Promise.all([hydrate(), refreshPushMeta()]);
+      addToast("Synced latest data");
+    } finally {
+      setSyncing(false);
+    }
+  }, [syncing, hydrate, refreshPushMeta, addToast]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -860,6 +882,8 @@ export default function App() {
         currentSeat={currentSeat}
         onOpenSettings={handleOpenSettings}
         onOpenSearch={() => setSearchOpen(true)}
+        onRefreshSync={handleManualRefresh}
+        syncing={syncing}
         isCloudMode={isCloudMode}
         realtimeStatus={realtimeStatus}
         theme={theme}
@@ -1085,6 +1109,18 @@ export default function App() {
           }}
           onClose={() => setSearchOpen(false)}
         />
+      )}
+
+      {showScrollTop && (
+        <button
+          type="button"
+          className="fab-top"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Scroll back to top"
+          title="Back to top"
+        >
+          &#8593; Top
+        </button>
       )}
 
       <div className="toast-wrap" aria-live="polite">

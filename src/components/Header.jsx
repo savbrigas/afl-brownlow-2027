@@ -5,6 +5,8 @@ export function Header({
   currentSeat,
   onOpenSettings,
   onOpenSearch,
+  onRefreshSync,
+  syncing = false,
   isCloudMode,
   realtimeStatus,
   theme,
@@ -85,6 +87,33 @@ export function Header({
         </nav>
 
         <div className="header-actions">
+          {onRefreshSync && (
+            <button
+              type="button"
+              className={`refresh-btn ${syncing ? "spinning" : ""}`}
+              onClick={onRefreshSync}
+              disabled={syncing}
+              aria-label="Refresh and sync latest votes"
+              title="Refresh & sync latest votes"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="23 4 23 10 17 10" />
+                <polyline points="1 20 1 14 7 14" />
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+              </svg>
+            </button>
+          )}
+
           {onOpenSearch && (
             <button
               type="button"

@@ -997,7 +997,9 @@ body {
   z-index: 3;
   background: var(--sf);
   text-align: left;
-  min-width: 235px;
+  width: 248px;
+  min-width: 248px;
+  max-width: 248px;
   border-right: 1px solid var(--bd);
 }
 .tk thead .sc1 {
@@ -1006,7 +1008,7 @@ body {
 }
 .tk .sc2 {
   position: sticky;
-  left: 235px;
+  left: 248px;
   z-index: 3;
   background: var(--sf);
   font-weight: 800;
@@ -1368,6 +1370,22 @@ body {
 }
 .lb-player-name {
   margin-left: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-name-stack {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+.lb-meta-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 /* Dynamic Insights strip on Rundown */
@@ -2878,35 +2896,54 @@ body {
     padding: 7px 6px;
   }
   .tk .sc1 {
-    min-width: 146px;
-    max-width: 158px;
-    padding: 7px 6px;
+    width: 174px;
+    min-width: 174px;
+    max-width: 174px;
+    padding: 6px 5px;
   }
   .tk .sc2 {
-    left: 146px;
-    min-width: 48px;
-    padding: 7px 5px;
+    left: 174px;
+    min-width: 46px;
+    padding: 6px 5px;
   }
   .lb-player-cell {
     gap: 4px;
+    min-width: 0;
   }
   .lb-rank-num {
     width: 16px;
     font-size: 11px;
   }
+  .lb-name-stack {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
   .lb-player-name {
     font-size: 12px;
+    line-height: 1.2;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .lb-meta-badges {
+    gap: 3px;
+  }
   .tk .club {
-    font-size: 9.5px;
-    padding: 1.5px 4px;
-    min-width: 28px;
+    padding: 2px;
+    min-width: 21px;
+    width: 21px;
+    height: 20px;
+    justify-content: center;
+    gap: 0;
+  }
+  .tk .club span {
+    display: none;
   }
   .tk .mv-badge {
     font-size: 9.5px;
-    padding: 2px 4px;
+    padding: 1px 4px;
+    line-height: 1.1;
   }
   .vc {
     min-width: 24px;
@@ -4327,6 +4364,299 @@ body {
   font-size: 11px;
   font-weight: 700;
   color: var(--mut);
+}
+
+/* ==========================================================================
+   Wave 10 — Collapsible Sections, Sparklines, Floating Action Pills & Quick Slip Sheet
+   ========================================================================== */
+
+/* Header Quick Sync Refresh Button */
+.refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--mut);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+.refresh-btn:hover:not(:disabled) {
+  border-color: var(--acc);
+  color: var(--ink);
+  background: var(--sub-hover);
+}
+.refresh-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+@keyframes spin360 {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.refresh-btn.spinning svg {
+  animation: spin360 0.75s linear infinite;
+}
+
+/* Inline Cumulative Vote Trend Sparklines */
+.spark-svg {
+  display: inline-block;
+  vertical-align: middle;
+  overflow: visible;
+}
+.spark-col {
+  width: 66px;
+  white-space: nowrap;
+}
+@media (max-width: 540px) {
+  .tbl .spark-col {
+    display: none;
+  }
+}
+
+/* Collapsible Card Sections */
+.coll-card {
+  transition: padding 0.15s ease;
+}
+.coll-card.is-closed {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.coll-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.coll-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.coll-trigger:hover .coll-title-row h3 {
+  color: var(--brand);
+}
+.coll-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+.coll-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.coll-title-row h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  transition: color 0.15s;
+}
+.coll-title-wrap .sub {
+  margin-top: 2px;
+}
+.coll-badge {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  font-weight: 700;
+}
+.coll-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.coll-body {
+  margin-top: 12px;
+}
+@media (min-width: 640px) {
+  .coll-head {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .coll-trigger {
+    flex: 1;
+    width: auto;
+  }
+}
+
+/* Inline Time Machine inside Collapsible Race Chart */
+.tm-inline {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+}
+
+/* Floating Action Bar (Confirm Ready & Multi Slip Bar) */
+.fab-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  z-index: 36;
+  width: min(calc(100% - 24px), 460px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  animation: fadeSlideIn 0.2s ease;
+}
+@media (min-width: 768px) {
+  .fab-bar {
+    bottom: 20px;
+  }
+}
+.fab-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  max-width: 440px;
+  padding: 11px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.fab-pill:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+.fab-pill:active {
+  transform: translateY(0);
+}
+.fab-confirm {
+  background: var(--ok);
+  color: #ffffff;
+  justify-content: center;
+}
+.fab-slip {
+  background: linear-gradient(135deg, var(--brand), var(--acc));
+  color: #ffffff;
+}
+.fab-slip-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.fab-slip-cta {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* Floating Scroll-to-Top Pill */
+.fab-top {
+  position: fixed;
+  right: 14px;
+  bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+  z-index: 35;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  animation: fadeSlideIn 0.18s ease;
+}
+.fab-top:hover {
+  border-color: var(--acc);
+  transform: translateY(-1px);
+}
+[data-theme="dark"] .fab-top {
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+@media (min-width: 768px) {
+  .fab-top {
+    right: 22px;
+    bottom: 22px;
+  }
+}
+
+/* Quick Multi Slip Bottom-Sheet Drawer */
+@keyframes sheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.bd-sheet {
+  align-items: flex-end;
+  padding: 0;
+}
+.mod-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 86vh;
+  overflow-y: auto;
+  border-radius: 18px 18px 0 0;
+  padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  animation: sheetUp 0.22s ease;
+}
+@media (min-width: 640px) {
+  .bd-sheet {
+    padding: 16px;
+  }
+  .mod-sheet {
+    border-radius: 18px;
+    padding: 12px 20px 20px;
+  }
+}
+.sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bd);
+  margin: 0 auto 10px;
 }
 
 

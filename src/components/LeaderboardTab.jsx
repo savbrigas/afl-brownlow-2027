@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CONFIG, clubName } from "../data/config";
+import { CONFIG, clubColor, clubName } from "../data/config";
 import { ROUNDS } from "../data/fixtures";
 import {
   buildLeaderboardCsv,
@@ -11,6 +11,7 @@ import { calcMovementMap, calcProjectedPace } from "../lib/insights";
 import { shortPlayerName } from "../lib/format";
 import { ClubBadge } from "./ClubBadge";
 import { MovementBadge } from "./MovementBadge";
+import { Sparkline } from "./Sparkline";
 
 const BOARD_DENSITY_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_board_density`;
 
@@ -246,6 +247,7 @@ export function LeaderboardTab({
                 <th className="sortable" onClick={() => setSortKey("pace")}>
                   24R Pace{sortMark("pace")}
                 </th>
+                {lastR >= 2 && <th>Trend</th>}
                 <th className="sortable" onClick={() => setSortKey("c3")}>
                   3s{sortMark("c3")}
                 </th>
@@ -264,6 +266,9 @@ export function LeaderboardTab({
               {rows.map((p, idx) => {
                 const mv = movementMap[p.p];
                 const isSusp = Boolean(ineligible?.[p.p]);
+                const hasSubBadge = Boolean(
+                  isSusp || (mv && (mv.delta !== 0 || mv.isNewTop10))
+                );
                 return (
                   <tr
                     key={p.p}
@@ -274,31 +279,46 @@ export function LeaderboardTab({
                       <div className="lb-player-cell">
                         <span className="lb-rank-num">{idx + 1}</span>
                         <ClubBadge code={p.c} />
-                        <strong className="lb-player-name" title={p.p}>
-                          <span className="name-full">{p.p}</span>
-                          <span className="name-short">
-                            {shortPlayerName(p.p)}
-                          </span>
-                        </strong>
-                        {isSusp && (
-                          <span
-                            className="inelig-pill"
-                            title={ineligible[p.p].reason || "Suspended"}
-                          >
-                            OUT
-                          </span>
-                        )}
-                        <MovementBadge
-                          movement={mv}
-                          showNewTop10={view === "Consensus"}
-                          compact
-                        />
+                        <div className="lb-name-stack">
+                          <strong className="lb-player-name" title={p.p}>
+                            <span className="name-full">{p.p}</span>
+                            <span className="name-short">
+                              {shortPlayerName(p.p)}
+                            </span>
+                          </strong>
+                          {hasSubBadge && (
+                            <div className="lb-meta-badges">
+                              {isSusp && (
+                                <span
+                                  className="inelig-pill"
+                                  title={ineligible[p.p].reason || "Suspended"}
+                                >
+                                  OUT
+                                </span>
+                              )}
+                              <MovementBadge
+                                movement={mv}
+                                showNewTop10={view === "Consensus"}
+                                compact
+                              />
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </td>
                     <td className="sc2">{formatVotes(p.tot, dec)}</td>
                     <td style={{ color: "var(--mut)" }}>
                       {formatVotes(calcProjectedPace(p.tot, lastR), true)}
                     </td>
+                    {lastR >= 2 && (
+                      <td>
+                        <Sparkline
+                          rnd={p.rnd}
+                          lastR={lastR}
+                          color={clubColor(p.c)}
+                        />
+                      </td>
+                    )}
                     <td>{formatCount(p.c3, dec)}</td>
                     <td>{formatCount(p.c2, dec)}</td>
                     <td>{formatCount(p.c1, dec)}</td>

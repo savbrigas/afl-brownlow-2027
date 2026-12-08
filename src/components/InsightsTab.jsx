@@ -17,6 +17,7 @@ import {
   formatOdds,
 } from "../lib/betBuilder";
 import { ClubBadge } from "./ClubBadge";
+import { CollapsibleCard } from "./CollapsibleCard";
 import { PlayerPicker } from "./PlayerPicker";
 
 function DeltaBarList({ items, positive, onOpenPlayer, isClub = false }) {
@@ -379,67 +380,69 @@ export function InsightsTab({
 
               {/* Players You Favour vs Cold On */}
               <div className="prof-grid">
-                <div className="card">
-                  <div className="ch">
-                    <div>
-                      <h3>Players {profile.seat} Favours</h3>
-                      <p className="sub">
-                        Biggest positive vote difference vs Group Consensus
-                      </p>
-                    </div>
-                  </div>
+                <CollapsibleCard
+                  title={`Players ${profile.seat} Favours`}
+                  subtitle="Biggest positive vote difference vs Group Consensus"
+                  badge={
+                    profile.favouredPlayers.length
+                      ? `${profile.favouredPlayers.length} players`
+                      : null
+                  }
+                  defaultOpenMobile={false}
+                  defaultOpenDesktop
+                >
                   <DeltaBarList
                     items={profile.favouredPlayers}
                     positive
                     onOpenPlayer={onOpenPlayer}
                   />
-                </div>
+                </CollapsibleCard>
 
-                <div className="card">
-                  <div className="ch">
-                    <div>
-                      <h3>Players {profile.seat} Is Cold On</h3>
-                      <p className="sub">
-                        Biggest negative vote difference vs Group Consensus
-                      </p>
-                    </div>
-                  </div>
+                <CollapsibleCard
+                  title={`Players ${profile.seat} Is Cold On`}
+                  subtitle="Biggest negative vote difference vs Group Consensus"
+                  badge={
+                    profile.coldPlayers.length
+                      ? `${profile.coldPlayers.length} players`
+                      : null
+                  }
+                  defaultOpenMobile={false}
+                  defaultOpenDesktop
+                >
                   <DeltaBarList
                     items={profile.coldPlayers}
                     positive={false}
                     onOpenPlayer={onOpenPlayer}
                   />
-                </div>
+                </CollapsibleCard>
               </div>
 
               {/* Clubs You Favour & Agreement Matrix */}
               <div className="prof-grid">
-                <div className="card">
-                  <div className="ch">
-                    <div>
-                      <h3>Clubs {profile.seat} Favours</h3>
-                      <p className="sub">
-                        Clubs receiving more votes from {profile.seat} than the
-                        group average
-                      </p>
-                    </div>
-                  </div>
+                <CollapsibleCard
+                  title={`Clubs ${profile.seat} Favours`}
+                  subtitle={`Clubs receiving more votes from ${profile.seat} than the group average`}
+                  badge={
+                    profile.favouredClubs.length
+                      ? `${profile.favouredClubs.length} clubs`
+                      : null
+                  }
+                  defaultOpenMobile={false}
+                  defaultOpenDesktop
+                >
                   <DeltaBarList
                     items={profile.favouredClubs}
                     positive
                     isClub
                   />
-                </div>
+                </CollapsibleCard>
 
-                <div className="card">
-                  <div className="ch">
-                    <div>
-                      <h3>Mate Agreement Matrix</h3>
-                      <p className="sub">
-                        Average top-3 vote overlap % across shared matches
-                      </p>
-                    </div>
-                  </div>
+                <CollapsibleCard
+                  title="Mate Agreement Matrix"
+                  subtitle="Average top-3 vote overlap % across shared matches"
+                  defaultOpenMobile={false}
+                  defaultOpenDesktop
+                >
                   <div style={{ overflowX: "auto" }}>
                     <table className="tbl mat-tbl">
                       <thead>
@@ -503,7 +506,7 @@ export function InsightsTab({
                       </tbody>
                     </table>
                   </div>
-                </div>
+                </CollapsibleCard>
               </div>
             </>
           )}
@@ -776,16 +779,15 @@ export function InsightsTab({
 
           <div className="rd-top">
             {/* Tipster Accuracy Scoreboard */}
-            <div className="card">
-              <div className="ch">
-                <div>
-                  <h3>2027 Tipster Accuracy Scoreboard</h3>
-                  <p className="sub">
-                    Scoring: Exact 3v = 3pts · Exact 2v = 2pts · Exact 1v = 1pt
-                    · Right player wrong slot = 1pt (max 6/game)
-                  </p>
-                </div>
-              </div>
+            <CollapsibleCard
+              title="2027 Tipster Accuracy Scoreboard"
+              subtitle="Scoring: Exact 3v = 3pts · Exact 2v = 2pts · Exact 1v = 1pt · Right player wrong slot = 1pt (max 6/game)"
+              badge={
+                accuracyBoard[0] ? `#1 ${accuracyBoard[0].label}` : null
+              }
+              defaultOpenMobile={false}
+              defaultOpenDesktop
+            >
               {accuracyBoard.length === 0 ? (
                 <p className="sub" style={{ padding: "12px 0" }}>
                   Enter official AFL 3-2-1 votes below on Brownlow Night to
@@ -848,7 +850,7 @@ export function InsightsTab({
                   </table>
                 </div>
               )}
-            </div>
+            </CollapsibleCard>
 
             {/* Official Brownlow Top 10 */}
             <div className="card">
@@ -921,16 +923,14 @@ export function InsightsTab({
 
           {/* Auto-Settled Bet Builder Multis */}
           {settledMultis.length > 0 && (
-            <div className="card" style={{ marginBottom: 16 }}>
-              <div className="ch">
-                <div>
-                  <h3>Bet Builder Multi Settlement (Official Count)</h3>
-                  <p className="sub">
-                    Automatically settles Over/Under legs early and grades full
-                    multis Won/Lost on official votes.
-                  </p>
-                </div>
-              </div>
+            <CollapsibleCard
+              title="Bet Builder Multi Settlement (Official Count)"
+              subtitle="Automatically settles Over/Under legs early and grades full multis Won/Lost on official votes."
+              badge={`${settledMultis.length} multis`}
+              defaultOpenMobile={false}
+              defaultOpenDesktop
+              style={{ marginBottom: 16 }}
+            >
               <div className="bb-saved-grid">
                 {settledMultis.map(({ multi, res }) => {
                   const pillCls =
@@ -991,7 +991,7 @@ export function InsightsTab({
                   );
                 })}
               </div>
-            </div>
+            </CollapsibleCard>
           )}
 
           {/* Official Round Entry Panel */}

@@ -30,6 +30,7 @@ import {
 import { dataService } from "../lib/dataService";
 import { shortPlayerName } from "../lib/format";
 import { ClubBadge } from "./ClubBadge";
+import { CollapsibleCard } from "./CollapsibleCard";
 
 const SORTED_CLUBS = Object.keys(CONFIG.CLUBS).sort((a, b) =>
   clubName(a).localeCompare(clubName(b))
@@ -285,9 +286,13 @@ export function BetBuilderTab({
   const setLegs = onChangeSlipLegs ?? setLocalLegs;
   const [saving, setSaving] = useState(false);
 
-  // Saved multis filters
+  // Saved multis filters & collapsible leg state
   const [ownerFilter, setOwnerFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [slipDrawerOpen, setSlipDrawerOpen] = useState(false);
+  const [openSavedLegs, setOpenSavedLegs] = useState({});
+  const defaultSavedLegsOpen =
+    typeof window === "undefined" || window.innerWidth >= 768;
 
   // Build preview leg object from current inputs
   const draftLeg = useMemo(() => {
@@ -906,15 +911,14 @@ export function BetBuilderTab({
       {subView === "builder" && (
         <>
           {/* QUICK MULTI GENERATOR */}
-          <div className="card qm-card">
-            <div className="ch">
-              <div>
-                <h3>Quick Multi Generator</h3>
-                <p className="sub">
-                  Pick a risk tier, leg count, and market focus to auto-build a
-                  model-backed multi with fair odds prefilled.
-                </p>
-              </div>
+          <CollapsibleCard
+            title="Quick Multi Generator"
+            subtitle="Pick risk, legs, and market focus to auto-build a model-backed multi."
+            badge={`${quickLegs} legs`}
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+            className="qm-card"
+            headerRight={
               <div className="bar-group">
                 <button
                   type="button"
@@ -935,8 +939,8 @@ export function BetBuilderTab({
                   </button>
                 )}
               </div>
-            </div>
-
+            }
+          >
             <div className="qm-controls">
               <div className="fg" style={{ marginBottom: 0 }}>
                 <label>Risk Level</label>
@@ -993,7 +997,7 @@ export function BetBuilderTab({
                 </select>
               </div>
             </div>
-          </div>
+          </CollapsibleCard>
 
           <div className="bb-grid">
             {/* LEFT: MANUAL LEG BUILDER */}
@@ -1777,60 +1781,106 @@ export function BetBuilderTab({
                         </div>
                       </div>
 
-                      <div className="bb-saved-legs">
-                        {ev.evals.map(({ leg, eval: legEval }, i) => {
-                          const mainPlayer =
-                            leg.type === LEG_TYPES.H2H
-                              ? leg.pick === "B"
-                                ? leg.playerB
-                                : leg.playerA
-                              : leg.player;
-                          const club =
-                            leg.type === LEG_TYPES.H2H
-                              ? PLAYER_TO_CLUB[mainPlayer] || leg.clubA
-                              : leg.club || PLAYER_TO_CLUB[mainPlayer];
-                          const isSusp = Boolean(ineligible?.[mainPlayer]);
+                      {(() => {
+                        const legsOpen =
+                          openSavedLegs[multi.id] ?? defaultSavedLegsOpen;
+                        return (
+                          <>
+                            <button
+                              type="button"
+                              className="cl-expand-btn"
+                              aria-expanded={legsOpen}
+                              onClick={() =>
+                                setOpenSavedLegs((prev) => ({
+                                  ...prev,
+                                  [multi.id]: !legsOpen,
+                                }))
+                              }
+                            >
+                              <span>
+                                {legsOpen
+                                  ? `Hide ${ev.evals.length} leg${
+                                      ev.evals.length === 1 ? "" : "s"
+                                    }`
+                                  : `Show ${ev.evals.length} leg${
+                                      ev.evals.length === 1 ? "" : "s"
+                                    }`}
+                              </span>
+                              <span
+                                className={`chev ${legsOpen ? "chev-open" : ""}`}
+                              >
+                                &#9662;
+                              </span>
+                            </button>
 
-                          return (
-                            <div key={leg.id || i} className="bb-saved-leg">
-                              <div className="bb-saved-leg-top">
-                                <button
-                                  type="button"
-                                  className="link-btn bb-leg-link"
-                                  onClick={() =>
-                                    mainPlayer && onOpenPlayer?.(mainPlayer)
-                                  }
-                                >
-                                  {club && <ClubBadge code={club} />}
-                                  <span>{describeLeg(leg)}</span>
-                                  {isSusp && (
-                                    <span className="inelig-pill">
-                                      INELIGIBLE
-                                    </span>
-                                  )}
-                                </button>
-                                <span className="bb-saved-odds">
-                                  {formatOdds(leg.odds)}
-                                </span>
+                            {legsOpen && (
+                              <div className="bb-saved-legs">
+                                {ev.evals.map(({ leg, eval: legEval }, i) => {
+                                  const mainPlayer =
+                                    leg.type === LEG_TYPES.H2H
+                                      ? leg.pick === "B"
+                                        ? leg.playerB
+                                        : leg.playerA
+                                      : leg.player;
+                                  const club =
+                                    leg.type === LEG_TYPES.H2H
+                                      ? PLAYER_TO_CLUB[mainPlayer] || leg.clubA
+                                      : leg.club || PLAYER_TO_CLUB[mainPlayer];
+                                  const isSusp = Boolean(
+                                    ineligible?.[mainPlayer]
+                                  );
+
+                                  return (
+                                    <div
+                                      key={leg.id || i}
+                                      className="bb-saved-leg"
+                                    >
+                                      <div className="bb-saved-leg-top">
+                                        <button
+                                          type="button"
+                                          className="link-btn bb-leg-link"
+                                          onClick={() =>
+                                            mainPlayer &&
+                                            onOpenPlayer?.(mainPlayer)
+                                          }
+                                        >
+                                          {club && <ClubBadge code={club} />}
+                                          <span>{describeLeg(leg)}</span>
+                                          {isSusp && (
+                                            <span className="inelig-pill">
+                                              INELIGIBLE
+                                            </span>
+                                          )}
+                                        </button>
+                                        <span className="bb-saved-odds">
+                                          {formatOdds(leg.odds)}
+                                        </span>
+                                      </div>
+                                      <div className="bb-saved-leg-sub">
+                                        <span
+                                          className="sub"
+                                          style={{ fontSize: 11.5 }}
+                                        >
+                                          {legEval.detail}
+                                        </span>
+                                        <span
+                                          className={`pill bb-pill-${legEval.state}`}
+                                          style={{
+                                            fontSize: 11,
+                                            padding: "2px 7px",
+                                          }}
+                                        >
+                                          {legEval.badge}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
                               </div>
-                              <div className="bb-saved-leg-sub">
-                                <span
-                                  className="sub"
-                                  style={{ fontSize: 11.5 }}
-                                >
-                                  {legEval.detail}
-                                </span>
-                                <span
-                                  className={`pill bb-pill-${legEval.state}`}
-                                  style={{ fontSize: 11, padding: "2px 7px" }}
-                                >
-                                  {legEval.badge}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                            )}
+                          </>
+                        );
+                      })()}
 
                       {multi.notes && (
                         <div className="bb-saved-notes">{multi.notes}</div>
@@ -2182,6 +2232,225 @@ export function BetBuilderTab({
             </>
           )}
         </>
+      )}
+
+      {/* Sportsbet-Style Floating Multi Slip Bar */}
+      {legs.length > 0 && !slipDrawerOpen && (
+        <div className="fab-bar">
+          <button
+            type="button"
+            className="fab-pill fab-slip"
+            onClick={() => setSlipDrawerOpen(true)}
+          >
+            <span className="fab-slip-count">{legs.length}</span>
+            <span>
+              Leg{legs.length === 1 ? "" : "s"} ·{" "}
+              <strong>{formatOdds(combinedOdds)}</strong>
+            </span>
+            <span className="fab-slip-cta">View Slip &#9650;</span>
+          </button>
+        </div>
+      )}
+
+      {/* Quick Multi Slip Drawer */}
+      {slipDrawerOpen && (
+        <div
+          className="bd bd-sheet"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSlipDrawerOpen(false);
+          }}
+        >
+          <div
+            className="mod mod-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Active Sportsbet Multi Slip"
+          >
+            <div className="sheet-handle" aria-hidden="true" />
+            <div className="mod-head">
+              <div>
+                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
+                  Sportsbet Multi Slip ({legs.length})
+                </h3>
+                <div className="sub" style={{ fontSize: 12 }}>
+                  Combined {formatOdds(combinedOdds)} · Est. Return{" "}
+                  <strong className="bb-sum-win">
+                    {formatMoney(projectedReturn)}
+                  </strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setSlipDrawerOpen(false)}
+                aria-label="Close slip drawer"
+              >
+                &times;
+              </button>
+            </div>
+
+            {legs.length === 0 ? (
+              <p className="sub" style={{ padding: "16px 0", textAlign: "center" }}>
+                Your multi slip is empty.
+              </p>
+            ) : (
+              <>
+                <div className="fg" style={{ marginBottom: 10 }}>
+                  <label htmlFor="drawerMultiName">Multi Name</label>
+                  <input
+                    id="drawerMultiName"
+                    type="text"
+                    className="inp"
+                    placeholder={`${userSeat}'s ${legs.length}-Leg Multi`}
+                    value={multiName}
+                    onChange={(e) => setMultiName(e.target.value)}
+                  />
+                </div>
+
+                <div className="bb-leg-list" style={{ marginBottom: 10 }}>
+                  {legs.map((leg, idx) => {
+                    const ev = evaluateLeg(leg, standings, dec, ineligible);
+                    return (
+                      <div key={leg.id} className="bb-leg-item">
+                        <div className="bb-leg-main">
+                          <div className="bb-leg-head">
+                            <span className="bb-leg-num">#{idx + 1}</span>
+                            <span className="bb-leg-type">
+                              {legTypeLabel(leg.type)}
+                            </span>
+                            <span className={`pill bb-pill-${ev.state}`}>
+                              {ev.badge}
+                            </span>
+                          </div>
+                          <div className="bb-leg-desc">{describeLeg(leg)}</div>
+                        </div>
+                        <div className="bb-leg-right">
+                          <div className="bb-mini-odds">
+                            <span>$</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="1.01"
+                              value={leg.odds}
+                              onChange={(e) =>
+                                handleUpdateLegOdds(leg.id, e.target.value)
+                              }
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            className="bb-rm-btn"
+                            aria-label="Remove leg"
+                            onClick={() => handleRemoveLeg(leg.id)}
+                          >
+                            &times;
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="bb-totals" style={{ marginTop: 0 }}>
+                  <div className="bb-stake-row">
+                    <label>Status</label>
+                    <div className="seg">
+                      <button
+                        type="button"
+                        className={multiStatus === "watchlist" ? "active" : ""}
+                        onClick={() => setMultiStatus("watchlist")}
+                      >
+                        Watchlist
+                      </button>
+                      <button
+                        type="button"
+                        className={multiStatus === "placed" ? "active" : ""}
+                        onClick={() => setMultiStatus("placed")}
+                      >
+                        Placed
+                      </button>
+                    </div>
+                  </div>
+                  <div className="bb-stake-row" style={{ marginBottom: 0 }}>
+                    <label htmlFor="drawerStake">Stake ($)</label>
+                    <div className="bb-stake-controls">
+                      <input
+                        id="drawerStake"
+                        type="number"
+                        min="0"
+                        step="1"
+                        className="inp bb-stake-inp"
+                        value={stake}
+                        onChange={(e) => setStake(e.target.value)}
+                      />
+                      {[10, 25, 50].map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          className={`btn btn-sm ${
+                            Number(stake) === amt ? "btn-p" : ""
+                          }`}
+                          onClick={() => setStake(String(amt))}
+                        >
+                          ${amt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bb-slip-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setLegs([]);
+                      setSlipDrawerOpen(false);
+                    }}
+                  >
+                    Clear
+                  </button>
+                  <div className="bar-group">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() =>
+                        handleCopySlip({
+                          name:
+                            multiName.trim() ||
+                            `${userSeat}'s ${legs.length}-Leg Multi`,
+                          created_by: userSeat,
+                          bookmaker: "Sportsbet",
+                          stake: stakeNum,
+                          status: multiStatus,
+                          legs: validSlipLegs,
+                          notes: multiNotes.trim(),
+                        })
+                      }
+                    >
+                      Copy Slip
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-p btn-sm"
+                      disabled={saving}
+                      onClick={async () => {
+                        await handleSaveMulti();
+                        setSlipDrawerOpen(false);
+                      }}
+                    >
+                      {saving
+                        ? "Saving..."
+                        : multiStatus === "placed"
+                        ? "Save Placed"
+                        : "Save Multi"}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );

@@ -4,6 +4,7 @@ import { ROUNDS } from "../data/fixtures";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
 import { parsePastedVotes } from "../lib/voteImporter";
 import { ClubBadge } from "./ClubBadge";
+import { CollapsibleCard } from "./CollapsibleCard";
 
 const SORTED_CLUBS = Object.keys(CONFIG.CLUBS).sort((a, b) =>
   clubName(a).localeCompare(clubName(b))
@@ -152,16 +153,13 @@ export function AdminTab({
       </div>
 
       <div className="adm-g">
-        <div className="card">
-          <div className="ch">
-            <div>
-              <h3>Aesthetics &amp; Colour Scheme</h3>
-              <p className="sub">
-                Apply presets or pick custom brand colours and card radii.
-              </p>
-            </div>
-          </div>
-
+        <CollapsibleCard
+          title="Aesthetics & Colour Scheme"
+          subtitle="Apply presets or pick custom brand colours and card radii."
+          badge={theme.name || "Custom"}
+          defaultOpenMobile={false}
+          defaultOpenDesktop
+        >
           <div
             style={{
               fontSize: 12,
@@ -271,18 +269,16 @@ export function AdminTab({
               Reset Defaults
             </button>
           </div>
-        </div>
+        </CollapsibleCard>
 
         <div className="rd-col">
-          <div className="card">
-            <div className="ch">
-              <div>
-                <h3>Predictor Roles &amp; Alerts</h3>
-                <p className="sub">
-                  Admin privileges and subscribed push devices per predictor.
-                </p>
-              </div>
-            </div>
+          <CollapsibleCard
+            title="Predictor Roles & Alerts"
+            subtitle="Admin privileges and subscribed push devices per predictor."
+            badge={`${CONFIG.USERS.length} mates`}
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+          >
             {CONFIG.USERS.map((seat) => {
               const prof = profiles[seat] || {};
               const isPrimary = CONFIG.ADMINS.includes(seat);
@@ -328,19 +324,14 @@ export function AdminTab({
                 </div>
               );
             })}
-          </div>
+          </CollapsibleCard>
 
-          <div className="card">
-            <div className="ch">
-              <div>
-                <h3>Push Notifications</h3>
-                <p className="sub">
-                  Compose &amp; send custom alerts immediately, or fire the
-                  smart weekly reminder for mates with pending tips.
-                </p>
-              </div>
-            </div>
-
+          <CollapsibleCard
+            title="Push Notifications"
+            subtitle="Compose & send custom alerts immediately, or fire the smart weekly reminder for mates with pending tips."
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+          >
             <div className="push-tpl-row">
               {PUSH_TEMPLATES.map((tpl) => (
                 <button
@@ -466,20 +457,14 @@ export function AdminTab({
                   : "Send Weekly Reminder Now"}
               </button>
             </div>
-          </div>
+          </CollapsibleCard>
 
-          <div className="card">
-            <div className="ch">
-              <div>
-                <h3>Quick Paste Importer (AFL.com.au &amp; Brownlow Night)</h3>
-                <p className="sub">
-                  Paste 3-2-1 votes copied from AFL.com.au or Brownlow Night
-                  text/CSV to bulk-lock an entire round in one tap. Also accepts
-                  automated pushes via <code>POST /api/sync-votes</code>.
-                </p>
-              </div>
-            </div>
-
+          <CollapsibleCard
+            title="Quick Paste Importer (AFL.com.au & Brownlow Night)"
+            subtitle="Paste 3-2-1 votes copied from AFL.com.au or Brownlow Night text/CSV to bulk-lock an entire round in one tap. Also accepts automated pushes via POST /api/sync-votes."
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+          >
             <div className="bb-pair" style={{ marginBottom: 10 }}>
               <div className="fg" style={{ marginBottom: 0 }}>
                 <label htmlFor="impTargetSel">Import Target</label>
@@ -576,19 +561,19 @@ export function AdminTab({
                 </button>
               )}
             </div>
-          </div>
+          </CollapsibleCard>
 
-          <div className="card">
-            <div className="ch">
-              <div>
-                <h3>Suspended / Ineligible Players</h3>
-                <p className="sub">
-                  Flag suspended players so they show as INELIGIBLE across
-                  leaderboards &amp; Bet Builder (you can also toggle from any
-                  player popup).
-                </p>
-              </div>
-            </div>
+          <CollapsibleCard
+            title="Suspended / Ineligible Players"
+            subtitle="Flag suspended players so they show as INELIGIBLE across leaderboards & Bet Builder (you can also toggle from any player popup)."
+            badge={
+              Object.keys(ineligible).length > 0
+                ? `${Object.keys(ineligible).length} flagged`
+                : null
+            }
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+          >
             <div className="bb-pair" style={{ marginBottom: 8 }}>
               <select
                 className="sel"
@@ -670,18 +655,14 @@ export function AdminTab({
                 </div>
               ))
             )}
-          </div>
+          </CollapsibleCard>
 
-          <div className="card">
-            <div className="ch">
-              <div>
-                <h3>Season Data &amp; Backup</h3>
-                <p className="sub">
-                  Export or import season JSON backups, or populate sample votes
-                  for Rounds 1&ndash;5 or the full 24-round season.
-                </p>
-              </div>
-            </div>
+          <CollapsibleCard
+            title="Season Data & Backup"
+            subtitle="Export or import season JSON backups, or populate sample votes for Rounds 1–5 or the full 24-round season."
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+          >
             <div className="bar-group">
               <button
                 type="button"
@@ -797,7 +778,7 @@ export function AdminTab({
                 </button>
               )}
             </div>
-          </div>
+          </CollapsibleCard>
         </div>
       </div>
     </section>

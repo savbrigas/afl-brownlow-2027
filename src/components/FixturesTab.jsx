@@ -30,7 +30,7 @@ function MatchRevealPanel({
   userEntry,
   onOpenPlayer,
 }) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const reveal = getMatchReveal(predictions, matchId, activeMode);
 
   const toneCls =
@@ -677,6 +677,22 @@ export function FixturesTab({
               </article>
             );
           })}
+        </div>
+      )}
+
+      {readyRows.length > 0 && (
+        <div className="fab-bar">
+          <button
+            type="button"
+            className="fab-pill fab-confirm"
+            onClick={() => onBulkConfirm(readyRows, round)}
+          >
+            <span>&#10003;</span>
+            <span>
+              Confirm {readyRows.length} Ready{" "}
+              {readyRows.length === 1 ? "Match" : "Matches"}
+            </span>
+          </button>
         </div>
       )}
     </section>

@@ -11,7 +11,9 @@ import {
 import { shortPlayerName } from "../lib/format";
 import { calcVoteStealers } from "../lib/analytics";
 import { ClubBadge } from "./ClubBadge";
+import { CollapsibleCard } from "./CollapsibleCard";
 import { MovementBadge } from "./MovementBadge";
+import { Sparkline } from "./Sparkline";
 import { VoteRaceChart } from "./VoteRaceChart";
 
 function RundownTable({
@@ -22,6 +24,7 @@ function RundownTable({
   movementMap = null,
   showNewTop10 = false,
   paceLastR = 0,
+  showSparkline = false,
   ineligible = {},
 }) {
   if (!rows.length) {
@@ -32,6 +35,7 @@ function RundownTable({
     );
   }
   const top = maxTot || rows[0]?.tot || 1;
+  const hasSpark = showSparkline && paceLastR >= 2;
 
   return (
     <div style={{ overflowX: "auto" }}>
@@ -40,6 +44,7 @@ function RundownTable({
           <tr>
             <th>#</th>
             <th>Player</th>
+            {hasSpark && <th className="r spark-col">Trend</th>}
             <th className="r">3-2-1</th>
             {paceLastR > 0 && <th className="r">24R Pace</th>}
             <th className="r">Votes</th>
@@ -101,6 +106,15 @@ function RundownTable({
                     </div>
                   </div>
                 </td>
+                {hasSpark && (
+                  <td className="r spark-col">
+                    <Sparkline
+                      rnd={r.rnd}
+                      lastR={paceLastR}
+                      color={i === 0 ? "var(--acc)" : clubColor(r.c)}
+                    />
+                  </td>
+                )}
                 <td className="r" style={{ color: "var(--mut)" }}>
                   {formatCount(r.c3, true)}/{formatCount(r.c2, true)}/
                   {formatCount(r.c1, true)}
@@ -605,92 +619,116 @@ export function RundownTab({
       </div>
 
       {insights.length > 0 && (
-        <div className="ins-grid" aria-label="Dynamic round insights">
-          {insights.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`ins-card ins-${item.accent}`}
-              onClick={() => item.player && onOpenPlayer(item.player)}
-            >
-              <div className="ins-top">
-                <span className={`ins-tag ins-tag-${item.accent}`}>
-                  {item.tag}
-                </span>
-                {item.club && <ClubBadge code={item.club} />}
-              </div>
-              <div className="ins-player">
-                {item.titleOverride || item.player}
-              </div>
-              <div className="ins-head">{item.headline}</div>
-              <div className="ins-sub">{item.detail}</div>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {lastR >= 2 && (
-        <div
-          className={`card tm-bar ${isTimeMachine || isPlaying ? "tm-active" : ""}`}
+        <CollapsibleCard
+          title="Round Insights"
+          subtitle="Hot streaks, biggest climbers & breakout rounds"
+          badge={`${insights.length} highlights`}
+          defaultOpenMobile={false}
+          defaultOpenDesktop
+          style={{ marginBottom: 16 }}
         >
-          <div className="tm-left">
-            <button
-              type="button"
-              className={`btn btn-sm ${isPlaying ? "btn-p" : ""}`}
-              onClick={() => {
-                if (isPlaying) {
-                  setIsPlaying(false);
-                } else {
-                  if (displayRound >= lastR) setReplayRound(1);
-                  setIsPlaying(true);
-                }
-              }}
-            >
-              {isPlaying ? "❚❚ Pause" : "▶ Replay Season"}
-            </button>
-            <span className="tm-lbl">
-              Time Machine:{" "}
-              <strong>
-                Round {displayRound} / {lastR}
-              </strong>
-            </span>
+          <div
+            className="ins-grid"
+            style={{ marginBottom: 0 }}
+            aria-label="Dynamic round insights"
+          >
+            {insights.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`ins-card ins-${item.accent}`}
+                onClick={() => item.player && onOpenPlayer(item.player)}
+              >
+                <div className="ins-top">
+                  <span className={`ins-tag ins-tag-${item.accent}`}>
+                    {item.tag}
+                  </span>
+                  {item.club && <ClubBadge code={item.club} />}
+                </div>
+                <div className="ins-player">
+                  {item.titleOverride || item.player}
+                </div>
+                <div className="ins-head">{item.headline}</div>
+                <div className="ins-sub">{item.detail}</div>
+              </button>
+            ))}
           </div>
-
-          <input
-            type="range"
-            className="tm-range"
-            min="1"
-            max={lastR}
-            step="1"
-            value={displayRound}
-            aria-label="Season Time Machine round scrubber"
-            onChange={(e) => {
-              setIsPlaying(false);
-              const val = Number(e.target.value);
-              setReplayRound(val >= lastR ? null : val);
-            }}
-          />
-
-          {isTimeMachine && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                setIsPlaying(false);
-                setReplayRound(null);
-              }}
-            >
-              Back to Live (R{lastR})
-            </button>
-          )}
-        </div>
+        </CollapsibleCard>
       )}
 
-      <VoteRaceChart
-        topPlayers={replayVisibleList}
-        lastRound={displayRound}
-        onOpenPlayer={onOpenPlayer}
-      />
+      <CollapsibleCard
+        title="Vote Race Chart & Time Machine"
+        subtitle={`Cumulative Top 5 vote progression · Round 1–${lastR}`}
+        badge={isTimeMachine ? `Replay R${displayRound}` : `R1–R${lastR}`}
+        defaultOpenMobile={false}
+        defaultOpenDesktop
+        style={{ marginBottom: 16 }}
+      >
+        {lastR >= 2 && (
+          <div
+            className={`tm-bar tm-inline ${
+              isTimeMachine || isPlaying ? "tm-active" : ""
+            }`}
+          >
+            <div className="tm-left">
+              <button
+                type="button"
+                className={`btn btn-sm ${isPlaying ? "btn-p" : ""}`}
+                onClick={() => {
+                  if (isPlaying) {
+                    setIsPlaying(false);
+                  } else {
+                    if (displayRound >= lastR) setReplayRound(1);
+                    setIsPlaying(true);
+                  }
+                }}
+              >
+                {isPlaying ? "❚❚ Pause" : "▶ Replay Season"}
+              </button>
+              <span className="tm-lbl">
+                Time Machine:{" "}
+                <strong>
+                  Round {displayRound} / {lastR}
+                </strong>
+              </span>
+            </div>
+
+            <input
+              type="range"
+              className="tm-range"
+              min="1"
+              max={lastR}
+              step="1"
+              value={displayRound}
+              aria-label="Season Time Machine round scrubber"
+              onChange={(e) => {
+                setIsPlaying(false);
+                const val = Number(e.target.value);
+                setReplayRound(val >= lastR ? null : val);
+              }}
+            />
+
+            {isTimeMachine && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setIsPlaying(false);
+                  setReplayRound(null);
+                }}
+              >
+                Back to Live (R{lastR})
+              </button>
+            )}
+          </div>
+        )}
+
+        <VoteRaceChart
+          topPlayers={replayVisibleList}
+          lastRound={displayRound}
+          onOpenPlayer={onOpenPlayer}
+        />
+      </CollapsibleCard>
 
       <div className="rd-top">
         <div className="card">
@@ -722,17 +760,18 @@ export function RundownTab({
             movementMap={replayMovement}
             showNewTop10
             paceLastR={displayRound}
+            showSparkline
             ineligible={ineligible}
           />
         </div>
 
         <div className="rd-col">
-          <div className="card">
-            <div className="ch">
-              <div>
-                <h3>Leaders After First {firstW} Rounds</h3>
-                <p className="sub">Rounds 1&ndash;{firstW}</p>
-              </div>
+          <CollapsibleCard
+            title={`Leaders After First ${firstW} Rounds`}
+            subtitle={`Rounds 1–${firstW}`}
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+            headerRight={
               <div className="seg">
                 <button
                   type="button"
@@ -749,7 +788,8 @@ export function RundownTab({
                   First 10
                 </button>
               </div>
-            </div>
+            }
+          >
             <RundownTable
               rows={firstN.list.slice(0, 5)}
               emptyMsg={`No confirmed votes in Rounds 1–${firstW}.`}
@@ -757,16 +797,14 @@ export function RundownTab({
               onOpenPlayer={onOpenPlayer}
               ineligible={ineligible}
             />
-          </div>
+          </CollapsibleCard>
 
-          <div className="card">
-            <div className="ch">
-              <div>
-                <h3>Best in Last {lastW} Rounds</h3>
-                <p className="sub">
-                  Rounds {lastStart}&ndash;{lastR}
-                </p>
-              </div>
+          <CollapsibleCard
+            title={`Best in Last ${lastW} Rounds`}
+            subtitle={`Rounds ${lastStart}–${lastR}`}
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+            headerRight={
               <div className="seg">
                 <button
                   type="button"
@@ -783,7 +821,8 @@ export function RundownTab({
                   Last 10
                 </button>
               </div>
-            </div>
+            }
+          >
             <RundownTable
               rows={lastN.list.slice(0, 5)}
               emptyMsg={`No confirmed votes in Rounds ${lastStart}–${lastR}.`}
@@ -791,20 +830,18 @@ export function RundownTab({
               onOpenPlayer={onOpenPlayer}
               ineligible={ineligible}
             />
-          </div>
+          </CollapsibleCard>
         </div>
       </div>
 
       {/* Unified Leaders per Club, Teammate Gap & Cannibalisation Radar */}
-      <div className="card">
-        <div className="ch">
-          <div>
-            <h3>Leaders per Club &amp; Teammate Gap</h3>
-            <p className="sub">
-              Each club&apos;s #1 vote-getter and margin over #2, with teammate
-              cannibalisation tags. Tap any club to expand #2 and #3.
-            </p>
-          </div>
+      <CollapsibleCard
+        title="Leaders per Club & Teammate Gap"
+        subtitle="Each club's #1 vote-getter and margin over #2, with teammate cannibalisation tags."
+        badge={`${clubsWithVotes} clubs`}
+        defaultOpenMobile={false}
+        defaultOpenDesktop
+        headerRight={
           <div className="seg" aria-label="Filter club leaders">
             {[
               { id: "all", label: "All Clubs" },
@@ -821,7 +858,8 @@ export function RundownTab({
               </button>
             ))}
           </div>
-        </div>
+        }
+      >
 
         {unifiedClubs.length === 0 ? (
           <p className="sub" style={{ padding: "12px 0" }}>
@@ -1029,7 +1067,7 @@ export function RundownTab({
             })}
           </div>
         )}
-      </div>
+      </CollapsibleCard>
     </section>
   );
 }
