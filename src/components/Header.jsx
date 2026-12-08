@@ -28,7 +28,17 @@ export function Header({
             style={{ borderColor: theme.acc }}
           />
           <div style={{ minWidth: 0 }}>
-            <h1>AFL Brownlow Predictor</h1>
+            <h1 className="brand-title">
+              <span className="brand-title-full">AFL Brownlow Predictor</span>
+              <span className="brand-title-mob">Brownlow 2027</span>
+              <span
+                className={`sync-dot sync-dot-mob ${
+                  isCloudMode ? "live" : "local"
+                }`}
+                title={syncLabel}
+                aria-hidden="true"
+              />
+            </h1>
             <div className="brand-sub">
               <span>2027 Consensus</span>
               <span className={`sync-badge ${isCloudMode ? "live" : "local"}`}>
@@ -140,7 +150,7 @@ export function Header({
 
           <button
             type="button"
-            className="chip"
+            className="chip chip-desktop"
             onClick={onOpenSettings}
             aria-label="Switch predictor or settings"
           >

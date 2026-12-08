@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { clubName } from "../data/config";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
+import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
 
 export function PlayerPicker({
@@ -14,36 +16,51 @@ export function PlayerPicker({
   ineligible = {},
 }) {
   const [open, setOpen] = useState(false);
+  const [isMobileSheet, setIsMobileSheet] = useState(false);
   const [query, setQuery] = useState("");
   const [clubTab, setClubTab] = useState("ALL");
   const rootRef = useRef(null);
   const inputRef = useRef(null);
 
+  const openPicker = () => {
+    setIsMobileSheet(typeof window !== "undefined" && window.innerWidth < 768);
+    setOpen((o) => !o);
+  };
+
   useEffect(() => {
     if (!open) return undefined;
+
+    const handleKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", handleKey);
+
+    if (isMobileSheet) {
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prevOverflow;
+        document.removeEventListener("keydown", handleKey);
+      };
+    }
 
     const handleClickOutside = (e) => {
       if (rootRef.current && !rootRef.current.contains(e.target)) {
         setOpen(false);
       }
     };
-    const handleKey = (e) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-
     document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKey);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKey);
     };
-  }, [open]);
+  }, [open, isMobileSheet]);
 
   useEffect(() => {
-    if (open && inputRef.current && window.innerWidth >= 768) {
+    if (open && inputRef.current && !isMobileSheet) {
       inputRef.current.focus();
     }
-  }, [open]);
+  }, [open, isMobileSheet]);
 
   const clubs = useMemo(() => [match.h, match.a], [match.h, match.a]);
 
@@ -76,18 +93,140 @@ export function PlayerPicker({
   const selectedSusp = value ? ineligible?.[value] : null;
 
   const handleSelect = (player) => {
+    hapticTap(8);
     onChange(player);
     setOpen(false);
     setQuery("");
     setClubTab("ALL");
   };
 
+  const pickerBody = (
+    <>
+      <div className="pp-top">
+        <input
+          ref={inputRef}
+          type="search"
+          className="inp pp-search"
+          placeholder="Search player name..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <div className="pp-clubs">
+          <button
+            type="button"
+            className={clubTab === "ALL" ? "active" : ""}
+            onClick={() => setClubTab("ALL")}
+          >
+            Both
+          </button>
+          {clubs.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={clubTab === c ? "active" : ""}
+              onClick={() => setClubTab(c)}
+            >
+              {c}
+            </button>
+          ))}
+          {value && (
+            <button
+              type="button"
+              className="pp-clear-btn"
+              onClick={() => handleSelect("")}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="pp-list">
+        {!q && quickStars.length > 0 && (
+          <div className="pp-group">
+            <div className="pp-group-lbl">Top Vote-Getters So Far</div>
+            <div className="pp-quick-grid">
+              {quickStars.map((star) => {
+                const used =
+                  (star.p === other1 || star.p === other2) && star.p !== value;
+                const susp = ineligible?.[star.p];
+                return (
+                  <button
+                    key={`hot-${star.p}`}
+                    type="button"
+                    className={`pp-quick-chip ${
+                      star.p === value ? "selected" : ""
+                    } ${used ? "used" : ""}`}
+                    onClick={() => handleSelect(star.p)}
+                    title={
+                      susp
+                        ? `${star.p} — INELIGIBLE (${susp.reason || "Suspended"})`
+                        : star.p
+                    }
+                  >
+                    <ClubBadge code={star.c} />
+                    <span>{star.p}</span>
+                    {susp && <span className="inelig-pill">OUT</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {grouped.length === 0 ? (
+          <div className="pp-empty">No players match &ldquo;{query}&rdquo;</div>
+        ) : (
+          grouped.map((g) => (
+            <div key={g.club} className="pp-group">
+              <div className="pp-group-lbl">
+                <ClubBadge code={g.club} /> {clubName(g.club)}
+              </div>
+              {g.players.map((player) => {
+                const used =
+                  (player === other1 || player === other2) && player !== value;
+                const susp = ineligible?.[player];
+                return (
+                  <button
+                    key={`${g.club}-${player}`}
+                    type="button"
+                    className={`pp-opt ${player === value ? "selected" : ""} ${
+                      used ? "used" : ""
+                    }`}
+                    onClick={() => handleSelect(player)}
+                  >
+                    <span className="pp-opt-who">
+                      <span>{player}</span>
+                      {susp && (
+                        <span
+                          className="inelig-pill"
+                          title={susp.reason || "Suspended"}
+                        >
+                          INELIGIBLE
+                        </span>
+                      )}
+                    </span>
+                    {player === value ? (
+                      <span className="pp-tag pp-tag-sel">&#10003;</span>
+                    ) : used ? (
+                      <span className="pp-tag">picked</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ))
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div className="pp" ref={rootRef}>
       <button
         type="button"
         className={`pp-trigger ${open ? "open" : ""} ${value ? "filled" : ""}`}
-        onClick={() => setOpen((o) => !o)}
+        onClick={openPicker}
         aria-label={label}
         aria-expanded={open}
       >
@@ -114,128 +253,52 @@ export function PlayerPicker({
         </span>
       </button>
 
-      {open && (
+      {open && !isMobileSheet && (
         <div className="pp-pop" role="listbox" aria-label={label}>
-          <div className="pp-top">
-            <input
-              ref={inputRef}
-              type="search"
-              className="inp pp-search"
-              placeholder="Search player name..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <div className="pp-clubs">
-              <button
-                type="button"
-                className={clubTab === "ALL" ? "active" : ""}
-                onClick={() => setClubTab("ALL")}
-              >
-                Both
-              </button>
-              {clubs.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={clubTab === c ? "active" : ""}
-                  onClick={() => setClubTab(c)}
-                >
-                  {c}
-                </button>
-              ))}
-              {value && (
-                <button
-                  type="button"
-                  className="pp-clear-btn"
-                  onClick={() => handleSelect("")}
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="pp-list">
-            {!q && quickStars.length > 0 && (
-              <div className="pp-group">
-                <div className="pp-group-lbl">Top Vote-Getters So Far</div>
-                <div className="pp-quick-grid">
-                  {quickStars.map((star) => {
-                    const used =
-                      (star.p === other1 || star.p === other2) &&
-                      star.p !== value;
-                    const susp = ineligible?.[star.p];
-                    return (
-                      <button
-                        key={`hot-${star.p}`}
-                        type="button"
-                        className={`pp-quick-chip ${
-                          star.p === value ? "selected" : ""
-                        } ${used ? "used" : ""}`}
-                        onClick={() => handleSelect(star.p)}
-                        title={
-                          susp
-                            ? `${star.p} — INELIGIBLE (${susp.reason || "Suspended"})`
-                            : star.p
-                        }
-                      >
-                        <ClubBadge code={star.c} />
-                        <span>{star.p}</span>
-                        {susp && <span className="inelig-pill">OUT</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {grouped.length === 0 ? (
-              <div className="pp-empty">No players match &ldquo;{query}&rdquo;</div>
-            ) : (
-              grouped.map((g) => (
-                <div key={g.club} className="pp-group">
-                  <div className="pp-group-lbl">
-                    <ClubBadge code={g.club} /> {clubName(g.club)}
-                  </div>
-                  {g.players.map((player) => {
-                    const used =
-                      (player === other1 || player === other2) &&
-                      player !== value;
-                    const susp = ineligible?.[player];
-                    return (
-                      <button
-                        key={`${g.club}-${player}`}
-                        type="button"
-                        className={`pp-opt ${
-                          player === value ? "selected" : ""
-                        } ${used ? "used" : ""}`}
-                        onClick={() => handleSelect(player)}
-                      >
-                        <span className="pp-opt-who">
-                          <span>{player}</span>
-                          {susp && (
-                            <span
-                              className="inelig-pill"
-                              title={susp.reason || "Suspended"}
-                            >
-                              INELIGIBLE
-                            </span>
-                          )}
-                        </span>
-                        {player === value ? (
-                          <span className="pp-tag pp-tag-sel">&#10003;</span>
-                        ) : used ? (
-                          <span className="pp-tag">picked</span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))
-            )}
-          </div>
+          {pickerBody}
         </div>
       )}
+
+      {open &&
+        isMobileSheet &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="bd bd-sheet pp-sheet-bd"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setOpen(false);
+            }}
+          >
+            <div
+              className="mod mod-sheet pp-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label={label}
+            >
+              <div className="sheet-handle" aria-hidden="true" />
+              <div className="pp-sheet-head">
+                <div>
+                  <div className="pp-sheet-title">{label}</div>
+                  <div className="pp-sheet-clubs">
+                    <ClubBadge code={match.h} />
+                    <span>vs</span>
+                    <ClubBadge code={match.a} />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setOpen(false)}
+                  aria-label="Close player picker"
+                >
+                  &times;
+                </button>
+              </div>
+              {pickerBody}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

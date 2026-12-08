@@ -29,6 +29,7 @@ import {
 } from "../lib/oddsModel";
 import { dataService } from "../lib/dataService";
 import { shortPlayerName } from "../lib/format";
+import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
 
@@ -395,6 +396,7 @@ export function BetBuilderTab({
       onToast?.("That exact leg is already in your multi slip");
       return false;
     }
+    hapticTap(10);
     setLegs((prev) => [...prev, { ...legObj, id: makeLegId() }]);
     onToast?.(`Added leg: ${sig}`);
     return true;
@@ -430,6 +432,7 @@ export function BetBuilderTab({
         );
         return;
       }
+      hapticTap([10, 20, 12]);
       setEditingId(null);
       setLegs(generated);
       setMultiStatus("watchlist");
@@ -454,6 +457,7 @@ export function BetBuilderTab({
       onToast?.("Not enough polled players for that filter yet");
       return;
     }
+    hapticTap([10, 20, 12]);
     const riskTitle =
       quickRisk === "safe"
         ? "Safe"

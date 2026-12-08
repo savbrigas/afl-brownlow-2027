@@ -106,7 +106,10 @@ export function LeaderboardTab({
     onToast(`Exported ${view} leaderboard CSV`);
   };
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const sortMark = (k) => (sortKey === k ? " ▾" : "");
+  const activeFilterCount =
+    (clubFilter !== "ALL" ? 1 : 0) + (eligibleOnly ? 1 : 0);
 
   return (
     <section className="tab-pane">
@@ -119,7 +122,7 @@ export function LeaderboardTab({
             {lastR >= 2 ? ` · Arrows show movement vs R${lastR - 1}` : ""}.
           </p>
         </div>
-        <div className="bar-group">
+        <div className="bar-group desktop-only-bar">
           <div className="seg" aria-label="Table density">
             <button
               type="button"
@@ -165,7 +168,33 @@ export function LeaderboardTab({
           ))}
         </div>
 
-        <div className="lb-f">
+        <div className="lb-search-row">
+          <input
+            type="search"
+            className="inp"
+            placeholder="Search player..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search player"
+          />
+          <button
+            type="button"
+            className={`btn btn-sm mob-filter-toggle ${
+              filtersOpen || activeFilterCount > 0 ? "is-active" : ""
+            }`}
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((o) => !o)}
+          >
+            <span>
+              Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+            </span>
+            <span className={`chev ${filtersOpen ? "chev-open" : ""}`}>
+              &#9662;
+            </span>
+          </button>
+        </div>
+
+        <div className={`lb-f mob-filter-body ${filtersOpen ? "is-open" : ""}`}>
           {ineligibleCount > 0 && (
             <label className="elig-toggle">
               <input
@@ -176,14 +205,6 @@ export function LeaderboardTab({
               <span>Eligible Only</span>
             </label>
           )}
-          <input
-            type="search"
-            className="inp"
-            placeholder="Search player..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search player"
-          />
           <select
             className="sel"
             value={clubFilter}
@@ -199,6 +220,41 @@ export function LeaderboardTab({
                 </option>
               ))}
           </select>
+
+          <div className="mob-tools-row">
+            <div className="seg" aria-label="Mobile table density">
+              <button
+                type="button"
+                className={density === "comfort" ? "active" : ""}
+                onClick={() => toggleDensity("comfort")}
+              >
+                Comfort
+              </button>
+              <button
+                type="button"
+                className={density === "compact" ? "active" : ""}
+                onClick={() => toggleDensity("compact")}
+              >
+                Compact
+              </button>
+            </div>
+            {onOpenCompare && list.length >= 2 && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onOpenCompare(rows[0]?.p || list[0]?.p || "")}
+              >
+                Compare H2H
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={handleExportCsv}
+            >
+              CSV
+            </button>
+          </div>
         </div>
       </div>
 

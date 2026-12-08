@@ -8,6 +8,8 @@ import {
   getMatchReveal,
   getRoundCompletionByMate,
 } from "../lib/insights";
+import { shortPlayerName } from "../lib/format";
+import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
 import { PlayerPicker } from "./PlayerPicker";
 
@@ -129,6 +131,8 @@ export function FixturesTab({
   const [filter, setFilter] = useState("all");
   const [clubFilter, setClubFilter] = useState(initialClubFilter || "ALL");
   const [density, setDensity] = useState(readDensity);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [editingMatches, setEditingMatches] = useState({});
   const touchStartRef = useRef(null);
 
   const toggleDensity = (next) => {
@@ -148,6 +152,7 @@ export function FixturesTab({
     : FIXTURES.filter((m) => m.r === round);
   const confirmedCount = games.filter((m) => predMap[m.id]?.ok).length;
   const pct = games.length ? Math.round((confirmedCount / games.length) * 100) : 0;
+  const activeFilterCount = (isClubMode ? 1 : 0) + (filter !== "all" ? 1 : 0);
 
   const activeRound = useMemo(
     () => getActiveRoundForSeat(predictions, activeMode),
@@ -222,8 +227,10 @@ export function FixturesTab({
       return;
     }
     if (dx < 0 && roundIndex < ROUNDS.length - 1) {
+      hapticTap(8);
       setRound(ROUNDS[roundIndex + 1]);
     } else if (dx > 0 && roundIndex > 0) {
+      hapticTap(8);
       setRound(ROUNDS[roundIndex - 1]);
     }
   };
@@ -262,8 +269,8 @@ export function FixturesTab({
       </div>
 
       <div className="bar">
-        <div className="bar-group">
-          {!isClubMode && (
+        <div className="bar-group fix-primary-row">
+          {!isClubMode ? (
             <>
               <button
                 type="button"
@@ -277,8 +284,8 @@ export function FixturesTab({
                 &larr;
               </button>
               <select
-                className="sel"
-                style={{ width: "auto", minWidth: 160, fontWeight: 700 }}
+                className="sel fix-round-sel"
+                style={{ width: "auto", minWidth: 150, fontWeight: 700 }}
                 value={round}
                 onChange={(e) => setRound(Number(e.target.value))}
                 aria-label="Select round"
@@ -313,76 +320,96 @@ export function FixturesTab({
                   onClick={() => setRound(activeRound)}
                   title={`Jump to Round ${activeRound} (next round with pending tips)`}
                 >
-                  Jump to R{activeRound}
+                  R{activeRound}
                 </button>
               )}
             </>
-          )}
-
-          <select
-            className="sel"
-            style={{ width: "auto", minWidth: 136 }}
-            value={clubFilter}
-            onChange={(e) => setClubFilter(e.target.value)}
-            aria-label="Filter fixtures by club"
-          >
-            <option value="ALL">All Clubs (By Round)</option>
-            {Object.keys(CONFIG.CLUBS)
-              .sort((a, b) => clubName(a).localeCompare(clubName(b)))
-              .map((c) => (
-                <option key={c} value={c}>
-                  {clubName(c)} (Season)
-                </option>
-              ))}
-          </select>
-
-          {isClubMode && (
+          ) : (
             <button
               type="button"
               className="btn btn-sm"
               onClick={() => setClubFilter("ALL")}
             >
-              Back to R{round}
+              &larr; Back to R{round}
             </button>
           )}
 
-          <div className="seg">
-            {[
-              { id: "all", label: "All" },
-              { id: "open", label: "Pending" },
-              { id: "done", label: "Confirmed" },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={filter === item.id ? "active" : ""}
-                onClick={() => setFilter(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            className={`btn btn-sm mob-filter-toggle ${
+              filtersOpen || activeFilterCount > 0 ? "is-active" : ""
+            }`}
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((o) => !o)}
+          >
+            <span>
+              Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+            </span>
+            <span className={`chev ${filtersOpen ? "chev-open" : ""}`}>
+              &#9662;
+            </span>
+          </button>
 
-          <div className="seg" aria-label="Card density">
-            <button
-              type="button"
-              className={density === "comfort" ? "active" : ""}
-              onClick={() => toggleDensity("comfort")}
+          <div
+            className={`bar-group mob-filter-body ${
+              filtersOpen ? "is-open" : ""
+            }`}
+          >
+            <select
+              className="sel"
+              style={{ width: "auto", minWidth: 136 }}
+              value={clubFilter}
+              onChange={(e) => setClubFilter(e.target.value)}
+              aria-label="Filter fixtures by club"
             >
-              Comfort
-            </button>
-            <button
-              type="button"
-              className={density === "compact" ? "active" : ""}
-              onClick={() => toggleDensity("compact")}
-            >
-              Compact
-            </button>
+              <option value="ALL">All Clubs (By Round)</option>
+              {Object.keys(CONFIG.CLUBS)
+                .sort((a, b) => clubName(a).localeCompare(clubName(b)))
+                .map((c) => (
+                  <option key={c} value={c}>
+                    {clubName(c)} (Season)
+                  </option>
+                ))}
+            </select>
+
+            <div className="seg">
+              {[
+                { id: "all", label: "All" },
+                { id: "open", label: "Pending" },
+                { id: "done", label: "Confirmed" },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={filter === item.id ? "active" : ""}
+                  onClick={() => setFilter(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="seg" aria-label="Card density">
+              <button
+                type="button"
+                className={density === "comfort" ? "active" : ""}
+                onClick={() => toggleDensity("comfort")}
+              >
+                Comfort
+              </button>
+              <button
+                type="button"
+                className={density === "compact" ? "active" : ""}
+                onClick={() => toggleDensity("compact")}
+              >
+                Compact
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="bar-group">
-          <div style={{ minWidth: 165 }}>
+        <div className="bar-group fix-progress-group">
+          <div style={{ minWidth: 155, flex: 1 }}>
             <div
               className="sub"
               style={{ fontWeight: 600, marginBottom: 4, textAlign: "right" }}
@@ -408,7 +435,10 @@ export function FixturesTab({
             <button
               type="button"
               className="btn btn-p btn-sm"
-              onClick={() => onBulkConfirm(readyRows, round)}
+              onClick={() => {
+                hapticTap([12, 24, 14]);
+                onBulkConfirm(readyRows, round);
+              }}
             >
               Confirm Ready ({readyRows.length})
             </button>
@@ -468,6 +498,8 @@ export function FixturesTab({
                 entry.v3 === entry.v1 ||
                 entry.v2 === entry.v1);
             const isConfirmed = Boolean(entry.ok && all && !dup);
+            const isEditing = Boolean(editingMatches[match.id]);
+            const collapsedOnMobile = isConfirmed && !isEditing;
 
             const updateField = (field, val) => {
               onSaveVote(activeMode, match.id, {
@@ -479,6 +511,7 @@ export function FixturesTab({
 
             const swapFields = (fA, fB) => {
               if (!entry[fA] && !entry[fB]) return;
+              hapticTap(8);
               onSaveVote(activeMode, match.id, {
                 ...entry,
                 [fA]: entry[fB],
@@ -498,7 +531,9 @@ export function FixturesTab({
             return (
               <article
                 key={match.id}
-                className={`card match-card ${isConfirmed ? "match-ok" : ""}`}
+                className={`card match-card ${isConfirmed ? "match-ok" : ""} ${
+                  collapsedOnMobile ? "match-collapsed-mobile" : ""
+                }`}
               >
                 <div
                   className="match-accent"
@@ -554,106 +589,170 @@ export function FixturesTab({
                   )}
                 </div>
 
-                <div className="vr vr-swap">
-                  <span className="vl vl-3">3 Votes</span>
-                  <PlayerPicker
-                    match={match}
-                    value={entry.v3}
-                    other1={entry.v2}
-                    other2={entry.v1}
-                    label={`3 votes for ${match.id}`}
-                    hotPlayersByClub={hotPlayersByClub}
-                    ineligible={ineligible}
-                    onChange={(v) => updateField("v3", v)}
-                  />
-                  <button
-                    type="button"
-                    className="swap-btn"
-                    title="Swap 3-vote and 2-vote players"
-                    aria-label="Swap 3-vote and 2-vote players"
-                    disabled={!entry.v3 && !entry.v2}
-                    onClick={() => swapFields("v3", "v2")}
-                  >
-                    &#8645;
-                  </button>
-                </div>
-
-                <div className="vr vr-swap">
-                  <span className="vl vl-2">2 Votes</span>
-                  <PlayerPicker
-                    match={match}
-                    value={entry.v2}
-                    other1={entry.v3}
-                    other2={entry.v1}
-                    label={`2 votes for ${match.id}`}
-                    hotPlayersByClub={hotPlayersByClub}
-                    ineligible={ineligible}
-                    onChange={(v) => updateField("v2", v)}
-                  />
-                  <button
-                    type="button"
-                    className="swap-btn"
-                    title="Swap 2-vote and 1-vote players"
-                    aria-label="Swap 2-vote and 1-vote players"
-                    disabled={!entry.v2 && !entry.v1}
-                    onClick={() => swapFields("v2", "v1")}
-                  >
-                    &#8645;
-                  </button>
-                </div>
-
-                <div className="vr vr-swap">
-                  <span className="vl vl-1">1 Vote</span>
-                  <PlayerPicker
-                    match={match}
-                    value={entry.v1}
-                    other1={entry.v3}
-                    other2={entry.v2}
-                    label={`1 vote for ${match.id}`}
-                    hotPlayersByClub={hotPlayersByClub}
-                    ineligible={ineligible}
-                    onChange={(v) => updateField("v1", v)}
-                  />
-                  <span className="swap-spacer" aria-hidden="true" />
-                </div>
-
-                {dup && (
-                  <div className="err">
-                    Pick 3 different players before confirming.
+                {/* Compact confirmed 1-row summary on mobile */}
+                {collapsedOnMobile && (
+                  <div className="match-summary-strip">
+                    <div className="match-sum-picks">
+                      {[
+                        { pts: 3, name: entry.v3, cls: "rv-3" },
+                        { pts: 2, name: entry.v2, cls: "rv-2" },
+                        { pts: 1, name: entry.v1, cls: "rv-1" },
+                      ].map((pk) => (
+                        <button
+                          key={pk.pts}
+                          type="button"
+                          className={`rv-chip ${pk.cls}`}
+                          onClick={() => onOpenPlayer?.(pk.name)}
+                          title={`${pk.pts} votes: ${pk.name}`}
+                        >
+                          <span className="rv-pts">{pk.pts}</span>
+                          <span>{shortPlayerName(pk.name)}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm match-sum-edit"
+                      onClick={() =>
+                        setEditingMatches((prev) => ({
+                          ...prev,
+                          [match.id]: true,
+                        }))
+                      }
+                    >
+                      Edit
+                    </button>
                   </div>
                 )}
 
-                {flaggedInPicks.length > 0 && (
-                  <div className="bb-warn-box" style={{ marginTop: 6 }}>
-                    Heads up: {flaggedInPicks.join(" & ")} flagged INELIGIBLE
-                    (still eligible to poll votes, cannot win medal).
+                <div className="match-vote-editors">
+                  <div className="vr vr-swap">
+                    <span className="vl vl-3">3 Votes</span>
+                    <PlayerPicker
+                      match={match}
+                      value={entry.v3}
+                      other1={entry.v2}
+                      other2={entry.v1}
+                      label={`3 votes for ${match.id}`}
+                      hotPlayersByClub={hotPlayersByClub}
+                      ineligible={ineligible}
+                      onChange={(v) => updateField("v3", v)}
+                    />
+                    <button
+                      type="button"
+                      className="swap-btn"
+                      title="Swap 3-vote and 2-vote players"
+                      aria-label="Swap 3-vote and 2-vote players"
+                      disabled={!entry.v3 && !entry.v2}
+                      onClick={() => swapFields("v3", "v2")}
+                    >
+                      &#8645;
+                    </button>
                   </div>
-                )}
 
-                <div className="card-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={!any}
-                    onClick={() => onDeleteVote(activeMode, match.id)}
-                  >
-                    Clear
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${isConfirmed ? "btn-ok" : "btn-p"}`}
-                    disabled={!all || dup}
-                    onClick={() =>
-                      onSaveVote(
-                        activeMode,
-                        match.id,
-                        { ...entry, ok: true },
-                        `${match.id} tips confirmed`
-                      )
-                    }
-                  >
-                    {isConfirmed ? "✓ Confirmed" : "Confirm Tips"}
-                  </button>
+                  <div className="vr vr-swap">
+                    <span className="vl vl-2">2 Votes</span>
+                    <PlayerPicker
+                      match={match}
+                      value={entry.v2}
+                      other1={entry.v3}
+                      other2={entry.v1}
+                      label={`2 votes for ${match.id}`}
+                      hotPlayersByClub={hotPlayersByClub}
+                      ineligible={ineligible}
+                      onChange={(v) => updateField("v2", v)}
+                    />
+                    <button
+                      type="button"
+                      className="swap-btn"
+                      title="Swap 2-vote and 1-vote players"
+                      aria-label="Swap 2-vote and 1-vote players"
+                      disabled={!entry.v2 && !entry.v1}
+                      onClick={() => swapFields("v2", "v1")}
+                    >
+                      &#8645;
+                    </button>
+                  </div>
+
+                  <div className="vr vr-swap">
+                    <span className="vl vl-1">1 Vote</span>
+                    <PlayerPicker
+                      match={match}
+                      value={entry.v1}
+                      other1={entry.v3}
+                      other2={entry.v2}
+                      label={`1 vote for ${match.id}`}
+                      hotPlayersByClub={hotPlayersByClub}
+                      ineligible={ineligible}
+                      onChange={(v) => updateField("v1", v)}
+                    />
+                    <span className="swap-spacer" aria-hidden="true" />
+                  </div>
+
+                  {dup && (
+                    <div className="err">
+                      Pick 3 different players before confirming.
+                    </div>
+                  )}
+
+                  {flaggedInPicks.length > 0 && (
+                    <div className="bb-warn-box" style={{ marginTop: 6 }}>
+                      Heads up: {flaggedInPicks.join(" & ")} flagged INELIGIBLE
+                      (still eligible to poll votes, cannot win medal).
+                    </div>
+                  )}
+
+                  <div className="card-actions">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={!any}
+                      onClick={() => onDeleteVote(activeMode, match.id)}
+                    >
+                      Clear
+                    </button>
+                    <div className="bar-group">
+                      {isConfirmed && isEditing && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() =>
+                            setEditingMatches((prev) => {
+                              const next = { ...prev };
+                              delete next[match.id];
+                              return next;
+                            })
+                          }
+                        >
+                          Done
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${
+                          isConfirmed ? "btn-ok" : "btn-p"
+                        }`}
+                        disabled={!all || dup}
+                        onClick={() => {
+                          hapticTap([12, 24, 14]);
+                          setEditingMatches((prev) => {
+                            if (!prev[match.id]) return prev;
+                            const next = { ...prev };
+                            delete next[match.id];
+                            return next;
+                          });
+                          onSaveVote(
+                            activeMode,
+                            match.id,
+                            { ...entry, ok: true },
+                            `${match.id} tips confirmed`
+                          );
+                        }}
+                      >
+                        {isConfirmed ? "✓ Confirmed" : "Confirm Tips"}
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 {isConfirmed ? (
@@ -685,7 +784,10 @@ export function FixturesTab({
           <button
             type="button"
             className="fab-pill fab-confirm"
-            onClick={() => onBulkConfirm(readyRows, round)}
+            onClick={() => {
+              hapticTap([12, 24, 14]);
+              onBulkConfirm(readyRows, round);
+            }}
           >
             <span>&#10003;</span>
             <span>

@@ -75,28 +75,20 @@ export function MobileNav({
         <span>Insights</span>
       </button>
 
-      {isAdmin && (
-        <button
-          type="button"
-          className={activeTab === "admin" && !settingsOpen ? "active" : ""}
-          onClick={() => onSelectTab("admin")}
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M12 1v5m0 12v5m11-11h-5M6 12H1" />
-          </svg>
-          <span>Admin</span>
-        </button>
-      )}
-
       <button
         type="button"
-        className={`mnav-profile ${settingsOpen ? "active" : ""}`}
+        className={`mnav-profile ${
+          settingsOpen || activeTab === "admin" ? "active" : ""
+        }`}
         onClick={onOpenSettings}
-        aria-label="Switch predictor or settings"
+        aria-label={
+          isAdmin
+            ? "Switch predictor, settings, or open Admin panel"
+            : "Switch predictor or settings"
+        }
       >
         <span className="mnav-av">{currentSeat ? currentSeat[0] : "?"}</span>
-        <span>{currentSeat || "User"}</span>
+        <span>{activeTab === "admin" ? "Admin" : currentSeat || "User"}</span>
       </button>
     </nav>
   );
