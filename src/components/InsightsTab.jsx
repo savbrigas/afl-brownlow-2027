@@ -194,9 +194,14 @@ export function InsightsTab({
       ? "p-info"
       : "p-no";
 
+  const handleSwitchSubTab = (next) => {
+    setSubTab(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
     <section>
-      <div className="head">
+      <div className="head" style={{ marginBottom: 8 }}>
         <div>
           <h2>Tipster Insights &amp; Brownlow Night</h2>
           <p className="sub">
@@ -204,26 +209,28 @@ export function InsightsTab({
             debates, and live Brownlow Night accuracy.
           </p>
         </div>
+      </div>
 
+      <div className="sticky-subtabs">
         <div className="seg" aria-label="Insights sub-navigation">
           <button
             type="button"
             className={subTab === "profiles" ? "active" : ""}
-            onClick={() => setSubTab("profiles")}
+            onClick={() => handleSwitchSubTab("profiles")}
           >
             Tipster Profiles
           </button>
           <button
             type="button"
             className={subTab === "debates" ? "active" : ""}
-            onClick={() => setSubTab("debates")}
+            onClick={() => handleSwitchSubTab("debates")}
           >
             Match Debates
           </button>
           <button
             type="button"
             className={subTab === "brownlow" ? "active" : ""}
-            onClick={() => setSubTab("brownlow")}
+            onClick={() => handleSwitchSubTab("brownlow")}
           >
             Brownlow Night
             {officialStandings.scoredGames > 0

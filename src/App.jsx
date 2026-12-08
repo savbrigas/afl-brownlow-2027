@@ -385,7 +385,14 @@ export default function App() {
 
   const handleSelectTab = (tab) => {
     if (tab === "admin" && !isAdmin) return;
+    if (tab === activeTab) {
+      setSettingsOpen(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     setActiveTab(tab);
+    setSettingsOpen(false);
+    window.scrollTo({ top: 0, behavior: "instant" });
     if (tab === "admin") refreshPushMeta();
   };
 

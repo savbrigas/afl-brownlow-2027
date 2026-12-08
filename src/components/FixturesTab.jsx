@@ -133,7 +133,18 @@ export function FixturesTab({
   const [density, setDensity] = useState(readDensity);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [editingMatches, setEditingMatches] = useState({});
+  const [jumpMatchId, setJumpMatchId] = useState(null);
   const touchStartRef = useRef(null);
+
+  const jumpToMatch = (matchId) => {
+    const el = document.getElementById(`match-${matchId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setJumpMatchId(matchId);
+    window.setTimeout(() => {
+      setJumpMatchId((cur) => (cur === matchId ? null : cur));
+    }, 950);
+  };
 
   const toggleDensity = (next) => {
     setDensity(next);
@@ -474,6 +485,49 @@ export function FixturesTab({
         </div>
       )}
 
+      {/* Mini Match-Dot Strip for 1-Tap Jump */}
+      {!isClubMode && games.length > 0 && (
+        <div
+          className="match-dots-strip"
+          aria-label={`Jump to any Round ${round} match`}
+        >
+          <span className="match-dots-lbl">Games:</span>
+          <div className="match-dots-row">
+            {games.map((m) => {
+              const e = predMap[m.id];
+              const isOk = Boolean(e?.ok && e.v3 && e.v2 && e.v1);
+              const isDraft = !isOk && Boolean(e?.v3 || e?.v2 || e?.v1);
+              const stateCls = isOk
+                ? "dot-ok"
+                : isDraft
+                ? "dot-draft"
+                : "dot-open";
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`match-dot-btn ${stateCls}`}
+                  onClick={() => {
+                    hapticTap(6);
+                    if (filter === "done" && !isOk) setFilter("all");
+                    if (filter === "open" && isOk) setFilter("all");
+                    window.setTimeout(() => jumpToMatch(m.id), 30);
+                  }}
+                  title={`${m.h} vs ${m.a} — ${
+                    isOk ? "Confirmed" : isDraft ? "Draft" : "Pending"
+                  }`}
+                >
+                  <span className="match-dot-pip" aria-hidden="true" />
+                  <span>
+                    {m.h}-{m.a}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {filteredGames.length === 0 ? (
         <div className="card empty-state">
           <p className="sub">
@@ -530,10 +584,11 @@ export function FixturesTab({
 
             return (
               <article
+                id={`match-${match.id}`}
                 key={match.id}
                 className={`card match-card ${isConfirmed ? "match-ok" : ""} ${
                   collapsedOnMobile ? "match-collapsed-mobile" : ""
-                }`}
+                } ${jumpMatchId === match.id ? "match-flash" : ""}`.trim()}
               >
                 <div
                   className="match-accent"
@@ -734,6 +789,7 @@ export function FixturesTab({
                         }`}
                         disabled={!all || dup}
                         onClick={() => {
+                          const wasConfirmed = isConfirmed;
                           hapticTap([12, 24, 14]);
                           setEditingMatches((prev) => {
                             if (!prev[match.id]) return prev;
@@ -747,6 +803,17 @@ export function FixturesTab({
                             { ...entry, ok: true },
                             `${match.id} tips confirmed`
                           );
+                          if (!wasConfirmed) {
+                            const nextPending = filteredGames.find(
+                              (g) => g.id !== match.id && !predMap[g.id]?.ok
+                            );
+                            if (nextPending) {
+                              window.setTimeout(
+                                () => jumpToMatch(nextPending.id),
+                                200
+                              );
+                            }
+                          }
                         }}
                       >
                         {isConfirmed ? "✓ Confirmed" : "Confirm Tips"}

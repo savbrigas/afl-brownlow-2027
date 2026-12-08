@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CONFIG, clubName } from "../data/config";
+import { CONFIG, clubColor, clubName } from "../data/config";
 import { calcPlayerDeepStats } from "../lib/analytics";
 import { formatCount, formatVotes } from "../lib/consensus";
 import { ClubBadge } from "./ClubBadge";
@@ -22,6 +22,7 @@ export function PlayerModal({
   if (!playerName || !stats) return null;
 
   const { club } = stats;
+  const cHex = clubColor(club);
   const ineligInfo = ineligible?.[playerName] || null;
   const sources = [...CONFIG.USERS, CONFIG.AFL];
   const maxMateTot = Math.max(
@@ -31,71 +32,80 @@ export function PlayerModal({
 
   return (
     <div
-      className="bd"
+      className="bd bd-mob-sheet"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="mod mod-wide"
+        className="mod mod-wide mod-mob-sheet mod-with-hero"
         role="dialog"
         aria-modal="true"
         aria-label={`${playerName} vote breakdown`}
       >
-        <div className="mod-head">
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <ClubBadge code={club} />
-            <div>
-              <h3
-                style={{
-                  margin: 0,
-                  fontSize: 18,
-                  fontWeight: 800,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  flexWrap: "wrap",
-                }}
-              >
-                <span>{playerName}</span>
-                {stats.rank && (
-                  <span className="pill p-info" style={{ fontSize: 11 }}>
-                    #{stats.rank} Overall
-                  </span>
+        <div
+          className="pm-hero-banner"
+          style={{
+            background: `linear-gradient(135deg, ${cHex} 0%, #0f172a 100%)`,
+          }}
+        >
+          <div className="sheet-handle mob-only-handle" aria-hidden="true" />
+          <div className="pm-hero-row">
+            <div className="pm-hero-id">
+              <div className="pm-hero-guernsey">
+                <ClubBadge code={club} size="lg" showCode={false} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div className="pm-hero-tags">
+                  {stats.rank && (
+                    <span className="pm-hero-pill">#{stats.rank} Overall</span>
+                  )}
+                  <span className="pm-hero-club">{clubName(club)}</span>
+                  {ineligInfo && (
+                    <span className="inelig-pill">INELIGIBLE</span>
+                  )}
+                </div>
+                <h3 className="pm-hero-name">{playerName}</h3>
+                {stats.lastR > 0 && (
+                  <div className="pm-hero-sub">
+                    24R Pace: <strong>{formatVotes(stats.pace, true)}</strong>{" "}
+                    votes · Poll rate: {stats.pollRatePct}%
+                  </div>
                 )}
-                {ineligInfo && (
-                  <span className="inelig-pill">INELIGIBLE</span>
+              </div>
+            </div>
+
+            <div className="pm-hero-right">
+              <div className="pm-hero-stat">
+                <span className="pm-hero-votes">
+                  {formatVotes(stats.tot, true)}
+                </span>
+                <span className="pm-hero-votes-lbl">votes</span>
+              </div>
+              <div className="pm-hero-btns">
+                {onComparePlayer && (
+                  <button
+                    type="button"
+                    className="btn btn-sm pm-hero-btn"
+                    onClick={() => onComparePlayer(playerName)}
+                  >
+                    Compare
+                  </button>
                 )}
-              </h3>
-              <div className="sub">
-                {clubName(club)} · Consensus Total:{" "}
-                <strong>{formatVotes(stats.tot, true)}</strong> votes
-                {stats.lastR > 0
-                  ? ` · 24R Pace: ${formatVotes(stats.pace, true)}`
-                  : ""}
+                <button
+                  type="button"
+                  className="btn btn-sm pm-hero-close"
+                  onClick={onClose}
+                  aria-label="Close"
+                >
+                  &times;
+                </button>
               </div>
             </div>
           </div>
-          <div className="bar-group" style={{ gap: 6 }}>
-            {onComparePlayer && (
-              <button
-                type="button"
-                className="btn btn-sm btn-p"
-                onClick={() => onComparePlayer(playerName)}
-              >
-                Compare vs...
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={onClose}
-              aria-label="Close"
-            >
-              &times;
-            </button>
-          </div>
         </div>
+
+        <div className="mod-hero-body">
 
         {onToggleIneligible && (
           <div className={`inelig-bar ${ineligInfo ? "is-flagged" : ""}`}>
@@ -356,6 +366,7 @@ export function PlayerModal({
               )}
             </tbody>
           </table>
+        </div>
         </div>
       </div>
     </div>

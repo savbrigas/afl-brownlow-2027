@@ -55,12 +55,22 @@ function RundownTable({
             const pct = Math.max(4, Math.round((r.tot / top) * 100));
             const rankCls =
               i === 0 ? "rank-1" : i === 1 ? "rank-2" : i === 2 ? "rank-3" : "";
+            const medalRowCls =
+              i === 0
+                ? "row-medal-1"
+                : i === 1
+                ? "row-medal-2"
+                : i === 2
+                ? "row-medal-3"
+                : "";
             const mv = movementMap ? movementMap[r.p] : null;
             const isSusp = Boolean(ineligible?.[r.p]);
             return (
               <tr
                 key={r.p}
-                className={`clickable ${isSusp ? "row-inelig" : ""}`}
+                className={`clickable ${medalRowCls} ${
+                  isSusp ? "row-inelig" : ""
+                }`.trim()}
                 onClick={() => onOpenPlayer(r.p)}
               >
                 <td>

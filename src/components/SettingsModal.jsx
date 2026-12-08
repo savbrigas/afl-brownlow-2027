@@ -62,17 +62,18 @@ export function SettingsModal({
 
   return (
     <div
-      className="bd"
+      className="bd bd-mob-sheet"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="mod"
+        className="mod mod-mob-sheet"
         role="dialog"
         aria-modal="true"
         aria-label="Predictor Settings"
       >
+        <div className="sheet-handle mob-only-handle" aria-hidden="true" />
         <div className="mod-head">
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
             Predictor Settings

@@ -832,7 +832,7 @@ export function BetBuilderTab({
 
   return (
     <section>
-      <div className="head">
+      <div className="head" style={{ marginBottom: 8 }}>
         <div>
           <h2>Sportsbet Bet Builder</h2>
           <p className="sub">
@@ -840,25 +840,31 @@ export function BetBuilderTab({
             &amp; Over/Unders — or scan for value vs Sportsbet odds.
           </p>
         </div>
+      </div>
 
-        <div className="bar-group">
-          <div className="seg" aria-label="Bet Builder view">
-            <button
-              type="button"
-              className={subView === "builder" ? "active" : ""}
-              onClick={() => setSubView("builder")}
-            >
-              Multi Builder{legs.length ? ` (${legs.length})` : ""}
-            </button>
-            <button
-              type="button"
-              className={subView === "value" ? "active" : ""}
-              onClick={() => setSubView("value")}
-            >
-              Odds &amp; Value Finder
-              {bestValueBets.length ? ` (${bestValueBets.length})` : ""}
-            </button>
-          </div>
+      <div className="sticky-subtabs">
+        <div className="seg" aria-label="Bet Builder view">
+          <button
+            type="button"
+            className={subView === "builder" ? "active" : ""}
+            onClick={() => {
+              setSubView("builder");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            Multi Builder{legs.length ? ` (${legs.length})` : ""}
+          </button>
+          <button
+            type="button"
+            className={subView === "value" ? "active" : ""}
+            onClick={() => {
+              setSubView("value");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            Odds &amp; Value Finder
+            {bestValueBets.length ? ` (${bestValueBets.length})` : ""}
+          </button>
         </div>
       </div>
 

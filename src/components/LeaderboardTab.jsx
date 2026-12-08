@@ -319,50 +319,82 @@ export function LeaderboardTab({
               </tr>
             </thead>
             <tbody>
-              {rows.map((p, idx) => {
-                const mv = movementMap[p.p];
-                const isSusp = Boolean(ineligible?.[p.p]);
-                const hasSubBadge = Boolean(
-                  isSusp || (mv && (mv.delta !== 0 || mv.isNewTop10))
-                );
-                return (
-                  <tr
-                    key={p.p}
-                    className={isSusp ? "row-inelig" : ""}
-                    onClick={() => onOpenPlayer(p.p)}
-                  >
-                    <td className="sc1">
-                      <div className="lb-player-cell">
-                        <span className="lb-rank-num">{idx + 1}</span>
-                        <ClubBadge code={p.c} />
-                        <div className="lb-name-stack">
-                          <strong className="lb-player-name" title={p.p}>
-                            <span className="name-full">{p.p}</span>
-                            <span className="name-short">
-                              {shortPlayerName(p.p)}
-                            </span>
-                          </strong>
-                          {hasSubBadge && (
-                            <div className="lb-meta-badges">
-                              {isSusp && (
-                                <span
-                                  className="inelig-pill"
-                                  title={ineligible[p.p].reason || "Suspended"}
-                                >
-                                  OUT
-                                </span>
-                              )}
-                              <MovementBadge
-                                movement={mv}
-                                showNewTop10={view === "Consensus"}
-                                compact
-                              />
-                            </div>
-                          )}
+              {(() => {
+                const maxTot = Math.max(1, list[0]?.tot || rows[0]?.tot || 1);
+                const showMedals =
+                  sortKey === "tot" && !search.trim() && clubFilter === "ALL";
+                return rows.map((p, idx) => {
+                  const mv = movementMap[p.p];
+                  const isSusp = Boolean(ineligible?.[p.p]);
+                  const hasSubBadge = Boolean(
+                    isSusp || (mv && (mv.delta !== 0 || mv.isNewTop10))
+                  );
+                  const medalCls =
+                    showMedals && idx === 0
+                      ? "row-medal-1"
+                      : showMedals && idx === 1
+                      ? "row-medal-2"
+                      : showMedals && idx === 2
+                      ? "row-medal-3"
+                      : "";
+                  const barPct = Math.max(
+                    5,
+                    Math.round((p.tot / maxTot) * 100)
+                  );
+                  return (
+                    <tr
+                      key={p.p}
+                      className={`${medalCls} ${isSusp ? "row-inelig" : ""}`.trim()}
+                      onClick={() => onOpenPlayer(p.p)}
+                    >
+                      <td className="sc1">
+                        <div className="lb-player-cell">
+                          <span className="lb-rank-num">{idx + 1}</span>
+                          <ClubBadge code={p.c} />
+                          <div className="lb-name-stack">
+                            <strong className="lb-player-name" title={p.p}>
+                              <span className="name-full">{p.p}</span>
+                              <span className="name-short">
+                                {shortPlayerName(p.p)}
+                              </span>
+                            </strong>
+                            {hasSubBadge && (
+                              <div className="lb-meta-badges">
+                                {isSusp && (
+                                  <span
+                                    className="inelig-pill"
+                                    title={ineligible[p.p].reason || "Suspended"}
+                                  >
+                                    OUT
+                                  </span>
+                                )}
+                                <MovementBadge
+                                  movement={mv}
+                                  showNewTop10={view === "Consensus"}
+                                  compact
+                                />
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="sc2">{formatVotes(p.tot, dec)}</td>
+                      </td>
+                      <td className="sc2">
+                        <div className="lb-tot-wrap">
+                          <span>{formatVotes(p.tot, dec)}</span>
+                          <div className="lb-tot-track" aria-hidden="true">
+                            <div
+                              className="lb-tot-fill"
+                              style={{
+                                width: `${barPct}%`,
+                                background:
+                                  showMedals && idx === 0
+                                    ? "var(--acc)"
+                                    : clubColor(p.c),
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </td>
                     <td style={{ color: "var(--mut)" }}>
                       {formatVotes(calcProjectedPace(p.tot, lastR), true)}
                     </td>
@@ -399,7 +431,8 @@ export function LeaderboardTab({
                     })}
                   </tr>
                 );
-              })}
+                });
+              })()}
             </tbody>
           </table>
         </div>

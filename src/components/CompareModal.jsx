@@ -313,36 +313,69 @@ export function CompareModal({
 
   return (
     <div
-      className="bd"
+      className="bd bd-mob-sheet"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="mod mod-wide"
+        className="mod mod-wide mod-mob-sheet mod-with-hero"
         role="dialog"
         aria-modal="true"
         aria-label="Head-to-head player comparison"
       >
-        <div className="mod-head">
-          <div>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
-              Head-to-Head Player Comparison
-            </h3>
-            <p className="sub" style={{ marginTop: 2 }}>
-              Compare vote curves, consistency, mate backing &amp; live Model H2H
-              fair odds.
-            </p>
+        <div
+          className="cmp-hero-banner"
+          style={{
+            background: `linear-gradient(112deg, ${colorA} 0%, ${colorA} 44%, #0f172a 50%, ${colorB} 56%, ${colorB} 100%)`,
+          }}
+        >
+          <div className="sheet-handle mob-only-handle" aria-hidden="true" />
+          <div className="cmp-hero-top">
+            <span className="pm-hero-pill">Head-to-Head</span>
+            <button
+              type="button"
+              className="btn btn-sm pm-hero-close"
+              onClick={onClose}
+              aria-label="Close"
+            >
+              &times;
+            </button>
           </div>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            &times;
-          </button>
+          <div className="cmp-hero-vs">
+            <div className="cmp-hero-side">
+              <div className="pm-hero-guernsey">
+                <ClubBadge code={statsA?.club || ""} size="lg" showCode={false} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div className="cmp-hero-pname">
+                  {playerA ? shortPlayerName(playerA) : "Player A"}
+                </div>
+                <div className="cmp-hero-pvotes">
+                  {statsA ? `${formatVotes(statsA.tot, true)}v` : "—"}
+                  {statsA?.rank ? ` · #${statsA.rank}` : ""}
+                </div>
+              </div>
+            </div>
+            <span className="cmp-hero-badge">VS</span>
+            <div className="cmp-hero-side cmp-hero-side-r">
+              <div style={{ minWidth: 0, textAlign: "right" }}>
+                <div className="cmp-hero-pname">
+                  {playerB ? shortPlayerName(playerB) : "Player B"}
+                </div>
+                <div className="cmp-hero-pvotes">
+                  {statsB ? `${formatVotes(statsB.tot, true)}v` : "—"}
+                  {statsB?.rank ? ` · #${statsB.rank}` : ""}
+                </div>
+              </div>
+              <div className="pm-hero-guernsey">
+                <ClubBadge code={statsB?.club || ""} size="lg" showCode={false} />
+              </div>
+            </div>
+          </div>
         </div>
+
+        <div className="mod-hero-body">
 
         {/* Player A vs Player B Selectors */}
         <div className="cmp-pick-bar">
@@ -555,6 +588,7 @@ export function CompareModal({
             </>
           )
         )}
+        </div>
       </div>
     </div>
   );
