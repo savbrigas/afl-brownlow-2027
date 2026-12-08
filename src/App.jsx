@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AdminTab } from "./components/AdminTab";
 import { BetBuilderTab } from "./components/BetBuilderTab";
+import { CompareModal } from "./components/CompareModal";
 import { FixturesTab } from "./components/FixturesTab";
 import { Header } from "./components/Header";
 import { InsightsTab } from "./components/InsightsTab";
@@ -12,6 +13,7 @@ import { SeatPickerModal } from "./components/SeatPickerModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { CONFIG, DEFAULT_THEME } from "./data/config";
 import { FIXTURES } from "./data/fixtures";
+import { describeLeg } from "./lib/betBuilder";
 import {
   calcStandings,
   createEmptyPredictions,
@@ -31,6 +33,7 @@ export default function App() {
   const [ineligible, setIneligible] = useState({});
   const [officialVotes, setOfficialVotes] = useState({});
   const [marketOdds, setMarketOdds] = useState({});
+  const [slipLegs, setSlipLegs] = useState([]);
   const [phase2CloudReady, setPhase2CloudReady] = useState(true);
   const [theme, setTheme] = useState(DEFAULT_THEME);
   const [realtimeStatus, setRealtimeStatus] = useState("IDLE");
@@ -44,6 +47,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("fixtures");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [inspectPlayer, setInspectPlayer] = useState(null);
+  const [compareState, setCompareState] = useState(null);
   const [toasts, setToasts] = useState([]);
 
   const addToast = useCallback((msg) => {
@@ -263,6 +267,7 @@ export default function App() {
     const onKey = (e) => {
       if (e.key === "Escape") {
         setInspectPlayer(null);
+        setCompareState(null);
         setSettingsOpen(false);
       }
     };
@@ -803,6 +808,27 @@ export default function App() {
     }
   };
 
+  const handleAddH2HLeg = (legObj) => {
+    const sig = describeLeg(legObj);
+    let added = false;
+    setSlipLegs((prev) => {
+      if (prev.some((l) => describeLeg(l) === sig)) return prev;
+      added = true;
+      return [...prev, legObj];
+    });
+    setActiveTab("bets");
+    addToast(
+      added
+        ? `Added H2H leg to Multi Slip: ${sig}`
+        : `Opened Bet Builder (${sig} already in slip)`
+    );
+  };
+
+  const handleOpenSettings = () => {
+    refreshPushMeta();
+    setSettingsOpen(true);
+  };
+
   return (
     <div className="app-shell">
       <Header
@@ -810,10 +836,7 @@ export default function App() {
         onSelectTab={handleSelectTab}
         isAdmin={isAdmin}
         currentSeat={currentSeat}
-        onOpenSettings={() => {
-          refreshPushMeta();
-          setSettingsOpen(true);
-        }}
+        onOpenSettings={handleOpenSettings}
         isCloudMode={isCloudMode}
         realtimeStatus={realtimeStatus}
         theme={theme}
@@ -838,8 +861,10 @@ export default function App() {
           <>
             {activeTab === "fixtures" && (
               <FixturesTab
+                key={currentSeat || "none"}
                 currentSeat={currentSeat}
                 predictions={predictions}
+                ineligible={ineligible}
                 onSaveVote={handleSaveVote}
                 onDeleteVote={handleDeleteVote}
                 onBulkConfirm={handleBulkConfirm}
@@ -854,6 +879,7 @@ export default function App() {
                 onGoFixtures={() => setActiveTab("fixtures")}
                 onSeedDemo={handleSeedDemo}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
+                onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
                 onToast={addToast}
               />
             )}
@@ -865,6 +891,7 @@ export default function App() {
                 onGoFixtures={() => setActiveTab("fixtures")}
                 onSeedDemo={handleSeedDemo}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
+                onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
                 onToast={addToast}
               />
             )}
@@ -877,6 +904,8 @@ export default function App() {
                 savedMultis={savedMultis}
                 ineligible={ineligible}
                 marketOdds={marketOdds}
+                slipLegs={slipLegs}
+                onChangeSlipLegs={setSlipLegs}
                 isCloudMode={isCloudMode}
                 phase2CloudReady={phase2CloudReady}
                 onSaveMulti={handleSaveMulti}
@@ -940,6 +969,9 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         isAdmin={isAdmin}
+        currentSeat={currentSeat}
+        settingsOpen={settingsOpen}
+        onOpenSettings={handleOpenSettings}
       />
 
       {!loading && !currentSeat && (
@@ -961,6 +993,7 @@ export default function App() {
           onEnablePush={handleEnablePush}
           onDisablePush={handleDisablePush}
           onSendTestPush={handleSendTestPush}
+          onOpenAdmin={() => handleSelectTab("admin")}
           onClose={() => setSettingsOpen(false)}
         />
       )}
@@ -971,7 +1004,21 @@ export default function App() {
           predictions={predictions}
           ineligible={ineligible}
           onToggleIneligible={handleToggleIneligible}
+          onComparePlayer={(p) => {
+            setInspectPlayer(null);
+            setCompareState({ playerA: p });
+          }}
           onClose={() => setInspectPlayer(null)}
+        />
+      )}
+
+      {compareState && (
+        <CompareModal
+          initialPlayerA={compareState.playerA}
+          predictions={predictions}
+          ineligible={ineligible}
+          onAddH2HLeg={handleAddH2HLeg}
+          onClose={() => setCompareState(null)}
         />
       )}
 

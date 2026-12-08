@@ -18,6 +18,7 @@ export function LeaderboardTab({
   onGoFixtures,
   onSeedDemo,
   onOpenPlayer,
+  onOpenCompare,
   onToast,
 }) {
   const [view, setView] = useState("Consensus");
@@ -94,9 +95,20 @@ export function LeaderboardTab({
             {lastR >= 2 ? ` · Arrows show movement vs R${lastR - 1}` : ""}.
           </p>
         </div>
-        <button type="button" className="btn btn-sm" onClick={handleExportCsv}>
-          Export CSV
-        </button>
+        <div className="bar-group">
+          {onOpenCompare && list.length >= 2 && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => onOpenCompare(rows[0]?.p || list[0]?.p || "")}
+            >
+              Compare H2H
+            </button>
+          )}
+          <button type="button" className="btn btn-sm" onClick={handleExportCsv}>
+            Export CSV
+          </button>
+        </div>
       </div>
 
       <div className="lb-bar">

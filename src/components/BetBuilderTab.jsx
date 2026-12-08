@@ -140,6 +140,8 @@ export function BetBuilderTab({
   savedMultis,
   ineligible,
   marketOdds = {},
+  slipLegs,
+  onChangeSlipLegs,
   isCloudMode,
   phase2CloudReady,
   onSaveMulti,
@@ -278,7 +280,9 @@ export function BetBuilderTab({
   const [multiNotes, setMultiNotes] = useState("");
   const [multiStatus, setMultiStatus] = useState("watchlist");
   const [stake, setStake] = useState("10");
-  const [legs, setLegs] = useState([]);
+  const [localLegs, setLocalLegs] = useState([]);
+  const legs = slipLegs ?? localLegs;
+  const setLegs = onChangeSlipLegs ?? setLocalLegs;
   const [saving, setSaving] = useState(false);
 
   // Saved multis filters

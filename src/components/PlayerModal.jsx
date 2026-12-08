@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CONFIG, clubName } from "../data/config";
-import { FIXTURES } from "../data/fixtures";
-import { PLAYER_TO_CLUB } from "../data/players";
-import { calcStandings, formatCount, formatVotes } from "../lib/consensus";
+import { calcPlayerDeepStats } from "../lib/analytics";
+import { formatCount, formatVotes } from "../lib/consensus";
 import { ClubBadge } from "./ClubBadge";
 
 export function PlayerModal({
@@ -10,43 +9,25 @@ export function PlayerModal({
   predictions,
   ineligible,
   onToggleIneligible,
+  onComparePlayer,
   onClose,
 }) {
   const [reason, setReason] = useState("Suspended");
 
-  if (!playerName) return null;
-
-  const club = PLAYER_TO_CLUB[playerName] || "";
-  const ineligInfo = ineligible?.[playerName] || null;
-  const cons = calcStandings(predictions, "Consensus", 1, 24).list.find(
-    (x) => x.p === playerName
+  const stats = useMemo(
+    () => (playerName ? calcPlayerDeepStats(predictions, playerName) : null),
+    [predictions, playerName]
   );
-  const sources = [...CONFIG.USERS, CONFIG.AFL];
 
-  const byRound = [];
-  FIXTURES.forEach((m) => {
-    const hits = {};
-    let any = false;
-    sources.forEach((src) => {
-      const e = predictions[src]?.[m.id];
-      if (!e || !e.ok) return;
-      const pts =
-        e.v3 === playerName
-          ? 3
-          : e.v2 === playerName
-          ? 2
-          : e.v1 === playerName
-          ? 1
-          : 0;
-      if (pts) {
-        hits[src] = pts;
-        any = true;
-      }
-    });
-    if (any) {
-      byRound.push({ m, hits, consV: cons?.rnd?.[m.r] || 0 });
-    }
-  });
+  if (!playerName || !stats) return null;
+
+  const { club } = stats;
+  const ineligInfo = ineligible?.[playerName] || null;
+  const sources = [...CONFIG.USERS, CONFIG.AFL];
+  const maxMateTot = Math.max(
+    1,
+    ...stats.mateTotals.map((m) => Number(m.tot) || 0)
+  );
 
   return (
     <div
@@ -77,31 +58,47 @@ export function PlayerModal({
                 }}
               >
                 <span>{playerName}</span>
+                {stats.rank && (
+                  <span className="pill p-info" style={{ fontSize: 11 }}>
+                    #{stats.rank} Overall
+                  </span>
+                )}
                 {ineligInfo && (
                   <span className="inelig-pill">INELIGIBLE</span>
                 )}
               </h3>
               <div className="sub">
                 {clubName(club)} · Consensus Total:{" "}
-                <strong>{cons ? formatVotes(cons.tot, true) : "0"}</strong>{" "}
-                votes
+                <strong>{formatVotes(stats.tot, true)}</strong> votes
+                {stats.lastR > 0
+                  ? ` · 24R Pace: ${formatVotes(stats.pace, true)}`
+                  : ""}
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            &times;
-          </button>
+          <div className="bar-group" style={{ gap: 6 }}>
+            {onComparePlayer && (
+              <button
+                type="button"
+                className="btn btn-sm btn-p"
+                onClick={() => onComparePlayer(playerName)}
+              >
+                Compare vs...
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={onClose}
+              aria-label="Close"
+            >
+              &times;
+            </button>
+          </div>
         </div>
 
         {onToggleIneligible && (
-          <div
-            className={`inelig-bar ${ineligInfo ? "is-flagged" : ""}`}
-          >
+          <div className={`inelig-bar ${ineligInfo ? "is-flagged" : ""}`}>
             {ineligInfo ? (
               <>
                 <div className="inelig-bar-text">
@@ -147,39 +144,150 @@ export function PlayerModal({
           </div>
         )}
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(105px, 1fr))",
-            gap: 8,
-            marginBottom: 14,
-          }}
-        >
-          {sources.map((src) => {
-            const rec = calcStandings(predictions, src, 1, 24).list.find(
-              (x) => x.p === playerName
-            );
-            return (
-              <div key={src} className="kpi" style={{ padding: "10px 12px" }}>
-                <div className="kpi-lbl">
-                  {src === CONFIG.AFL ? "AFL.com.au" : src}
-                </div>
-                <div className="kpi-val" style={{ fontSize: 17 }}>
-                  {rec ? formatVotes(rec.tot, false) : "0"}
-                </div>
-                <div className="kpi-sub">
-                  {rec
-                    ? `${formatCount(rec.c3, false)}/${formatCount(
-                        rec.c2,
-                        false
-                      )}/${formatCount(rec.c1, false)}`
-                    : "0/0/0"}
-                </div>
-              </div>
-            );
-          })}
+        {/* Scout KPI Strip */}
+        <div className="pm-scout-grid">
+          <div className="pm-kpi">
+            <span className="kpi-lbl">Poll Rate</span>
+            <strong>{stats.pollRatePct}%</strong>
+            <span className="sub" style={{ fontSize: 11 }}>
+              {stats.polledRounds}/{stats.playedRounds} rounds
+            </span>
+          </div>
+          <div className="pm-kpi">
+            <span className="kpi-lbl">Poll Streak</span>
+            <strong>
+              {stats.currentStreak > 0
+                ? `${stats.currentStreak} straight`
+                : "0 active"}
+            </strong>
+            <span className="sub" style={{ fontSize: 11 }}>
+              Best: {stats.longestStreak} in a row
+            </span>
+          </div>
+          <div className="pm-kpi">
+            <span className="kpi-lbl">3-Vote Games</span>
+            <strong>{formatCount(stats.c3, true)}</strong>
+            <span className="sub" style={{ fontSize: 11 }}>
+              {stats.conv3vPct}% of polled games
+            </span>
+          </div>
+          <div className="pm-kpi">
+            <span className="kpi-lbl">Home / Away</span>
+            <strong>
+              {formatVotes(stats.homeVotes, true)} /{" "}
+              {formatVotes(stats.awayVotes, true)}
+            </strong>
+            <span className="sub" style={{ fontSize: 11 }}>
+              {stats.homeGames}H · {stats.awayGames}A scored
+            </span>
+          </div>
         </div>
 
+        {/* 24-Round Visual Heatmap */}
+        <div className="pm-section">
+          <div className="pm-sec-head">
+            <strong>24-Round Vote Heatmap</strong>
+            <div className="hm-legend">
+              <span>
+                <i className="hm-dot hm-v3" /> 3v
+              </span>
+              <span>
+                <i className="hm-dot hm-v2" /> 2v
+              </span>
+              <span>
+                <i className="hm-dot hm-v1" /> 1v
+              </span>
+              <span>
+                <i className="hm-dot hm-zero" /> 0v
+              </span>
+            </div>
+          </div>
+          <div className="hm-grid" aria-label="24-round vote heatmap">
+            {stats.rounds24.map((cell) => {
+              const titleText =
+                cell.status === "bye"
+                  ? `Round ${cell.r}: Bye`
+                  : cell.match
+                  ? `Round ${cell.r} ${cell.isHome ? "vs" : "@"} ${cell.opponent}${
+                      cell.venue ? ` (${cell.venue})` : ""
+                    }: ${
+                      cell.played
+                        ? `${formatVotes(cell.consV, true)} consensus votes`
+                        : "Not yet scored"
+                    }`
+                  : `Round ${cell.r}`;
+              return (
+                <div
+                  key={cell.r}
+                  className={`hm-tile hm-${cell.status}`}
+                  title={titleText}
+                >
+                  <span className="hm-r">R{cell.r}</span>
+                  <span className="hm-v">
+                    {cell.status === "bye"
+                      ? "BYE"
+                      : cell.status === "future"
+                      ? "—"
+                      : cell.consV > 0
+                      ? formatVotes(cell.consV, true)
+                      : "0"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Top Venues Split */}
+        {stats.topVenues.length > 0 && (
+          <div className="pm-venues">
+            <span className="pm-venues-lbl">Top Grounds:</span>
+            {stats.topVenues.map((v) => (
+              <span key={v.venue} className="pm-venue-pill">
+                <strong>{v.venue}</strong>{" "}
+                <span>
+                  {formatVotes(v.votes, true)}v ({v.games}g)
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Per-Mate Vote Comparison Bars */}
+        <div className="pm-section">
+          <div className="pm-sec-head">
+            <strong>Mate-by-Mate Rating</strong>
+            <span className="sub" style={{ fontSize: 11.5 }}>
+              Total votes (3s / 2s / 1s)
+            </span>
+          </div>
+          <div className="pm-mate-bars">
+            {stats.mateTotals.map((m) => {
+              const widthPct =
+                m.tot > 0 ? Math.max(6, Math.round((m.tot / maxMateTot) * 100)) : 0;
+              return (
+                <div key={m.source} className="pm-mate-row">
+                  <span className="pm-mate-lbl">{m.label}</span>
+                  <div className="pm-mate-track">
+                    <div
+                      className="pm-mate-fill"
+                      style={{ width: `${widthPct}%` }}
+                    />
+                  </div>
+                  <span className="pm-mate-val">
+                    <strong>{formatVotes(m.tot, false)}</strong>{" "}
+                    <span className="sub" style={{ fontSize: 11 }}>
+                      ({formatCount(m.c3, false)}/{formatCount(m.c2, false)}/
+                      {formatCount(m.c1, false)})
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Round-by-Round Match Table */}
         <div
           style={{
             overflowX: "auto",
@@ -201,8 +309,8 @@ export function PlayerModal({
               </tr>
             </thead>
             <tbody>
-              {byRound.length > 0 ? (
-                byRound.map((row) => (
+              {stats.byRoundTable.length > 0 ? (
+                stats.byRoundTable.map((row) => (
                   <tr key={row.m.id}>
                     <td>
                       <strong>R{row.m.r}</strong>

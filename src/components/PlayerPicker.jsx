@@ -11,6 +11,7 @@ export function PlayerPicker({
   onChange,
   label,
   hotPlayersByClub,
+  ineligible = {},
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -72,6 +73,7 @@ export function PlayerPicker({
   }, [clubs, clubTab, q]);
 
   const selectedClub = value ? PLAYER_TO_CLUB[value] || "" : "";
+  const selectedSusp = value ? ineligible?.[value] : null;
 
   const handleSelect = (player) => {
     onChange(player);
@@ -94,6 +96,14 @@ export function PlayerPicker({
             <>
               {selectedClub && <ClubBadge code={selectedClub} />}
               <span className="pp-name">{value}</span>
+              {selectedSusp && (
+                <span
+                  className="inelig-pill"
+                  title={selectedSusp.reason || "Ineligible"}
+                >
+                  OUT
+                </span>
+              )}
             </>
           ) : (
             <span className="pp-placeholder">-- Select player --</span>
@@ -154,6 +164,7 @@ export function PlayerPicker({
                     const used =
                       (star.p === other1 || star.p === other2) &&
                       star.p !== value;
+                    const susp = ineligible?.[star.p];
                     return (
                       <button
                         key={`hot-${star.p}`}
@@ -162,9 +173,15 @@ export function PlayerPicker({
                           star.p === value ? "selected" : ""
                         } ${used ? "used" : ""}`}
                         onClick={() => handleSelect(star.p)}
+                        title={
+                          susp
+                            ? `${star.p} — INELIGIBLE (${susp.reason || "Suspended"})`
+                            : star.p
+                        }
                       >
                         <ClubBadge code={star.c} />
                         <span>{star.p}</span>
+                        {susp && <span className="inelig-pill">OUT</span>}
                       </button>
                     );
                   })}
@@ -184,6 +201,7 @@ export function PlayerPicker({
                     const used =
                       (player === other1 || player === other2) &&
                       player !== value;
+                    const susp = ineligible?.[player];
                     return (
                       <button
                         key={`${g.club}-${player}`}
@@ -193,7 +211,17 @@ export function PlayerPicker({
                         } ${used ? "used" : ""}`}
                         onClick={() => handleSelect(player)}
                       >
-                        <span>{player}</span>
+                        <span className="pp-opt-who">
+                          <span>{player}</span>
+                          {susp && (
+                            <span
+                              className="inelig-pill"
+                              title={susp.reason || "Suspended"}
+                            >
+                              INELIGIBLE
+                            </span>
+                          )}
+                        </span>
                         {player === value ? (
                           <span className="pp-tag pp-tag-sel">&#10003;</span>
                         ) : used ? (

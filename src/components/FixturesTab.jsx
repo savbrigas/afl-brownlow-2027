@@ -107,6 +107,7 @@ function MatchRevealPanel({
 export function FixturesTab({
   currentSeat,
   predictions,
+  ineligible = {},
   onSaveVote,
   onDeleteVote,
   onBulkConfirm,
@@ -118,11 +119,15 @@ export function FixturesTab({
     getActiveRoundForSeat(predictions, userSeat)
   );
   const [filter, setFilter] = useState("all");
+  const [clubFilter, setClubFilter] = useState("ALL");
   const [draftNotes, setDraftNotes] = useState({});
 
   const activeMode = mode === CONFIG.AFL ? CONFIG.AFL : userSeat;
   const predMap = predictions[activeMode] || {};
-  const games = FIXTURES.filter((m) => m.r === round);
+  const isClubMode = clubFilter !== "ALL";
+  const games = isClubMode
+    ? FIXTURES.filter((m) => m.h === clubFilter || m.a === clubFilter)
+    : FIXTURES.filter((m) => m.r === round);
   const confirmedCount = games.filter((m) => predMap[m.id]?.ok).length;
   const pct = games.length ? Math.round((confirmedCount / games.length) * 100) : 0;
 
@@ -207,52 +212,86 @@ export function FixturesTab({
 
       <div className="bar">
         <div className="bar-group">
-          <button
-            type="button"
-            className="btn"
-            disabled={roundIndex <= 0}
-            onClick={() => roundIndex > 0 && setRound(ROUNDS[roundIndex - 1])}
-            aria-label="Previous round"
-          >
-            &larr;
-          </button>
+          {!isClubMode && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                disabled={roundIndex <= 0}
+                onClick={() =>
+                  roundIndex > 0 && setRound(ROUNDS[roundIndex - 1])
+                }
+                aria-label="Previous round"
+              >
+                &larr;
+              </button>
+              <select
+                className="sel"
+                style={{ width: "auto", minWidth: 160, fontWeight: 700 }}
+                value={round}
+                onChange={(e) => setRound(Number(e.target.value))}
+                aria-label="Select round"
+              >
+                {ROUNDS.map((r) => {
+                  const rGames = FIXTURES.filter((m) => m.r === r);
+                  const rOk = rGames.filter((m) => predMap[m.id]?.ok).length;
+                  return (
+                    <option key={r} value={r}>
+                      Round {r} ({rOk}/{rGames.length})
+                    </option>
+                  );
+                })}
+              </select>
+              <button
+                type="button"
+                className="btn"
+                disabled={roundIndex >= ROUNDS.length - 1}
+                onClick={() =>
+                  roundIndex < ROUNDS.length - 1 &&
+                  setRound(ROUNDS[roundIndex + 1])
+                }
+                aria-label="Next round"
+              >
+                &rarr;
+              </button>
+
+              {activeRound !== round && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setRound(activeRound)}
+                  title={`Jump to Round ${activeRound} (next round with pending tips)`}
+                >
+                  Jump to R{activeRound}
+                </button>
+              )}
+            </>
+          )}
+
           <select
             className="sel"
-            style={{ width: "auto", minWidth: 165, fontWeight: 700 }}
-            value={round}
-            onChange={(e) => setRound(Number(e.target.value))}
-            aria-label="Select round"
+            style={{ width: "auto", minWidth: 136 }}
+            value={clubFilter}
+            onChange={(e) => setClubFilter(e.target.value)}
+            aria-label="Filter fixtures by club"
           >
-            {ROUNDS.map((r) => {
-              const rGames = FIXTURES.filter((m) => m.r === r);
-              const rOk = rGames.filter((m) => predMap[m.id]?.ok).length;
-              return (
-                <option key={r} value={r}>
-                  Round {r} ({rOk}/{rGames.length})
+            <option value="ALL">All Clubs (By Round)</option>
+            {Object.keys(CONFIG.CLUBS)
+              .sort((a, b) => clubName(a).localeCompare(clubName(b)))
+              .map((c) => (
+                <option key={c} value={c}>
+                  {clubName(c)} (Season)
                 </option>
-              );
-            })}
+              ))}
           </select>
-          <button
-            type="button"
-            className="btn"
-            disabled={roundIndex >= ROUNDS.length - 1}
-            onClick={() =>
-              roundIndex < ROUNDS.length - 1 && setRound(ROUNDS[roundIndex + 1])
-            }
-            aria-label="Next round"
-          >
-            &rarr;
-          </button>
 
-          {activeRound !== round && (
+          {isClubMode && (
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => setRound(activeRound)}
-              title={`Jump to Round ${activeRound} (next round with pending tips)`}
+              onClick={() => setClubFilter("ALL")}
             >
-              Jump to R{activeRound}
+              Back to R{round}
             </button>
           )}
 
@@ -280,7 +319,9 @@ export function FixturesTab({
               className="sub"
               style={{ fontWeight: 600, marginBottom: 4, textAlign: "right" }}
             >
-              {activeMode === CONFIG.AFL ? "AFL.com.au" : activeMode}:{" "}
+              {isClubMode
+                ? `${clubName(clubFilter)}: `
+                : `${activeMode === CONFIG.AFL ? "AFL.com.au" : activeMode}: `}
               {confirmedCount}/{games.length} confirmed
             </div>
             <div className="progress-track">
@@ -308,36 +349,38 @@ export function FixturesTab({
       </div>
 
       {/* Round Completion "Who's Done" Strip */}
-      <div className="done-strip" aria-label={`Round ${round} mate completion`}>
-        <span className="done-strip-lbl">R{round} Status:</span>
-        <div className="done-strip-pills">
-          {mateProgress.map((m) => {
-            const cls = m.complete
-              ? "done-pill done-ok"
-              : m.done > 0
-              ? "done-pill done-part"
-              : "done-pill done-none";
-            return (
-              <span
-                key={m.seat}
-                className={`${cls} ${m.seat === activeMode ? "done-me" : ""}`}
-                title={`${m.label}: ${m.done} of ${m.total} confirmed in Round ${round}`}
-              >
-                <span className="done-name">{m.label}</span>
-                <span className="done-count">
-                  {m.complete ? "✓" : `${m.done}/${m.total}`}
+      {!isClubMode && (
+        <div className="done-strip" aria-label={`Round ${round} mate completion`}>
+          <span className="done-strip-lbl">R{round} Status:</span>
+          <div className="done-strip-pills">
+            {mateProgress.map((m) => {
+              const cls = m.complete
+                ? "done-pill done-ok"
+                : m.done > 0
+                ? "done-pill done-part"
+                : "done-pill done-none";
+              return (
+                <span
+                  key={m.seat}
+                  className={`${cls} ${m.seat === activeMode ? "done-me" : ""}`}
+                  title={`${m.label}: ${m.done} of ${m.total} confirmed in Round ${round}`}
+                >
+                  <span className="done-name">{m.label}</span>
+                  <span className="done-count">
+                    {m.complete ? "✓" : `${m.done}/${m.total}`}
+                  </span>
                 </span>
-              </span>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {filteredGames.length === 0 ? (
         <div className="card empty-state">
           <p className="sub">
-            No {filter === "done" ? "confirmed" : "pending"} matches in Round{" "}
-            {round}.
+            No {filter === "done" ? "confirmed" : "pending"} matches
+            {isClubMode ? ` for ${clubName(clubFilter)}` : ` in Round ${round}`}.
           </p>
         </div>
       ) : (
@@ -380,6 +423,10 @@ export function FixturesTab({
               (u) => u !== activeMode && predictions[u]?.[match.id]?.ok
             ).length;
 
+            const flaggedInPicks = [entry.v3, entry.v2, entry.v1].filter(
+              (p) => p && ineligible?.[p]
+            );
+
             return (
               <article
                 key={match.id}
@@ -388,6 +435,11 @@ export function FixturesTab({
                 <div className="mh">
                   <div>
                     <div className="match-title">
+                      {isClubMode && (
+                        <span className="pill p-info" style={{ fontSize: 10.5, padding: "1px 6px" }}>
+                          R{match.r}
+                        </span>
+                      )}
                       <span>
                         <ClubBadge code={match.h} /> {clubName(match.h)}
                       </span>
@@ -430,6 +482,7 @@ export function FixturesTab({
                     other2={entry.v1}
                     label={`3 votes for ${match.id}`}
                     hotPlayersByClub={hotPlayersByClub}
+                    ineligible={ineligible}
                     onChange={(v) => updateField("v3", v)}
                   />
                   <button
@@ -453,6 +506,7 @@ export function FixturesTab({
                     other2={entry.v1}
                     label={`2 votes for ${match.id}`}
                     hotPlayersByClub={hotPlayersByClub}
+                    ineligible={ineligible}
                     onChange={(v) => updateField("v2", v)}
                   />
                   <button
@@ -476,6 +530,7 @@ export function FixturesTab({
                     other2={entry.v2}
                     label={`1 vote for ${match.id}`}
                     hotPlayersByClub={hotPlayersByClub}
+                    ineligible={ineligible}
                     onChange={(v) => updateField("v1", v)}
                   />
                   <span className="swap-spacer" aria-hidden="true" />
@@ -484,6 +539,13 @@ export function FixturesTab({
                 {dup && (
                   <div className="err">
                     Pick 3 different players before confirming.
+                  </div>
+                )}
+
+                {flaggedInPicks.length > 0 && (
+                  <div className="bb-warn-box" style={{ marginTop: 6 }}>
+                    Heads up: {flaggedInPicks.join(" & ")} flagged INELIGIBLE
+                    (still eligible to poll votes, cannot win medal).
                   </div>
                 )}
 

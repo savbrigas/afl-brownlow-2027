@@ -13,6 +13,7 @@ export function SettingsModal({
   onEnablePush,
   onDisablePush,
   onSendTestPush,
+  onOpenAdmin,
   onClose,
 }) {
   const [pushBusy, setPushBusy] = useState(false);
@@ -216,7 +217,27 @@ export function SettingsModal({
           )}
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: isAdmin && onOpenAdmin ? "space-between" : "flex-end",
+            alignItems: "center",
+            gap: 8,
+            marginTop: 8,
+          }}
+        >
+          {isAdmin && onOpenAdmin && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                onClose();
+                onOpenAdmin();
+              }}
+            >
+              Open Admin Panel
+            </button>
+          )}
           <button type="button" className="btn btn-p" onClick={onClose}>
             Done
           </button>

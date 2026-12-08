@@ -1,8 +1,9 @@
 import { CONFIG, clubName } from "../data/config";
-import { FIXTURES } from "../data/fixtures";
+import { FIXTURES, ROUNDS } from "../data/fixtures";
 import { PLAYER_TO_CLUB } from "../data/players";
 import { calcStandings, formatVotes } from "./consensus";
 import { LEG_TYPES, calcMultiOdds, evaluateLeg } from "./betBuilder";
+import { calcProjectedPace } from "./insights";
 
 /**
  * Helper: build a player-to-points map for a single confirmed entry { v3, v2, v1 }.
@@ -759,3 +760,190 @@ export function calcVoteStealers(standingsList = []) {
 
   return clubs;
 }
+
+/**
+ * Deep player scouting analytics for PlayerModal & CompareModal:
+ *  - 24-round heatmap (v3 / v2 / v1 / zero / bye / future)
+ *  - Polling consistency %, 3-vote conversion %, current & longest polling streaks
+ *  - Home vs Away & top venue splits
+ *  - Per-mate totals & 3/2/1 breakdowns
+ *  - Cumulative round-by-round curve
+ */
+export function calcPlayerDeepStats(predictions, playerName) {
+  const club = PLAYER_TO_CLUB[playerName] || "";
+  const sources = [...CONFIG.USERS, CONFIG.AFL];
+  const consStandings = calcStandings(predictions, "Consensus", 1, 24);
+  const lastR = consStandings.lastR || 0;
+  const consIdx = consStandings.list.findIndex((x) => x.p === playerName);
+  const consRec = consIdx >= 0 ? consStandings.list[consIdx] : null;
+  const rank = consIdx >= 0 ? consIdx + 1 : null;
+  const tot = consRec?.tot || 0;
+  const pace = lastR > 0 ? calcProjectedPace(tot, lastR) : 0;
+
+  const mateTotals = sources.map((src) => {
+    const rec = calcStandings(predictions, src, 1, 24).list.find(
+      (x) => x.p === playerName
+    );
+    return {
+      source: src,
+      label: src === CONFIG.AFL ? "AFL.com.au" : src,
+      tot: rec?.tot || 0,
+      c3: rec?.c3 || 0,
+      c2: rec?.c2 || 0,
+      c1: rec?.c1 || 0,
+    };
+  });
+
+  // Index club fixtures by round
+  const clubMatchByRound = {};
+  FIXTURES.forEach((m) => {
+    if (club && (m.h === club || m.a === club)) {
+      clubMatchByRound[m.r] = m;
+    }
+  });
+
+  let playedRounds = 0;
+  let polledRounds = 0;
+  let high3Rounds = 0;
+  let currentStreak = 0;
+  let longestStreak = 0;
+  let runningStreak = 0;
+  let homeVotes = 0;
+  let awayVotes = 0;
+  let homeGames = 0;
+  let awayGames = 0;
+  const venueMap = {};
+  const byRoundTable = [];
+  const cumulative = [];
+  let cumAcc = 0;
+
+  const rounds24 = ROUNDS.map((r) => {
+    const m = clubMatchByRound[r] || null;
+    const consV = consRec?.rnd?.[r] || 0;
+    const hits = {};
+    let anyMateHit = false;
+    let matchScored = false;
+
+    if (m) {
+      sources.forEach((src) => {
+        const e = predictions?.[src]?.[m.id];
+        if (!e || !e.ok) return;
+        matchScored = true;
+        const pts =
+          e.v3 === playerName
+            ? 3
+            : e.v2 === playerName
+            ? 2
+            : e.v1 === playerName
+            ? 1
+            : 0;
+        if (pts) {
+          hits[src] = pts;
+          anyMateHit = true;
+        }
+      });
+    }
+
+    const isHome = Boolean(m && m.h === club);
+    const opponent = m ? (isHome ? m.a : m.h) : "";
+    const venue = m?.v || "";
+
+    let status = "future";
+    if (!m) {
+      status = "bye";
+    } else if (matchScored || r <= lastR) {
+      if (matchScored) {
+        playedRounds += 1;
+        if (isHome) {
+          homeGames += 1;
+          homeVotes += consV;
+        } else {
+          awayGames += 1;
+          awayVotes += consV;
+        }
+        if (venue) {
+          if (!venueMap[venue]) venueMap[venue] = { venue, votes: 0, games: 0 };
+          venueMap[venue].votes += consV;
+          venueMap[venue].games += 1;
+        }
+      }
+      if (consV > 0) {
+        polledRounds += 1;
+        runningStreak += 1;
+        if (runningStreak > longestStreak) longestStreak = runningStreak;
+        if (consV >= 2.25) {
+          high3Rounds += 1;
+          status = "v3";
+        } else if (consV >= 1.25) {
+          status = "v2";
+        } else {
+          status = "v1";
+        }
+      } else {
+        if (matchScored) runningStreak = 0;
+        status = matchScored ? "zero" : "future";
+      }
+    }
+
+    if (anyMateHit && m) {
+      byRoundTable.push({ m, hits, consV });
+    }
+
+    if (r <= lastR) {
+      cumAcc = Math.round((cumAcc + consV) * 100) / 100;
+      cumulative.push({ r, cum: cumAcc, roundV: consV });
+    }
+
+    return {
+      r,
+      match: m,
+      isHome,
+      opponent,
+      venue,
+      consV,
+      hits,
+      played: matchScored,
+      status,
+    };
+  });
+
+  currentStreak = runningStreak;
+
+  const pollRatePct =
+    playedRounds > 0 ? Math.round((polledRounds / playedRounds) * 100) : 0;
+  const conv3vPct =
+    polledRounds > 0 ? Math.round((high3Rounds / polledRounds) * 100) : 0;
+
+  const topVenues = Object.values(venueMap)
+    .filter((v) => v.votes > 0)
+    .sort((a, b) => b.votes - a.votes || b.games - a.games)
+    .slice(0, 4);
+
+  return {
+    player: playerName,
+    club,
+    rank,
+    tot,
+    pace,
+    lastR,
+    c3: consRec?.c3 || 0,
+    c2: consRec?.c2 || 0,
+    c1: consRec?.c1 || 0,
+    playedRounds,
+    polledRounds,
+    pollRatePct,
+    conv3vPct,
+    currentStreak,
+    longestStreak,
+    homeVotes: Math.round(homeVotes * 100) / 100,
+    awayVotes: Math.round(awayVotes * 100) / 100,
+    homeGames,
+    awayGames,
+    topVenues,
+    mateTotals,
+    rounds24,
+    byRoundTable,
+    cumulative,
+  };
+}
+

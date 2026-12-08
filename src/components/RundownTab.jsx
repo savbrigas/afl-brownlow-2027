@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import { FIXTURES } from "../data/fixtures";
 import { calcStandings, formatCount, formatVotes } from "../lib/consensus";
@@ -138,6 +138,7 @@ export function RundownTab({
   onGoFixtures,
   onSeedDemo,
   onOpenPlayer,
+  onOpenCompare,
   onToast,
 }) {
   const [firstW, setFirstW] = useState(5);
@@ -147,6 +148,8 @@ export function RundownTab({
   const [weightsOpen, setWeightsOpen] = useState(false);
   const [weights, setWeights] = useState(() => ({ ...DEFAULT_WEIGHTS }));
   const [stealerFilter, setStealerFilter] = useState("all");
+  const [replayRound, setReplayRound] = useState(null);
+  const [isPlaying, setIsPlaying] = useState(false);
 
   const isCustomWeights = useMemo(
     () =>
@@ -164,6 +167,24 @@ export function RundownTab({
   );
 
   const lastR = all.lastR || 1;
+  const displayRound =
+    replayRound != null ? Math.min(Math.max(1, replayRound), lastR) : lastR;
+  const isTimeMachine = displayRound < lastR;
+
+  useEffect(() => {
+    if (!isPlaying) return undefined;
+    const id = window.setInterval(() => {
+      setReplayRound((prev) => {
+        const cur = prev == null ? 1 : prev;
+        if (cur >= lastR) {
+          setIsPlaying(false);
+          return lastR;
+        }
+        return cur + 1;
+      });
+    }, 650);
+    return () => window.clearInterval(id);
+  }, [isPlaying, lastR]);
 
   const movementMap = useMemo(
     () =>
@@ -171,6 +192,22 @@ export function RundownTab({
         ? calcMovementMap(predictions, "Consensus", lastR, activeWeights)
         : {},
     [predictions, all.list.length, lastR, activeWeights]
+  );
+
+  const replayStandings = useMemo(
+    () =>
+      isTimeMachine
+        ? calcStandings(predictions, "Consensus", 1, displayRound, activeWeights)
+        : all,
+    [isTimeMachine, predictions, displayRound, activeWeights, all]
+  );
+
+  const replayMovement = useMemo(
+    () =>
+      isTimeMachine
+        ? calcMovementMap(predictions, "Consensus", displayRound, activeWeights)
+        : movementMap,
+    [isTimeMachine, predictions, displayRound, activeWeights, movementMap]
   );
 
   const insights = useMemo(
@@ -242,6 +279,9 @@ export function RundownTab({
   const visibleList = eligibleOnly
     ? all.list.filter((p) => !ineligible?.[p.p])
     : all.list;
+  const replayVisibleList = eligibleOnly
+    ? replayStandings.list.filter((p) => !ineligible?.[p.p])
+    : replayStandings.list;
 
   const leader = visibleList[0] || all.list[0];
   const runner = visibleList[1];
@@ -319,6 +359,15 @@ export function RundownTab({
               />
               <span>Eligible Only ({ineligibleCount} out)</span>
             </label>
+          )}
+          {onOpenCompare && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => onOpenCompare(visibleList[0]?.p || "")}
+            >
+              Compare H2H
+            </button>
           )}
           <button
             type="button"
@@ -504,9 +553,66 @@ export function RundownTab({
         </div>
       )}
 
+      {lastR >= 2 && (
+        <div
+          className={`card tm-bar ${isTimeMachine || isPlaying ? "tm-active" : ""}`}
+        >
+          <div className="tm-left">
+            <button
+              type="button"
+              className={`btn btn-sm ${isPlaying ? "btn-p" : ""}`}
+              onClick={() => {
+                if (isPlaying) {
+                  setIsPlaying(false);
+                } else {
+                  if (displayRound >= lastR) setReplayRound(1);
+                  setIsPlaying(true);
+                }
+              }}
+            >
+              {isPlaying ? "❚❚ Pause" : "▶ Replay Season"}
+            </button>
+            <span className="tm-lbl">
+              Time Machine:{" "}
+              <strong>
+                Round {displayRound} / {lastR}
+              </strong>
+            </span>
+          </div>
+
+          <input
+            type="range"
+            className="tm-range"
+            min="1"
+            max={lastR}
+            step="1"
+            value={displayRound}
+            aria-label="Season Time Machine round scrubber"
+            onChange={(e) => {
+              setIsPlaying(false);
+              const val = Number(e.target.value);
+              setReplayRound(val >= lastR ? null : val);
+            }}
+          />
+
+          {isTimeMachine && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setIsPlaying(false);
+                setReplayRound(null);
+              }}
+            >
+              Back to Live (R{lastR})
+            </button>
+          )}
+        </div>
+      )}
+
       <VoteRaceChart
-        topPlayers={visibleList}
-        lastRound={lastR}
+        topPlayers={replayVisibleList}
+        lastRound={displayRound}
         onOpenPlayer={onOpenPlayer}
       />
 
@@ -518,22 +624,28 @@ export function RundownTab({
                 {eligibleOnly
                   ? "Eligible Consensus Top 10"
                   : "Overall Consensus Top 10"}
+                {isTimeMachine ? ` — After R${displayRound}` : ""}
               </h3>
               <p className="sub">
-                Through Round {lastR}
-                {lastR >= 2 ? ` · Movement vs Round ${lastR - 1}` : ""} · Click
-                any player for breakdown
+                Through Round {displayRound}
+                {displayRound >= 2
+                  ? ` · Movement vs Round ${displayRound - 1}`
+                  : ""}{" "}
+                · Click any player for breakdown
               </p>
             </div>
+            {isTimeMachine && (
+              <span className="pill p-warn">Replay Mode</span>
+            )}
           </div>
           <RundownTable
-            rows={visibleList.slice(0, 10)}
+            rows={replayVisibleList.slice(0, 10)}
             emptyMsg="No votes yet."
-            maxTot={visibleList[0]?.tot}
+            maxTot={replayVisibleList[0]?.tot}
             onOpenPlayer={onOpenPlayer}
-            movementMap={movementMap}
+            movementMap={replayMovement}
             showNewTop10
-            paceLastR={lastR}
+            paceLastR={displayRound}
             ineligible={ineligible}
           />
         </div>
