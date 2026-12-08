@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CONFIG } from "../data/config";
+import { hapticTap, isHapticsEnabled, setHapticsEnabled } from "../lib/haptics";
 import { isIosNeedsHomeScreen, isVapidConfigured } from "../lib/pushService";
 
 export function SettingsModal({
@@ -20,9 +21,16 @@ export function SettingsModal({
 }) {
   const [pushBusy, setPushBusy] = useState(false);
   const [pushErr, setPushErr] = useState("");
+  const [hapticsOn, setHapticsOn] = useState(isHapticsEnabled);
 
   const iosNeedsInstall = isIosNeedsHomeScreen();
   const vapidReady = isVapidConfigured();
+
+  const handleToggleHaptics = (checked) => {
+    setHapticsEnabled(checked);
+    setHapticsOn(checked);
+    if (checked) hapticTap(12);
+  };
 
   const handleTogglePush = async () => {
     setPushErr("");
@@ -144,6 +152,28 @@ export function SettingsModal({
             type="checkbox"
             checked={Boolean(profile?.dark_mode)}
             onChange={(e) => onToggleDark(e.target.checked)}
+            style={{ width: 19, height: 19, cursor: "pointer" }}
+          />
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "12px 0",
+            borderBottom: "1px solid var(--bd)",
+          }}
+        >
+          <div>
+            <strong>Haptic Feedback</strong>
+            <div className="sub">Subtle vibration on taps &amp; vote locks</div>
+          </div>
+          <input
+            type="checkbox"
+            checked={hapticsOn}
+            onChange={(e) => handleToggleHaptics(e.target.checked)}
+            aria-label="Toggle haptic feedback"
             style={{ width: 19, height: 19, cursor: "pointer" }}
           />
         </div>
