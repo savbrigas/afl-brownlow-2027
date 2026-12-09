@@ -1,0 +1,874 @@
+import { useMemo, useState } from "react";
+import { CONFIG, clubColor, clubName } from "../data/config";
+import { shortPlayerName } from "../lib/format";
+import { hapticTap } from "../lib/haptics";
+import { evaluateTossUp, rankMatchPlayers } from "../lib/matchStatsEngine";
+import { ClubBadge } from "./ClubBadge";
+
+export function MatchStatsModal({
+  match,
+  matchStat,
+  currentSeat,
+  currentVoteEntry,
+  ineligible = {},
+  syncing = false,
+  onSyncMatch,
+  onSaveVote,
+  onOpenPlayer,
+  onClose,
+}) {
+  const [activeView, setActiveView] = useState("box"); // "box" | "tossup"
+  const [teamFilter, setTeamFilter] = useState("ALL"); // "ALL" | home | away
+  const [sortBy, setSortBy] = useState("brownlow"); // "brownlow" | "di" | "gl" | "tk"
+  const [search, setSearch] = useState("");
+
+  // Local draft for 3-2-1 selection inside the match card
+  const [draft, setDraft] = useState(() => ({
+    v3: currentVoteEntry?.v3 || "",
+    v2: currentVoteEntry?.v2 || "",
+    v1: currentVoteEntry?.v1 || "",
+  }));
+  const [saving, setSaving] = useState(false);
+
+  const rankedPlayers = useMemo(() => rankMatchPlayers(matchStat), [matchStat]);
+
+  // Toss-up Decider state
+  const [tossSlot, setTossSlot] = useState(3);
+  const [tossAName, setTossAName] = useState(() => rankedPlayers[0]?.p || "");
+  const [tossBName, setTossBName] = useState(() => rankedPlayers[1]?.p || "");
+
+  const effectiveTossA =
+    rankedPlayers.find((x) => x.p === tossAName) || rankedPlayers[0] || null;
+  const effectiveTossB =
+    rankedPlayers.find((x) => x.p === tossBName && x.p !== effectiveTossA?.p) ||
+    rankedPlayers.find((x) => x.p !== effectiveTossA?.p) ||
+    null;
+
+  const visiblePlayers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = rankedPlayers.filter((pl) => {
+      if (teamFilter !== "ALL" && pl.c !== teamFilter) return false;
+      if (q && !pl.p.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    if (sortBy === "di") return [...list].sort((a, b) => b.di - a.di || b.sortScore - a.sortScore);
+    if (sortBy === "gl") return [...list].sort((a, b) => b.gl - a.gl || b.bh - a.bh || b.sortScore - a.sortScore);
+    if (sortBy === "tk") return [...list].sort((a, b) => b.tk - a.tk || b.sortScore - a.sortScore);
+    return list;
+  }, [rankedPlayers, teamFilter, sortBy, search]);
+
+  const tossVerdict = useMemo(() => {
+    if (!effectiveTossA || !effectiveTossB || !matchStat) return null;
+    return evaluateTossUp({
+      playerA: effectiveTossA,
+      playerB: effectiveTossB,
+      slot: tossSlot,
+      matchStat,
+      currentLastR: match?.r || 0,
+    });
+  }, [effectiveTossA, effectiveTossB, tossSlot, matchStat, match?.r]);
+
+  if (!match) return null;
+
+  const hClub = match.h;
+  const aClub = match.a;
+  const hPts = Number(matchStat?.home_pts) || 0;
+  const aPts = Number(matchStat?.away_pts) || 0;
+  const winnerClub = hPts > aPts ? hClub : aPts > hPts ? aClub : null;
+  const margin = Math.abs(hPts - aPts);
+  const heroColor = clubColor(winnerClub || hClub);
+
+  const canVote = Boolean(currentSeat && onSaveVote);
+  const hasAll3 = Boolean(draft.v3 && draft.v2 && draft.v1);
+  const isAlreadySaved =
+    Boolean(currentVoteEntry?.ok) &&
+    currentVoteEntry.v3 === draft.v3 &&
+    currentVoteEntry.v2 === draft.v2 &&
+    currentVoteEntry.v1 === draft.v1;
+
+  const assignSlot = (slotNum, playerName) => {
+    if (!canVote) return;
+    hapticTap(10);
+    const key = slotNum === 3 ? "v3" : slotNum === 2 ? "v2" : "v1";
+    setDraft((prev) => {
+      // Toggle off if already in that slot
+      if (prev[key] === playerName) {
+        return { ...prev, [key]: "" };
+      }
+      const next = { ...prev };
+      // Clear player from any other slot to avoid duplicates
+      if (next.v3 === playerName) next.v3 = "";
+      if (next.v2 === playerName) next.v2 = "";
+      if (next.v1 === playerName) next.v1 = "";
+      next[key] = playerName;
+      return next;
+    });
+  };
+
+  const assignPair = (firstSlot, firstName, secondName) => {
+    if (!canVote) return;
+    hapticTap([10, 20, 12]);
+    const k1 = firstSlot === 3 ? "v3" : "v2";
+    const k2 = firstSlot === 3 ? "v2" : "v1";
+    setDraft((prev) => {
+      const next = { ...prev };
+      ["v3", "v2", "v1"].forEach((k) => {
+        if (next[k] === firstName || next[k] === secondName) next[k] = "";
+      });
+      next[k1] = firstName;
+      next[k2] = secondName;
+      return next;
+    });
+  };
+
+  const toggleTossCandidate = (playerName) => {
+    hapticTap(8);
+    if (tossAName === playerName) {
+      setTossAName(tossBName);
+      setTossBName("");
+      return;
+    }
+    if (tossBName === playerName) {
+      setTossBName("");
+      return;
+    }
+    if (!tossAName) {
+      setTossAName(playerName);
+    } else if (!tossBName) {
+      setTossBName(playerName);
+    } else {
+      // Shift B -> A, new -> B
+      setTossAName(tossBName);
+      setTossBName(playerName);
+    }
+  };
+
+  const handleConfirmVotes = async () => {
+    if (!canVote || !hasAll3) return;
+    setSaving(true);
+    try {
+      hapticTap([12, 24, 14]);
+      await onSaveVote(
+        currentSeat,
+        match.id,
+        {
+          v3: draft.v3,
+          v2: draft.v2,
+          v1: draft.v1,
+          ok: true,
+          note: currentVoteEntry?.note || "",
+        },
+        `${match.id} 3-2-1 votes confirmed`
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const seatLabel = currentSeat === CONFIG.AFL ? "AFL.com.au" : currentSeat;
+
+  return (
+    <div
+      className="bd bd-mob-sheet"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="mod mod-wide mod-mob-sheet mod-with-hero ms-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${clubName(hClub)} vs ${clubName(aClub)} match stats`}
+      >
+        {/* Match Scoreboard Hero Banner */}
+        <div
+          className="pm-hero-banner"
+          style={{
+            background: `linear-gradient(135deg, ${heroColor} 0%, #0f172a 100%)`,
+          }}
+        >
+          <div className="sheet-handle mob-only-handle" aria-hidden="true" />
+          <div className="ms-hero-top">
+            <div className="pm-hero-tags">
+              <span className="pm-hero-pill">Round {match.r}</span>
+              <span className="pm-hero-club">
+                {matchStat?.venue || match.v || "AFL Venue"}
+              </span>
+              {matchStat?.is_preview && (
+                <span className="pm-hero-pill" style={{ background: "rgba(245,158,11,0.32)" }}>
+                  2026 Preview Box Score
+                </span>
+              )}
+            </div>
+            <div className="pm-hero-btns">
+              {onSyncMatch && (
+                <button
+                  type="button"
+                  className="btn btn-sm pm-hero-btn"
+                  disabled={syncing}
+                  onClick={() => onSyncMatch(match)}
+                  title="Refresh match box score"
+                >
+                  {syncing ? "Syncing..." : "↻ Refresh"}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm pm-hero-close"
+                onClick={onClose}
+                aria-label="Close"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <div className="ms-scoreboard">
+            <div className={`ms-sb-team ${winnerClub === hClub ? "is-win" : ""}`}>
+              <ClubBadge code={hClub} size="lg" showCode={false} />
+              <div>
+                <div className="ms-sb-club">{clubName(hClub)}</div>
+                <div className="ms-sb-score">
+                  {matchStat?.home_score || "—"}
+                </div>
+              </div>
+            </div>
+
+            <div className="ms-sb-mid">
+              {matchStat ? (
+                winnerClub ? (
+                  <>
+                    <span className="ms-sb-margin">
+                      {winnerClub} by {margin}
+                    </span>
+                    <span className="ms-sb-final">FINAL</span>
+                  </>
+                ) : (
+                  <span className="ms-sb-margin">DRAW</span>
+                )
+              ) : (
+                <span className="ms-sb-final">NO STATS</span>
+              )}
+            </div>
+
+            <div className={`ms-sb-team ms-sb-away ${winnerClub === aClub ? "is-win" : ""}`}>
+              <div style={{ textAlign: "right" }}>
+                <div className="ms-sb-club">{clubName(aClub)}</div>
+                <div className="ms-sb-score">
+                  {matchStat?.away_score || "—"}
+                </div>
+              </div>
+              <ClubBadge code={aClub} size="lg" showCode={false} />
+            </div>
+          </div>
+        </div>
+
+        <div className="mod-hero-body">
+          {/* Sticky 3-2-1 Vote Tray */}
+          {canVote && (
+            <div className="ms-vote-tray">
+              <div className="ms-vote-slots">
+                {[
+                  { pts: 3, key: "v3", cls: "rv-3" },
+                  { pts: 2, key: "v2", cls: "rv-2" },
+                  { pts: 1, key: "v1", cls: "rv-1" },
+                ].map((sl) => {
+                  const chosen = draft[sl.key];
+                  return (
+                    <div
+                      key={sl.key}
+                      className={`ms-slot-pill ${chosen ? "has-val" : ""}`}
+                    >
+                      <span className={`rv-pts ${sl.cls}`}>{sl.pts}</span>
+                      <span className="ms-slot-name">
+                        {chosen ? shortPlayerName(chosen) : `Pick ${sl.pts}v`}
+                      </span>
+                      {chosen && (
+                        <button
+                          type="button"
+                          className="ms-slot-x"
+                          onClick={() => assignSlot(sl.pts, chosen)}
+                          aria-label={`Clear ${sl.pts} vote`}
+                        >
+                          &times;
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                className={`btn btn-sm ${isAlreadySaved ? "btn-ok" : "btn-p"}`}
+                disabled={!hasAll3 || saving}
+                onClick={handleConfirmVotes}
+              >
+                {saving
+                  ? "Saving..."
+                  : isAlreadySaved
+                  ? `✓ ${seatLabel} Confirmed`
+                  : `Confirm ${seatLabel} 3-2-1`}
+              </button>
+            </div>
+          )}
+
+          {/* No Match Stats Empty State */}
+          {!matchStat || rankedPlayers.length === 0 ? (
+            <div className="pm-section" style={{ textAlign: "center", padding: 24 }}>
+              <h4 style={{ marginBottom: 6 }}>No box score synced for this match yet</h4>
+              <p className="sub" style={{ marginBottom: 14 }}>
+                Sync completed 2027 AFL match stats (or load real 2026 preview
+                box scores) to view Disposals, Kicks, Handballs, Tackles, Goals
+                &amp; unlock the 2-Player Toss-Up Decider.
+              </p>
+              {onSyncMatch && (
+                <div className="empty-actions">
+                  <button
+                    type="button"
+                    className="btn btn-p"
+                    disabled={syncing}
+                    onClick={() => onSyncMatch(match, "2027")}
+                  >
+                    {syncing ? "Syncing..." : "↻ Sync 2027 Stats"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={syncing}
+                    onClick={() => onSyncMatch(match, "preview2026")}
+                  >
+                    Load 2026 Preview Stats
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {/* Sub-tab Switcher: Box Score vs Toss-Up Decider */}
+              <div className="seg pm-view-seg" aria-label="Match stats view">
+                <button
+                  type="button"
+                  className={activeView === "box" ? "active" : ""}
+                  onClick={() => setActiveView("box")}
+                >
+                  Box Score &amp; Quick Vote ({rankedPlayers.length})
+                </button>
+                <button
+                  type="button"
+                  className={activeView === "tossup" ? "active" : ""}
+                  onClick={() => setActiveView("tossup")}
+                >
+                  &#9878; Toss-Up Decider
+                  {tossAName && tossBName ? " (2)" : ""}
+                </button>
+              </div>
+
+              {/* ============================================================
+                  VIEW 1: INTERACTIVE BOX SCORE + INLINE 3-2-1 VOTING
+                  ============================================================ */}
+              {activeView === "box" && (
+                <>
+                  {tossAName && tossBName && (
+                    <button
+                      type="button"
+                      className="ph-quick-strip"
+                      onClick={() => setActiveView("tossup")}
+                    >
+                      <div className="ph-quick-pills">
+                        <span className="pill p-info">
+                          &#9878; Toss-Up Queued:{" "}
+                          <strong>{shortPlayerName(tossAName)}</strong> vs{" "}
+                          <strong>{shortPlayerName(tossBName)}</strong>
+                        </span>
+                      </div>
+                      <span className="ph-quick-link">
+                        Get Recommendation &rarr;
+                      </span>
+                    </button>
+                  )}
+
+                  <div className="ms-controls">
+                    <div className="seg" style={{ margin: 0 }}>
+                      <button
+                        type="button"
+                        className={teamFilter === "ALL" ? "active" : ""}
+                        onClick={() => setTeamFilter("ALL")}
+                      >
+                        Both
+                      </button>
+                      <button
+                        type="button"
+                        className={teamFilter === hClub ? "active" : ""}
+                        onClick={() => setTeamFilter(hClub)}
+                      >
+                        {hClub}
+                      </button>
+                      <button
+                        type="button"
+                        className={teamFilter === aClub ? "active" : ""}
+                        onClick={() => setTeamFilter(aClub)}
+                      >
+                        {aClub}
+                      </button>
+                    </div>
+
+                    <div className="bar-group">
+                      <select
+                        className="sel"
+                        style={{ width: "auto", fontSize: 12 }}
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value)}
+                        aria-label="Sort players"
+                      >
+                        <option value="brownlow">Sort: Brownlow Score</option>
+                        <option value="di">Sort: Disposals</option>
+                        <option value="gl">Sort: Goals</option>
+                        <option value="tk">Sort: Tackles</option>
+                      </select>
+                      <input
+                        type="search"
+                        className="inp"
+                        style={{ width: 125, fontSize: 12 }}
+                        placeholder="Find player..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        aria-label="Search players in match"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="ms-table-wrap">
+                    <table className="tbl ms-tbl">
+                      <thead>
+                        <tr>
+                          <th>Player</th>
+                          <th className="r">D</th>
+                          <th className="r">K</th>
+                          <th className="r">H</th>
+                          <th className="r">T</th>
+                          <th className="r">G.B</th>
+                          <th className="r proj-hide-xs">CL</th>
+                          <th className="r proj-hide-xs">M</th>
+                          <th className="r">Vote / &#9878;</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visiblePlayers.map((pl) => {
+                          const isV3 = draft.v3 === pl.p;
+                          const isV2 = draft.v2 === pl.p;
+                          const isV1 = draft.v1 === pl.p;
+                          const isToss =
+                            tossAName === pl.p || tossBName === pl.p;
+                          const isInelig = Boolean(ineligible?.[pl.p]);
+                          return (
+                            <tr
+                              key={`${pl.c}-${pl.p}`}
+                              className={
+                                isV3
+                                  ? "row-medal-1"
+                                  : isV2
+                                  ? "row-medal-2"
+                                  : isV1
+                                  ? "row-medal-3"
+                                  : ""
+                              }
+                            >
+                              <td>
+                                <div className="player-cell">
+                                  <ClubBadge code={pl.c} />
+                                  <button
+                                    type="button"
+                                    className="ms-player-link"
+                                    onClick={() => onOpenPlayer?.(pl.p)}
+                                    title={`Inspect ${pl.p} profile`}
+                                  >
+                                    <span className="name-full">{pl.p}</span>
+                                    <span className="name-short">
+                                      {shortPlayerName(pl.p)}
+                                    </span>
+                                  </button>
+                                  {isInelig && (
+                                    <span className="inelig-dot" title="Ineligible">
+                                      !
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="r">
+                                <strong>{pl.di}</strong>
+                              </td>
+                              <td className="r" style={{ color: "var(--mut)" }}>
+                                {pl.ki}
+                              </td>
+                              <td className="r" style={{ color: "var(--mut)" }}>
+                                {pl.hb}
+                              </td>
+                              <td className="r">{pl.tk}</td>
+                              <td className="r">
+                                {pl.gl > 0 || pl.bh > 0 ? (
+                                  <strong
+                                    style={{
+                                      color:
+                                        pl.gl >= 3 ? "var(--ok)" : "inherit",
+                                    }}
+                                  >
+                                    {pl.gl}.{pl.bh}
+                                  </strong>
+                                ) : (
+                                  <span style={{ color: "var(--bd)" }}>–</span>
+                                )}
+                              </td>
+                              <td
+                                className="r proj-hide-xs"
+                                style={{ color: "var(--mut)" }}
+                              >
+                                {pl.cl || "–"}
+                              </td>
+                              <td
+                                className="r proj-hide-xs"
+                                style={{ color: "var(--mut)" }}
+                              >
+                                {pl.mk || "–"}
+                              </td>
+                              <td className="r">
+                                <div className="ms-row-actions">
+                                  {canVote && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        className={`ms-vbtn ${
+                                          isV3 ? "is-v3" : ""
+                                        }`}
+                                        onClick={() => assignSlot(3, pl.p)}
+                                        title={`Give 3 votes to ${pl.p}`}
+                                      >
+                                        3
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className={`ms-vbtn ${
+                                          isV2 ? "is-v2" : ""
+                                        }`}
+                                        onClick={() => assignSlot(2, pl.p)}
+                                        title={`Give 2 votes to ${pl.p}`}
+                                      >
+                                        2
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className={`ms-vbtn ${
+                                          isV1 ? "is-v1" : ""
+                                        }`}
+                                        onClick={() => assignSlot(1, pl.p)}
+                                        title={`Give 1 vote to ${pl.p}`}
+                                      >
+                                        1
+                                      </button>
+                                    </>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className={`ms-tbtn ${
+                                      isToss ? "is-on" : ""
+                                    }`}
+                                    onClick={() => toggleTossCandidate(pl.p)}
+                                    title="Add to 2-Player Toss-Up Decider"
+                                    aria-label={`Add ${pl.p} to Toss-Up Decider`}
+                                  >
+                                    &#9878;
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+
+              {/* ============================================================
+                  VIEW 2: 2-PLAYER TOSS-UP DECIDER (SYSTEM RECOMMENDATION)
+                  ============================================================ */}
+              {activeView === "tossup" && (
+                <div className="ms-toss-wrap">
+                  <div className="ms-toss-head">
+                    <div className="ms-toss-slot-row">
+                      <span className="sub" style={{ fontSize: 12, fontWeight: 700 }}>
+                        Tossing up for:
+                      </span>
+                      <div className="seg" style={{ margin: 0 }}>
+                        {[3, 2, 1].map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            className={tossSlot === s ? "active" : ""}
+                            onClick={() => {
+                              hapticTap(8);
+                              setTossSlot(s);
+                            }}
+                          >
+                            {s} {s === 1 ? "Vote" : "Votes"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="cmp-pick-bar" style={{ marginBottom: 0 }}>
+                      <div className="cmp-pick-side">
+                        <label htmlFor="tossPickA">Player A</label>
+                        <select
+                          id="tossPickA"
+                          className="sel"
+                          value={effectiveTossA?.p || ""}
+                          onChange={(e) => setTossAName(e.target.value)}
+                        >
+                          {rankedPlayers.map((pl) => (
+                            <option key={`a-${pl.c}-${pl.p}`} value={pl.p}>
+                              {pl.p} ({pl.c}) · {pl.di}D {pl.gl}.{pl.bh}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="btn btn-sm cmp-swap-btn"
+                        onClick={() => {
+                          if (!effectiveTossA || !effectiveTossB) return;
+                          setTossAName(effectiveTossB.p);
+                          setTossBName(effectiveTossA.p);
+                        }}
+                        title="Swap Player A and Player B"
+                      >
+                        &#8644;
+                      </button>
+
+                      <div className="cmp-pick-side">
+                        <label htmlFor="tossPickB">Player B</label>
+                        <select
+                          id="tossPickB"
+                          className="sel"
+                          value={effectiveTossB?.p || ""}
+                          onChange={(e) => setTossBName(e.target.value)}
+                        >
+                          {rankedPlayers.map((pl) => (
+                            <option key={`b-${pl.c}-${pl.p}`} value={pl.p}>
+                              {pl.p} ({pl.c}) · {pl.di}D {pl.gl}.{pl.bh}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {tossVerdict && effectiveTossA && effectiveTossB && (
+                    <>
+                      {/* System Recommendation Verdict Card */}
+                      <div className="ms-verdict-card">
+                        <div className="ms-verdict-top">
+                          <div>
+                            <div className="kpi-lbl">
+                              System Recommendation for {tossSlot}{" "}
+                              {tossSlot === 1 ? "Vote" : "Votes"}
+                            </div>
+                            <div className="ms-verdict-winner">
+                              <ClubBadge code={tossVerdict.recommended.c} />
+                              <strong>{tossVerdict.recommended.p}</strong>
+                              <span
+                                className={`pill ${
+                                  tossVerdict.verdictTone === "ok"
+                                    ? "p-ok"
+                                    : tossVerdict.verdictTone === "warn"
+                                    ? "p-warn"
+                                    : "p-info"
+                                }`}
+                                style={{ fontSize: 11 }}
+                              >
+                                {tossVerdict.winnerProb}% &middot;{" "}
+                                {tossVerdict.verdictLabel}
+                              </span>
+                            </div>
+                          </div>
+
+                          {canVote && (
+                            <div className="bar-group">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-p"
+                                onClick={() =>
+                                  assignSlot(
+                                    tossSlot,
+                                    tossVerdict.recommended.p
+                                  )
+                                }
+                              >
+                                Assign {shortPlayerName(tossVerdict.recommended.p)}{" "}
+                                &rarr; {tossSlot}v
+                              </button>
+                              {tossSlot >= 2 && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  onClick={() =>
+                                    assignPair(
+                                      tossSlot,
+                                      tossVerdict.recommended.p,
+                                      tossVerdict.runnerUp.p
+                                    )
+                                  }
+                                >
+                                  Set {tossSlot}v &amp; {tossSlot - 1}v
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Edge Gauge Bar */}
+                        <div className="ms-edge-gauge">
+                          <div className="ms-edge-labels">
+                            <span>
+                              <strong>{shortPlayerName(effectiveTossA.p)}</strong>{" "}
+                              ({tossVerdict.probA}%)
+                            </span>
+                            <span>
+                              ({tossVerdict.probB}%){" "}
+                              <strong>{shortPlayerName(effectiveTossB.p)}</strong>
+                            </span>
+                          </div>
+                          <div className="ph-split-bar" style={{ height: 14 }}>
+                            <div
+                              className="ph-split-left"
+                              style={{
+                                width: `${tossVerdict.probA}%`,
+                                background: clubColor(effectiveTossA.c),
+                              }}
+                            />
+                            <div
+                              className="ph-split-right"
+                              style={{
+                                width: `${tossVerdict.probB}%`,
+                                background: clubColor(effectiveTossB.c),
+                                opacity: 0.85,
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Plain-English Reasons */}
+                        <ul className="ms-reason-list">
+                          {tossVerdict.reasons.map((r, i) => (
+                            <li key={i}>
+                              <span
+                                className={`ms-r-dot ${
+                                  r.supportsWinner ? "is-pro" : "is-con"
+                                }`}
+                              />
+                              <span>
+                                <strong>{r.title}:</strong> {r.text}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {/* Head-to-Head Box Score Comparison */}
+                      <div className="pm-section" style={{ marginBottom: 0 }}>
+                        <div className="pm-sec-head">
+                          <strong>Match Box Score Head-to-Head</strong>
+                          <span className="sub" style={{ fontSize: 11 }}>
+                            Brownlow impact: {tossVerdict.scoreA} vs{" "}
+                            {tossVerdict.scoreB}
+                          </span>
+                        </div>
+                        <div className="ms-h2h-grid">
+                          {[
+                            { lbl: "Disposals", a: effectiveTossA.di, b: effectiveTossB.di },
+                            { lbl: "Kicks", a: effectiveTossA.ki, b: effectiveTossB.ki },
+                            { lbl: "Handballs", a: effectiveTossA.hb, b: effectiveTossB.hb },
+                            { lbl: "Tackles", a: effectiveTossA.tk, b: effectiveTossB.tk },
+                            {
+                              lbl: "Goals.Behinds",
+                              a: `${effectiveTossA.gl}.${effectiveTossA.bh}`,
+                              b: `${effectiveTossB.gl}.${effectiveTossB.bh}`,
+                              numA: effectiveTossA.gl * 6 + effectiveTossA.bh,
+                              numB: effectiveTossB.gl * 6 + effectiveTossB.bh,
+                            },
+                            { lbl: "Clearances", a: effectiveTossA.cl, b: effectiveTossB.cl },
+                            { lbl: "Contested", a: effectiveTossA.cp, b: effectiveTossB.cp },
+                            { lbl: "Marks", a: effectiveTossA.mk, b: effectiveTossB.mk },
+                          ].map((row) => {
+                            const nA = row.numA != null ? row.numA : Number(row.a) || 0;
+                            const nB = row.numB != null ? row.numB : Number(row.b) || 0;
+                            return (
+                              <div key={row.lbl} className="ms-h2h-row">
+                                <span
+                                  className={`ms-h2h-val ${
+                                    nA > nB ? "is-hi" : ""
+                                  }`}
+                                >
+                                  {row.a}
+                                </span>
+                                <span className="ms-h2h-lbl">{row.lbl}</span>
+                                <span
+                                  className={`ms-h2h-val ${
+                                    nB > nA ? "is-hi" : ""
+                                  }`}
+                                >
+                                  {row.b}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 5-Factor Brownlow Edge Breakdown */}
+                      <div className="pm-section" style={{ marginBottom: 0 }}>
+                        <div className="pm-sec-head">
+                          <strong>5-Factor Brownlow Edge Breakdown</strong>
+                        </div>
+                        <div className="ms-factor-list">
+                          {tossVerdict.factors.map((f) => {
+                            const edgeWho =
+                              f.edgeSide === "A"
+                                ? shortPlayerName(effectiveTossA.p)
+                                : f.edgeSide === "B"
+                                ? shortPlayerName(effectiveTossB.p)
+                                : "Even";
+                            return (
+                              <div key={f.key} className="ms-factor-row">
+                                <div className="ms-factor-top">
+                                  <strong>{f.title}</strong>
+                                  <span
+                                    className={`pill ${
+                                      f.edgeSide === "even" ? "p-no" : "p-info"
+                                    }`}
+                                    style={{ fontSize: 10.5, padding: "1px 7px" }}
+                                  >
+                                    {f.edgeSide === "even"
+                                      ? "Even"
+                                      : `Edge: ${edgeWho}`}
+                                  </span>
+                                </div>
+                                <div className="sub" style={{ fontSize: 11.5 }}>
+                                  {f.detail}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

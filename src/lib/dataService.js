@@ -193,6 +193,50 @@ function normalizeMultiRow(row) {
   };
 }
 
+const MATCH_STATS_STORAGE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_match_stats`;
+
+function readLocalMatchStats() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MATCH_STATS_STORAGE_KEY) || "null");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalMatchStats(statsMap) {
+  try {
+    localStorage.setItem(MATCH_STATS_STORAGE_KEY, JSON.stringify(statsMap || {}));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function normalizeMatchStatsFromRows(rows = []) {
+  const map = {};
+  rows.forEach((row) => {
+    if (row?.match_id) {
+      map[row.match_id] = {
+        match_id: row.match_id,
+        season: Number(row.season) || 2027,
+        round: Number(row.round) || 1,
+        home_club: row.home_club || "",
+        away_club: row.away_club || "",
+        home_score: row.home_score || "",
+        away_score: row.away_score || "",
+        home_pts: Number(row.home_pts) || 0,
+        away_pts: Number(row.away_pts) || 0,
+        venue: row.venue || "",
+        source: row.source || "afltables",
+        is_preview: Boolean(row.is_preview),
+        players: Array.isArray(row.players) ? row.players : [],
+        synced_at: row.synced_at || null,
+      };
+    }
+  });
+  return map;
+}
+
 /* === Unified Login-Free Data Service (Supabase Cloud OR Local Preview) === */
 export const dataService = {
   isCloudMode() {
@@ -246,6 +290,7 @@ export const dataService = {
   async bootstrap() {
     const currentSeat = this.getSavedSeat();
     const local = readLocalStore();
+    const localMatchStats = readLocalMatchStats();
 
     if (!isSupabaseConfigured) {
       return {
@@ -257,6 +302,7 @@ export const dataService = {
         ineligible: local.ineligible,
         officialVotes: local.officialVotes,
         marketOdds: local.marketOdds,
+        matchStats: localMatchStats,
         phase2CloudReady: false,
       };
     }
@@ -285,6 +331,7 @@ export const dataService = {
       ineligRes,
       officialRes,
       oddsRes,
+      matchStatsRes,
     ] = await Promise.all([
       supabase
         .from("app_settings")
@@ -300,12 +347,14 @@ export const dataService = {
       supabase.from("ineligible_players").select("*"),
       supabase.from("official_votes").select("*"),
       supabase.from("market_odds").select("*"),
+      supabase.from("match_stats").select("*"),
     ]);
 
     const multisMissing = isMissingTableError(multisRes.error);
     const ineligMissing = isMissingTableError(ineligRes.error);
     const officialMissing = isMissingTableError(officialRes.error);
     const oddsMissing = isMissingTableError(oddsRes.error);
+    const matchStatsMissing = isMissingTableError(matchStatsRes.error);
 
     return {
       currentSeat,
@@ -324,6 +373,12 @@ export const dataService = {
       marketOdds: oddsMissing
         ? local.marketOdds
         : normalizeMarketOddsFromRows(oddsRes.data || []),
+      matchStats: matchStatsMissing
+        ? localMatchStats
+        : {
+            ...localMatchStats,
+            ...normalizeMatchStatsFromRows(matchStatsRes.data || []),
+          },
       phase2CloudReady:
         !multisMissing && !ineligMissing && !officialMissing && !oddsMissing,
     };
@@ -891,6 +946,40 @@ export const dataService = {
     }
   },
 
+  async syncMatchStats({ fixtures = [], mode = "2027" }) {
+    const res = await fetch("/api/sync-match-stats", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fixtures, mode }),
+    });
+    if (!res.ok) {
+      let msg = `Sync failed (${res.status})`;
+      try {
+        const j = await res.json();
+        if (j?.error) msg = j.error;
+      } catch {
+        // Ignore parse failure
+      }
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    const fetched = data?.stats || {};
+    if (Object.keys(fetched).length > 0) {
+      const merged = { ...readLocalMatchStats(), ...fetched };
+      writeLocalMatchStats(merged);
+
+      // Also upsert via client Supabase if the server didn't have service key
+      if (isSupabaseConfigured && !data.cloudSynced) {
+        const rows = Object.values(fetched);
+        const { error } = await supabase
+          .from("match_stats")
+          .upsert(rows, { onConflict: "match_id" });
+        if (!error) data.cloudSynced = true;
+      }
+    }
+    return data;
+  },
+
   subscribeRealtime({
     onPredictionChange,
     onProfileChange,
@@ -899,6 +988,7 @@ export const dataService = {
     onIneligibleChange,
     onOfficialVoteChange,
     onMarketOddsChange,
+    onMatchStatsChange,
     onStatusChange,
   }) {
     if (!isSupabaseConfigured) return () => {};
@@ -939,6 +1029,11 @@ export const dataService = {
         "postgres_changes",
         { event: "*", schema: "public", table: "market_odds" },
         (payload) => onMarketOddsChange?.(payload)
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "match_stats" },
+        (payload) => onMatchStatsChange?.(payload)
       )
       .subscribe((status) => {
         onStatusChange?.(status);

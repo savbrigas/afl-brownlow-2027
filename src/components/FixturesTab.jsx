@@ -117,10 +117,14 @@ export function FixturesTab({
   currentSeat,
   predictions,
   ineligible = {},
+  matchStats = {},
+  syncingMatchStats = false,
   initialClubFilter = "ALL",
   onSaveVote,
   onDeleteVote,
   onBulkConfirm,
+  onSyncMatchStats,
+  onOpenMatchStats,
   onOpenPlayer,
 }) {
   const userSeat = currentSeat || CONFIG.USERS[0];
@@ -474,6 +478,55 @@ export function FixturesTab({
         </div>
       </div>
 
+      {/* All-User Match Stats Sync Strip */}
+      {onSyncMatchStats && (
+        <div className="ms-sync-bar" aria-label="AFL Match Stats Sync">
+          <div className="ms-sync-left">
+            <span className="pill p-info" style={{ fontSize: 11 }}>
+              &#128202;{" "}
+              {games.filter((g) => Boolean(matchStats?.[g.id])).length}/
+              {games.length}{" "}
+              {isClubMode ? `${clubFilter}` : `R${round}`} Stats Ready
+            </span>
+            <span className="sub" style={{ fontSize: 11.5 }}>
+              Sync box scores for quick 3-2-1 voting &amp; 2-player Toss-Up
+              recommendations
+            </span>
+          </div>
+          <div className="bar-group">
+            <button
+              type="button"
+              className="btn btn-sm btn-p"
+              disabled={syncingMatchStats}
+              onClick={() => {
+                hapticTap(10);
+                onSyncMatchStats(games, "2027", isClubMode ? clubName(clubFilter) : `Round ${round}`);
+              }}
+            >
+              {syncingMatchStats
+                ? "Syncing..."
+                : `↻ Sync ${isClubMode ? clubFilter : `R${round}`} Stats`}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={syncingMatchStats}
+              onClick={() => {
+                hapticTap(8);
+                onSyncMatchStats(
+                  games,
+                  "preview2026",
+                  isClubMode ? clubName(clubFilter) : `Round ${round}`
+                );
+              }}
+              title="Load real 2026 AFL match box scores for these club matchups (great for pre-season testing)"
+            >
+              2026 Preview
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Round Completion "Who's Done" Strip */}
       {!isClubMode && (
         <div className="done-strip" aria-label={`Round ${round} mate completion`}>
@@ -660,6 +713,55 @@ export function FixturesTab({
                     </span>
                   )}
                 </div>
+
+                {/* Match Stats Score Pill & Quick Open Button */}
+                {onOpenMatchStats && (() => {
+                  const ms = matchStats?.[match.id] || null;
+                  const hP = Number(ms?.home_pts) || 0;
+                  const aP = Number(ms?.away_pts) || 0;
+                  const winC = hP > aP ? match.h : aP > hP ? match.a : null;
+                  const margin = Math.abs(hP - aP);
+                  return (
+                    <div className="ms-card-strip">
+                      <div className="ms-card-score">
+                        {ms ? (
+                          <>
+                            <strong>
+                              {match.h} {hP} &ndash; {aP} {match.a}
+                            </strong>
+                            {winC && (
+                              <span className="sub" style={{ fontSize: 11 }}>
+                                ({winC} +{margin})
+                              </span>
+                            )}
+                            {ms.is_preview && (
+                              <span
+                                className="pill p-warn"
+                                style={{ fontSize: 9.5, padding: "1px 5px" }}
+                              >
+                                2026 Preview
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="sub" style={{ fontSize: 11.5 }}>
+                            Box score not synced yet
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${ms ? "btn-p" : ""}`}
+                        onClick={() => {
+                          hapticTap(8);
+                          onOpenMatchStats(match, activeMode);
+                        }}
+                      >
+                        &#128202; {ms ? "Match Stats & Toss-Up" : "Match Stats"}
+                      </button>
+                    </div>
+                  );
+                })()}
 
                 {/* Compact confirmed 1-row summary on mobile */}
                 {collapsedOnMobile && (

@@ -44,6 +44,11 @@ const RundownTab = lazy(() =>
 const CompareModal = lazy(() =>
   import("./components/CompareModal").then((m) => ({ default: m.CompareModal }))
 );
+const MatchStatsModal = lazy(() =>
+  import("./components/MatchStatsModal").then((m) => ({
+    default: m.MatchStatsModal,
+  }))
+);
 const PlayerModal = lazy(() =>
   import("./components/PlayerModal").then((m) => ({ default: m.PlayerModal }))
 );
@@ -69,6 +74,8 @@ export default function App() {
   const [ineligible, setIneligible] = useState({});
   const [officialVotes, setOfficialVotes] = useState({});
   const [marketOdds, setMarketOdds] = useState({});
+  const [matchStats, setMatchStats] = useState({});
+  const [syncingMatchStats, setSyncingMatchStats] = useState(false);
   const [slipLegs, setSlipLegs] = useState([]);
   const [watchlist, setWatchlist] = useState(readWatchlist);
   const [phase2CloudReady, setPhase2CloudReady] = useState(true);
@@ -84,6 +91,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("fixtures");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [inspectPlayer, setInspectPlayer] = useState(null);
+  const [inspectMatchStats, setInspectMatchStats] = useState(null);
   const [compareState, setCompareState] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [fixturesClubJump, setFixturesClubJump] = useState({
@@ -164,6 +172,7 @@ export default function App() {
       setIneligible(data.ineligible || {});
       setOfficialVotes(data.officialVotes || {});
       setMarketOdds(data.marketOdds || {});
+      setMatchStats(data.matchStats || {});
       setPhase2CloudReady(Boolean(data.phase2CloudReady));
       setTheme(data.theme || DEFAULT_THEME);
     } catch (err) {
@@ -190,6 +199,7 @@ export default function App() {
         setIneligible(data.ineligible || {});
         setOfficialVotes(data.officialVotes || {});
         setMarketOdds(data.marketOdds || {});
+        setMatchStats(data.matchStats || {});
         setPhase2CloudReady(Boolean(data.phase2CloudReady));
         setTheme(data.theme || DEFAULT_THEME);
         setPushStatus(status);
@@ -331,8 +341,62 @@ export default function App() {
           }));
         }
       },
+      onMatchStatsChange: (payload) => {
+        const nextRow = payload.new;
+        if (nextRow?.match_id) {
+          setMatchStats((prev) => ({
+            ...prev,
+            [nextRow.match_id]: nextRow,
+          }));
+        }
+      },
     });
   }, [isCloudMode]);
+
+  const handleSyncMatchStats = useCallback(
+    async (targetFixtures, mode = "2027", label = "Round") => {
+      const runSync = async (syncFixtures, syncMode) => {
+        if (!syncFixtures?.length) return;
+        setSyncingMatchStats(true);
+        try {
+          const res = await dataService.syncMatchStats({
+            fixtures: syncFixtures,
+            mode: syncMode,
+          });
+          if (res?.stats && Object.keys(res.stats).length > 0) {
+            setMatchStats((prev) => ({ ...prev, ...res.stats }));
+            addToast(
+              syncMode === "preview2026"
+                ? `Loaded 2026 preview box scores for ${res.syncedCount} ${label} match${
+                    res.syncedCount === 1 ? "" : "es"
+                  }`
+                : `Synced ${res.syncedCount} 2027 match box score${
+                    res.syncedCount === 1 ? "" : "s"
+                  } (${label})`
+            );
+          } else if (syncMode === "2027") {
+            addToast(
+              `No completed 2027 matches found for ${label} yet.`,
+              {
+                actionLabel: "Load 2026 Preview",
+                duration: 6000,
+                onAction: () => runSync(syncFixtures, "preview2026"),
+              }
+            );
+          } else {
+            addToast(`No matching box scores found for ${label}`);
+          }
+        } catch (err) {
+          addToast(err.message || "Could not sync match stats");
+        } finally {
+          setSyncingMatchStats(false);
+        }
+      };
+
+      await runSync(targetFixtures, mode);
+    },
+    [addToast]
+  );
 
   const currentProfile = currentSeat ? profiles[currentSeat] : null;
   const isAdmin = Boolean(
@@ -1101,10 +1165,16 @@ export default function App() {
                 currentSeat={currentSeat}
                 predictions={predictions}
                 ineligible={ineligible}
+                matchStats={matchStats}
+                syncingMatchStats={syncingMatchStats}
                 initialClubFilter={fixturesClubJump.club}
                 onSaveVote={handleSaveVote}
                 onDeleteVote={handleDeleteVote}
                 onBulkConfirm={handleBulkConfirm}
+                onSyncMatchStats={handleSyncMatchStats}
+                onOpenMatchStats={(match, seat) =>
+                  setInspectMatchStats({ match, seat: seat || currentSeat })
+                }
                 onOpenPlayer={(p) => setInspectPlayer(p)}
               />
             )}
@@ -1262,6 +1332,28 @@ export default function App() {
             onSendTestPush={handleSendTestPush}
             onOpenAdmin={() => handleSelectTab("admin")}
             onClose={() => setSettingsOpen(false)}
+          />
+        )}
+
+        {inspectMatchStats && (
+          <MatchStatsModal
+            key={`${inspectMatchStats.match.id}-${inspectMatchStats.seat || ""}`}
+            match={inspectMatchStats.match}
+            matchStat={matchStats?.[inspectMatchStats.match.id] || null}
+            currentSeat={inspectMatchStats.seat || currentSeat}
+            currentVoteEntry={
+              predictions?.[inspectMatchStats.seat || currentSeat]?.[
+                inspectMatchStats.match.id
+              ] || null
+            }
+            ineligible={ineligible}
+            syncing={syncingMatchStats}
+            onSyncMatch={(m, mode = "2027") =>
+              handleSyncMatchStats([m], mode, `${m.h} vs ${m.a}`)
+            }
+            onSaveVote={handleSaveVote}
+            onOpenPlayer={(p) => setInspectPlayer(p)}
+            onClose={() => setInspectMatchStats(null)}
           />
         )}
 
