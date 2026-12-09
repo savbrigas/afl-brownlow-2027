@@ -85,7 +85,8 @@ function makeRng(seed) {
 export function buildProjectionModel(
   predictions,
   ineligible = {},
-  cutoffRound = null
+  cutoffRound = null,
+  injuries = {}
 ) {
   const fullStandings = calcStandings(predictions, "Consensus", 1, 24);
   const actualLastR = fullStandings.lastR || 0;
@@ -416,20 +417,26 @@ export function buildProjectionModel(
     const awayEdge =
       seasonVpg > 0.2 ? clamp(aRate / seasonVpg, 0.88, 1.08) : 0.96;
 
-    // Project every remaining fixture match-by-match
+    // Project every remaining fixture match-by-match (accounting for tracked injuries)
+    const injRec = injuries?.[rec.p] || null;
+    const injGamesOut = Math.max(0, Number(injRec?.gamesOut) || 0);
     const remGames = remainingByClub[club] || [];
-    const remainingSchedule = remGames.map((fix) => {
+    const remainingSchedule = remGames.map((fix, idx) => {
       const mp = getSimilarMatchupProfile(fix.opp, tier, club);
       const haMult = fix.isHome ? homeEdge : awayEdge;
-      const expV = clamp(
-        playerBaseVpg * cf.teamFactor * mp.matchupFactor * haMult,
-        0,
-        2.75
-      );
+      const isOutInjured = idx < injGamesOut;
+      const expV = isOutInjured
+        ? 0
+        : clamp(
+            playerBaseVpg * cf.teamFactor * mp.matchupFactor * haMult,
+            0,
+            2.75
+          );
       return {
         ...fix,
         oppName: clubName(fix.opp),
         expV: round2(expV),
+        injuredOut: isOutInjured,
         matchupFactor: mp.matchupFactor,
         simOppAvg: mp.simOppAvg,
         oppConcededVpg: mp.oppConcededVpg,
@@ -437,6 +444,11 @@ export function buildProjectionModel(
       };
     });
 
+    const injuredOutCount = Math.min(injGamesOut, remainingSchedule.length);
+    const activeRemainingCount = Math.max(
+      0,
+      remainingSchedule.length - injuredOutCount
+    );
     const projRemaining = remainingSchedule.reduce((s, g) => s + g.expV, 0);
     const projFinal = round1(rec.tot + projRemaining);
     const naivePace = round1(calcProjectedPace(rec.tot, cutoffR));
@@ -450,16 +462,19 @@ export function buildProjectionModel(
           )
         : 1.0;
 
-    // Realistic 80% uncertainty band scales with sqrt(remaining games) & player rate
+    // Realistic 80% uncertainty band scales with sqrt(active remaining games) & player rate
     const sigma = Math.sqrt(
       remainingSchedule.reduce(
-        (s, g) => s + Math.max(0.18, g.expV * (2.6 - Math.min(2.2, g.expV)) * 0.65),
+        (s, g) =>
+          g.injuredOut
+            ? s
+            : s + Math.max(0.18, g.expV * (2.6 - Math.min(2.2, g.expV)) * 0.65),
         0
       )
     );
     const lowRange = round1(Math.max(rec.tot, projFinal - 1.25 * sigma));
     const highRange = round1(
-      Math.min(rec.tot + remainingSchedule.length * 3, projFinal + 1.25 * sigma)
+      Math.min(rec.tot + activeRemainingCount * 3, projFinal + 1.25 * sigma)
     );
 
     let sosLabel = "Balanced";
@@ -487,9 +502,11 @@ export function buildProjectionModel(
           ? "#2–3 Core"
           : "Role",
       ineligible: Boolean(ineligible?.[rec.p]),
+      injuredOutCount,
+      injuryNote: injRec?.note || "",
       currentVotes: round1(rec.tot),
       gamesPlayed,
-      remainingCount: remainingSchedule.length,
+      remainingCount: activeRemainingCount,
       projRemaining: round1(projRemaining),
       projFinal,
       lowRange,

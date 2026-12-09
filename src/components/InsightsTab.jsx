@@ -6,10 +6,13 @@ import {
   buildTipsterProfileShareText,
   calcAgreementMatrix,
   calcClubPowerRankings,
+  calcConsensusSensitivity,
+  calcCrewSpeedStats,
   calcDynamicDuos,
   calcLeaderTimeline,
   calcMatchDebates,
   calcMomentumSwings,
+  calcMultiSeasonMatrix,
   calcOfficialStandings,
   calcOpponentStrengthSplits,
   calcPolarisingPlayers,
@@ -33,7 +36,7 @@ const PastResults2026Section = lazy(() =>
   }))
 );
 
-function DeltaBarList({ items, positive, onOpenPlayer, isClub = false }) {
+function DeltaBarList({ items, positive, onOpenPlayer, onOpenClub, isClub = false }) {
   if (!items.length) {
     return (
       <p className="sub" style={{ padding: "8px 0" }}>
@@ -51,8 +54,10 @@ function DeltaBarList({ items, positive, onOpenPlayer, isClub = false }) {
         return (
           <div
             key={isClub ? item.c : item.p}
-            className={`prof-delta-row ${!isClub ? "clickable-row" : ""}`}
-            onClick={() => !isClub && onOpenPlayer?.(item.p)}
+            className="prof-delta-row clickable-row"
+            onClick={() =>
+              isClub ? onOpenClub?.(item.c) : onOpenPlayer?.(item.p)
+            }
           >
             <div className="prof-delta-head">
               <div className="prof-delta-who">
@@ -94,6 +99,7 @@ export function InsightsTab({
   officialVotes = {},
   savedMultis = [],
   ineligible = {},
+  injuries = {},
   initialSubTab = "profiles",
   isCloudMode,
   phase2CloudReady,
@@ -102,6 +108,7 @@ export function InsightsTab({
   onGoFixtures,
   onSeedDemo,
   onOpenPlayer,
+  onOpenClub,
   onToast,
 }) {
   const defaultSeat = CONFIG.USERS.includes(currentSeat)
@@ -167,6 +174,21 @@ export function InsightsTab({
 
   const momentumSwings = useMemo(
     () => calcMomentumSwings(predictions),
+    [predictions]
+  );
+
+  const sensitivity = useMemo(
+    () => calcConsensusSensitivity(predictions),
+    [predictions]
+  );
+
+  const multiSeasonMatrix = useMemo(
+    () => calcMultiSeasonMatrix(predictions, injuries),
+    [predictions, injuries]
+  );
+
+  const crewSpeed = useMemo(
+    () => calcCrewSpeedStats(predictions),
     [predictions]
   );
 
@@ -942,6 +964,107 @@ export function InsightsTab({
               )}
             </>
           )}
+
+          {/* #10 Multi-Season Player Consistency Matrix (2022–2027 Pace) */}
+          {multiSeasonMatrix.rows.length > 0 && (
+            <CollapsibleCard
+              title="Multi-Season Consistency Matrix (2022–2027)"
+              subtitle="Official Brownlow votes (2022–2026) alongside 2027 injury-adjusted 24R pace"
+              badge={`Top ${multiSeasonMatrix.rows.length}`}
+              defaultOpenMobile={false}
+              defaultOpenDesktop
+              style={{ marginTop: 14 }}
+            >
+              <div style={{ overflowX: "auto" }}>
+                <table className="tbl msm-tbl">
+                  <thead>
+                    <tr>
+                      <th>Player</th>
+                      {multiSeasonMatrix.years.map((y) => (
+                        <th key={y} className="r">
+                          {String(y).slice(2)}
+                        </th>
+                      ))}
+                      <th className="r">5Y Avg</th>
+                      <th className="r">
+                        {multiSeasonMatrix.lastR > 0 ? "27 Pace" : "Career"}
+                      </th>
+                      <th>Trend</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {multiSeasonMatrix.rows.map((row) => (
+                      <tr
+                        key={row.p}
+                        className="clickable"
+                        onClick={() => onOpenPlayer?.(row.p)}
+                      >
+                        <td>
+                          <div className="player-cell">
+                            <ClubBadge code={row.c} />
+                            <strong style={{ fontSize: 12.5 }}>
+                              <span className="name-full">{row.p}</span>
+                              <span className="name-short">
+                                {shortPlayerName(row.p)}
+                              </span>
+                            </strong>
+                          </div>
+                        </td>
+                        {multiSeasonMatrix.years.map((y) => {
+                          const v = row.byYear[y] || 0;
+                          const heatCls =
+                            v >= 25
+                              ? "msm-h4"
+                              : v >= 18
+                              ? "msm-h3"
+                              : v >= 10
+                              ? "msm-h2"
+                              : v >= 4
+                              ? "msm-h1"
+                              : "msm-h0";
+                          return (
+                            <td key={y} className="r">
+                              <span className={`msm-cell ${heatCls}`}>
+                                {v > 0 ? v : "–"}
+                              </span>
+                            </td>
+                          );
+                        })}
+                        <td className="r" style={{ color: "var(--mut)", fontWeight: 600 }}>
+                          {row.avg5.toFixed(1)}
+                        </td>
+                        <td className="r">
+                          <strong>
+                            {multiSeasonMatrix.lastR > 0
+                              ? row.pace2027 != null
+                                ? row.pace2027.toFixed(1)
+                                : "0.0"
+                              : `${row.careerTot}v`}
+                          </strong>
+                        </td>
+                        <td>
+                          <span
+                            className={`pill ${
+                              row.trendTone === "ok"
+                                ? "p-ok"
+                                : row.trendTone === "info"
+                                ? "p-info"
+                                : row.trendTone === "warn"
+                                ? "p-warn"
+                                : "p-no"
+                            }`}
+                            style={{ fontSize: 10, padding: "1px 6px", whiteSpace: "nowrap" }}
+                          >
+                            {row.trend}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CollapsibleCard>
+          )}
         </>
       )}
 
@@ -1146,6 +1269,7 @@ export function InsightsTab({
                     items={profile.favouredClubs}
                     positive
                     isClub
+                    onOpenClub={onOpenClub}
                   />
                 </CollapsibleCard>
 
@@ -1222,6 +1346,166 @@ export function InsightsTab({
               </div>
             </>
           )}
+
+          {/* #9 "Who Would Win Without [Mate]?" Consensus Sensitivity Check */}
+          {sensitivity.ready && (
+            <CollapsibleCard
+              title="Consensus Sensitivity: Who Wins Without [Mate]?"
+              subtitle={`Baseline #1: ${sensitivity.baseLeader.p} (${sensitivity.baseLeader.tot}v) — see if any single tipster swings the medal`}
+              badge={
+                sensitivity.scenarios.some((s) => s.leaderChanged)
+                  ? "Leader Shifts!"
+                  : "Unanimous #1"
+              }
+              defaultOpenMobile={false}
+              defaultOpenDesktop
+              style={{ marginTop: 14 }}
+            >
+              <div className="sens-grid">
+                {sensitivity.scenarios.map((sc) => (
+                  <div
+                    key={sc.excluded}
+                    className={`sens-card ${sc.leaderChanged ? "is-flip" : ""}`}
+                  >
+                    <div className="sens-top">
+                      <span className="kpi-lbl" style={{ margin: 0 }}>
+                        Without {sc.label}
+                      </span>
+                      <span
+                        className={`pill ${
+                          sc.leaderChanged ? "p-warn" : "p-ok"
+                        }`}
+                        style={{ fontSize: 10, padding: "1px 6px" }}
+                      >
+                        {sc.leaderChanged ? "⚡ New #1" : "Same #1"}
+                      </span>
+                    </div>
+                    {sc.leader ? (
+                      <button
+                        type="button"
+                        className="sens-winner"
+                        onClick={() => onOpenPlayer?.(sc.leader.p)}
+                      >
+                        <ClubBadge code={sc.leader.c} />
+                        <strong>{shortPlayerName(sc.leader.p)}</strong>
+                        <span className="sub" style={{ marginLeft: "auto", fontSize: 11.5 }}>
+                          <strong>{sc.leader.tot}v</strong>
+                          {sc.margin > 0 ? ` (+${sc.margin})` : " (tie)"}
+                        </span>
+                      </button>
+                    ) : (
+                      <div className="sub" style={{ fontSize: 12 }}>No data</div>
+                    )}
+                    {sc.runnerUp && (
+                      <div className="sub" style={{ fontSize: 11, marginTop: 4 }}>
+                        #2 {shortPlayerName(sc.runnerUp.p)} ({sc.runnerUp.tot}v)
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </CollapsibleCard>
+          )}
+
+          {/* #17 Weekly Tipping Streak & Speed ("Early Bird") Crew Leaderboard */}
+          <CollapsibleCard
+            title="Crew Tipping Streak & Early Bird Leaderboard"
+            subtitle="Completed rounds, active weekly streak, season %, and fastest round finishes"
+            badge={
+              crewSpeed.latestActiveRound > 0
+                ? `Through R${crewSpeed.latestActiveRound}`
+                : "Ready"
+            }
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+            style={{ marginTop: 14 }}
+          >
+            <div style={{ overflowX: "auto" }}>
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Tipster</th>
+                    <th className="r">Rounds</th>
+                    <th className="r">Streak</th>
+                    <th className="r">Early Birds</th>
+                    <th className="r">Season %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {crewSpeed.rows.map((row, idx) => (
+                    <tr
+                      key={row.seat}
+                      className={row.seat === selectedMate ? "row-medal-1" : ""}
+                      onClick={() => setSelectedMate(row.seat)}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <td>
+                        <span
+                          className={`rank-badge ${
+                            idx === 0
+                              ? "rank-1"
+                              : idx === 1
+                              ? "rank-2"
+                              : idx === 2
+                              ? "rank-3"
+                              : ""
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                      </td>
+                      <td>
+                        <strong>{row.seat}</strong>
+                        {row.seat === currentSeat && (
+                          <span
+                            className="pill p-info"
+                            style={{ fontSize: 9.5, padding: "0 5px", marginLeft: 6 }}
+                          >
+                            You
+                          </span>
+                        )}
+                      </td>
+                      <td className="r">
+                        <strong>{row.completedRounds}</strong>
+                        <span className="sub" style={{ fontSize: 11 }}>
+                          /24
+                        </span>
+                      </td>
+                      <td className="r">
+                        {row.currentStreak > 0 ? (
+                          <span className="pill p-ok" style={{ fontSize: 11, padding: "1px 7px" }}>
+                            &#128293; {row.currentStreak}R
+                          </span>
+                        ) : (
+                          <span className="sub">0R</span>
+                        )}
+                      </td>
+                      <td className="r">
+                        {row.earlyBirdWins > 0 ? (
+                          <span className="pill p-info" style={{ fontSize: 11, padding: "1px 7px" }}>
+                            &#128038; {row.earlyBirdWins}&times; 1st
+                          </span>
+                        ) : row.avgFinishRank ? (
+                          <span className="sub" style={{ fontSize: 11.5 }}>
+                            Avg #{row.avgFinishRank}
+                          </span>
+                        ) : (
+                          <span className="sub">—</span>
+                        )}
+                      </td>
+                      <td className="r">
+                        <strong>{row.seasonPct}%</strong>
+                        <span className="sub" style={{ fontSize: 11, marginLeft: 4 }}>
+                          ({row.confirmedGames})
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CollapsibleCard>
         </>
       )}
 

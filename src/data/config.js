@@ -121,7 +121,11 @@ export const CONFIG = {
   },
 };
 
-export const DEFAULT_THEME = { ...CONFIG.PRESETS[0] };
+export const DEFAULT_THEME = {
+  ...CONFIG.PRESETS[0],
+  blindTipping: false,
+  injuries: {},
+};
 
 export function clubName(code) {
   return (CONFIG.CLUBS[code] || [code])[0];

@@ -9,7 +9,7 @@ import {
   calcProjectedPace,
 } from "../lib/insights";
 import { shortPlayerName } from "../lib/format";
-import { calcVoteStealers } from "../lib/analytics";
+import { buildRoundRecap, calcVoteStealers } from "../lib/analytics";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
 import { MovementBadge } from "./MovementBadge";
@@ -158,6 +158,7 @@ export function RundownTab({
   onGoFixtures,
   onSeedDemo,
   onOpenPlayer,
+  onOpenClub,
   onOpenCompare,
   onToast,
 }) {
@@ -236,6 +237,11 @@ export function RundownTab({
         ? calcDynamicInsights(predictions, lastR, all, movementMap)
         : [],
     [predictions, lastR, all, movementMap]
+  );
+
+  const roundRecap = useMemo(
+    () => (all.list.length ? buildRoundRecap(predictions, displayRound) : null),
+    [predictions, all.list.length, displayRound]
   );
 
   const stealerByClub = useMemo(() => {
@@ -624,6 +630,143 @@ export function RundownTab({
         </div>
       </div>
 
+      {roundRecap?.hasData && (
+        <CollapsibleCard
+          title={`Round ${roundRecap.round} Recap Card`}
+          subtitle="Shareable crew summary for WhatsApp / iMessage"
+          badge={
+            roundRecap.unanimousBogs.length
+              ? `${roundRecap.unanimousBogs.length} Unanimous BOG${roundRecap.unanimousBogs.length === 1 ? "" : "s"}`
+              : `R${roundRecap.round}`
+          }
+          defaultOpenMobile={false}
+          defaultOpenDesktop
+          style={{ marginBottom: 16 }}
+          headerRight={
+            <button
+              type="button"
+              className="btn btn-sm btn-p"
+              onClick={async (e) => {
+                e.stopPropagation();
+                try {
+                  await navigator.clipboard.writeText(roundRecap.shareText);
+                  onToast?.(`Copied Round ${roundRecap.round} Recap for WhatsApp!`);
+                } catch {
+                  onToast?.("Could not access clipboard");
+                }
+              }}
+            >
+              &#128203; Copy Recap
+            </button>
+          }
+        >
+          <div className="recap-grid">
+            <div className="recap-box">
+              <div className="kpi-lbl">Round {roundRecap.round} Top 3</div>
+              <div className="recap-list">
+                {roundRecap.top3Round.map((pl, idx) => (
+                  <button
+                    key={pl.p}
+                    type="button"
+                    className="recap-item-btn"
+                    onClick={() => onOpenPlayer?.(pl.p)}
+                  >
+                    <span className="sub" style={{ fontWeight: 700 }}>
+                      {idx === 0 ? "🥇" : idx === 1 ? "🥈" : "🥉"}
+                    </span>
+                    <ClubBadge code={pl.c} />
+                    <strong>{shortPlayerName(pl.p)}</strong>
+                    <span className="pill p-ok" style={{ fontSize: 10.5, padding: "1px 6px", marginLeft: "auto" }}>
+                      {pl.v}v
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="recap-box">
+              <div className="kpi-lbl">Biggest Leaderboard Mover</div>
+              {roundRecap.biggestMover ? (
+                <button
+                  type="button"
+                  className="recap-mover-card"
+                  onClick={() => onOpenPlayer?.(roundRecap.biggestMover.p)}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <ClubBadge code={roundRecap.biggestMover.c} />
+                    <strong>{roundRecap.biggestMover.p}</strong>
+                  </div>
+                  <div className="sub" style={{ fontSize: 12, marginTop: 4 }}>
+                    <span className="mv-badge mv-up">
+                      &#8593; {roundRecap.biggestMover.gain} spots
+                    </span>{" "}
+                    #{roundRecap.biggestMover.fromRank} &rarr; #
+                    {roundRecap.biggestMover.toRank} (+
+                    {roundRecap.biggestMover.addedV}v)
+                  </div>
+                </button>
+              ) : (
+                <p className="sub" style={{ fontSize: 12, margin: "6px 0 0" }}>
+                  Available from Round 2 onwards.
+                </p>
+              )}
+            </div>
+
+            <div className="recap-box">
+              <div className="kpi-lbl">
+                Unanimous BOGs ({roundRecap.unanimousBogs.length})
+              </div>
+              {roundRecap.unanimousBogs.length > 0 ? (
+                <div className="qg-watch-chips" style={{ marginTop: 6 }}>
+                  {roundRecap.unanimousBogs.slice(0, 5).map((u) => (
+                    <button
+                      key={u.matchId}
+                      type="button"
+                      className="qg-watch-chip"
+                      onClick={() => onOpenPlayer?.(u.player)}
+                    >
+                      <ClubBadge code={u.club} />
+                      <span>{shortPlayerName(u.player)}</span>
+                      <span className="sub" style={{ fontSize: 10 }}>
+                        ({u.h}v{u.a})
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="sub" style={{ fontSize: 12, margin: "6px 0 0" }}>
+                  No unanimous 3-vote calls in Round {roundRecap.round}.
+                </p>
+              )}
+            </div>
+
+            <div className="recap-box">
+              <div className="kpi-lbl">Biggest Crew Disagreement</div>
+              {roundRecap.biggestDebate ? (
+                <div style={{ marginTop: 6 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <ClubBadge code={roundRecap.biggestDebate.match.h} />
+                    <span className="sub" style={{ fontSize: 11 }}>vs</span>
+                    <ClubBadge code={roundRecap.biggestDebate.match.a} />
+                    <span className="pill p-err" style={{ fontSize: 10.5, padding: "1px 6px" }}>
+                      {roundRecap.biggestDebate.agreementPct}% agree
+                    </span>
+                  </div>
+                  <div className="sub" style={{ fontSize: 11.5, marginTop: 4 }}>
+                    {roundRecap.biggestDebate.uniqueV3} different 3-vote picks
+                    across {roundRecap.biggestDebate.matePicks.length} mates.
+                  </div>
+                </div>
+              ) : (
+                <p className="sub" style={{ fontSize: 12, margin: "6px 0 0" }}>
+                  Need 2+ mates to compare splits.
+                </p>
+              )}
+            </div>
+          </div>
+        </CollapsibleCard>
+      )}
+
       {insights.length > 0 && (
         <CollapsibleCard
           title="Round Insights"
@@ -912,10 +1055,15 @@ export function RundownTab({
                   style={{ "--cl-color": baseColor }}
                 >
                   <div className="cl-head">
-                    <div className="cl-club">
+                    <button
+                      type="button"
+                      className="cl-club club-link-btn"
+                      onClick={() => onOpenClub?.(club)}
+                      title={`Open ${name} Club Deep-Dive`}
+                    >
                       <ClubBadge code={club} />
                       <strong>{name}</strong>
-                    </div>
+                    </button>
                     {stealer && (
                       <span
                         className={`pill ${toneCls}`}

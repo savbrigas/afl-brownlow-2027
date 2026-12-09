@@ -1,6 +1,42 @@
+import { CONFIG } from "../data/config";
 import { isSupabaseConfigured, supabase } from "./supabaseClient";
 
 const VAPID_PUBLIC_KEY = (import.meta.env.VITE_VAPID_PUBLIC_KEY || "").trim();
+
+export const DEFAULT_PUSH_PREFS = {
+  weeklyReminder: true,
+  mateFinishedRound: true,
+  newLeader: true,
+  matchStatsReady: true,
+};
+
+export function getPushPrefs(seat, cloudPrefsMap = null) {
+  const cloud = seat && cloudPrefsMap?.[seat] ? cloudPrefsMap[seat] : null;
+  let local = null;
+  try {
+    if (seat) {
+      local = JSON.parse(
+        localStorage.getItem(`${CONFIG.LOCAL_STORAGE_KEY}_push_prefs_${seat}`) ||
+          "null"
+      );
+    }
+  } catch {
+    local = null;
+  }
+  return { ...DEFAULT_PUSH_PREFS, ...(cloud || {}), ...(local || {}) };
+}
+
+export function saveLocalPushPrefs(seat, prefs) {
+  if (!seat) return;
+  try {
+    localStorage.setItem(
+      `${CONFIG.LOCAL_STORAGE_KEY}_push_prefs_${seat}`,
+      JSON.stringify({ ...DEFAULT_PUSH_PREFS, ...prefs })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function urlBase64ToUint8Array(base64String) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);

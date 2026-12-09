@@ -128,6 +128,7 @@ function normalizePredictionsFromRows(rows = []) {
       v1: row.v1 || "",
       ok: Boolean(row.ok),
       note: row.note || "",
+      updated_at: row.updated_at || null,
     };
   });
   return pred;
@@ -441,6 +442,7 @@ export const dataService = {
 
   async upsertPrediction(predictor, matchId, entry) {
     const cleanNote = String(entry.note || "").slice(0, 160);
+    const nowIso = new Date().toISOString();
     if (!isSupabaseConfigured) {
       const local = readLocalStore();
       if (!local.predictions[predictor]) local.predictions[predictor] = {};
@@ -450,6 +452,7 @@ export const dataService = {
         v1: entry.v1 || "",
         ok: Boolean(entry.ok),
         note: cleanNote,
+        updated_at: entry.updated_at || nowIso,
       };
       writeLocalStore(local);
       return;
@@ -462,7 +465,7 @@ export const dataService = {
       v2: entry.v2 || "",
       v1: entry.v1 || "",
       ok: Boolean(entry.ok),
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     };
 
     const { error } = await supabase
@@ -483,6 +486,7 @@ export const dataService = {
 
   async bulkUpsertPredictions(rows) {
     if (!rows.length) return;
+    const now = new Date().toISOString();
     if (!isSupabaseConfigured) {
       const local = readLocalStore();
       rows.forEach((r) => {
@@ -493,13 +497,12 @@ export const dataService = {
           v1: r.v1 || "",
           ok: Boolean(r.ok),
           note: String(r.note || "").slice(0, 160),
+          updated_at: r.updated_at || now,
         };
       });
       writeLocalStore(local);
       return;
     }
-
-    const now = new Date().toISOString();
     const payloadWithNote = rows.map((r) => ({
       predictor: r.predictor,
       match_id: r.match_id,

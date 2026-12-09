@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG, clubName } from "../data/config";
+import { FIXTURES, ROUNDS } from "../data/fixtures";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
 import { calcStandings, formatVotes } from "../lib/consensus";
 import { ClubBadge } from "./ClubBadge";
@@ -15,10 +16,14 @@ const ALL_CLUBS = Object.keys(CONFIG.CLUBS)
 export function SpotlightModal({
   predictions,
   ineligible = {},
+  matchStats = {},
   onOpenPlayer,
+  onOpenClub,
   onComparePlayer,
   onJumpClubFixtures,
   onJumpClubBoard,
+  onJumpRound,
+  onOpenMatchStats,
   onClose,
 }) {
   const [query, setQuery] = useState("");
@@ -42,6 +47,37 @@ export function SpotlightModal({
   }, [standings.list]);
 
   const q = query.trim().toLowerCase();
+
+  const roundMatches = useMemo(() => {
+    if (!q) return [];
+    const m = q.match(/^(?:round\s*|r)(\d{1,2})$/i);
+    if (m) {
+      const rn = Number(m[1]);
+      return ROUNDS.includes(rn) ? [rn] : [];
+    }
+    if (/^\d{1,2}$/.test(q)) {
+      const rn = Number(q);
+      return ROUNDS.includes(rn) ? [rn] : [];
+    }
+    if (q.startsWith("round")) {
+      return ROUNDS.slice(0, 6);
+    }
+    return [];
+  }, [q]);
+
+  const fixtureMatches = useMemo(() => {
+    if (!q || q.length < 3) return [];
+    const tokens = q
+      .replace(/\bvs\.?\b|\bv\b/g, " ")
+      .split(/\s+/)
+      .filter((t) => t.length >= 2);
+    if (!tokens.length) return [];
+
+    return FIXTURES.filter((fix) => {
+      const hay = `${fix.id} r${fix.r} round ${fix.r} ${fix.h} ${clubName(fix.h)} ${fix.a} ${clubName(fix.a)} ${fix.v || ""}`.toLowerCase();
+      return tokens.every((tok) => hay.includes(tok));
+    }).slice(0, 6);
+  }, [q]);
 
   const clubMatches = useMemo(() => {
     if (!q) return [];
@@ -104,7 +140,7 @@ export function SpotlightModal({
         className="mod spot-mod"
         role="dialog"
         aria-modal="true"
-        aria-label="Quick search players and clubs"
+        aria-label="Smart global search"
       >
         <div className="spot-search-bar">
           <svg
@@ -124,13 +160,21 @@ export function SpotlightModal({
             ref={inputRef}
             type="search"
             className="spot-inp"
-            placeholder="Search any AFL player or club..."
+            placeholder="Search player, club, round (R12), or match (Collingwood vs Carlton)..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && playerMatches.length > 0) {
-                onClose();
-                onOpenPlayer(playerMatches[0].p);
+              if (e.key === "Enter") {
+                if (roundMatches.length > 0 && onJumpRound) {
+                  onClose();
+                  onJumpRound(roundMatches[0]);
+                } else if (playerMatches.length > 0) {
+                  onClose();
+                  onOpenPlayer(playerMatches[0].p);
+                } else if (fixtureMatches.length > 0 && onOpenMatchStats) {
+                  onClose();
+                  onOpenMatchStats(fixtureMatches[0]);
+                }
               }
             }}
           />
@@ -145,6 +189,86 @@ export function SpotlightModal({
         </div>
 
         <div className="spot-body">
+          {roundMatches.length > 0 && (
+            <div className="spot-group">
+              <div className="spot-group-lbl">2027 Rounds</div>
+              {roundMatches.map((rn) => (
+                <div key={`r-${rn}`} className="spot-row">
+                  <div className="spot-who">
+                    <span className="pill p-info" style={{ fontSize: 11 }}>
+                      R{rn}
+                    </span>
+                    <strong>Round {rn} Fixtures &amp; Tips</strong>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-p"
+                    onClick={() => {
+                      onClose();
+                      onJumpRound?.(rn);
+                    }}
+                  >
+                    Open R{rn} &rarr;
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {fixtureMatches.length > 0 && (
+            <div className="spot-group">
+              <div className="spot-group-lbl">
+                2027 Matches ({fixtureMatches.length})
+              </div>
+              {fixtureMatches.map((fix) => {
+                const hasStats = Boolean(matchStats?.[fix.id]);
+                return (
+                  <div key={fix.id} className="spot-row">
+                    <div className="spot-who" style={{ flexWrap: "wrap", gap: 5 }}>
+                      <span className="pill p-no" style={{ fontSize: 10, padding: "1px 5px" }}>
+                        R{fix.r}
+                      </span>
+                      <ClubBadge code={fix.h} />
+                      <span className="sub" style={{ fontSize: 11 }}>vs</span>
+                      <ClubBadge code={fix.a} />
+                      {fix.v && (
+                        <span className="sub" style={{ fontSize: 11 }}>
+                          · {fix.v}
+                        </span>
+                      )}
+                    </div>
+                    <div className="bar-group" style={{ gap: 5, flexShrink: 0 }}>
+                      {onOpenMatchStats && (
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${hasStats ? "btn-p" : ""}`}
+                          onClick={() => {
+                            onClose();
+                            onOpenMatchStats(fix);
+                          }}
+                        >
+                          &#128202; Stats
+                        </button>
+                      )}
+                      {onJumpRound && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            onClose();
+                            onJumpRound(fix.r);
+                          }}
+                        >
+                          R{fix.r}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {clubMatches.length > 0 && (
             <div className="spot-group">
               <div className="spot-group-lbl">AFL Clubs</div>
@@ -155,6 +279,18 @@ export function SpotlightModal({
                     <strong>{club.name}</strong>
                   </div>
                   <div className="bar-group" style={{ gap: 5 }}>
+                    {onOpenClub && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-p"
+                        onClick={() => {
+                          onClose();
+                          onOpenClub(club.code);
+                        }}
+                      >
+                        Club Hub
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-sm"
@@ -187,7 +323,7 @@ export function SpotlightModal({
             </div>
             {playerMatches.length === 0 ? (
               <div className="sub" style={{ padding: "14px 8px", textAlign: "center" }}>
-                No players or clubs match &ldquo;{query}&rdquo;
+                No players, clubs, rounds, or matches found for &ldquo;{query}&rdquo;
               </div>
             ) : (
               playerMatches.map((item) => {

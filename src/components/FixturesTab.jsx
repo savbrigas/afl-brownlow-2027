@@ -113,33 +113,69 @@ function MatchRevealPanel({
   );
 }
 
+const GLANCE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_glance_open`;
+
+function readGlanceOpen() {
+  try {
+    const v = localStorage.getItem(GLANCE_KEY);
+    return v === null ? true : v === "1";
+  } catch {
+    return true;
+  }
+}
+
 export function FixturesTab({
   currentSeat,
   predictions,
   ineligible = {},
+  injuries = {},
+  watchlist = [],
+  blindTipping = false,
   matchStats = {},
   syncingMatchStats = false,
+  syncingAflPredictor = false,
   initialClubFilter = "ALL",
+  initialRound = null,
   onSaveVote,
   onDeleteVote,
   onBulkConfirm,
   onSyncMatchStats,
+  onSyncAflPredictor,
   onOpenMatchStats,
   onOpenPlayer,
+  onOpenClub,
 }) {
   const userSeat = currentSeat || CONFIG.USERS[0];
   const [mode, setMode] = useState(userSeat);
   const [round, setRound] = useState(() =>
-    getActiveRoundForSeat(predictions, userSeat)
+    initialRound && ROUNDS.includes(initialRound)
+      ? initialRound
+      : getActiveRoundForSeat(predictions, userSeat)
   );
   const [filter, setFilter] = useState("all");
   const [clubFilter, setClubFilter] = useState(initialClubFilter || "ALL");
   const [density, setDensity] = useState(readDensity);
+  const [focusMode, setFocusMode] = useState(false);
+  const [focusIdx, setFocusIdx] = useState(0);
+  const [glanceOpen, setGlanceOpen] = useState(readGlanceOpen);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [roundGridOpen, setRoundGridOpen] = useState(false);
   const [editingMatches, setEditingMatches] = useState({});
   const [jumpMatchId, setJumpMatchId] = useState(null);
   const touchStartRef = useRef(null);
+
+  const toggleGlance = () => {
+    hapticTap(6);
+    setGlanceOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(GLANCE_KEY, next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const jumpToMatch = (matchId) => {
     const el = document.getElementById(`match-${matchId}`);
@@ -197,16 +233,78 @@ export function FixturesTab({
     [predictions, round]
   );
 
-  // Build club-indexed top consensus vote-getters so PlayerPicker can pin them at the top
-  const hotPlayersByClub = useMemo(() => {
-    const standings = calcStandings(predictions, "Consensus", 1, 24).list;
+  // Build club-indexed top consensus vote-getters + L3 hot form + Quick Glance summary
+  const { hotPlayersByClub, hotFormByPlayer, quickGlance } = useMemo(() => {
+    const full = calcStandings(predictions, "Consensus", 1, 24);
+    const standings = full.list;
     const byClub = {};
     standings.forEach((rec) => {
       if (!byClub[rec.c]) byClub[rec.c] = [];
       byClub[rec.c].push(rec);
     });
-    return byClub;
-  }, [predictions]);
+
+    // Latest completed round (any confirmed votes)
+    let latestR = 0;
+    standings.forEach((rec) => {
+      Object.keys(rec.byR || {}).forEach((rKey) => {
+        const rn = Number(rKey);
+        if (rn > latestR && rec.byR[rKey] > 0) latestR = rn;
+      });
+    });
+
+    const hotForm = {};
+    if (latestR > 0) {
+      const minHotR = Math.max(1, latestR - 2);
+      standings.forEach((rec) => {
+        let sum = 0;
+        for (let rr = minHotR; rr <= latestR; rr++) {
+          sum += Number(rec.byR?.[rr] || 0);
+        }
+        if (sum >= 3) hotForm[rec.p] = Math.round(sum * 10) / 10;
+      });
+    }
+
+    const leader = standings[0] || null;
+    const runnerUp = standings[1] || null;
+    const margin =
+      leader && runnerUp
+        ? Math.round((leader.tot - runnerUp.tot) * 10) / 10
+        : 0;
+
+    const watchRows = (watchlist || [])
+      .map((pName) => {
+        const rec = standings.find((s) => s.p === pName);
+        return {
+          p: pName,
+          c: rec?.c || PLAYER_TO_CLUB[pName] || "",
+          tot: rec ? Math.round(rec.tot * 10) / 10 : 0,
+          lastV:
+            latestR > 0 && rec?.byR?.[latestR]
+              ? Math.round(rec.byR[latestR] * 10) / 10
+              : 0,
+        };
+      })
+      .slice(0, 4);
+
+    const activeRGames = FIXTURES.filter((m) => m.r === activeRound);
+    const activeRMap = predictions[userSeat] || {};
+    const pendingInActiveR = activeRGames.filter(
+      (m) => !activeRMap[m.id]?.ok
+    ).length;
+
+    return {
+      hotPlayersByClub: byClub,
+      hotFormByPlayer: hotForm,
+      quickGlance: {
+        leader,
+        margin,
+        latestR,
+        watchRows,
+        pendingInActiveR,
+        activeRTotal: activeRGames.length,
+      },
+    };
+  }, [predictions, watchlist, activeRound, userSeat]);
 
   const readyRows = games
     .filter((m) => {
@@ -236,10 +334,17 @@ export function FixturesTab({
     return true;
   });
 
+  const safeFocusIdx = filteredGames.length
+    ? Math.min(focusIdx, filteredGames.length - 1)
+    : 0;
+  const visibleGames = focusMode
+    ? filteredGames.slice(safeFocusIdx, safeFocusIdx + 1)
+    : filteredGames;
+
   const roundIndex = ROUNDS.indexOf(round);
 
   const handleTouchStart = (e) => {
-    if (isClubMode || e.touches.length !== 1) return;
+    if ((!focusMode && isClubMode) || e.touches.length !== 1) return;
     const tag = e.target?.tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
     touchStartRef.current = {
@@ -252,19 +357,34 @@ export function FixturesTab({
   const handleTouchEnd = (e) => {
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (!start || isClubMode || !e.changedTouches.length) return;
+    if (!start || !e.changedTouches.length) return;
     const dx = e.changedTouches[0].clientX - start.x;
     const dy = e.changedTouches[0].clientY - start.y;
     const dt = Date.now() - start.t;
-    if (dt > 700 || Math.abs(dx) < 65 || Math.abs(dy) * 1.4 > Math.abs(dx)) {
+    if (dt > 700 || Math.abs(dx) < 60 || Math.abs(dy) * 1.4 > Math.abs(dx)) {
       return;
     }
+
+    if (focusMode && filteredGames.length > 1) {
+      if (dx < 0 && safeFocusIdx < filteredGames.length - 1) {
+        hapticTap(8);
+        setFocusIdx(safeFocusIdx + 1);
+      } else if (dx > 0 && safeFocusIdx > 0) {
+        hapticTap(8);
+        setFocusIdx(safeFocusIdx - 1);
+      }
+      return;
+    }
+
+    if (isClubMode) return;
     if (dx < 0 && roundIndex < ROUNDS.length - 1) {
       hapticTap(8);
       setRound(ROUNDS[roundIndex + 1]);
+      setFocusIdx(0);
     } else if (dx > 0 && roundIndex > 0) {
       hapticTap(8);
       setRound(ROUNDS[roundIndex - 1]);
+      setFocusIdx(0);
     }
   };
 
@@ -280,7 +400,9 @@ export function FixturesTab({
           <p className="sub">
             Assign 3, 2, and 1 Brownlow votes per match. Confirm to lock in and
             reveal what the boys picked.{" "}
-            <span className="swipe-hint">Swipe ⇄ to change rounds.</span>
+            <span className="swipe-hint">
+              {focusMode ? "Swipe ⇄ to change match." : "Swipe ⇄ to change rounds."}
+            </span>
           </p>
         </div>
         <div className="seg">
@@ -301,6 +423,124 @@ export function FixturesTab({
         </div>
       </div>
 
+      {/* My Quick Glance Collapsible Home Strip (#12) */}
+      <div className="qg-strip" aria-label="My Quick Glance summary">
+        <button
+          type="button"
+          className="qg-head"
+          onClick={toggleGlance}
+          aria-expanded={glanceOpen}
+        >
+          <span className="qg-head-left">
+            <strong>&#9889; My Quick Glance</strong>
+            <span className={`pill ${quickGlance.pendingInActiveR === 0 ? "p-ok" : "p-warn"}`} style={{ fontSize: 10.5, padding: "1px 7px" }}>
+              {quickGlance.pendingInActiveR === 0
+                ? `R${activeRound} Complete`
+                : `R${activeRound}: ${quickGlance.pendingInActiveR} pending`}
+            </span>
+            {quickGlance.leader && (
+              <span className="qg-mini-leader">
+                #1 {shortPlayerName(quickGlance.leader.p)} ({quickGlance.leader.tot.toFixed(1)}v)
+              </span>
+            )}
+          </span>
+          <span className={`chev ${glanceOpen ? "chev-open" : ""}`}>&#9662;</span>
+        </button>
+
+        {glanceOpen && (
+          <div className="qg-body">
+            <div className="qg-cell">
+              <div className="kpi-lbl">Your Active Round</div>
+              <div className="qg-val-row">
+                <strong>
+                  Round {activeRound}:{" "}
+                  {quickGlance.activeRTotal - quickGlance.pendingInActiveR}/
+                  {quickGlance.activeRTotal}
+                </strong>
+                {activeRound !== round && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-p"
+                    onClick={() => {
+                      hapticTap(6);
+                      setClubFilter("ALL");
+                      setRound(activeRound);
+                      setFocusIdx(0);
+                    }}
+                  >
+                    Go R{activeRound}
+                  </button>
+                )}
+              </div>
+              <span className="sub" style={{ fontSize: 11 }}>
+                {quickGlance.pendingInActiveR === 0
+                  ? "All tips locked in!"
+                  : `${quickGlance.pendingInActiveR} match${quickGlance.pendingInActiveR === 1 ? "" : "es"} left to confirm`}
+              </span>
+            </div>
+
+            <div className="qg-cell">
+              <div className="kpi-lbl">#1 Consensus Leader</div>
+              {quickGlance.leader ? (
+                <button
+                  type="button"
+                  className="qg-leader-btn"
+                  onClick={() => onOpenPlayer?.(quickGlance.leader.p)}
+                >
+                  <ClubBadge code={quickGlance.leader.c} />
+                  <strong>{quickGlance.leader.p}</strong>
+                  <span className="pill p-ok" style={{ fontSize: 10.5, padding: "1px 6px" }}>
+                    {quickGlance.leader.tot.toFixed(1)}v
+                  </span>
+                </button>
+              ) : (
+                <span className="sub" style={{ fontSize: 11.5 }}>
+                  Confirm tips to crown #1
+                </span>
+              )}
+              {quickGlance.leader && (
+                <span className="sub" style={{ fontSize: 11 }}>
+                  {quickGlance.margin > 0
+                    ? `Leads #2 by +${quickGlance.margin.toFixed(1)} votes`
+                    : "Tied at the top"}
+                </span>
+              )}
+            </div>
+
+            <div className="qg-cell">
+              <div className="kpi-lbl">
+                &#9733; Watchlist Pulse
+                {quickGlance.latestR > 0 ? ` (R${quickGlance.latestR})` : ""}
+              </div>
+              {quickGlance.watchRows.length > 0 ? (
+                <div className="qg-watch-chips">
+                  {quickGlance.watchRows.map((w) => (
+                    <button
+                      key={w.p}
+                      type="button"
+                      className="qg-watch-chip"
+                      onClick={() => onOpenPlayer?.(w.p)}
+                      title={`${w.p}: ${w.tot} total votes${w.lastV ? ` (+${w.lastV} in R${quickGlance.latestR})` : ""}`}
+                    >
+                      {w.c && <ClubBadge code={w.c} />}
+                      <span>{shortPlayerName(w.p)}</span>
+                      <strong>{w.tot}v</strong>
+                      {w.lastV > 0 && (
+                        <span className="qg-watch-delta">+{w.lastV}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span className="sub" style={{ fontSize: 11 }}>
+                  Star any player in Leaderboard or Profile to track them here
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
       <div className="bar">
         <div className="bar-group fix-primary-row">
           {!isClubMode ? (
@@ -309,9 +549,12 @@ export function FixturesTab({
                 type="button"
                 className="btn"
                 disabled={roundIndex <= 0}
-                onClick={() =>
-                  roundIndex > 0 && setRound(ROUNDS[roundIndex - 1])
-                }
+                onClick={() => {
+                  if (roundIndex > 0) {
+                    setRound(ROUNDS[roundIndex - 1]);
+                    setFocusIdx(0);
+                  }
+                }}
                 aria-label="Previous round"
               >
                 &larr;
@@ -336,10 +579,12 @@ export function FixturesTab({
                 type="button"
                 className="btn"
                 disabled={roundIndex >= ROUNDS.length - 1}
-                onClick={() =>
-                  roundIndex < ROUNDS.length - 1 &&
-                  setRound(ROUNDS[roundIndex + 1])
-                }
+                onClick={() => {
+                  if (roundIndex < ROUNDS.length - 1) {
+                    setRound(ROUNDS[roundIndex + 1]);
+                    setFocusIdx(0);
+                  }
+                }}
                 aria-label="Next round"
               >
                 &rarr;
@@ -349,7 +594,10 @@ export function FixturesTab({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => setRound(activeRound)}
+                  onClick={() => {
+                    setRound(activeRound);
+                    setFocusIdx(0);
+                  }}
                   title={`Jump to Round ${activeRound} (next round with pending tips)`}
                 >
                   R{activeRound}
@@ -360,11 +608,34 @@ export function FixturesTab({
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => setClubFilter("ALL")}
+              onClick={() => {
+                setClubFilter("ALL");
+                setFocusIdx(0);
+              }}
             >
               &larr; Back to R{round}
             </button>
           )}
+
+          <button
+            type="button"
+            className={`btn btn-sm ${focusMode ? "btn-p" : ""}`}
+            onClick={() => {
+              hapticTap(8);
+              setFocusMode((f) => {
+                if (!f) {
+                  const firstOpen = filteredGames.findIndex(
+                    (g) => !predMap[g.id]?.ok
+                  );
+                  setFocusIdx(firstOpen >= 0 ? firstOpen : 0);
+                }
+                return !f;
+              });
+            }}
+            title="Focus Mode: tip one swipeable match card at a time"
+          >
+            {focusMode ? "▤ Grid View" : "🎯 Focus Mode"}
+          </button>
 
           <button
             type="button"
@@ -478,8 +749,8 @@ export function FixturesTab({
         </div>
       </div>
 
-      {/* All-User Match Stats Sync Strip */}
-      {onSyncMatchStats && (
+      {/* All-User Match Stats & AFL Predictor Sync Strip */}
+      {(onSyncMatchStats || (activeMode === CONFIG.AFL && onSyncAflPredictor)) && (
         <div className="ms-sync-bar" aria-label="AFL Match Stats Sync">
           <div className="ms-sync-left">
             <span className="pill p-info" style={{ fontSize: 11 }}>
@@ -489,40 +760,62 @@ export function FixturesTab({
               {isClubMode ? `${clubFilter}` : `R${round}`} Stats Ready
             </span>
             <span className="sub" style={{ fontSize: 11.5 }}>
-              Sync box scores for quick 3-2-1 voting &amp; 2-player Toss-Up
-              recommendations
+              Sync box scores for quick 3-2-1 voting &amp; Toss-Up recommendations
             </span>
           </div>
           <div className="bar-group">
-            <button
-              type="button"
-              className="btn btn-sm btn-p"
-              disabled={syncingMatchStats}
-              onClick={() => {
-                hapticTap(10);
-                onSyncMatchStats(games, "2027", isClubMode ? clubName(clubFilter) : `Round ${round}`);
-              }}
-            >
-              {syncingMatchStats
-                ? "Syncing..."
-                : `↻ Sync ${isClubMode ? clubFilter : `R${round}`} Stats`}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={syncingMatchStats}
-              onClick={() => {
-                hapticTap(8);
-                onSyncMatchStats(
-                  games,
-                  "preview2026",
-                  isClubMode ? clubName(clubFilter) : `Round ${round}`
-                );
-              }}
-              title="Load real 2026 AFL match box scores for these club matchups (great for pre-season testing)"
-            >
-              2026 Preview
-            </button>
+            {activeMode === CONFIG.AFL && onSyncAflPredictor && (
+              <button
+                type="button"
+                className="btn btn-sm btn-p"
+                disabled={syncingAflPredictor}
+                onClick={() => {
+                  hapticTap(10);
+                  onSyncAflPredictor(round);
+                }}
+              >
+                {syncingAflPredictor
+                  ? "Syncing AFL.com.au..."
+                  : `↻ Sync AFL.com.au (R${round})`}
+              </button>
+            )}
+            {onSyncMatchStats && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-p"
+                  disabled={syncingMatchStats}
+                  onClick={() => {
+                    hapticTap(10);
+                    onSyncMatchStats(
+                      games,
+                      "2027",
+                      isClubMode ? clubName(clubFilter) : `Round ${round}`
+                    );
+                  }}
+                >
+                  {syncingMatchStats
+                    ? "Syncing..."
+                    : `↻ Sync ${isClubMode ? clubFilter : `R${round}`} Stats`}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={syncingMatchStats}
+                  onClick={() => {
+                    hapticTap(8);
+                    onSyncMatchStats(
+                      games,
+                      "preview2026",
+                      isClubMode ? clubName(clubFilter) : `Round ${round}`
+                    );
+                  }}
+                  title="Load real 2026 AFL match box scores for these club matchups (great for pre-season testing)"
+                >
+                  2026 Preview
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -551,6 +844,15 @@ export function FixturesTab({
                 </span>
               );
             })}
+            {blindTipping && (
+              <span
+                className="pill p-warn"
+                style={{ fontSize: 10.5, padding: "2px 8px" }}
+                title="Strict Blind Tipping Mode is active — mates' picks stay hidden until you confirm your own 3-2-1"
+              >
+                &#128274; Blind Mode
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -572,16 +874,25 @@ export function FixturesTab({
                 : isDraft
                 ? "dot-draft"
                 : "dot-open";
+              const isFocusActive =
+                focusMode && visibleGames[0]?.id === m.id;
               return (
                 <button
                   key={m.id}
                   type="button"
-                  className={`match-dot-btn ${stateCls}`}
+                  className={`match-dot-btn ${stateCls} ${
+                    isFocusActive ? "is-focus-active" : ""
+                  }`}
                   onClick={() => {
                     hapticTap(6);
                     if (filter === "done" && !isOk) setFilter("all");
                     if (filter === "open" && isOk) setFilter("all");
-                    window.setTimeout(() => jumpToMatch(m.id), 30);
+                    if (focusMode) {
+                      const idx = games.findIndex((g) => g.id === m.id);
+                      if (idx >= 0) setFocusIdx(idx);
+                    } else {
+                      window.setTimeout(() => jumpToMatch(m.id), 30);
+                    }
                   }}
                   title={`${m.h} vs ${m.a} — ${
                     isOk ? "Confirmed" : isDraft ? "Draft" : "Pending"
@@ -598,6 +909,62 @@ export function FixturesTab({
         </div>
       )}
 
+      {/* Focus Mode Stepper (#11) */}
+      {focusMode && filteredGames.length > 0 && (
+        <div className="focus-stepper" aria-label="Focus mode match navigation">
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={safeFocusIdx <= 0}
+            onClick={() => {
+              hapticTap(6);
+              setFocusIdx((i) => Math.max(0, i - 1));
+            }}
+          >
+            &larr; Prev
+          </button>
+          <div className="focus-stepper-mid">
+            <strong>
+              Match {safeFocusIdx + 1} of {filteredGames.length}
+            </strong>
+            <span className="sub" style={{ fontSize: 11 }}>
+              Swipe left/right or confirm to auto-advance
+            </span>
+          </div>
+          <div className="bar-group">
+            {filteredGames.some((g) => !predMap[g.id]?.ok) && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  hapticTap(6);
+                  const nextOpen = filteredGames.findIndex(
+                    (g, idx) => idx > safeFocusIdx && !predMap[g.id]?.ok
+                  );
+                  const fallback = filteredGames.findIndex(
+                    (g) => !predMap[g.id]?.ok
+                  );
+                  setFocusIdx(nextOpen >= 0 ? nextOpen : Math.max(0, fallback));
+                }}
+              >
+                Next Pending
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm btn-p"
+              disabled={safeFocusIdx >= filteredGames.length - 1}
+              onClick={() => {
+                hapticTap(6);
+                setFocusIdx((i) => Math.min(filteredGames.length - 1, i + 1));
+              }}
+            >
+              Next &rarr;
+            </button>
+          </div>
+        </div>
+      )}
+
       {filteredGames.length === 0 ? (
         <div className="card empty-state">
           <p className="sub">
@@ -606,8 +973,12 @@ export function FixturesTab({
           </p>
         </div>
       ) : (
-        <div className={`grid ${density === "compact" ? "grid-compact" : ""}`}>
-          {filteredGames.map((match) => {
+        <div
+          className={`grid ${density === "compact" ? "grid-compact" : ""} ${
+            focusMode ? "grid-focus" : ""
+          }`.trim()}
+        >
+          {visibleGames.map((match) => {
             const entry = predMap[match.id] || {
               v3: "",
               v2: "",
@@ -623,7 +994,7 @@ export function FixturesTab({
                 entry.v2 === entry.v1);
             const isConfirmed = Boolean(entry.ok && all && !dup);
             const isEditing = Boolean(editingMatches[match.id]);
-            const collapsedOnMobile = isConfirmed && !isEditing;
+            const collapsedOnMobile = isConfirmed && !isEditing && !focusMode;
 
             const updateField = (field, val) => {
               onSaveVote(activeMode, match.id, {
@@ -681,9 +1052,14 @@ export function FixturesTab({
                           R{match.r}
                         </span>
                       )}
-                      <span>
+                      <button
+                        type="button"
+                        className="club-link-btn"
+                        onClick={() => onOpenClub?.(match.h)}
+                        title={`Open ${clubName(match.h)} Club Deep-Dive`}
+                      >
                         <ClubBadge code={match.h} /> {clubName(match.h)}
-                      </span>
+                      </button>
                       <span
                         style={{
                           color: "var(--mut)",
@@ -693,9 +1069,14 @@ export function FixturesTab({
                       >
                         vs
                       </span>
-                      <span>
+                      <button
+                        type="button"
+                        className="club-link-btn"
+                        onClick={() => onOpenClub?.(match.a)}
+                        title={`Open ${clubName(match.a)} Club Deep-Dive`}
+                      >
                         <ClubBadge code={match.a} /> {clubName(match.a)}
-                      </span>
+                      </button>
                     </div>
                     <div className="match-meta">
                       {match.id}
@@ -809,7 +1190,9 @@ export function FixturesTab({
                       other2={entry.v1}
                       label={`3 votes for ${match.id}`}
                       hotPlayersByClub={hotPlayersByClub}
+                      hotFormByPlayer={hotFormByPlayer}
                       ineligible={ineligible}
+                      injuries={injuries}
                       onChange={(v) => updateField("v3", v)}
                     />
                     <button
@@ -833,7 +1216,9 @@ export function FixturesTab({
                       other2={entry.v1}
                       label={`2 votes for ${match.id}`}
                       hotPlayersByClub={hotPlayersByClub}
+                      hotFormByPlayer={hotFormByPlayer}
                       ineligible={ineligible}
+                      injuries={injuries}
                       onChange={(v) => updateField("v2", v)}
                     />
                     <button
@@ -857,7 +1242,9 @@ export function FixturesTab({
                       other2={entry.v2}
                       label={`1 vote for ${match.id}`}
                       hotPlayersByClub={hotPlayersByClub}
+                      hotFormByPlayer={hotFormByPlayer}
                       ineligible={ineligible}
+                      injuries={injuries}
                       onChange={(v) => updateField("v1", v)}
                     />
                     <span className="swap-spacer" aria-hidden="true" />
@@ -923,14 +1310,31 @@ export function FixturesTab({
                             `${match.id} tips confirmed`
                           );
                           if (!wasConfirmed) {
-                            const nextPending = filteredGames.find(
-                              (g) => g.id !== match.id && !predMap[g.id]?.ok
-                            );
-                            if (nextPending) {
-                              window.setTimeout(
-                                () => jumpToMatch(nextPending.id),
-                                200
+                            if (focusMode) {
+                              const nextIdx = filteredGames.findIndex(
+                                (g, idx) =>
+                                  idx > safeFocusIdx &&
+                                  g.id !== match.id &&
+                                  !predMap[g.id]?.ok
                               );
+                              if (nextIdx >= 0) {
+                                window.setTimeout(() => setFocusIdx(nextIdx), 220);
+                              } else if (safeFocusIdx < filteredGames.length - 1) {
+                                window.setTimeout(
+                                  () => setFocusIdx(safeFocusIdx + 1),
+                                  220
+                                );
+                              }
+                            } else {
+                              const nextPending = filteredGames.find(
+                                (g) => g.id !== match.id && !predMap[g.id]?.ok
+                              );
+                              if (nextPending) {
+                                window.setTimeout(
+                                  () => jumpToMatch(nextPending.id),
+                                  200
+                                );
+                              }
                             }
                           }
                         }}
@@ -941,7 +1345,7 @@ export function FixturesTab({
                   </div>
                 </div>
 
-                {isConfirmed ? (
+                {isConfirmed || !blindTipping ? (
                   <MatchRevealPanel
                     predictions={predictions}
                     matchId={match.id}
@@ -952,11 +1356,12 @@ export function FixturesTab({
                 ) : (
                   <div className="reveal-locked">
                     <span aria-hidden="true">&#128274;</span>{" "}
+                    <strong>Blind Mode:</strong>{" "}
                     {otherMatesConfirmed > 0
                       ? `${otherMatesConfirmed} mate${
                           otherMatesConfirmed === 1 ? "" : "s"
-                        } locked in — confirm your tips to reveal their picks`
-                      : "Confirm your tips to unlock mates' picks for this game"}
+                        } locked in — confirm your 3-2-1 to reveal their picks`
+                      : "Confirm your 3-2-1 to unlock mates' picks for this game"}
                   </div>
                 )}
               </article>

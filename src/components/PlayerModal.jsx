@@ -13,14 +13,19 @@ export function PlayerModal({
   playerName,
   predictions,
   ineligible,
+  injuries = {},
   isWatchlisted = false,
   onToggleWatchlist,
   onToggleIneligible,
+  onSetInjury,
+  onOpenClub,
   onComparePlayer,
   onClose,
 }) {
   const [reason, setReason] = useState("Suspended");
   const [modalTabOverride, setModalTabOverride] = useState(null);
+  const [injGames, setInjGames] = useState(3);
+  const [injNote, setInjNote] = useState("");
 
   const stats = useMemo(
     () => (playerName ? calcPlayerDeepStats(predictions, playerName) : null),
@@ -49,6 +54,14 @@ export function PlayerModal({
   const { club } = stats;
   const cHex = clubColor(club);
   const ineligInfo = ineligible?.[playerName] || null;
+  const injuryInfo = injuries?.[playerName] || null;
+  const injOut = Math.max(0, Number(injuryInfo?.gamesOut) || 0);
+  const adjPace =
+    stats.lastR > 0 && injOut > 0
+      ? Math.round(
+          (stats.tot / stats.lastR) * Math.max(stats.lastR, 24 - injOut) * 10
+        ) / 10
+      : stats.pace;
   const sources = [...CONFIG.USERS, CONFIG.AFL];
   const maxMateTot = Math.max(
     1,
@@ -85,10 +98,27 @@ export function PlayerModal({
                   {stats.rank && (
                     <span className="pm-hero-pill">#{stats.rank} Overall</span>
                   )}
-                  <span className="pm-hero-club">{clubName(club)}</span>
+                  <button
+                    type="button"
+                    className="pm-hero-club pm-hero-club-btn"
+                    onClick={() => {
+                      if (onOpenClub) {
+                        onClose();
+                        onOpenClub(club);
+                      }
+                    }}
+                    title={`Open ${clubName(club)} Club Deep-Dive`}
+                  >
+                    {clubName(club)} &rarr;
+                  </button>
                   {hist?.career?.brownlowWins > 0 && (
                     <span className="pm-hero-pill">
                       &#127941; {hist.career.brownlowWins}&times; Winner
+                    </span>
+                  )}
+                  {injuryInfo && (
+                    <span className="pp-hint-pill pp-hint-inj">
+                      &#129301; OUT {injOut}G
                     </span>
                   )}
                   {ineligInfo && (
@@ -98,8 +128,9 @@ export function PlayerModal({
                 <h3 className="pm-hero-name">{playerName}</h3>
                 {stats.lastR > 0 ? (
                   <div className="pm-hero-sub">
-                    24R Pace: <strong>{formatVotes(stats.pace, true)}</strong>{" "}
-                    votes · Poll rate: {stats.pollRatePct}%
+                    24R Pace: <strong>{formatVotes(adjPace, true)}</strong>
+                    {injOut > 0 ? ` (inj-adj, -${injOut}g)` : ""} votes · Poll
+                    rate: {stats.pollRatePct}%
                     {hist?.hasHistory
                       ? ` · Career: ${hist.career.votes}v`
                       : ""}
@@ -243,51 +274,117 @@ export function PlayerModal({
               )}
 
               {onToggleIneligible && (
-          <div className={`inelig-bar ${ineligInfo ? "is-flagged" : ""}`}>
-            {ineligInfo ? (
-              <>
-                <div className="inelig-bar-text">
-                  <strong>Ineligible for Brownlow Medal</strong>
-                  <span className="sub" style={{ fontSize: 12 }}>
-                    {" "}
-                    · {ineligInfo.reason} (flagged by {ineligInfo.flagged_by})
-                  </span>
+                <div className={`inelig-bar ${ineligInfo ? "is-flagged" : ""}`}>
+                  {ineligInfo ? (
+                    <>
+                      <div className="inelig-bar-text">
+                        <strong>Ineligible for Brownlow Medal</strong>
+                        <span className="sub" style={{ fontSize: 12 }}>
+                          {" "}
+                          · {ineligInfo.reason} (flagged by {ineligInfo.flagged_by})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => onToggleIneligible(playerName, false)}
+                      >
+                        Restore Eligible
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <input
+                        type="text"
+                        className="inp inelig-reason-inp"
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        placeholder="Reason (e.g. Suspended R6)"
+                        aria-label="Ineligibility reason"
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger"
+                        onClick={() =>
+                          onToggleIneligible(
+                            playerName,
+                            true,
+                            reason.trim() || "Suspended"
+                          )
+                        }
+                      >
+                        Flag Ineligible
+                      </button>
+                    </>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onToggleIneligible(playerName, false)}
-                >
-                  Restore Eligible
-                </button>
-              </>
-            ) : (
-              <>
-                <input
-                  type="text"
-                  className="inp inelig-reason-inp"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Reason (e.g. Suspended R6)"
-                  aria-label="Ineligibility reason"
-                />
-                <button
-                  type="button"
-                  className="btn btn-sm btn-danger"
-                  onClick={() =>
-                    onToggleIneligible(
-                      playerName,
-                      true,
-                      reason.trim() || "Suspended"
-                    )
-                  }
-                >
-                  Flag Ineligible
-                </button>
-              </>
-            )}
-          </div>
-        )}
+              )}
+
+              {/* Injury / Missed Games Impact Tracker (#7) */}
+              {onSetInjury && (
+                <div className={`inelig-bar inj-bar ${injuryInfo ? "is-injured" : ""}`}>
+                  {injuryInfo ? (
+                    <>
+                      <div className="inelig-bar-text">
+                        <strong>
+                          &#129301; Injured — Out {injOut} game
+                          {injOut === 1 ? "" : "s"}
+                        </strong>
+                        <span className="sub" style={{ fontSize: 12 }}>
+                          {injuryInfo.note ? ` · ${injuryInfo.note}` : ""} ·
+                          Projections &amp; 24R pace adjusted
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => onSetInjury(playerName, null)}
+                      >
+                        Clear Injury
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="bar-group" style={{ flex: 1, gap: 6 }}>
+                        <select
+                          className="sel"
+                          style={{ width: "auto", minWidth: 96 }}
+                          value={injGames}
+                          onChange={(e) => setInjGames(Number(e.target.value))}
+                          aria-label="Expected games missed"
+                        >
+                          {[1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20].map((g) => (
+                            <option key={g} value={g}>
+                              Out {g} {g === 1 ? "game" : "games"}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          className="inp inelig-reason-inp"
+                          value={injNote}
+                          onChange={(e) => setInjNote(e.target.value)}
+                          placeholder="Injury note (e.g. Hamstring, back R12)"
+                          aria-label="Injury note"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          onSetInjury(playerName, {
+                            gamesOut: injGames,
+                            note: injNote.trim() || `Out ${injGames}g`,
+                          });
+                          setInjNote("");
+                        }}
+                      >
+                        &#129301; Tag Injured
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
 
         {/* Scout KPI Strip */}
         <div className="pm-scout-grid">

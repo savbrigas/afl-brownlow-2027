@@ -71,11 +71,16 @@ export function AdminTab({
   predictions,
   subCounts,
   ineligible = {},
+  injuries = {},
   officialVotesCount = 0,
+  syncingAflPredictor = false,
   isCloudMode,
   onUpdateTheme,
   onToggleAdmin,
   onToggleIneligible,
+  onSetInjury,
+  onSyncAflPredictor,
+  onTriggerAutoSyncMatches,
   onImportBackup,
   onCreateSnapshot,
   onRestoreSnapshot,
@@ -91,6 +96,7 @@ export function AdminTab({
 }) {
   const [reminding, setReminding] = useState(false);
   const [sendingCustom, setSendingCustom] = useState(false);
+  const [checkingAutoSync, setCheckingAutoSync] = useState(false);
   const [pushTitle, setPushTitle] = useState("2027 AFL Brownlow Update");
   const [pushBody, setPushBody] = useState(
     "Don't forget to lock in your 3-2-1 votes for this round!"
@@ -108,6 +114,13 @@ export function AdminTab({
     () => (PLAYERS_BY_TEAM.COL || [])[0] || ""
   );
   const [flagReason, setFlagReason] = useState("Suspended");
+
+  const [injClub, setInjClub] = useState("COL");
+  const [injPlayer, setInjPlayer] = useState(
+    () => (PLAYERS_BY_TEAM.COL || [])[0] || ""
+  );
+  const [injGames, setInjGames] = useState(4);
+  const [injNote, setInjNote] = useState("");
 
   // Backup Vault state
   const [snapshots, setSnapshots] = useState([]);
@@ -251,7 +264,7 @@ export function AdminTab({
                 key={p.id}
                 type="button"
                 className={`pre ${theme.id === p.id ? "active" : ""}`}
-                onClick={() => onUpdateTheme({ ...p }, `Applied ${p.name}`)}
+                onClick={() => onUpdateTheme({ ...theme, ...p }, `Applied ${p.name}`)}
               >
                 <span className="sw" style={{ background: p.brand }} />
                 <span className="sw" style={{ background: p.acc }} />
@@ -635,6 +648,244 @@ export function AdminTab({
               )}
             </div>
           </CollapsibleCard>
+
+          {/* #2 Blind Tipping + #16 AFL.com.au Sync + #20 5h Post-Match Auto Sync */}
+          <CollapsibleCard
+            title="Tipping Rules &amp; Automated Syncs"
+            subtitle="Blind Tipping Mode, 1-tap AFL.com.au Predictor sync &amp; 5-hour post-match auto box score sync."
+            badge={theme?.blindTipping ? "🔒 Blind ON" : "Auto-Sync Ready"}
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+          >
+            {/* #2 Blind / Anti-Peek Tipping Mode */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 10,
+                paddingBottom: 12,
+                marginBottom: 12,
+                borderBottom: "1px solid var(--bd)",
+              }}
+            >
+              <div>
+                <strong>&#128274; Blind Tipping Mode (Lock Before Reveal)</strong>
+                <div className="sub" style={{ fontSize: 12 }}>
+                  Hides Mates&apos; Picks on each fixture until you confirm your
+                  own 3-2-1 votes.
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={Boolean(theme?.blindTipping)}
+                onChange={(e) =>
+                  onUpdateTheme(
+                    { ...theme, blindTipping: e.target.checked },
+                    e.target.checked
+                      ? "Strict Blind Tipping Mode enabled for all mates"
+                      : "Blind Tipping Mode disabled (mates can peek picks)"
+                  )
+                }
+                aria-label="Toggle Blind Tipping Mode"
+                style={{ width: 20, height: 20, cursor: "pointer", flexShrink: 0 }}
+              />
+            </div>
+
+            {/* #16 Automated AFL.com.au Predictor Sync */}
+            {onSyncAflPredictor && (
+              <div
+                style={{
+                  paddingBottom: 12,
+                  marginBottom: 12,
+                  borderBottom: "1px solid var(--bd)",
+                }}
+              >
+                <div style={{ marginBottom: 6 }}>
+                  <strong>&#127944; Automated AFL.com.au Predictor (10% Control)</strong>
+                  <div className="sub" style={{ fontSize: 12 }}>
+                    Auto-populate the AFL.com.au control seat across completed
+                    2027 rounds (or load 2026 preview).
+                  </div>
+                </div>
+                <div className="bar-group">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-p"
+                    disabled={syncingAflPredictor}
+                    onClick={() => onSyncAflPredictor("ALL", "2027")}
+                  >
+                    {syncingAflPredictor
+                      ? "Syncing AFL.com.au..."
+                      : "↻ Sync All 2027 AFL.com.au"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={syncingAflPredictor}
+                    onClick={() => onSyncAflPredictor("ALL", "preview2026")}
+                  >
+                    2026 AFL.com.au Preview
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* #20 Automated Match Stats Sync (5 Hours Post Scheduled Start) */}
+            <div>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                  marginBottom: 6,
+                }}
+              >
+                <strong>&#9200; Auto Match Stats Sync (5h Post-Start)</strong>
+                <span className="pill p-ok" style={{ fontSize: 10.5 }}>
+                  Active
+                </span>
+              </div>
+              <div className="sub" style={{ fontSize: 12, marginBottom: 8 }}>
+                Checks AFL&apos;s live 2027 schedule and automatically syncs box
+                scores once <strong>5 hours</strong> have elapsed after each
+                match&apos;s scheduled start time, then notifies opted-in mates.
+              </div>
+              {onTriggerAutoSyncMatches && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={checkingAutoSync}
+                  onClick={async () => {
+                    setCheckingAutoSync(true);
+                    try {
+                      await onTriggerAutoSyncMatches(true);
+                    } finally {
+                      setCheckingAutoSync(false);
+                    }
+                  }}
+                >
+                  {checkingAutoSync
+                    ? "Checking AFL Schedule..."
+                    : "↻ Check 5h Auto-Sync Now"}
+                </button>
+              )}
+            </div>
+          </CollapsibleCard>
+
+          {/* #7 Injury / Missed Games Impact Tracker */}
+          {onSetInjury && (
+            <CollapsibleCard
+              title="Injury / Missed Games Tracker"
+              subtitle="Tag injured players to automatically deduct missed games from Projection Centre & 24R pace."
+              badge={
+                Object.keys(injuries).length > 0
+                  ? `${Object.keys(injuries).length} injured`
+                  : null
+              }
+              defaultOpenMobile={false}
+              defaultOpenDesktop
+            >
+              <div className="bb-pair" style={{ marginBottom: 8 }}>
+                <select
+                  className="sel"
+                  aria-label="Club for injury tracker"
+                  value={injClub}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setInjClub(next);
+                    setInjPlayer((PLAYERS_BY_TEAM[next] || [])[0] || "");
+                  }}
+                >
+                  {SORTED_CLUBS.map((c) => (
+                    <option key={c} value={c}>
+                      {clubName(c)}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="sel"
+                  aria-label="Player to tag injured"
+                  value={injPlayer}
+                  onChange={(e) => setInjPlayer(e.target.value)}
+                >
+                  {(PLAYERS_BY_TEAM[injClub] || []).map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="bb-pair" style={{ marginBottom: 10 }}>
+                <select
+                  className="sel"
+                  value={injGames}
+                  onChange={(e) => setInjGames(Number(e.target.value))}
+                  aria-label="Expected games missed"
+                >
+                  {[1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20].map((g) => (
+                    <option key={g} value={g}>
+                      Out {g} {g === 1 ? "game" : "games"}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  className="inp"
+                  value={injNote}
+                  onChange={(e) => setInjNote(e.target.value)}
+                  placeholder="Note (e.g. Knee, return R14)"
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-p"
+                  disabled={!injPlayer}
+                  onClick={() => {
+                    onSetInjury(injPlayer, {
+                      gamesOut: injGames,
+                      note: injNote.trim() || `Out ${injGames}g`,
+                    });
+                    setInjNote("");
+                  }}
+                >
+                  &#129301; Tag Injured
+                </button>
+              </div>
+
+              {Object.keys(injuries).length === 0 ? (
+                <p className="sub" style={{ margin: 0, fontSize: 12 }}>
+                  No players currently tagged as injured.
+                </p>
+              ) : (
+                <div className="inelig-list">
+                  {Object.entries(injuries).map(([pName, info]) => (
+                    <div key={pName} className="inelig-item">
+                      <div className="inelig-item-who">
+                        <ClubBadge code={PLAYER_TO_CLUB[pName] || ""} />
+                        <strong>{pName}</strong>
+                        <span className="pp-hint-pill pp-hint-inj">
+                          &#129301; -{info.gamesOut}g
+                        </span>
+                        {info.note && (
+                          <span className="sub" style={{ fontSize: 11.5 }}>
+                            {info.note}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => onSetInjury(pName, null)}
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CollapsibleCard>
+          )}
 
           <CollapsibleCard
             title="Suspended / Ineligible Players"

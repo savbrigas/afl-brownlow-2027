@@ -18,6 +18,7 @@ const SIM_VIEWS = [
 export function ProjectionCentreTab({
   predictions,
   ineligible = {},
+  injuries = {},
   isAdmin = false,
   isCloudMode = false,
   onGoFixtures,
@@ -45,8 +46,8 @@ export function ProjectionCentreTab({
   const [applyingSim, setApplyingSim] = useState(false);
 
   const probeModel = useMemo(
-    () => buildProjectionModel(predictions, ineligible, null),
-    [predictions, ineligible]
+    () => buildProjectionModel(predictions, ineligible, null, injuries),
+    [predictions, ineligible, injuries]
   );
 
   const defaultCutoff =
@@ -59,8 +60,8 @@ export function ProjectionCentreTab({
   const model = useMemo(() => {
     if (!probeModel.ready) return probeModel;
     if (activeCutoff === probeModel.actualLastR) return probeModel;
-    return buildProjectionModel(predictions, ineligible, activeCutoff);
-  }, [probeModel, predictions, ineligible, activeCutoff]);
+    return buildProjectionModel(predictions, ineligible, activeCutoff, injuries);
+  }, [probeModel, predictions, ineligible, activeCutoff, injuries]);
 
   const sim2026 = useMemo(
     () =>

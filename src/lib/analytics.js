@@ -1,5 +1,7 @@
 import { CONFIG, clubName } from "../data/config";
 import { FIXTURES, ROUNDS } from "../data/fixtures";
+import { MATCHES_2026, PLAYERS_2026 } from "../data/history2026";
+import { PLAYER_HISTORY } from "../data/playerHistory";
 import { PLAYER_TO_CLUB } from "../data/players";
 import { calcStandings, formatVotes } from "./consensus";
 import { LEG_TYPES, calcMultiOdds, evaluateLeg } from "./betBuilder";
@@ -1488,4 +1490,525 @@ export function calcMomentumSwings(predictions) {
     faders,
   };
 }
+
+/**
+ * #6 Weekly Round Recap Summary Card + shareable text (WhatsApp / iMessage).
+ */
+export function buildRoundRecap(predictions, roundNum = null) {
+  const full = calcStandings(predictions, "Consensus", 1, 24);
+  const targetR = roundNum || full.lastR || 1;
+  const roundStandings = calcStandings(predictions, "Consensus", targetR, targetR);
+  const top3Round = roundStandings.list.slice(0, 3).map((r) => ({
+    p: r.p,
+    c: r.c,
+    v: Math.round(r.tot * 10) / 10,
+  }));
+
+  // Biggest Leaderboard Mover entering vs leaving targetR
+  let biggestMover = null;
+  if (targetR > 1) {
+    const before = calcStandings(predictions, "Consensus", 1, targetR - 1).list;
+    const after = calcStandings(predictions, "Consensus", 1, targetR).list;
+    const beforeRank = {};
+    before.forEach((rec, i) => {
+      beforeRank[rec.p] = i + 1;
+    });
+    after.slice(0, 30).forEach((rec, idx) => {
+      const prevR = beforeRank[rec.p] || before.length + 1;
+      const gain = prevR - (idx + 1);
+      const addedV = Number(rec.rnd?.[targetR]) || 0;
+      if (
+        gain > 0 &&
+        addedV > 0 &&
+        (!biggestMover ||
+          gain > biggestMover.gain ||
+          (gain === biggestMover.gain && addedV > biggestMover.addedV))
+      ) {
+        biggestMover = {
+          p: rec.p,
+          c: rec.c,
+          fromRank: prevR,
+          toRank: idx + 1,
+          gain,
+          addedV: Math.round(addedV * 10) / 10,
+          tot: Math.round(rec.tot * 10) / 10,
+        };
+      }
+    });
+  }
+
+  // Debates in targetR -> Unanimous BOGs & Biggest Disagreement
+  const debates = calcMatchDebates(predictions, targetR);
+  const unanimousBogs = debates.games
+    .filter((g) => g.uniqueV3 === 1 && g.matePicks.length >= 2)
+    .map((g) => ({
+      matchId: g.match.id,
+      h: g.match.h,
+      a: g.match.a,
+      player: g.topV3Player,
+      club: PLAYER_TO_CLUB[g.topV3Player] || g.match.h,
+      count: g.topV3Count,
+      totalMates: g.matePicks.length,
+    }));
+
+  const biggestDebate =
+    [...debates.games].sort(
+      (a, b) => b.controversy - a.controversy || b.uniqueV3 - a.uniqueV3
+    )[0] || null;
+
+  const leaderAfter = calcStandings(predictions, "Consensus", 1, targetR).list[0] || null;
+
+  const lines = [
+    `🏆 2027 AFL Brownlow — Round ${targetR} Recap`,
+    leaderAfter
+      ? `🥇 Season Leader: ${leaderAfter.p} (${leaderAfter.c}) — ${formatVotes(leaderAfter.tot, true)} votes`
+      : "",
+    top3Round.length
+      ? `🔥 Round ${targetR} Top Pollers: ${top3Round
+          .map((x, i) => `${i + 1}. ${x.p} (${x.v}v)`)
+          .join(" · ")}`
+      : "",
+    biggestMover
+      ? `📈 Biggest Mover: ${biggestMover.p} (#${biggestMover.fromRank} → #${biggestMover.toRank}, +${biggestMover.addedV}v)`
+      : "",
+    unanimousBogs.length
+      ? `✅ Unanimous BOGs (${unanimousBogs.length}): ${unanimousBogs
+          .slice(0, 4)
+          .map((u) => `${u.player} (${u.h}v${u.a})`)
+          .join(", ")}`
+      : "",
+    biggestDebate
+      ? `⚡ Biggest Split: ${biggestDebate.match.h} vs ${biggestDebate.match.a} (${biggestDebate.agreementPct}% crew agree — ${biggestDebate.uniqueV3} different 3-vote picks)`
+      : "",
+  ].filter(Boolean);
+
+  return {
+    round: targetR,
+    hasData: top3Round.length > 0,
+    leaderAfter,
+    top3Round,
+    biggestMover,
+    unanimousBogs,
+    biggestDebate,
+    shareText: lines.join("\n"),
+  };
+}
+
+/**
+ * #8 Club Deep-Dive Drawer data:
+ * - Club vote-getters with % share bar
+ * - Cannibalisation Risk meter (0–100)
+ * - 2026 Official Club Votes vs 2027 Consensus comparison
+ * - Remaining 2027 fixtures for this club
+ */
+let _club2026Cache = null;
+function getClub2026Totals() {
+  if (_club2026Cache) return _club2026Cache;
+  const totals = {};
+  const topByClub = {};
+  Object.keys(CONFIG.CLUBS).forEach((c) => {
+    totals[c] = 0;
+    topByClub[c] = {};
+  });
+  MATCHES_2026.forEach((m) => {
+    if (!Array.isArray(m.o)) return;
+    [3, 2, 1].forEach((pts, idx) => {
+      const pName = PLAYERS_2026[m.o[idx]];
+      if (!pName) return;
+      const club = PLAYER_TO_CLUB[pName] || m.h;
+      if (totals[club] != null) {
+        totals[club] += pts;
+        topByClub[club][pName] = (topByClub[club][pName] || 0) + pts;
+      }
+    });
+  });
+  _club2026Cache = { totals, topByClub };
+  return _club2026Cache;
+}
+
+export function calcClubDeepDive(
+  predictions,
+  clubCode,
+  injuries = {},
+  ineligible = {}
+) {
+  const full = calcStandings(predictions, "Consensus", 1, 24);
+  const lastR = full.lastR || 0;
+  const clubPlayers = full.list
+    .filter((rec) => rec.c === clubCode)
+    .map((rec) => ({
+      ...rec,
+      tot: Math.round(rec.tot * 10) / 10,
+      injured: injuries?.[rec.p] || null,
+      ineligible: Boolean(ineligible?.[rec.p]),
+    }));
+
+  const clubTotal2027 =
+    Math.round(clubPlayers.reduce((s, r) => s + r.tot, 0) * 10) / 10;
+
+  const playersWithShare = clubPlayers.map((rec) => ({
+    ...rec,
+    sharePct:
+      clubTotal2027 > 0 ? Math.round((rec.tot / clubTotal2027) * 100) : 0,
+  }));
+
+  const top1 = playersWithShare[0] || null;
+  const top2 = playersWithShare[1] || null;
+  const gap12 =
+    top1 && top2 ? Math.round((top1.tot - top2.tot) * 10) / 10 : top1?.tot || 0;
+
+  // Cannibalisation Risk (0-100): high when #2 & #3 take big bite near #1
+  let cannibScore = 0;
+  if (top1 && top2 && clubTotal2027 > 0) {
+    const ratio21 = top1.tot > 0 ? top2.tot / top1.tot : 0;
+    const top2Share = (top1.tot + top2.tot) / clubTotal2027;
+    const spreadPenalty = (1 - top1.sharePct / 100) * 60;
+    cannibScore = Math.min(
+      100,
+      Math.round(ratio21 * 55 + spreadPenalty * 0.65 + (top2Share < 0.65 ? 12 : 0))
+    );
+  }
+  const cannibLevel =
+    cannibScore >= 68
+      ? { label: "High Risk", tone: "err", desc: "Heavy vote-splitting among club stars." }
+      : cannibScore >= 42
+      ? { label: "Moderate", tone: "warn", desc: "Solid #2 teammate stealing occasional 3s." }
+      : { label: "Alpha Clear", tone: "ok", desc: "Clear #1 vote magnet with minimal theft." };
+
+  const c2026 = getClub2026Totals();
+  const clubTotal2026 = c2026.totals[clubCode] || 0;
+  const top2026Players = Object.entries(c2026.topByClub[clubCode] || {})
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([p, v]) => ({ p, v }));
+
+  const pace2027 =
+    lastR > 0 ? Math.round((clubTotal2027 / lastR) * 24 * 10) / 10 : 0;
+
+  const remainingFixtures = FIXTURES.filter(
+    (m) => m.r > lastR && (m.h === clubCode || m.a === clubCode)
+  ).map((m) => ({
+    id: m.id,
+    r: m.r,
+    opp: m.h === clubCode ? m.a : m.h,
+    oppName: clubName(m.h === clubCode ? m.a : m.h),
+    isHome: m.h === clubCode,
+    venue: m.v || "",
+  }));
+
+  return {
+    clubCode,
+    clubName: clubName(clubCode),
+    lastR,
+    clubTotal2027,
+    pace2027,
+    clubTotal2026,
+    top2026Players,
+    players: playersWithShare,
+    top1,
+    top2,
+    gap12,
+    cannibScore,
+    cannibLevel,
+    remainingFixtures,
+  };
+}
+
+/**
+ * #9 "Who Would Win Without [Mate]?" Consensus Sensitivity Check.
+ */
+function calcStandingsExcluding(predictions, excludeSource) {
+  const map = {};
+  const add = (p, fallbackC, pts) => {
+    if (!p) return;
+    if (!map[p]) {
+      map[p] = { p, c: PLAYER_TO_CLUB[p] || fallbackC || "", tot: 0 };
+    }
+    map[p].tot += pts;
+  };
+
+  FIXTURES.forEach((m) => {
+    const activeUsers = CONFIG.USERS.filter((u) => {
+      if (u === excludeSource) return false;
+      const e = predictions?.[u]?.[m.id];
+      return e && e.ok && e.v3 && e.v2 && e.v1;
+    });
+    const aflEntry =
+      excludeSource === CONFIG.AFL ? null : predictions?.[CONFIG.AFL]?.[m.id];
+    const hasAfl = Boolean(
+      aflEntry && aflEntry.ok && aflEntry.v3 && aflEntry.v2 && aflEntry.v1
+    );
+    if (!activeUsers.length && !hasAfl) return;
+
+    const uW = activeUsers.length
+      ? hasAfl
+        ? (1 - CONFIG.AFL_WEIGHT) / activeUsers.length
+        : 1 / activeUsers.length
+      : 0;
+    const aW = hasAfl ? (activeUsers.length ? CONFIG.AFL_WEIGHT : 1) : 0;
+
+    activeUsers.forEach((u) => {
+      const e = predictions[u][m.id];
+      add(e.v3, m.h, 3 * uW);
+      add(e.v2, m.h, 2 * uW);
+      add(e.v1, m.h, 1 * uW);
+    });
+    if (hasAfl) {
+      add(aflEntry.v3, m.h, 3 * aW);
+      add(aflEntry.v2, m.h, 2 * aW);
+      add(aflEntry.v1, m.h, 1 * aW);
+    }
+  });
+
+  return Object.values(map)
+    .map((r) => ({ ...r, tot: Math.round(r.tot * 10) / 10 }))
+    .sort((a, b) => b.tot - a.tot || a.p.localeCompare(b.p));
+}
+
+export function calcConsensusSensitivity(predictions) {
+  const baseList = calcStandings(predictions, "Consensus", 1, 24).list;
+  const baseLeader = baseList[0] || null;
+  if (!baseLeader) return { ready: false, baseLeader: null, scenarios: [] };
+
+  const sources = [...CONFIG.USERS, CONFIG.AFL];
+  const scenarios = sources.map((src) => {
+    const list = calcStandingsExcluding(predictions, src);
+    const leader = list[0] || null;
+    const runnerUp = list[1] || null;
+    const margin =
+      leader && runnerUp
+        ? Math.round((leader.tot - runnerUp.tot) * 10) / 10
+        : 0;
+    return {
+      excluded: src,
+      label: src === CONFIG.AFL ? "AFL.com.au (10%)" : src,
+      leader,
+      runnerUp,
+      margin,
+      leaderChanged: Boolean(leader && leader.p !== baseLeader.p),
+      top5: list.slice(0, 5),
+    };
+  });
+
+  return {
+    ready: true,
+    baseLeader: {
+      p: baseLeader.p,
+      c: baseLeader.c,
+      tot: Math.round(baseLeader.tot * 10) / 10,
+    },
+    scenarios,
+  };
+}
+
+/**
+ * #10 Multi-Season Player Consistency Matrix (2022–2026 Official + 2027 Pace).
+ */
+export function calcMultiSeasonMatrix(predictions, injuries = {}) {
+  const years = [2022, 2023, 2024, 2025, 2026];
+  const full = calcStandings(predictions, "Consensus", 1, 24);
+  const lastR = full.lastR || 0;
+  const map2027 = {};
+  full.list.forEach((rec) => {
+    map2027[rec.p] = rec;
+  });
+
+  const candidateSet = new Set();
+  full.list.slice(0, 32).forEach((rec) => candidateSet.add(rec.p));
+  // Also include top career/2026 Brownlow stars even if 2027 votes haven't started
+  Object.entries(PLAYER_HISTORY)
+    .sort((a, b) => (b[1].c?.[0] || 0) - (a[1].c?.[0] || 0))
+    .slice(0, 35)
+    .forEach(([p]) => candidateSet.add(p));
+
+  const rows = [...candidateSet]
+    .map((p) => {
+      const h = PLAYER_HISTORY[p] || null;
+      const byYear = {};
+      years.forEach((y) => {
+        byYear[y] = 0;
+      });
+      if (h?.yr) {
+        h.yr.forEach(([y, v]) => {
+          if (byYear[y] != null) byYear[y] = v;
+        });
+      }
+      const rec27 = map2027[p] || null;
+      const tot2027 = rec27 ? Math.round(rec27.tot * 10) / 10 : 0;
+      const injOut = Math.max(0, Number(injuries?.[p]?.gamesOut) || 0);
+      const effSeasonGames = Math.max(lastR, 24 - injOut);
+      const pace2027 =
+        lastR > 0
+          ? Math.round((tot2027 / lastR) * effSeasonGames * 10) / 10
+          : null;
+
+      const vals5 = years.map((y) => byYear[y]);
+      const avg5 =
+        Math.round((vals5.reduce((s, v) => s + v, 0) / years.length) * 10) / 10;
+      const recent2 = (byYear[2025] + byYear[2026]) / 2;
+      const earlier2 = (byYear[2022] + byYear[2023]) / 2;
+
+      let trend = "Steady";
+      let trendTone = "no";
+      const bigYears = vals5.filter((v) => v >= 15).length;
+      if (bigYears >= 4) {
+        trend = "★ Perennial";
+        trendTone = "ok";
+      } else if (
+        (pace2027 != null && pace2027 >= recent2 + 5) ||
+        recent2 >= earlier2 + 6
+      ) {
+        trend = "↗ Riser";
+        trendTone = "info";
+      } else if (
+        (pace2027 != null && pace2027 <= recent2 - 6 && recent2 >= 10) ||
+        (earlier2 >= 14 && recent2 <= earlier2 - 7)
+      ) {
+        trend = "↘ Fader";
+        trendTone = "warn";
+      }
+
+      return {
+        p,
+        c: rec27?.c || PLAYER_TO_CLUB[p] || "",
+        byYear,
+        tot2027,
+        pace2027,
+        avg5,
+        careerTot: h?.c?.[0] || 0,
+        trend,
+        trendTone,
+      };
+    })
+    .filter((r) => r.c && (r.tot2027 > 0 || r.avg5 >= 8))
+    .sort(
+      (a, b) =>
+        (b.pace2027 ?? b.byYear[2026]) - (a.pace2027 ?? a.byYear[2026]) ||
+        b.avg5 - a.avg5
+    )
+    .slice(0, 35);
+
+  return { years, lastR, rows };
+}
+
+/**
+ * #17 Weekly "Tipping Streak & Speed" Crew Leaderboard.
+ * Tracks completed rounds, current streak, total %, and "Early Bird" round wins
+ * using prediction `updated_at` timestamps.
+ */
+export function calcCrewSpeedStats(predictions) {
+  const totalSeasonGames = FIXTURES.length;
+  const statsBySeat = {};
+  CONFIG.USERS.forEach((seat) => {
+    statsBySeat[seat] = {
+      seat,
+      confirmedGames: 0,
+      seasonPct: 0,
+      completedRounds: 0,
+      currentStreak: 0,
+      longestStreak: 0,
+      earlyBirdWins: 0,
+      timedRounds: 0,
+      rankSum: 0,
+      avgFinishRank: null,
+    };
+  });
+
+  // Compute round completion & streaks per seat
+  const roundFinishTimes = {}; // r -> [{ seat, ts }]
+  ROUNDS.forEach((r) => {
+    const rGames = FIXTURES.filter((m) => m.r === r);
+    roundFinishTimes[r] = [];
+
+    CONFIG.USERS.forEach((seat) => {
+      const map = predictions?.[seat] || {};
+      let done = 0;
+      let latestTs = 0;
+      rGames.forEach((m) => {
+        const e = map[m.id];
+        if (e?.ok && e.v3 && e.v2 && e.v1) {
+          done += 1;
+          statsBySeat[seat].confirmedGames += 1;
+          if (e.updated_at) {
+            const t = Date.parse(e.updated_at);
+            if (!Number.isNaN(t) && t > latestTs) latestTs = t;
+          }
+        }
+      });
+
+      const isComplete = rGames.length > 0 && done === rGames.length;
+      if (isComplete) {
+        statsBySeat[seat].completedRounds += 1;
+        statsBySeat[seat].currentStreak += 1;
+        if (statsBySeat[seat].currentStreak > statsBySeat[seat].longestStreak) {
+          statsBySeat[seat].longestStreak = statsBySeat[seat].currentStreak;
+        }
+        if (latestTs > 0) {
+          roundFinishTimes[r].push({ seat, ts: latestTs });
+        }
+      } else {
+        // Only reset current streak if any mate completed this round
+        // (we keep a rolling streak from R1 up to latest tipped round)
+        statsBySeat[seat].currentStreak = 0;
+      }
+    });
+  });
+
+  // Re-calculate active streak up to the latest round ANY mate has completed
+  let latestActiveRound = 0;
+  ROUNDS.forEach((r) => {
+    const rGames = FIXTURES.filter((m) => m.r === r);
+    const anyDone = CONFIG.USERS.some((u) =>
+      rGames.every((m) => predictions?.[u]?.[m.id]?.ok)
+    );
+    if (anyDone) latestActiveRound = r;
+  });
+
+  CONFIG.USERS.forEach((seat) => {
+    let activeStreak = 0;
+    for (let r = latestActiveRound; r >= 1; r -= 1) {
+      const rGames = FIXTURES.filter((m) => m.r === r);
+      const isDone =
+        rGames.length > 0 &&
+        rGames.every((m) => predictions?.[seat]?.[m.id]?.ok);
+      if (isDone) activeStreak += 1;
+      else break;
+    }
+    statsBySeat[seat].currentStreak = activeStreak;
+    statsBySeat[seat].seasonPct = totalSeasonGames
+      ? Math.round((statsBySeat[seat].confirmedGames / totalSeasonGames) * 100)
+      : 0;
+  });
+
+  // Early Bird rankings per round where >= 2 mates have timestamps
+  Object.values(roundFinishTimes).forEach((arr) => {
+    if (arr.length < 2) return;
+    // Ignore bulk imports where all mates share the exact same second (< 3s gap)
+    const sorted = [...arr].sort((a, b) => a.ts - b.ts);
+    if (sorted[sorted.length - 1].ts - sorted[0].ts < 3000) return;
+    sorted.forEach((item, idx) => {
+      statsBySeat[item.seat].timedRounds += 1;
+      statsBySeat[item.seat].rankSum += idx + 1;
+      if (idx === 0) statsBySeat[item.seat].earlyBirdWins += 1;
+    });
+  });
+
+  const rows = Object.values(statsBySeat)
+    .map((s) => ({
+      ...s,
+      avgFinishRank:
+        s.timedRounds > 0
+          ? Math.round((s.rankSum / s.timedRounds) * 10) / 10
+          : null,
+    }))
+    .sort(
+      (a, b) =>
+        b.completedRounds - a.completedRounds ||
+        b.earlyBirdWins - a.earlyBirdWins ||
+        b.confirmedGames - a.confirmedGames
+    );
+
+  return { rows, latestActiveRound };
+}
+
 

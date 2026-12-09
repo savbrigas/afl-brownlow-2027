@@ -7020,3 +7020,587 @@ a,
   padding-top: 12px;
   border-top: 1px dashed var(--bd);
 }
+
+/* ============================================================
+   18-FEATURE ROLLOUT STYLES (Waves A–D)
+   ============================================================ */
+
+/* #13 Skeleton Shimmers & Smooth Tab Transitions */
+@keyframes tabFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes skelShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+.tab-transition {
+  animation: tabFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.skel-bar,
+.skel-line {
+  background: linear-gradient(
+    90deg,
+    var(--sub) 20%,
+    var(--sub-hover) 50%,
+    var(--sub) 80%
+  );
+  background-size: 200% 100%;
+  animation: skelShimmer 1.45s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-transition,
+  .skel-bar,
+  .skel-line {
+    animation: none;
+  }
+}
+
+/* #4 & #7 PlayerPicker Inline Hints (Hot Form, Bunny Club, Injury) */
+.pp-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.pp-hint-hot {
+  background: rgba(249, 115, 22, 0.14);
+  color: #ea580c;
+}
+.pp-hint-bunny {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+.pp-hint-inj {
+  background: rgba(239, 68, 68, 0.15);
+  color: #dc2626;
+}
+[data-theme="dark"] .pp-hint-hot {
+  background: rgba(251, 146, 60, 0.2);
+  color: #fb923c;
+}
+[data-theme="dark"] .pp-hint-bunny {
+  background: rgba(52, 211, 153, 0.2);
+  color: #34d399;
+}
+[data-theme="dark"] .pp-hint-inj {
+  background: rgba(248, 113, 113, 0.22);
+  color: #f87171;
+}
+
+/* #7 Injury Bar in PlayerModal */
+.inj-bar.is-injured {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+/* #5 3-Way Order Shuffle in MatchStatsModal */
+.ms-three-pick-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 639px) {
+  .ms-three-pick-bar {
+    grid-template-columns: 1fr;
+  }
+}
+.ms-3way-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ms-3way-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+}
+.ms-3way-who {
+  min-width: 0;
+  flex: 1;
+}
+.ms-3way-margins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.ms-3way-margin-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+
+/* #12 My Quick Glance Collapsible Home Strip */
+.qg-strip {
+  margin-bottom: 12px;
+  border-radius: var(--rad);
+  border: 1px solid var(--bd);
+  background: var(--card);
+  overflow: hidden;
+}
+.qg-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+}
+.qg-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.qg-mini-leader {
+  font-size: 12px;
+  color: var(--mut);
+  font-weight: 600;
+}
+.qg-body {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 13px 12px;
+  border-top: 1px solid var(--bd);
+  padding-top: 10px;
+}
+@media (max-width: 767px) {
+  .qg-body {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+}
+.qg-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+}
+.qg-val-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.qg-leader-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+}
+.qg-watch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.qg-watch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.qg-watch-chip:hover {
+  border-color: var(--acc);
+}
+.qg-watch-delta {
+  color: var(--ok);
+  font-weight: 800;
+  font-size: 10.5px;
+}
+
+/* #11 Focus Mode Stepper & Single-Card Layout */
+.focus-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 13px;
+  margin-bottom: 12px;
+  border-radius: var(--rad);
+  border: 1px solid var(--acc);
+  background: var(--card);
+}
+.focus-stepper-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1px;
+}
+.grid-focus {
+  grid-template-columns: minmax(0, 680px);
+  justify-content: center;
+}
+.match-dot-btn.is-focus-active {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px rgba(200, 155, 60, 0.28);
+  font-weight: 800;
+}
+
+/* #8 Club Deep-Dive Drawer & Clickable Club Links */
+.club-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.club-link-btn:hover {
+  text-decoration: underline;
+}
+.pm-hero-club-btn {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.pm-hero-club-btn:hover {
+  text-decoration: underline;
+}
+.club-vote-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+.club-vote-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+.club-vote-row:hover {
+  border-color: var(--acc);
+}
+.club-vote-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.club-vote-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.club-vote-rank {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mut);
+  min-width: 22px;
+}
+.club-vote-nums {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.club-share-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bd);
+  overflow: hidden;
+}
+.club-share-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+.club-rem-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.club-rem-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--ink);
+  cursor: pointer;
+}
+.club-rem-chip:hover {
+  border-color: var(--acc);
+}
+
+/* #6 Weekly Round Recap Summary Card */
+.recap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 639px) {
+  .recap-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.recap-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.recap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+}
+.recap-item-btn,
+.recap-mover-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 12.5px;
+  text-align: left;
+}
+.recap-mover-card {
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 6px;
+  padding: 8px 10px;
+}
+.recap-item-btn:hover,
+.recap-mover-card:hover {
+  border-color: var(--acc);
+}
+
+/* #9 Consensus Sensitivity Grid */
+.sens-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 9px;
+}
+.sens-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.sens-card.is-flip {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.08);
+}
+.sens-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.sens-winner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 12.5px;
+  text-align: left;
+}
+.sens-winner:hover {
+  border-color: var(--acc);
+}
+
+/* #10 Multi-Season Player Consistency Matrix */
+.msm-cell {
+  display: inline-block;
+  min-width: 28px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.msm-h0 {
+  color: var(--mut);
+  background: transparent;
+}
+.msm-h1 {
+  background: rgba(56, 189, 248, 0.14);
+  color: var(--ink);
+}
+.msm-h2 {
+  background: rgba(16, 185, 129, 0.18);
+  color: #059669;
+}
+.msm-h3 {
+  background: rgba(245, 158, 11, 0.22);
+  color: #b45309;
+}
+.msm-h4 {
+  background: rgba(200, 155, 60, 0.34);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px rgba(200, 155, 60, 0.5);
+}
+[data-theme="dark"] .msm-h2 {
+  color: #34d399;
+}
+[data-theme="dark"] .msm-h3 {
+  color: #fbbf24;
+}
+
+/* #18 Activity Feed Bell & Drawer */
+.act-bell-btn {
+  position: relative;
+}
+.act-unread-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.act-drawer {
+  max-width: 480px;
+}
+.act-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 64vh;
+  overflow-y: auto;
+  padding-top: 6px;
+}
+.act-row {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--ink);
+  text-align: left;
+  cursor: default;
+}
+.act-row.is-click {
+  cursor: pointer;
+}
+.act-row.is-click:hover {
+  border-color: var(--acc);
+}
+.act-ico {
+  font-size: 16px;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+.act-body {
+  min-width: 0;
+  flex: 1;
+}
+.act-title {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.act-detail {
+  font-size: 11.5px;
+  color: var(--mut);
+  margin-top: 2px;
+}
+.act-time {
+  font-size: 11px;
+  color: var(--mut);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* #19 Smart Push Notification Preferences */
+.push-pref-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.push-pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  cursor: pointer;
+}
+

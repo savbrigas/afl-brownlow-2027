@@ -2,7 +2,12 @@ import { useMemo, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import { shortPlayerName } from "../lib/format";
 import { hapticTap } from "../lib/haptics";
-import { evaluateTossUp, rankMatchPlayers } from "../lib/matchStatsEngine";
+import {
+  evaluateThreeWayRank,
+  evaluateTossUp,
+  rankMatchPlayers,
+  suggestTop3ForMatch,
+} from "../lib/matchStatsEngine";
 import { ClubBadge } from "./ClubBadge";
 
 export function MatchStatsModal({
@@ -32,16 +37,29 @@ export function MatchStatsModal({
 
   const rankedPlayers = useMemo(() => rankMatchPlayers(matchStat), [matchStat]);
 
-  // Toss-up Decider state
+  // Toss-up Decider state (2-way or 3-way order shuffle)
+  const [tossMode, setTossMode] = useState("2way"); // "2way" | "3way"
   const [tossSlot, setTossSlot] = useState(3);
   const [tossAName, setTossAName] = useState(() => rankedPlayers[0]?.p || "");
   const [tossBName, setTossBName] = useState(() => rankedPlayers[1]?.p || "");
+  const [tossCName, setTossCName] = useState(() => rankedPlayers[2]?.p || "");
 
   const effectiveTossA =
     rankedPlayers.find((x) => x.p === tossAName) || rankedPlayers[0] || null;
   const effectiveTossB =
     rankedPlayers.find((x) => x.p === tossBName && x.p !== effectiveTossA?.p) ||
     rankedPlayers.find((x) => x.p !== effectiveTossA?.p) ||
+    null;
+  const effectiveTossC =
+    rankedPlayers.find(
+      (x) =>
+        x.p === tossCName &&
+        x.p !== effectiveTossA?.p &&
+        x.p !== effectiveTossB?.p
+    ) ||
+    rankedPlayers.find(
+      (x) => x.p !== effectiveTossA?.p && x.p !== effectiveTossB?.p
+    ) ||
     null;
 
   const visiblePlayers = useMemo(() => {
@@ -67,6 +85,32 @@ export function MatchStatsModal({
       currentLastR: match?.r || 0,
     });
   }, [effectiveTossA, effectiveTossB, tossSlot, matchStat, match?.r]);
+
+  const threeWayVerdict = useMemo(() => {
+    if (
+      tossMode !== "3way" ||
+      !effectiveTossA ||
+      !effectiveTossB ||
+      !effectiveTossC ||
+      !matchStat
+    ) {
+      return null;
+    }
+    return evaluateThreeWayRank({
+      playerA: effectiveTossA,
+      playerB: effectiveTossB,
+      playerC: effectiveTossC,
+      matchStat,
+      currentLastR: match?.r || 0,
+    });
+  }, [
+    tossMode,
+    effectiveTossA,
+    effectiveTossB,
+    effectiveTossC,
+    matchStat,
+    match?.r,
+  ]);
 
   if (!match) return null;
 
@@ -297,18 +341,35 @@ export function MatchStatsModal({
                   );
                 })}
               </div>
-              <button
-                type="button"
-                className={`btn btn-sm ${isAlreadySaved ? "btn-ok" : "btn-p"}`}
-                disabled={!hasAll3 || saving}
-                onClick={handleConfirmVotes}
-              >
-                {saving
-                  ? "Saving..."
-                  : isAlreadySaved
-                  ? `✓ ${seatLabel} Confirmed`
-                  : `Confirm ${seatLabel} 3-2-1`}
-              </button>
+              <div className="bar-group">
+                {rankedPlayers.length >= 3 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      const sug = suggestTop3ForMatch(matchStat, match?.r || 0);
+                      if (!sug) return;
+                      hapticTap([8, 16, 10]);
+                      setDraft({ v3: sug.v3, v2: sug.v2, v1: sug.v1 });
+                    }}
+                    title="Auto-draft 3-2-1 using match box score + historical umpire DNA (unconfirmed so you can tweak)"
+                  >
+                    &#9889; Auto-Draft
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`btn btn-sm ${isAlreadySaved ? "btn-ok" : "btn-p"}`}
+                  disabled={!hasAll3 || saving}
+                  onClick={handleConfirmVotes}
+                >
+                  {saving
+                    ? "Saving..."
+                    : isAlreadySaved
+                    ? `✓ ${seatLabel} Confirmed`
+                    : `Confirm ${seatLabel} 3-2-1`}
+                </button>
+              </div>
             </div>
           )}
 
@@ -589,81 +650,243 @@ export function MatchStatsModal({
               )}
 
               {/* ============================================================
-                  VIEW 2: 2-PLAYER TOSS-UP DECIDER (SYSTEM RECOMMENDATION)
+                  VIEW 2: TOSS-UP DECIDER (2-WAY & 3-WAY ORDER SHUFFLE)
                   ============================================================ */}
               {activeView === "tossup" && (
                 <div className="ms-toss-wrap">
                   <div className="ms-toss-head">
-                    <div className="ms-toss-slot-row">
-                      <span className="sub" style={{ fontSize: 12, fontWeight: 700 }}>
-                        Tossing up for:
-                      </span>
+                    <div className="ms-toss-slot-row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
                       <div className="seg" style={{ margin: 0 }}>
-                        {[3, 2, 1].map((s) => (
+                        <button
+                          type="button"
+                          className={tossMode === "2way" ? "active" : ""}
+                          onClick={() => {
+                            hapticTap(8);
+                            setTossMode("2way");
+                          }}
+                        >
+                          &#9878; 2-Way Toss-Up
+                        </button>
+                        <button
+                          type="button"
+                          className={tossMode === "3way" ? "active" : ""}
+                          onClick={() => {
+                            hapticTap(8);
+                            setTossMode("3way");
+                          }}
+                        >
+                          &#128256; 3-Way Order Shuffle
+                        </button>
+                      </div>
+
+                      {tossMode === "2way" ? (
+                        <div className="ms-toss-slot-row" style={{ margin: 0 }}>
+                          <span className="sub" style={{ fontSize: 12, fontWeight: 700 }}>
+                            For:
+                          </span>
+                          <div className="seg" style={{ margin: 0 }}>
+                            {[3, 2, 1].map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                className={tossSlot === s ? "active" : ""}
+                                onClick={() => {
+                                  hapticTap(8);
+                                  setTossSlot(s);
+                                }}
+                              >
+                                {s} {s === 1 ? "Vote" : "Votes"}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        hasAll3 && (
                           <button
-                            key={s}
                             type="button"
-                            className={tossSlot === s ? "active" : ""}
+                            className="btn btn-sm"
                             onClick={() => {
                               hapticTap(8);
-                              setTossSlot(s);
+                              setTossAName(draft.v3);
+                              setTossBName(draft.v2);
+                              setTossCName(draft.v1);
                             }}
+                            title="Load your 3 drafted players into the Order Shuffle"
                           >
-                            {s} {s === 1 ? "Vote" : "Votes"}
+                            Load My Draft 3
                           </button>
+                        )
+                      )}
+                    </div>
+
+                    {tossMode === "2way" ? (
+                      <div className="cmp-pick-bar" style={{ marginBottom: 0 }}>
+                        <div className="cmp-pick-side">
+                          <label htmlFor="tossPickA">Player A</label>
+                          <select
+                            id="tossPickA"
+                            className="sel"
+                            value={effectiveTossA?.p || ""}
+                            onChange={(e) => setTossAName(e.target.value)}
+                          >
+                            {rankedPlayers.map((pl) => (
+                              <option key={`a-${pl.c}-${pl.p}`} value={pl.p}>
+                                {pl.p} ({pl.c}) · {pl.di}D {pl.gl}.{pl.bh}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="btn btn-sm cmp-swap-btn"
+                          onClick={() => {
+                            if (!effectiveTossA || !effectiveTossB) return;
+                            setTossAName(effectiveTossB.p);
+                            setTossBName(effectiveTossA.p);
+                          }}
+                          title="Swap Player A and Player B"
+                        >
+                          &#8644;
+                        </button>
+
+                        <div className="cmp-pick-side">
+                          <label htmlFor="tossPickB">Player B</label>
+                          <select
+                            id="tossPickB"
+                            className="sel"
+                            value={effectiveTossB?.p || ""}
+                            onChange={(e) => setTossBName(e.target.value)}
+                          >
+                            {rankedPlayers.map((pl) => (
+                              <option key={`b-${pl.c}-${pl.p}`} value={pl.p}>
+                                {pl.p} ({pl.c}) · {pl.di}D {pl.gl}.{pl.bh}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="ms-three-pick-bar">
+                        {[
+                          { id: "toss3A", lbl: "Player 1", val: effectiveTossA?.p || "", set: setTossAName },
+                          { id: "toss3B", lbl: "Player 2", val: effectiveTossB?.p || "", set: setTossBName },
+                          { id: "toss3C", lbl: "Player 3", val: effectiveTossC?.p || "", set: setTossCName },
+                        ].map((sel) => (
+                          <div key={sel.id} className="cmp-pick-side">
+                            <label htmlFor={sel.id}>{sel.lbl}</label>
+                            <select
+                              id={sel.id}
+                              className="sel"
+                              value={sel.val}
+                              onChange={(e) => sel.set(e.target.value)}
+                            >
+                              {rankedPlayers.map((pl) => (
+                                <option key={`${sel.id}-${pl.c}-${pl.p}`} value={pl.p}>
+                                  {pl.p} ({pl.c}) · {pl.di}D {pl.gl}.{pl.bh}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
                         ))}
                       </div>
-                    </div>
-
-                    <div className="cmp-pick-bar" style={{ marginBottom: 0 }}>
-                      <div className="cmp-pick-side">
-                        <label htmlFor="tossPickA">Player A</label>
-                        <select
-                          id="tossPickA"
-                          className="sel"
-                          value={effectiveTossA?.p || ""}
-                          onChange={(e) => setTossAName(e.target.value)}
-                        >
-                          {rankedPlayers.map((pl) => (
-                            <option key={`a-${pl.c}-${pl.p}`} value={pl.p}>
-                              {pl.p} ({pl.c}) · {pl.di}D {pl.gl}.{pl.bh}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="btn btn-sm cmp-swap-btn"
-                        onClick={() => {
-                          if (!effectiveTossA || !effectiveTossB) return;
-                          setTossAName(effectiveTossB.p);
-                          setTossBName(effectiveTossA.p);
-                        }}
-                        title="Swap Player A and Player B"
-                      >
-                        &#8644;
-                      </button>
-
-                      <div className="cmp-pick-side">
-                        <label htmlFor="tossPickB">Player B</label>
-                        <select
-                          id="tossPickB"
-                          className="sel"
-                          value={effectiveTossB?.p || ""}
-                          onChange={(e) => setTossBName(e.target.value)}
-                        >
-                          {rankedPlayers.map((pl) => (
-                            <option key={`b-${pl.c}-${pl.p}`} value={pl.p}>
-                              {pl.p} ({pl.c}) · {pl.di}D {pl.gl}.{pl.bh}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+                    )}
                   </div>
 
-                  {tossVerdict && effectiveTossA && effectiveTossB && (
+                  {tossMode === "3way" && threeWayVerdict && (
+                    <div className="ms-verdict-card">
+                      <div className="ms-verdict-top">
+                        <div>
+                          <div className="kpi-lbl">
+                            Recommended 3-2-1 Order Shuffle
+                          </div>
+                          <div className="sub" style={{ fontSize: 12, marginTop: 2 }}>
+                            Ranked by match box score + umpire DNA + team win impact
+                          </div>
+                        </div>
+                        {canVote && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-p"
+                            onClick={() => {
+                              hapticTap([10, 20, 12]);
+                              setDraft({
+                                v3: threeWayVerdict.order[0].player.p,
+                                v2: threeWayVerdict.order[1].player.p,
+                                v1: threeWayVerdict.order[2].player.p,
+                              });
+                            }}
+                          >
+                            &#9889; Apply 3-2-1 Order
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="ms-3way-list">
+                        {threeWayVerdict.order.map((item) => {
+                          const pl = item.player;
+                          const badgeCls =
+                            item.pts === 3
+                              ? "vl-3"
+                              : item.pts === 2
+                              ? "vl-2"
+                              : "vl-1";
+                          return (
+                            <div key={pl.p} className="ms-3way-row">
+                              <span className={`vl ${badgeCls}`} style={{ minWidth: 56, textAlign: "center" }}>
+                                {item.pts} {item.pts === 1 ? "Vote" : "Votes"}
+                              </span>
+                              <div className="ms-3way-who">
+                                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                  <ClubBadge code={pl.c} />
+                                  <strong>{pl.p}</strong>
+                                  <span className="pill p-info" style={{ fontSize: 10.5, padding: "1px 6px" }}>
+                                    Score {item.matchScore}
+                                  </span>
+                                </div>
+                                <div className="sub" style={{ fontSize: 11.5, marginTop: 2 }}>
+                                  {pl.di}D ({pl.ki}K, {pl.hb}H) &middot; {pl.tk}T &middot; {pl.gl}.{pl.bh}
+                                  {pl.cl ? ` · ${pl.cl} CL` : ""}
+                                </div>
+                                {item.note && (
+                                  <div className="sub" style={{ fontSize: 11, marginTop: 2 }}>
+                                    {item.note}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="ms-3way-margins">
+                        {threeWayVerdict.v3VsV2 && (
+                          <div className="ms-3way-margin-item">
+                            <span className="kpi-lbl">3v vs 2v Edge</span>
+                            <strong>
+                              {shortPlayerName(threeWayVerdict.order[0].player.p)} ({threeWayVerdict.v3VsV2.winnerProb}%)
+                            </strong>
+                            <span className="sub" style={{ fontSize: 11 }}>
+                              {threeWayVerdict.v3VsV2.verdictLabel}
+                            </span>
+                          </div>
+                        )}
+                        {threeWayVerdict.v2VsV1 && (
+                          <div className="ms-3way-margin-item">
+                            <span className="kpi-lbl">2v vs 1v Edge</span>
+                            <strong>
+                              {shortPlayerName(threeWayVerdict.order[1].player.p)} ({threeWayVerdict.v2VsV1.winnerProb}%)
+                            </strong>
+                            <span className="sub" style={{ fontSize: 11 }}>
+                              {threeWayVerdict.v2VsV1.verdictLabel}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {tossMode === "2way" && tossVerdict && effectiveTossA && effectiveTossB && (
                     <>
                       {/* System Recommendation Verdict Card */}
                       <div className="ms-verdict-card">

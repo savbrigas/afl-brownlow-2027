@@ -1,9 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { clubName } from "../data/config";
+import { PLAYER_HISTORY } from "../data/playerHistory";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
 import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
+
+function getBunnyVotes(player, playerClub, match) {
+  if (!player || !match) return 0;
+  const opp = playerClub === match.h ? match.a : match.h;
+  const fav = PLAYER_HISTORY?.[player]?.fav;
+  if (!Array.isArray(fav)) return 0;
+  const hit = fav.find((f) => f[0] === opp);
+  return hit && hit[1] >= 4 ? hit[1] : 0;
+}
 
 export function PlayerPicker({
   match,
@@ -13,7 +23,9 @@ export function PlayerPicker({
   onChange,
   label,
   hotPlayersByClub,
+  hotFormByPlayer = {},
   ineligible = {},
+  injuries = {},
 }) {
   const [open, setOpen] = useState(false);
   const [isMobileSheet, setIsMobileSheet] = useState(false);
@@ -91,6 +103,7 @@ export function PlayerPicker({
 
   const selectedClub = value ? PLAYER_TO_CLUB[value] || "" : "";
   const selectedSusp = value ? ineligible?.[value] : null;
+  const selectedInj = value ? injuries?.[value] : null;
 
   const handleSelect = (player) => {
     hapticTap(8);
@@ -150,6 +163,9 @@ export function PlayerPicker({
                 const used =
                   (star.p === other1 || star.p === other2) && star.p !== value;
                 const susp = ineligible?.[star.p];
+                const inj = injuries?.[star.p];
+                const hotV = hotFormByPlayer?.[star.p] || 0;
+                const bunnyV = getBunnyVotes(star.p, star.c, match);
                 return (
                   <button
                     key={`hot-${star.p}`}
@@ -161,11 +177,28 @@ export function PlayerPicker({
                     title={
                       susp
                         ? `${star.p} — INELIGIBLE (${susp.reason || "Suspended"})`
+                        : inj
+                        ? `${star.p} — Injured (Out ${inj.gamesOut || 1}g)`
                         : star.p
                     }
                   >
                     <ClubBadge code={star.c} />
                     <span>{star.p}</span>
+                    {hotV >= 3 && (
+                      <span className="pp-hint-pill pp-hint-hot" title={`${hotV} votes in last 3 rounds`}>
+                        &#128293;{hotV}
+                      </span>
+                    )}
+                    {bunnyV >= 4 && (
+                      <span className="pp-hint-pill pp-hint-bunny" title={`Bunny club: ${bunnyV} historical votes vs opponent`}>
+                        &#127919;{bunnyV}v
+                      </span>
+                    )}
+                    {inj && (
+                      <span className="pp-hint-pill pp-hint-inj" title={inj.note || `Out ${inj.gamesOut || 1} games`}>
+                        &#129301;{inj.gamesOut || 1}g
+                      </span>
+                    )}
                     {susp && <span className="inelig-pill">OUT</span>}
                   </button>
                 );
@@ -186,6 +219,9 @@ export function PlayerPicker({
                 const used =
                   (player === other1 || player === other2) && player !== value;
                 const susp = ineligible?.[player];
+                const inj = injuries?.[player];
+                const hotV = hotFormByPlayer?.[player] || 0;
+                const bunnyV = getBunnyVotes(player, g.club, match);
                 return (
                   <button
                     key={`${g.club}-${player}`}
@@ -197,6 +233,21 @@ export function PlayerPicker({
                   >
                     <span className="pp-opt-who">
                       <span>{player}</span>
+                      {hotV >= 3 && (
+                        <span className="pp-hint-pill pp-hint-hot" title={`${hotV} consensus votes in last 3 rounds`}>
+                          &#128293; {hotV}v L3
+                        </span>
+                      )}
+                      {bunnyV >= 4 && (
+                        <span className="pp-hint-pill pp-hint-bunny" title={`${bunnyV} historical Brownlow votes vs this opponent`}>
+                          &#127919; {bunnyV}v vs Opp
+                        </span>
+                      )}
+                      {inj && (
+                        <span className="pp-hint-pill pp-hint-inj" title={inj.note || `Injured: out ${inj.gamesOut || 1} games`}>
+                          &#129301; -{inj.gamesOut || 1}g
+                        </span>
+                      )}
                       {susp && (
                         <span
                           className="inelig-pill"
@@ -235,6 +286,14 @@ export function PlayerPicker({
             <>
               {selectedClub && <ClubBadge code={selectedClub} />}
               <span className="pp-name">{value}</span>
+              {selectedInj && (
+                <span
+                  className="pp-hint-pill pp-hint-inj"
+                  title={selectedInj.note || `Injured: out ${selectedInj.gamesOut || 1} games`}
+                >
+                  &#129301;
+                </span>
+              )}
               {selectedSusp && (
                 <span
                   className="inelig-pill"

@@ -1,7 +1,35 @@
 import { useState } from "react";
 import { CONFIG } from "../data/config";
 import { hapticTap, isHapticsEnabled, setHapticsEnabled } from "../lib/haptics";
-import { isIosNeedsHomeScreen, isVapidConfigured } from "../lib/pushService";
+import {
+  getPushPrefs,
+  isIosNeedsHomeScreen,
+  isVapidConfigured,
+  saveLocalPushPrefs,
+} from "../lib/pushService";
+
+const PUSH_PREF_OPTIONS = [
+  {
+    key: "weeklyReminder",
+    label: "Weekly Tip Reminders",
+    sub: "Sunday evening nudge if your round tips are still pending",
+  },
+  {
+    key: "mateFinishedRound",
+    label: "Mate Finishes a Round",
+    sub: "Alert when one of the boys locks in all games for the round",
+  },
+  {
+    key: "newLeader",
+    label: "New #1 Leaderboard Change",
+    sub: "Instant ping when a new player takes #1 on Consensus",
+  },
+  {
+    key: "matchStatsReady",
+    label: "Match Stats Ready (5h Post-Game)",
+    sub: "Ping when live box scores auto-sync 5 hours after match start",
+  },
+];
 
 export function SettingsModal({
   currentSeat,
@@ -13,6 +41,7 @@ export function SettingsModal({
   onSwitchSeat,
   onToggleDark,
   onUpdateTheme,
+  onUpdatePushPrefs,
   onEnablePush,
   onDisablePush,
   onSendTestPush,
@@ -23,6 +52,9 @@ export function SettingsModal({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushErr, setPushErr] = useState("");
   const [hapticsOn, setHapticsOn] = useState(isHapticsEnabled);
+  const [pushPrefs, setPushPrefs] = useState(() =>
+    getPushPrefs(currentSeat, theme?.pushPrefs)
+  );
 
   const iosNeedsInstall = isIosNeedsHomeScreen();
   const vapidReady = isVapidConfigured();
@@ -31,6 +63,14 @@ export function SettingsModal({
     setHapticsEnabled(checked);
     setHapticsOn(checked);
     if (checked) hapticTap(12);
+  };
+
+  const handleTogglePref = (key, checked) => {
+    hapticTap(6);
+    const next = { ...pushPrefs, [key]: checked };
+    setPushPrefs(next);
+    saveLocalPushPrefs(currentSeat, next);
+    onUpdatePushPrefs?.(currentSeat, next);
   };
 
   const handleTogglePush = async () => {
@@ -209,7 +249,10 @@ export function SettingsModal({
                     type="button"
                     className={`theme-chip ${isActive ? "active" : ""}`}
                     onClick={() =>
-                      onUpdateTheme({ ...p }, `Theme switched to ${p.name}`)
+                      onUpdateTheme(
+                        { ...theme, ...p },
+                        `Theme switched to ${p.name}`
+                      )
                     }
                   >
                     <span
@@ -226,7 +269,7 @@ export function SettingsModal({
           </div>
         )}
 
-        <div style={{ padding: "12px 0" }}>
+        <div style={{ padding: "12px 0", borderBottom: "1px solid var(--bd)" }}>
           <div
             style={{
               display: "flex",
@@ -238,7 +281,7 @@ export function SettingsModal({
             <div>
               <strong>Push Notifications</strong>
               <div className="sub" style={{ fontSize: 12 }}>
-                Round complete, new #1 leader &amp; Sunday night reminders
+                Choose which live alerts {currentSeat} receives
               </div>
             </div>
             {pushStatus?.subscribed && (
@@ -289,6 +332,24 @@ export function SettingsModal({
               )}
             </div>
           )}
+
+          {/* Per-User Smart Push Preferences (#19) */}
+          <div className="push-pref-list" style={{ marginTop: 10 }}>
+            {PUSH_PREF_OPTIONS.map((opt) => (
+              <label key={opt.key} className="push-pref-row">
+                <div>
+                  <div style={{ fontSize: 12.5, fontWeight: 700 }}>{opt.label}</div>
+                  <div className="sub" style={{ fontSize: 11 }}>{opt.sub}</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(pushPrefs[opt.key])}
+                  onChange={(e) => handleTogglePref(opt.key, e.target.checked)}
+                  style={{ width: 17, height: 17, cursor: "pointer", flexShrink: 0 }}
+                />
+              </label>
+            ))}
+          </div>
 
           {pushErr && (
             <div className="err" style={{ marginTop: 8, marginBottom: 0 }}>

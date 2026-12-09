@@ -196,7 +196,7 @@ function parseStatTable(tableHtml, clubCode) {
   return players;
 }
 
-function parseAflTablesGamePage(htmlText) {
+export function parseAflTablesGamePage(htmlText) {
   const tables = [...htmlText.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)].map(
     (m) => m[1]
   );
@@ -257,7 +257,7 @@ function parseAflTablesGamePage(htmlText) {
  * Parse AFL Tables season index page (e.g. /afl/seas/2027.html or 2026.html)
  * to discover every completed match box-score URL along with its teams & round.
  */
-async function fetchSeasonIndexLinks(year) {
+export async function fetchSeasonIndexLinks(year) {
   const res = await fetch(`https://afltables.com/afl/seas/${year}.html`, {
     headers: { "User-Agent": "AFLBrownlowPredictor/1.0" },
   });
@@ -314,7 +314,7 @@ async function fetchSeasonIndexLinks(year) {
   return entries;
 }
 
-async function cacheInSupabase(records) {
+export async function cacheInSupabase(records) {
   const supaUrl =
     process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "";
   const supaKey =

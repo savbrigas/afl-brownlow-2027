@@ -368,3 +368,145 @@ export function evaluateTossUp({
     reasons,
   };
 }
+
+/**
+ * #1 One-Tap Smart Fill: Suggests an unconfirmed 3-2-1 draft for a synced match
+ * by scoring the top 8 box-score performers with winning-team edge, historical
+ * umpire love index, career vpg, and 3v BOG pedigree.
+ */
+export function suggestTop3ForMatch(matchStat, currentLastR = 0) {
+  const ranked = rankMatchPlayers(matchStat).slice(0, 8);
+  if (ranked.length < 3) return null;
+
+  const hClub = matchStat.home_club;
+  const aClub = matchStat.away_club;
+  const hPts = Number(matchStat.home_pts) || 0;
+  const aPts = Number(matchStat.away_pts) || 0;
+  const winnerClub = hPts > aPts ? hClub : aPts > hPts ? aClub : null;
+  const margin = Math.abs(hPts - aPts);
+
+  const scored = ranked.map((pl) => {
+    const h = getPlayerHistoricalProfile(pl.p, currentLastR);
+    const base = calcBrownlowMatchScore(pl);
+    const won = winnerClub ? pl.c === winnerClub : false;
+    const lost = winnerClub ? pl.c !== winnerClub : false;
+    const isMagnet = Boolean(h?.winLoss?.isLosingMagnet);
+    const teamAdj = won
+      ? Math.min(11, 4 + margin * 0.14)
+      : lost
+      ? -Math.min(isMagnet ? 3.5 : 7, margin * (isMagnet ? 0.06 : 0.11))
+      : 0;
+    const umpAdj = clamp((h?.umpireIndex?.diff || 0) * 0.45, -3.5, 4.5);
+    const pedAdj = clamp((h?.career?.vpg || 0) * 3.5, 0, 5.5);
+    return {
+      pl,
+      total: round1(base + teamAdj + umpAdj + pedAdj),
+    };
+  });
+
+  scored.sort((a, b) => b.total - a.total);
+  return {
+    v3: scored[0]?.pl?.p || "",
+    v2: scored[1]?.pl?.p || "",
+    v1: scored[2]?.pl?.p || "",
+    ranked: scored.slice(0, 3),
+  };
+}
+
+/**
+ * #5 3-Player Order Shuffle ("3-Way Rank"): Ranks any 3 selected players into
+ * exact 3v -> 2v -> 1v order using pairwise evaluateTossUp head-to-heads.
+ */
+export function evaluateThreeWayRank({
+  playerA,
+  playerB,
+  playerC,
+  matchStat,
+  currentLastR = 0,
+}) {
+  if (!playerA || !playerB || !playerC || !matchStat) return null;
+  const trio = [playerA, playerB, playerC];
+  const pairs = [
+    [0, 1],
+    [0, 2],
+    [1, 2],
+  ];
+
+  const agg = trio.map((pl) => ({
+    player: pl,
+    score: calcBrownlowMatchScore(pl),
+    probSum: 0,
+    wins: 0,
+    notes: [],
+  }));
+
+  const pairwise = pairs.map(([i, j]) => {
+    const res = evaluateTossUp({
+      playerA: trio[i],
+      playerB: trio[j],
+      slot: 3,
+      matchStat,
+      currentLastR,
+    });
+    agg[i].probSum += res.probA;
+    agg[j].probSum += res.probB;
+    if (res.winnerSide === "A") {
+      agg[i].wins += 1;
+      if (res.reasons[0]) agg[i].notes.push(res.reasons[0].text);
+    } else {
+      agg[j].wins += 1;
+      if (res.reasons[0]) agg[j].notes.push(res.reasons[0].text);
+    }
+    return { a: trio[i], b: trio[j], res };
+  });
+
+  const ordered = [...agg].sort(
+    (x, y) => y.probSum - x.probSum || y.wins - x.wins || y.score - x.score
+  );
+
+  // Pairwise margin between #1 vs #2 and #2 vs #3
+  const v3VsV2 = evaluateTossUp({
+    playerA: ordered[0].player,
+    playerB: ordered[1].player,
+    slot: 3,
+    matchStat,
+    currentLastR,
+  });
+  const v2VsV1 = evaluateTossUp({
+    playerA: ordered[1].player,
+    playerB: ordered[2].player,
+    slot: 2,
+    matchStat,
+    currentLastR,
+  });
+
+  return {
+    order: [
+      {
+        pts: 3,
+        player: ordered[0].player,
+        matchScore: ordered[0].score,
+        avgProb: Math.round(ordered[0].probSum / 2),
+        note: v3VsV2.reasons[0]?.text || ordered[0].notes[0] || "Highest combined Brownlow score",
+      },
+      {
+        pts: 2,
+        player: ordered[1].player,
+        matchScore: ordered[1].score,
+        avgProb: Math.round(ordered[1].probSum / 2),
+        note: v2VsV1.reasons[0]?.text || ordered[1].notes[0] || "Edges 3rd contender for 2 votes",
+      },
+      {
+        pts: 1,
+        player: ordered[2].player,
+        matchScore: ordered[2].score,
+        avgProb: Math.round(ordered[2].probSum / 2),
+        note: `Rounds out the 3-2-1 (${ordered[2].player.di}D, ${ordered[2].player.gl}.${ordered[2].player.bh})`,
+      },
+    ],
+    v3VsV2,
+    v2VsV1,
+    pairwise,
+  };
+}
+
