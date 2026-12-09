@@ -1,7 +1,12 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CONFIG, DEFAULT_THEME, clubName } from "../data/config";
 import { ROUNDS } from "../data/fixtures";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
+import {
+  backupService,
+  countVoteEntries,
+  downloadBackupJson,
+} from "../lib/backupService";
 import { parsePastedVotes } from "../lib/voteImporter";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
@@ -37,6 +42,28 @@ const PUSH_TEMPLATES = [
   },
 ];
 
+function formatSnapTime(iso) {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return String(iso).slice(0, 16);
+  }
+}
+
+function reasonBadge(reason) {
+  if (reason === "auto_before_clear") return { text: "Auto-Safety", cls: "p-warn" };
+  if (reason === "auto_before_overwrite") return { text: "Auto-Safety", cls: "p-warn" };
+  if (reason === "auto_before_restore") return { text: "Pre-Restore", cls: "p-info" };
+  if (reason === "weekly_cron") return { text: "Weekly Auto", cls: "p-ok" };
+  return { text: "Manual", cls: "p-no" };
+}
+
 export function AdminTab({
   isAdmin,
   theme,
@@ -50,6 +77,9 @@ export function AdminTab({
   onToggleAdmin,
   onToggleIneligible,
   onImportBackup,
+  onCreateSnapshot,
+  onRestoreSnapshot,
+  onDownloadFullBackup,
   onBulkImportVotes,
   onSeedDemo,
   onSeedOfficialDemo,
@@ -79,6 +109,45 @@ export function AdminTab({
   );
   const [flagReason, setFlagReason] = useState("Suspended");
 
+  // Backup Vault state
+  const [snapshots, setSnapshots] = useState([]);
+  const [cloudVaultReady, setCloudVaultReady] = useState(false);
+  const [loadingSnaps, setLoadingSnaps] = useState(false);
+  const [snapLabel, setSnapLabel] = useState("");
+  const [savingSnap, setSavingSnap] = useState(false);
+  const [restoringId, setRestoringId] = useState(null);
+
+  const voteStats = useMemo(() => countVoteEntries(predictions), [predictions]);
+
+  const refreshSnapshots = useCallback(async () => {
+    setLoadingSnaps(true);
+    try {
+      const res = await backupService.listSnapshots();
+      setSnapshots(res.snapshots || []);
+      setCloudVaultReady(Boolean(res.cloudVaultReady));
+    } finally {
+      setLoadingSnaps(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const res = await backupService.listSnapshots();
+        if (!active) return;
+        setSnapshots(res.snapshots || []);
+        setCloudVaultReady(Boolean(res.cloudVaultReady));
+      } catch {
+        // Ignore initial load error
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isAdmin]);
+
   const impPreview = useMemo(
     () =>
       impText.trim()
@@ -101,6 +170,10 @@ export function AdminTab({
   }
 
   const handleExportJson = () => {
+    if (onDownloadFullBackup) {
+      onDownloadFullBackup();
+      return;
+    }
     const payload = JSON.stringify(
       { exportedAt: new Date().toISOString(), pred: predictions, theme },
       null,
@@ -658,18 +731,67 @@ export function AdminTab({
           </CollapsibleCard>
 
           <CollapsibleCard
-            title="Season Data & Backup"
-            subtitle="Export or import season JSON backups, or populate sample votes for Rounds 1–5 or the full 24-round season."
-            defaultOpenMobile={false}
+            title="🛡️ Vote Security &amp; Backup Vault"
+            subtitle="Auto-safety snapshots save before any clear or overwrite. Create manual checkpoints, download full JSON backups, or restore any point in time."
+            badge={`${snapshots.length} snapshot${snapshots.length === 1 ? "" : "s"}`}
+            defaultOpenMobile
             defaultOpenDesktop
           >
-            <div className="bar-group">
+            <div className="bv-status-row">
+              <span className="pill p-ok" style={{ fontSize: 11 }}>
+                &#128274; {voteStats.confirmed} confirmed / {voteStats.total} total votes
+              </span>
+              {officialVotesCount > 0 && (
+                <span className="pill p-info" style={{ fontSize: 11 }}>
+                  {officialVotesCount} official
+                </span>
+              )}
+              <span
+                className={`pill ${cloudVaultReady ? "p-ok" : "p-no"}`}
+                style={{ fontSize: 11 }}
+              >
+                {cloudVaultReady
+                  ? "Cloud Vault Active (Weekly Auto-Backup)"
+                  : "Local Vault Active"}
+              </span>
+            </div>
+
+            {/* Save Manual Snapshot Form */}
+            <div className="bv-save-row">
+              <input
+                type="text"
+                className="inp"
+                style={{ flex: 1, minWidth: 160 }}
+                value={snapLabel}
+                onChange={(e) => setSnapLabel(e.target.value)}
+                placeholder="Snapshot label (e.g. After Round 12)..."
+                aria-label="Backup snapshot label"
+              />
+              {onCreateSnapshot && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-p"
+                  disabled={savingSnap}
+                  onClick={async () => {
+                    setSavingSnap(true);
+                    try {
+                      await onCreateSnapshot(snapLabel);
+                      setSnapLabel("");
+                      await refreshSnapshots();
+                    } finally {
+                      setSavingSnap(false);
+                    }
+                  }}
+                >
+                  {savingSnap ? "Saving..." : "💾 Save Snapshot"}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-sm"
                 onClick={handleExportJson}
               >
-                Export Backup JSON
+                Download Full JSON
               </button>
               <label className="btn btn-sm" style={{ cursor: "pointer" }}>
                 Import / Merge JSON
@@ -677,49 +799,151 @@ export function AdminTab({
                   type="file"
                   accept=".json,application/json"
                   hidden
-                  onChange={handleFileChange}
+                  onChange={async (e) => {
+                    await handleFileChange(e);
+                    refreshSnapshots();
+                  }}
                 />
               </label>
+            </div>
+
+            {/* Snapshot Time Machine List */}
+            <div className="bv-list-head">
+              <strong>Saved Snapshots (Time Machine)</strong>
               <button
                 type="button"
                 className="btn btn-sm"
-                disabled={Boolean(seeding)}
-                onClick={async () => {
-                  setSeeding("r5");
-                  try {
-                    await onSeedDemo(5);
-                  } finally {
-                    setSeeding(null);
-                  }
-                }}
+                disabled={loadingSnaps}
+                onClick={refreshSnapshots}
               >
-                {seeding === "r5" ? "Loading R1–R5..." : "Load Sample R1–R5"}
+                {loadingSnaps ? "Refreshing..." : "↻ Refresh"}
               </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-p"
-                disabled={Boolean(seeding)}
-                onClick={async () => {
-                  if (
-                    !window.confirm(
-                      "Populate sample votes for all 24 rounds (207 matches across all 4 mates + AFL)?"
-                    )
-                  ) {
-                    return;
-                  }
-                  setSeeding("r24");
-                  try {
-                    await onSeedDemo(24);
-                  } finally {
-                    setSeeding(null);
-                  }
-                }}
-              >
-                {seeding === "r24"
-                  ? "Populating R1–R24..."
-                  : "Load Full Season (R1–R24)"}
-              </button>
-              {onSeedOfficialDemo && (
+            </div>
+
+            {snapshots.length === 0 ? (
+              <p className="sub" style={{ fontSize: 12, margin: "6px 0 12px" }}>
+                No snapshots yet — click <strong>Save Snapshot</strong> above to
+                store your first checkpoint, or one will be saved automatically
+                before any destructive action or every Sunday night.
+              </p>
+            ) : (
+              <div className="bv-list">
+                {snapshots.map((snap) => {
+                  const rb = reasonBadge(snap.reason);
+                  const isBusy = restoringId === snap.id;
+                  return (
+                    <div key={snap.id} className="bv-item">
+                      <div className="bv-item-info">
+                        <div className="bv-item-title">
+                          <strong>{snap.label}</strong>
+                          <span
+                            className={`pill ${rb.cls}`}
+                            style={{ fontSize: 10, padding: "1px 6px" }}
+                          >
+                            {rb.text}
+                          </span>
+                          <span
+                            className="pill p-no"
+                            style={{ fontSize: 10, padding: "1px 6px" }}
+                          >
+                            {snap.storage === "cloud" ? "Cloud" : "Local"}
+                          </span>
+                        </div>
+                        <div className="sub" style={{ fontSize: 11.5 }}>
+                          {formatSnapTime(snap.created_at)} &middot;{" "}
+                          <strong>{snap.vote_count}</strong> votes
+                          {snap.official_count > 0
+                            ? ` · ${snap.official_count} official`
+                            : ""}{" "}
+                          &middot; by {snap.created_by}
+                        </div>
+                      </div>
+                      <div className="bar-group">
+                        {onRestoreSnapshot && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-p"
+                            disabled={Boolean(restoringId)}
+                            onClick={async () => {
+                              if (
+                                !window.confirm(
+                                  `Restore "${snap.label}" (${snap.vote_count} votes)? Current votes will be backed up automatically first.`
+                                )
+                              ) {
+                                return;
+                              }
+                              setRestoringId(snap.id);
+                              try {
+                                await onRestoreSnapshot(snap);
+                                await refreshSnapshots();
+                              } finally {
+                                setRestoringId(null);
+                              }
+                            }}
+                          >
+                            {isBusy ? "Restoring..." : "Restore"}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            downloadBackupJson(
+                              snap.payload,
+                              `afl_brownlow_snapshot`
+                            );
+                            onToast("Snapshot JSON downloaded");
+                          }}
+                          title="Download this snapshot as JSON"
+                        >
+                          JSON
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={async () => {
+                            if (!window.confirm(`Delete snapshot "${snap.label}"?`)) {
+                              return;
+                            }
+                            await backupService.deleteSnapshot(snap.id);
+                            refreshSnapshots();
+                            onToast("Snapshot deleted");
+                          }}
+                          title="Delete snapshot"
+                          aria-label={`Delete snapshot ${snap.label}`}
+                        >
+                          &times;
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Sample Data & Protected Danger Zone */}
+            <div className="bv-danger-zone">
+              <div className="sub" style={{ fontSize: 11.5, marginBottom: 8 }}>
+                <strong>Sample Loaders &amp; Danger Zone</strong> &mdash; every
+                clear/overwrite saves an automatic safety snapshot above first.
+              </div>
+              <div className="bar-group">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={Boolean(seeding)}
+                  onClick={async () => {
+                    setSeeding("r5");
+                    try {
+                      await onSeedDemo(5);
+                      await refreshSnapshots();
+                    } finally {
+                      setSeeding(null);
+                    }
+                  }}
+                >
+                  {seeding === "r5" ? "Loading R1–R5..." : "Load Sample R1–R5"}
+                </button>
                 <button
                   type="button"
                   className="btn btn-sm"
@@ -727,56 +951,88 @@ export function AdminTab({
                   onClick={async () => {
                     if (
                       !window.confirm(
-                        "Populate sample Official Brownlow Night votes for Rounds 1–24?"
+                        "Populate sample votes for all 24 rounds (207 matches across all 4 mates + AFL)? Existing votes will be backed up first."
                       )
                     ) {
                       return;
                     }
-                    setSeeding("off24");
+                    setSeeding("r24");
                     try {
-                      await onSeedOfficialDemo(24);
+                      await onSeedDemo(24);
+                      await refreshSnapshots();
                     } finally {
                       setSeeding(null);
                     }
                   }}
                 >
-                  {seeding === "off24"
-                    ? "Loading Official..."
-                    : "Load Sample Official (R1–R24)"}
+                  {seeding === "r24"
+                    ? "Populating R1–R24..."
+                    : "Load Full Season (R1–R24)"}
                 </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-sm btn-danger"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Clear all confirmed and draft votes for every predictor?"
-                    )
-                  ) {
-                    onClearVotes();
-                  }
-                }}
-              >
-                Clear All Votes
-              </button>
-              {officialVotesCount > 0 && onClearOfficialVotes && (
+                {onSeedOfficialDemo && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={Boolean(seeding)}
+                    onClick={async () => {
+                      if (
+                        !window.confirm(
+                          "Populate sample Official Brownlow Night votes for Rounds 1–24?"
+                        )
+                      ) {
+                        return;
+                      }
+                      setSeeding("off24");
+                      try {
+                        await onSeedOfficialDemo(24);
+                      } finally {
+                        setSeeding(null);
+                      }
+                    }}
+                  >
+                    {seeding === "off24"
+                      ? "Loading Official..."
+                      : "Load Sample Official (R1–R24)"}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-sm btn-danger"
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Clear all Official Brownlow Night votes?"
-                      )
-                    ) {
-                      onClearOfficialVotes();
+                  onClick={async () => {
+                    const typed = window.prompt(
+                      `Type CLEAR to wipe all ${voteStats.total} confirmed & draft votes for every predictor.\n\n(An automatic safety snapshot will be saved in your Backup Vault first.)`
+                    );
+                    if (String(typed || "").trim().toUpperCase() !== "CLEAR") {
+                      if (typed !== null) {
+                        onToast('Clear cancelled — you must type "CLEAR"');
+                      }
+                      return;
                     }
+                    await onClearVotes();
+                    await refreshSnapshots();
                   }}
                 >
-                  Clear Official ({officialVotesCount})
+                  Clear All Votes
                 </button>
-              )}
+                {officialVotesCount > 0 && onClearOfficialVotes && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    onClick={async () => {
+                      if (
+                        window.confirm(
+                          "Clear all Official Brownlow Night votes? (A safety snapshot will be saved first.)"
+                        )
+                      ) {
+                        await onClearOfficialVotes();
+                        await refreshSnapshots();
+                      }
+                    }}
+                  >
+                    Clear Official ({officialVotesCount})
+                  </button>
+                )}
+              </div>
             </div>
           </CollapsibleCard>
         </div>

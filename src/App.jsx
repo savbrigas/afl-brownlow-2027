@@ -5,6 +5,13 @@ import { MobileNav } from "./components/MobileNav";
 import { SeatPickerModal } from "./components/SeatPickerModal";
 import { CONFIG, DEFAULT_THEME } from "./data/config";
 import { FIXTURES } from "./data/fixtures";
+import {
+  backupService,
+  buildFullBackupPayload,
+  countOfficialEntries,
+  countVoteEntries,
+  downloadBackupJson,
+} from "./lib/backupService";
 import { describeLeg } from "./lib/betBuilder";
 import { fireConfetti } from "./lib/confetti";
 import {
@@ -670,9 +677,73 @@ export default function App() {
     }
   };
 
+  const createSafetySnapshotIfNeeded = async (label, reason) => {
+    const { total } = countVoteEntries(predictions);
+    const offTotal = countOfficialEntries(officialVotes);
+    if (total === 0 && offTotal === 0) return null;
+    try {
+      return await backupService.createSnapshot({
+        label: `${label} (${total}v${offTotal ? `, ${offTotal} off` : ""})`,
+        reason,
+        createdBy: currentSeat || "System",
+        predictions,
+        officialVotes,
+        ineligible,
+        savedMultis,
+        marketOdds,
+        theme,
+      });
+    } catch {
+      return null;
+    }
+  };
+
+  const handleCreateManualSnapshot = async (customLabel = "") => {
+    const { total } = countVoteEntries(predictions);
+    const offTotal = countOfficialEntries(officialVotes);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const label =
+      String(customLabel || "").trim() ||
+      `Manual Snapshot · ${stamp} (${total} votes)`;
+    const res = await backupService.createSnapshot({
+      label,
+      reason: "manual",
+      createdBy: currentSeat || "Admin",
+      predictions,
+      officialVotes,
+      ineligible,
+      savedMultis,
+      marketOdds,
+      theme,
+    });
+    addToast(
+      res.cloudSynced
+        ? `Cloud snapshot saved (${total} votes${offTotal ? `, ${offTotal} official` : ""})`
+        : `Snapshot saved locally (${total} votes)`
+    );
+    return res;
+  };
+
+  const handleDownloadFullBackup = () => {
+    const payload = buildFullBackupPayload({
+      predictions,
+      officialVotes,
+      ineligible,
+      savedMultis,
+      marketOdds,
+      theme,
+    });
+    downloadBackupJson(payload);
+    addToast("Full season backup JSON downloaded");
+  };
+
   const handleSeedDemo = async (maxRound = 5) => {
     const rounds = typeof maxRound === "number" ? maxRound : 5;
     try {
+      await createSafetySnapshotIfNeeded(
+        "Auto-backup before Sample Votes",
+        "auto_before_overwrite"
+      );
       const demo = await dataService.seedDemoVotes(rounds);
       setPredictions((prev) => {
         const merged = { ...prev };
@@ -693,6 +764,10 @@ export default function App() {
 
   const handleLoadSimulatedSeason = async (simPred, simOfficial = null) => {
     try {
+      const safety = await createSafetySnapshotIfNeeded(
+        "Auto-backup before 2026 Sim Load",
+        "auto_before_overwrite"
+      );
       const rows = [];
       [...CONFIG.USERS, CONFIG.AFL].forEach((predictor) => {
         const map = simPred?.[predictor];
@@ -705,6 +780,7 @@ export default function App() {
       await dataService.bulkUpsertPredictions(rows);
       setPredictions(simPred);
 
+      const safetyNote = safety ? " (previous votes backed up)" : "";
       if (simOfficial && Object.keys(simOfficial).length > 0) {
         await dataService.clearAllOfficialVotes();
         const { cloudSynced } =
@@ -714,11 +790,11 @@ export default function App() {
         addToast(
           `Loaded 2027 sim (${rows.length} votes) + ${
             Object.keys(simOfficial).length
-          } official Brownlow results!`
+          } official results${safetyNote}`
         );
       } else {
         addToast(
-          `Loaded 2026-modeled 2027 season (${rows.length} entries across all 5 predictors)`
+          `Loaded 2026-modeled 2027 season (${rows.length} entries)${safetyNote}`
         );
       }
     } catch (err) {
@@ -742,15 +818,30 @@ export default function App() {
 
   const handleClearOfficialVotes = async () => {
     try {
+      const safety = await createSafetySnapshotIfNeeded(
+        "Auto-backup before Clear Official",
+        "auto_before_clear"
+      );
       await dataService.clearAllOfficialVotes();
       setOfficialVotes({});
-      addToast("Official Brownlow count cleared");
+      addToast(
+        safety
+          ? "Official count cleared — safety snapshot saved in Backup Vault"
+          : "Official Brownlow count cleared"
+      );
     } catch (err) {
       addToast(err.message || "Could not clear official count");
     }
   };
 
-  const handleImportBackup = async (parsed) => {
+  const handleImportBackup = async (parsed, { replaceAll = false } = {}) => {
+    await createSafetySnapshotIfNeeded(
+      replaceAll
+        ? "Auto-backup before Snapshot Restore"
+        : "Auto-backup before JSON Import",
+      "auto_before_restore"
+    );
+
     const rows = [];
     [...CONFIG.USERS, CONFIG.AFL].forEach((predictor) => {
       const map = parsed.pred?.[predictor];
@@ -759,19 +850,56 @@ export default function App() {
         if (e) rows.push({ predictor, match_id, ...e });
       });
     });
-    await dataService.bulkUpsertPredictions(rows);
+
+    if (replaceAll) {
+      await dataService.clearAllPredictions();
+    }
+    if (rows.length) {
+      await dataService.bulkUpsertPredictions(rows);
+    }
+
+    if (parsed.officialVotes && typeof parsed.officialVotes === "object") {
+      if (replaceAll) {
+        await dataService.clearAllOfficialVotes();
+      }
+      if (Object.keys(parsed.officialVotes).length > 0) {
+        await dataService.bulkUpsertOfficialVotes(parsed.officialVotes);
+      }
+    }
+
     if (parsed.theme) {
       await dataService.saveTheme({ ...DEFAULT_THEME, ...parsed.theme });
     }
+
     await hydrate();
-    addToast(`Merged ${rows.length} match entries from backup`);
+    addToast(
+      replaceAll
+        ? `Restored ${rows.length} match vote entries from snapshot`
+        : `Merged ${rows.length} match entries from backup`
+    );
+  };
+
+  const handleRestoreSnapshot = async (snapshot) => {
+    if (!snapshot?.payload || typeof snapshot.payload.pred !== "object") {
+      addToast("Invalid snapshot payload");
+      return;
+    }
+    await handleImportBackup(snapshot.payload, { replaceAll: true });
   };
 
   const handleClearVotes = async () => {
     try {
+      const safety = await createSafetySnapshotIfNeeded(
+        "Auto-backup before Clear All Votes",
+        "auto_before_clear"
+      );
       await dataService.clearAllPredictions();
       setPredictions(createEmptyPredictions());
-      addToast("All votes cleared");
+      addToast(
+        safety
+          ? "All votes cleared — safety snapshot saved in Admin Backup Vault!"
+          : "All votes cleared"
+      );
     } catch (err) {
       addToast(err.message || "Could not clear votes");
     }
@@ -1285,6 +1413,9 @@ export default function App() {
                 onToggleAdmin={handleToggleAdmin}
                 onToggleIneligible={handleToggleIneligible}
                 onImportBackup={handleImportBackup}
+                onCreateSnapshot={handleCreateManualSnapshot}
+                onRestoreSnapshot={handleRestoreSnapshot}
+                onDownloadFullBackup={handleDownloadFullBackup}
                 onBulkImportVotes={handleBulkImportVotes}
                 onSeedDemo={handleSeedDemo}
                 onSeedOfficialDemo={handleSeedOfficialDemo}
@@ -1330,6 +1461,7 @@ export default function App() {
             onEnablePush={handleEnablePush}
             onDisablePush={handleDisablePush}
             onSendTestPush={handleSendTestPush}
+            onDownloadFullBackup={handleDownloadFullBackup}
             onOpenAdmin={() => handleSelectTab("admin")}
             onClose={() => setSettingsOpen(false)}
           />

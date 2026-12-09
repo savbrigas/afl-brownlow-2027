@@ -16,6 +16,7 @@ export function SettingsModal({
   onEnablePush,
   onDisablePush,
   onSendTestPush,
+  onDownloadFullBackup,
   onOpenAdmin,
   onClose,
 }) {
@@ -295,6 +296,33 @@ export function SettingsModal({
             </div>
           )}
         </div>
+
+        {onDownloadFullBackup && (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
+              padding: "12px 0",
+              borderBottom: "1px solid var(--bd)",
+            }}
+          >
+            <div>
+              <strong>Season Vote Backup</strong>
+              <div className="sub">
+                Download a complete JSON copy of all 2027 votes &amp; results
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={onDownloadFullBackup}
+            >
+              &#128190; Download JSON
+            </button>
+          </div>
+        )}
 
         <div
           style={{
