@@ -558,6 +558,57 @@ export const dataService = {
     return { official: demo, cloudSynced: true };
   },
 
+  async bulkUpsertOfficialVotes(officialMap = {}) {
+    const entries = Object.entries(officialMap).filter(
+      ([, e]) => e && e.v3 && e.v2 && e.v1
+    );
+    if (!entries.length) return { cloudSynced: isSupabaseConfigured };
+
+    const cleanMap = {};
+    const now = new Date().toISOString();
+    const payload = entries.map(([match_id, e]) => {
+      cleanMap[match_id] = {
+        v3: e.v3 || "",
+        v2: e.v2 || "",
+        v1: e.v1 || "",
+        ok: Boolean(e.ok),
+      };
+      return {
+        match_id,
+        ...cleanMap[match_id],
+        updated_at: now,
+      };
+    });
+
+    const saveLocal = () => {
+      const local = readLocalStore();
+      local.officialVotes = { ...local.officialVotes, ...cleanMap };
+      writeLocalStore(local);
+    };
+
+    if (!isSupabaseConfigured) {
+      saveLocal();
+      return { cloudSynced: false };
+    }
+
+    const chunkSize = 250;
+    for (let i = 0; i < payload.length; i += chunkSize) {
+      const chunk = payload.slice(i, i + chunkSize);
+      const { error } = await supabase
+        .from("official_votes")
+        .upsert(chunk, { onConflict: "match_id" });
+      if (error) {
+        if (isMissingTableError(error)) {
+          saveLocal();
+          return { cloudSynced: false };
+        }
+        throw new Error(error.message);
+      }
+    }
+
+    return { cloudSynced: true };
+  },
+
   async clearAllOfficialVotes() {
     const clearLocal = () => {
       const local = readLocalStore();

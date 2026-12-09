@@ -9,6 +9,7 @@ import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
 
 const SIM_VIEWS = [
+  { key: "Official", label: "Official (AFL)" },
   { key: "Consensus", label: "Consensus" },
   ...CONFIG.USERS.map((u) => ({ key: u, label: u })),
   { key: CONFIG.AFL, label: "AFL.com.au" },
@@ -22,6 +23,7 @@ export function ProjectionCentreTab({
   onGoFixtures,
   onSeedDemo,
   onLoadSimulatedSeason,
+  onOpenBrownlowNight,
   onOpenPlayer,
   onOpenCompare,
 }) {
@@ -38,6 +40,7 @@ export function ProjectionCentreTab({
   const [simRoll, setSimRoll] = useState(0);
   const [simView, setSimView] = useState("Consensus");
   const [respectTransfers, setRespectTransfers] = useState(true);
+  const [includeOfficial, setIncludeOfficial] = useState(true);
   const [simSearch, setSimSearch] = useState("");
   const [applyingSim, setApplyingSim] = useState(false);
 
@@ -92,9 +95,13 @@ export function ProjectionCentreTab({
   const topUpgrade = model.topUpgrades[0] || null;
   const topEasy = model.easiestRun[0] || null;
 
-  const simWinner = sim2026.buildComparisonRows("Consensus")[0] || null;
+  const simOfficialWinner = sim2026.buildComparisonRows("Official")[0] || null;
+  const simConsWinner = sim2026.buildComparisonRows("Consensus")[0] || null;
+  const topAccurate = sim2026.accuracyBoard[0] || null;
+  const topMateAccurate =
+    sim2026.accuracyBoard.find((r) => !r.isConsensus) || null;
   const biggestRiserFrom2026 = useMemo(() => {
-    const list = sim2026.buildComparisonRows("Consensus").slice(0, 30);
+    const list = sim2026.buildComparisonRows("Official").slice(0, 30);
     return [...list].sort((a, b) => b.delta - a.delta)[0] || null;
   }, [sim2026]);
 
@@ -102,15 +109,41 @@ export function ProjectionCentreTab({
     onLoadSimulatedSeason && (isAdmin || !isCloudMode)
   );
 
+  const handleLoadSim = async (jumpToBrownlow = false) => {
+    const withOff = jumpToBrownlow ? true : includeOfficial;
+    if (
+      !window.confirm(
+        withOff
+          ? "Load this 2026-modeled 2027 season (1,035 predictions across all 5 predictors) AND all 207 simulated official Brownlow results into the live app? This populates the Brownlow Night dashboard and replaces existing votes."
+          : "Load this 2026-modeled 2027 season simulation (207 matches across Gunners, Rags, Jarrod, Niko & AFL.com.au) into the live app? This will replace existing votes."
+      )
+    ) {
+      return;
+    }
+    setApplyingSim(true);
+    try {
+      hapticTap([12, 24, 14]);
+      await onLoadSimulatedSeason(
+        sim2026.predictions,
+        withOff ? sim2026.officialVotes : null
+      );
+      if (jumpToBrownlow) {
+        onOpenBrownlowNight?.();
+      }
+    } finally {
+      setApplyingSim(false);
+    }
+  };
+
   return (
     <section className="tab-pane">
       <div className="head" style={{ marginBottom: 8 }}>
         <div>
           <h2>Projection Centre</h2>
           <p className="sub">
-            Simulate the full 2027 fixture from your real 2026 Excel tipping
-            patterns, or extrapolate live 2027 votes using form &amp; remaining
-            opponent matchups.
+            Simulate the full 2027 fixture &amp; Brownlow Night results from
+            your 2026 Excel predictions + official 2026 AFL votes, or
+            extrapolate live 2027 votes.
           </p>
         </div>
       </div>
@@ -141,7 +174,7 @@ export function ProjectionCentreTab({
       </div>
 
       {/* ============================================================
-          MODE 1: 2026 EXCEL -> 2027 SEASON SIMULATOR
+          MODE 1: 2026 EXCEL + OFFICIAL VOTES -> 2027 SEASON SIMULATOR
           ============================================================ */}
       {subMode === "sim2026" && (
         <>
@@ -163,6 +196,16 @@ export function ProjectionCentreTab({
                   2027 Transfers ({sim2026.stats.transfersCount})
                 </span>
               </label>
+              {canLoadIntoApp && (
+                <label className="elig-toggle" style={{ fontSize: 12 }}>
+                  <input
+                    type="checkbox"
+                    checked={includeOfficial}
+                    onChange={(e) => setIncludeOfficial(e.target.checked)}
+                  />
+                  <span>Include Official Results (207)</span>
+                </label>
+              )}
             </div>
 
             <div className="bar-group">
@@ -173,7 +216,7 @@ export function ProjectionCentreTab({
                   hapticTap(10);
                   setSimRoll((r) => r + 1);
                 }}
-                title="Keep all 176 exact 2026 matchups fixed and re-simulate the 31 new 2027 double-up games"
+                title="Keep all 176 exact 2026 matchups fixed and re-simulate the 31 new 2027 double-up games (predictions + official umpires)"
               >
                 &#127922; Re-Roll 31 Double-Ups
                 {simRoll > 0 ? ` (#${simRoll + 1})` : ""}
@@ -183,26 +226,13 @@ export function ProjectionCentreTab({
                   type="button"
                   className="btn btn-sm btn-p"
                   disabled={applyingSim}
-                  onClick={async () => {
-                    if (
-                      !window.confirm(
-                        "Load this 2026-modeled 2027 season simulation (207 matches across Gunners, Rags, Jarrod, Niko & AFL.com.au) into the live app? This will replace existing votes."
-                      )
-                    ) {
-                      return;
-                    }
-                    setApplyingSim(true);
-                    try {
-                      hapticTap([12, 24, 14]);
-                      await onLoadSimulatedSeason(sim2026.predictions);
-                    } finally {
-                      setApplyingSim(false);
-                    }
-                  }}
+                  onClick={() => handleLoadSim(false)}
                 >
                   {applyingSim
                     ? "Loading..."
-                    : "Load Sim into App"}
+                    : includeOfficial
+                    ? "Load Sim + Official"
+                    : "Load Sim Only"}
                 </button>
               )}
             </div>
@@ -212,20 +242,44 @@ export function ProjectionCentreTab({
           <div className="kpi-grid kpi-grid-3">
             <div
               className="kpi clickable-row"
-              onClick={() => simWinner && onOpenPlayer?.(simWinner.p)}
+              onClick={() =>
+                simOfficialWinner && onOpenPlayer?.(simOfficialWinner.p)
+              }
             >
-              <div className="kpi-lbl">Simulated 2027 Medal Winner</div>
+              <div className="kpi-lbl">Simulated Official Winner</div>
               <div className="kpi-val" style={{ fontSize: 17 }}>
-                {simWinner ? simWinner.p : "—"}
+                {simOfficialWinner ? simOfficialWinner.p : "—"}
               </div>
               <div className="kpi-sub">
-                {simWinner ? (
+                {simOfficialWinner ? (
                   <>
-                    <ClubBadge code={simWinner.c} />{" "}
-                    <strong>{formatVotes(simWinner.v2027, true)}v</strong>{" "}
-                    (2026: {formatVotes(simWinner.v2026, true)}v ·{" "}
-                    {simWinner.delta >= 0 ? "+" : ""}
-                    {formatVotes(simWinner.delta, true)}v)
+                    <ClubBadge code={simOfficialWinner.c} />{" "}
+                    <strong>{simOfficialWinner.v2027}v</strong> official (2026:{" "}
+                    {simOfficialWinner.v2026}v)
+                    {simConsWinner
+                      ? ` · Model: ${formatVotes(simConsWinner.v2027, true)}v`
+                      : ""}
+                  </>
+                ) : (
+                  "—"
+                )}
+              </div>
+            </div>
+
+            <div className="kpi">
+              <div className="kpi-lbl">Most Accurate Tipster (2027 Sim)</div>
+              <div className="kpi-val" style={{ fontSize: 17 }}>
+                {topMateAccurate
+                  ? `${topMateAccurate.label} (${topMateAccurate.accuracyPct}%)`
+                  : "—"}
+              </div>
+              <div className="kpi-sub">
+                {topAccurate && topMateAccurate ? (
+                  <>
+                    Group <strong>{topAccurate.label}</strong>:{" "}
+                    <strong>{topAccurate.accuracyPct}%</strong> (
+                    {topAccurate.exactV3} exact 3v) · {topMateAccurate.label}{" "}
+                    <strong>{topMateAccurate.points}</strong> pts
                   </>
                 ) : (
                   "—"
@@ -248,33 +302,120 @@ export function ProjectionCentreTab({
                   <>
                     <ClubBadge code={biggestRiserFrom2026.c} />{" "}
                     <strong style={{ color: "var(--ok)" }}>
-                      +{formatVotes(biggestRiserFrom2026.delta, true)}v
+                      +{biggestRiserFrom2026.delta}v
                     </strong>{" "}
-                    vs 2026 ({formatVotes(biggestRiserFrom2026.v2026, true)} &rarr;{" "}
-                    {formatVotes(biggestRiserFrom2026.v2027, true)})
+                    official ({biggestRiserFrom2026.v2026} &rarr;{" "}
+                    {biggestRiserFrom2026.v2027})
                   </>
                 ) : (
                   "—"
                 )}
               </div>
             </div>
-
-            <div className="kpi">
-              <div className="kpi-lbl">2026 Data Replay Coverage</div>
-              <div className="kpi-val">
-                {Math.round(
-                  (sim2026.stats.exactMatches / sim2026.stats.totalMatches) *
-                    100
-                )}
-                %
-              </div>
-              <div className="kpi-sub">
-                {sim2026.stats.exactHaCount} exact H/A ·{" "}
-                {sim2026.stats.exactSwappedCount} swapped ·{" "}
-                {sim2026.stats.simulatedDoubleUpCount} modeled
-              </div>
-            </div>
           </div>
+
+          {/* Simulated Brownlow Night Accuracy Scoreboard */}
+          <CollapsibleCard
+            title="Simulated 2027 Brownlow Night — Tipster Accuracy Scoreboard"
+            subtitle="Scored against simulated 2027 official AFL umpire votes (176 exact 2026 official results + 31 modeled umpire double-ups). Exact 3v = 3pts · Exact 2v = 2pts · Exact 1v = 1pt · Wrong slot = 1pt."
+            badge={
+              topAccurate
+                ? `#1 ${topAccurate.label} (${topAccurate.accuracyPct}%)`
+                : null
+            }
+            defaultOpenMobile
+            defaultOpenDesktop
+            style={{ marginBottom: 16 }}
+            headerRight={
+              canLoadIntoApp ? (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-p"
+                  disabled={applyingSim}
+                  onClick={() => handleLoadSim(true)}
+                >
+                  {applyingSim
+                    ? "Loading..."
+                    : "Populate Brownlow Night →"}
+                </button>
+              ) : onOpenBrownlowNight ? (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={onOpenBrownlowNight}
+                >
+                  Brownlow Night &rarr;
+                </button>
+              ) : null
+            }
+          >
+            <div style={{ overflowX: "auto" }}>
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Tipster</th>
+                    <th className="r">Pts</th>
+                    <th className="r">2027 Acc</th>
+                    <th className="r proj-hide-xs">2026 Actual</th>
+                    <th className="r">Exact 3v</th>
+                    <th className="r proj-hide-xs">Top-3 %</th>
+                    <th className="r proj-hide-sm">Perfect</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sim2026.accuracyBoard.map((row, idx) => (
+                    <tr
+                      key={row.name}
+                      className={row.isConsensus ? "acc-cons-row" : ""}
+                    >
+                      <td>
+                        <span
+                          className={`rank-badge ${
+                            idx === 0
+                              ? "rank-1"
+                              : idx === 1
+                              ? "rank-2"
+                              : idx === 2
+                              ? "rank-3"
+                              : ""
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                      </td>
+                      <td>
+                        <strong>{row.label}</strong>
+                        <div className="sub" style={{ fontSize: 11 }}>
+                          {row.gamesScored} games
+                        </div>
+                      </td>
+                      <td className="r">
+                        <strong>{row.points}</strong>
+                      </td>
+                      <td className="r">
+                        <strong>{row.accuracyPct}%</strong>
+                      </td>
+                      <td
+                        className="r proj-hide-xs"
+                        style={{ color: "var(--mut)" }}
+                      >
+                        {row.acc2026Pct != null ? `${row.acc2026Pct}%` : "—"}
+                      </td>
+                      <td className="r">
+                        {row.exactV3}{" "}
+                        <span className="sub" style={{ fontSize: 11 }}>
+                          ({row.exactV3Pct}%)
+                        </span>
+                      </td>
+                      <td className="r proj-hide-xs">{row.top3Pct}%</td>
+                      <td className="r proj-hide-sm">{row.exactAll}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CollapsibleCard>
 
           {/* Simulated 2027 vs Actual 2026 Leaderboard */}
           <div className="card" style={{ marginBottom: 16 }}>
@@ -282,9 +423,9 @@ export function ProjectionCentreTab({
               <div>
                 <h3>Simulated 2027 Leaderboard vs 2026 Actuals</h3>
                 <p className="sub">
-                  Exact 2026 picks replayed on all 176 matching games + user
-                  tipping-pattern predictions on the 31 extra 2027 double-ups
-                  &amp; Niko&apos;s unpicked R18–R24 games.
+                  Switch between Simulated Official AFL Umpire votes, Consensus,
+                  or any individual mate to compare 2026 actual totals vs the
+                  simulated 2027 fixture.
                 </p>
               </div>
               <div className="bar-group">
@@ -322,7 +463,7 @@ export function ProjectionCentreTab({
                     <th className="r">2026</th>
                     <th className="r">2027 Sim</th>
                     <th className="r">vs 2026</th>
-                    {simView === "Consensus" && (
+                    {(simView === "Consensus" || simView === "Official") && (
                       <>
                         <th className="r proj-hide-xs">Exact 176</th>
                         <th className="r proj-hide-xs">31 DUs</th>
@@ -334,6 +475,8 @@ export function ProjectionCentreTab({
                 <tbody>
                   {simRows.map((r, idx) => {
                     const dec = simView === "Consensus";
+                    const showSplit =
+                      simView === "Consensus" || simView === "Official";
                     const rankCls =
                       idx === 0
                         ? "rank-1"
@@ -394,19 +537,19 @@ export function ProjectionCentreTab({
                             {formatVotes(r.delta, dec)}
                           </span>
                         </td>
-                        {simView === "Consensus" && (
+                        {showSplit && (
                           <>
                             <td
                               className="r proj-hide-xs"
                               style={{ color: "var(--mut)" }}
                             >
-                              {formatVotes(r.exactV, true)}
+                              {formatVotes(r.exactV, dec)}
                             </td>
                             <td
                               className="r proj-hide-xs"
                               style={{ color: "var(--brand)", fontWeight: 700 }}
                             >
-                              {r.duV > 0 ? `+${formatVotes(r.duV, true)}` : "—"}
+                              {r.duV > 0 ? `+${formatVotes(r.duV, dec)}` : "—"}
                             </td>
                           </>
                         )}
@@ -505,6 +648,40 @@ export function ProjectionCentreTab({
                       )}
                     </div>
                     <div className="sim-du-rows">
+                      {item.official && (
+                        <div
+                          className="sim-du-row"
+                          style={{
+                            paddingBottom: 6,
+                            marginBottom: 4,
+                            borderBottom: "1px dashed var(--bdr)",
+                          }}
+                        >
+                          <span
+                            className="sim-du-who"
+                            style={{ color: "var(--gold, #d97706)", fontWeight: 800 }}
+                          >
+                            Official
+                          </span>
+                          <div className="reveal-picks">
+                            {[
+                              { pts: 3, name: item.official.v3, cls: "rv-3" },
+                              { pts: 2, name: item.official.v2, cls: "rv-2" },
+                              { pts: 1, name: item.official.v1, cls: "rv-1" },
+                            ].map((pk) => (
+                              <button
+                                key={`official-${pk.pts}`}
+                                type="button"
+                                className={`rv-chip ${pk.cls}`}
+                                onClick={() => onOpenPlayer?.(pk.name)}
+                              >
+                                <span className="rv-pts">{pk.pts}</span>
+                                <span>{shortPlayerName(pk.name)}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {[...CONFIG.USERS, CONFIG.AFL].map((seat) => {
                         const e = item.picksBySeat[seat];
                         if (!e) return null;

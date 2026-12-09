@@ -2,6 +2,7 @@ import { CONFIG, clubName } from "../data/config";
 import { FIXTURES } from "../data/fixtures";
 import { MATCHES_2026, PLAYERS_2026 } from "../data/history2026";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
+import { calcOfficialStandings, calcTipsterAccuracy } from "./analytics";
 import { calcStandings, createEmptyPredictions } from "./consensus";
 
 const ALL_PREDICTORS = [...CONFIG.USERS, CONFIG.AFL];
@@ -64,7 +65,8 @@ export function get2026TippingAnalysis() {
         pred2026[seat][m.id] = { ...dec, ok: true };
       }
     });
-    return { ...m, picks };
+    const official = decodePicks(m.o);
+    return { ...m, picks, official };
   });
 
   // Compute match-level consensus points in 2026
@@ -282,8 +284,120 @@ export function get2026TippingAnalysis() {
       clubGames2026[c] > 0 ? round2(consClubTot[c] / clubGames2026[c]) : 3.0;
   });
 
-  // Precompute 2026 totals by view (Consensus + each predictor)
+  // Learn Official 2026 AFL Umpire DNA (totals, bias vs group consensus, exact-3v agreement)
+  const officialPlayerTot = {};
+  const officialClubTot = {};
+  Object.keys(CONFIG.CLUBS).forEach((c) => {
+    officialClubTot[c] = 0;
+  });
+  let offExact3Agree = 0;
+  let offGames = 0;
+
+  decodedMatches.forEach((m) => {
+    const off = m.official;
+    if (!off) return;
+    offGames += 1;
+    [
+      [off.v3, 3],
+      [off.v2, 2],
+      [off.v1, 1],
+    ].forEach(([p, pts]) => {
+      officialPlayerTot[p] = (officialPlayerTot[p] || 0) + pts;
+      const c = player2026Club[p] || PLAYER_TO_CLUB[p];
+      if (c && officialClubTot[c] != null) officialClubTot[c] += pts;
+    });
+    const cmap = consByMatch[m.id] || {};
+    const topCons = Object.entries(cmap).sort((a, b) => b[1] - a[1])[0];
+    if (topCons && topCons[0] === off.v3) offExact3Agree += 1;
+  });
+
+  const officialClubVpg = {};
+  Object.keys(CONFIG.CLUBS).forEach((c) => {
+    officialClubVpg[c] =
+      clubGames2026[c] > 0 ? round2(officialClubTot[c] / clubGames2026[c]) : 3.0;
+  });
+
+  const umpireBias = {};
+  const allOffP = new Set([
+    ...Object.keys(officialPlayerTot),
+    ...Object.keys(consPlayerTot),
+  ]);
+  allOffP.forEach((p) => {
+    umpireBias[p] = round2(
+      ((officialPlayerTot[p] || 0) - (consPlayerTot[p] || 0)) /
+        Math.max(1, offGames / 23)
+    );
+  });
+
+  const umpireV3AgreePct =
+    offGames > 0 ? Math.round((offExact3Agree / offGames) * 100) : 69;
+
+  // Compute exact 2026 actual accuracy per tipster using the same scoring rules as Brownlow Night
+  const accuracy2026ByName = {};
+  ["Consensus", ...ALL_PREDICTORS].forEach((name) => {
+    let games = 0;
+    let pts = 0;
+    let exactV3 = 0;
+    let exactAll = 0;
+    let top3Hits = 0;
+    decodedMatches.forEach((m) => {
+      const off = m.official;
+      if (!off) return;
+      const offSet = new Set([off.v3, off.v2, off.v1]);
+      let pick = null;
+      if (name === "Consensus") {
+        const cmap = consByMatch[m.id] || {};
+        const top3 = Object.entries(cmap)
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .slice(0, 3)
+          .map(([p]) => p);
+        if (top3.length === 3) {
+          pick = { v3: top3[0], v2: top3[1], v1: top3[2] };
+        }
+      } else {
+        pick = m.picks[name] || null;
+      }
+      if (!pick) return;
+      games += 1;
+      if (pick.v3 === off.v3) {
+        pts += 3;
+        exactV3 += 1;
+      } else if (offSet.has(pick.v3)) {
+        pts += 1;
+      }
+      if (pick.v2 === off.v2) {
+        pts += 2;
+      } else if (offSet.has(pick.v2)) {
+        pts += 1;
+      }
+      if (pick.v1 === off.v1) {
+        pts += 1;
+      } else if (offSet.has(pick.v1)) {
+        pts += 1;
+      }
+      if (pick.v3 === off.v3 && pick.v2 === off.v2 && pick.v1 === off.v1) {
+        exactAll += 1;
+      }
+      top3Hits += [pick.v3, pick.v2, pick.v1].filter((p) =>
+        offSet.has(p)
+      ).length;
+    });
+    const maxPts = games * 6;
+    accuracy2026ByName[name] = {
+      gamesScored: games,
+      points: pts,
+      maxPts,
+      accuracyPct: maxPts ? Math.round((pts / maxPts) * 100) : 0,
+      exactV3,
+      exactV3Pct: games ? Math.round((exactV3 / games) * 100) : 0,
+      exactAll,
+      top3Pct: games ? Math.round((top3Hits / (games * 3)) * 100) : 0,
+    };
+  });
+
+  // Precompute 2026 totals by view (Official + Consensus + each predictor)
   const totals2026ByView = {
+    Official: { ...officialPlayerTot },
     Consensus: Object.fromEntries(
       Object.entries(consPlayerTot).map(([p, v]) => [p, round1(v)])
     ),
@@ -296,6 +410,11 @@ export function get2026TippingAnalysis() {
     decodedMatches,
     consByMatch,
     consPlayerTot,
+    officialPlayerTot,
+    officialClubVpg,
+    umpireBias,
+    umpireV3AgreePct,
+    accuracy2026ByName,
     player2026Club,
     clubStrength2026,
     userProfiles,
@@ -331,14 +450,23 @@ function pickReplacementPlayer({
   ].filter((p) => !excludeSet.has(p));
 
   const candidates = sameClubPool.length >= 3 ? sameClubPool : fullPool;
-  const prof = analysis.userProfiles[seat];
+  const isOfficial = seat === "Official";
+  const prof = isOfficial ? null : analysis.userProfiles[seat];
 
   const scored = candidates
     .map((p) => {
       const base = analysis.consPlayerTot[p] || 0.35;
-      const uTot = prof?.pTot?.[p] || 0;
-      const bias = Math.max(-4, Math.min(8, prof?.playerBias?.[p] || 0));
-      const w = Math.max(0.15, Math.pow(base * 0.55 + uTot * 0.45 + Math.max(0, bias) * 0.4, 0.85));
+      const uTot = isOfficial
+        ? analysis.officialPlayerTot?.[p] || 0
+        : prof?.pTot?.[p] || 0;
+      const rawBias = isOfficial
+        ? analysis.umpireBias?.[p] || 0
+        : prof?.playerBias?.[p] || 0;
+      const bias = Math.max(-4, Math.min(8, rawBias));
+      const w = Math.max(
+        0.15,
+        Math.pow(base * 0.55 + uTot * 0.45 + Math.max(0, bias) * 0.4, 0.85)
+      );
       return { p, w };
     })
     .sort((a, b) => b.w - a.w)
@@ -545,11 +673,53 @@ function simulateDoubleUpMatch({
     };
   });
 
-  return picksBySeat;
+  // Simulate Official AFL Umpire 3-2-1 from the same match-day reality layered with 2026 Umpire DNA
+  const offRng = makeRng(
+    hashStr(`${match27.id}-OFFICIAL-UMPIRES`) + seedRoll * 131071 + 409
+  );
+  const umpNoiseScale =
+    0.22 + (100 - (analysis.umpireV3AgreePct || 69)) * 0.0052;
+  const refOff = refMatch26?.official;
+
+  const officialRanked = topCandidates
+    .map((cand) => {
+      const uBias = analysis.umpireBias?.[cand.p] || 0;
+      const cBias =
+        ((analysis.officialClubVpg?.[cand.c] || 3.0) -
+          (analysis.clubStrength2026[cand.c] || 3.0)) *
+        0.45;
+      const refOffEcho =
+        refOff?.v3 === cand.p
+          ? 0.55
+          : refOff?.v2 === cand.p
+          ? 0.35
+          : refOff?.v1 === cand.p
+          ? 0.2
+          : 0;
+      const jitter =
+        (offRng() - 0.5) * 2 * umpNoiseScale * Math.max(2, cand.perf);
+      const umpScore =
+        cand.perf * (1 + Math.max(-0.24, Math.min(0.32, uBias * 0.022))) +
+        cBias +
+        refOffEcho +
+        jitter;
+      return { p: cand.p, umpScore };
+    })
+    .sort((x, y) => y.umpScore - x.umpScore);
+
+  const official = {
+    v3: officialRanked[0]?.p || "",
+    v2: officialRanked[1]?.p || "",
+    v1: officialRanked[2]?.p || "",
+  };
+
+  return { picksBySeat, official };
 }
 
 /**
- * Run the full 2026 → 2027 Season Simulation across all 207 matches of the 2027 AFL Fixture.
+ * Run the full 2026 → 2027 Season Simulation across all 207 matches of the 2027 AFL Fixture,
+ * including both all 5 predictors AND simulated official AFL Brownlow results modeled from
+ * the real 2026 AFL Brownlow Medal umpire votes.
  */
 export function simulate2027From2026({
   seedRoll = 0,
@@ -621,8 +791,11 @@ export function simulate2027From2026({
   });
 
   const predictions = createEmptyPredictions();
+  const officialVotes = {};
   const exactVotesByPlayer = {};
   const doubleUpVotesByPlayer = {};
+  const exactOfficialByPlayer = {};
+  const doubleUpOfficialByPlayer = {};
   const doubleUpDetails = [];
   let exactHaCount = 0;
   let exactSwappedCount = 0;
@@ -634,7 +807,7 @@ export function simulate2027From2026({
     const mapRec = matchMapping[m27.id];
     if (mapRec.source === "simulated_doubleup") {
       simulatedDoubleUpCount += 1;
-      const picksBySeat = simulateDoubleUpMatch({
+      const { picksBySeat, official } = simulateDoubleUpMatch({
         match27: m27,
         refMatch26: mapRec.match26,
         analysis,
@@ -646,6 +819,15 @@ export function simulate2027From2026({
           predictions[seat][m27.id] = { ...e, ok: true };
         }
       });
+      if (official && official.v3 && official.v2 && official.v1) {
+        officialVotes[m27.id] = { ...official, ok: true };
+        doubleUpOfficialByPlayer[official.v3] =
+          (doubleUpOfficialByPlayer[official.v3] || 0) + 3;
+        doubleUpOfficialByPlayer[official.v2] =
+          (doubleUpOfficialByPlayer[official.v2] || 0) + 2;
+        doubleUpOfficialByPlayer[official.v1] =
+          (doubleUpOfficialByPlayer[official.v1] || 0) + 1;
+      }
 
       // Track Consensus double-up votes for breakdown table
       const uW = (1 - CONFIG.AFL_WEIGHT) / CONFIG.USERS.length;
@@ -670,6 +852,7 @@ export function simulate2027From2026({
         match27: m27,
         refMatch26: mapRec.match26,
         picksBySeat,
+        official,
       });
       return;
     }
@@ -729,6 +912,49 @@ export function simulate2027From2026({
       };
     });
 
+    // Carry over exact 2026 official AFL Brownlow 3-2-1 votes (respecting 2027 transfers if enabled)
+    if (m26.official) {
+      const offRng = makeRng(
+        hashStr(`${m27.id}-Official-slot`) + seedRoll * 3571 + 911
+      );
+      const usedOff = new Set();
+      const offSlots = [m26.official.v3, m26.official.v2, m26.official.v1].map(
+        (p) => {
+          const isValidClub =
+            !respect2027Transfers ||
+            PLAYER_TO_CLUB[p] === m27.h ||
+            PLAYER_TO_CLUB[p] === m27.a;
+          if (p && isValidClub && !usedOff.has(p)) {
+            usedOff.add(p);
+            return p;
+          }
+          const rep = pickReplacementPlayer({
+            home: m27.h,
+            away: m27.a,
+            vacatedClub: p ? analysis.player2026Club[p] : null,
+            excludeSet: usedOff,
+            seat: "Official",
+            analysis,
+            rng: offRng,
+          });
+          if (rep) usedOff.add(rep);
+          return rep;
+        }
+      );
+      officialVotes[m27.id] = {
+        v3: offSlots[0],
+        v2: offSlots[1],
+        v1: offSlots[2],
+        ok: true,
+      };
+      exactOfficialByPlayer[offSlots[0]] =
+        (exactOfficialByPlayer[offSlots[0]] || 0) + 3;
+      exactOfficialByPlayer[offSlots[1]] =
+        (exactOfficialByPlayer[offSlots[1]] || 0) + 2;
+      exactOfficialByPlayer[offSlots[2]] =
+        (exactOfficialByPlayer[offSlots[2]] || 0) + 1;
+    }
+
     // Track exact-match Consensus votes
     const uW = (1 - CONFIG.AFL_WEIGHT) / CONFIG.USERS.length;
     CONFIG.USERS.forEach((u) => {
@@ -749,26 +975,51 @@ export function simulate2027From2026({
     }
   });
 
-  // Compute simulated 2027 standings for Consensus and each predictor
+  // Compute simulated 2027 standings for Official, Consensus, and each predictor
+  const officialStandings = calcOfficialStandings(officialVotes);
   const standingsByView = {
     Consensus: calcStandings(predictions, "Consensus", 1, 24).list,
+    Official: officialStandings.list,
   };
   ALL_PREDICTORS.forEach((seat) => {
     standingsByView[seat] = calcStandings(predictions, seat, 1, 24).list;
   });
 
-  // Enrich Consensus leaderboard with 2026 comparison & exact vs double-up split
+  // Score every predictor + Consensus against the simulated 2027 official Brownlow count
+  const accuracyBoard = calcTipsterAccuracy(predictions, officialVotes).map(
+    (row) => {
+      const hist = analysis.accuracy2026ByName?.[row.name] || null;
+      return {
+        ...row,
+        acc2026Pct: hist ? hist.accuracyPct : null,
+        exactV3_2026Pct: hist ? hist.exactV3Pct : null,
+        points2026: hist ? hist.points : null,
+        games2026: hist ? hist.gamesScored : null,
+      };
+    }
+  );
+
+  // Enrich leaderboard with 2026 comparison & exact vs double-up split
   const buildComparisonRows = (viewKey) => {
     const list = standingsByView[viewKey] || [];
     const base2026 = analysis.totals2026ByView[viewKey] || {};
     const isCons = viewKey === "Consensus";
+    const isOff = viewKey === "Official";
 
     return list.map((rec, idx) => {
       const v2026 = round1(base2026[rec.p] || 0);
       const v2027 = round1(rec.tot);
       const delta = round1(v2027 - v2026);
-      const exactV = isCons ? round1(exactVotesByPlayer[rec.p] || 0) : null;
-      const duV = isCons ? round1(doubleUpVotesByPlayer[rec.p] || 0) : null;
+      const exactV = isCons
+        ? round1(exactVotesByPlayer[rec.p] || 0)
+        : isOff
+        ? round1(exactOfficialByPlayer[rec.p] || 0)
+        : null;
+      const duV = isCons
+        ? round1(doubleUpVotesByPlayer[rec.p] || 0)
+        : isOff
+        ? round1(doubleUpOfficialByPlayer[rec.p] || 0)
+        : null;
       return {
         rank: idx + 1,
         p: rec.p,
@@ -788,6 +1039,9 @@ export function simulate2027From2026({
 
   return {
     predictions,
+    officialVotes,
+    officialStandings,
+    accuracyBoard,
     standingsByView,
     buildComparisonRows,
     doubleUpDetails,
@@ -801,6 +1055,7 @@ export function simulate2027From2026({
       transferSwapsCount,
       reconstructedMissingCount,
       transfersCount: analysis.transfers.length,
+      officialMatchesCount: Object.keys(officialVotes).length,
     },
   };
 }

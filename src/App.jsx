@@ -94,6 +94,10 @@ export default function App() {
     club: "ALL",
     nonce: 0,
   });
+  const [insightsJump, setInsightsJump] = useState({
+    subTab: "profiles",
+    nonce: 0,
+  });
   const [toasts, setToasts] = useState([]);
   const [syncing, setSyncing] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -623,7 +627,7 @@ export default function App() {
     }
   };
 
-  const handleLoadSimulatedSeason = async (simPred) => {
+  const handleLoadSimulatedSeason = async (simPred, simOfficial = null) => {
     try {
       const rows = [];
       [...CONFIG.USERS, CONFIG.AFL].forEach((predictor) => {
@@ -636,9 +640,23 @@ export default function App() {
       await dataService.clearAllPredictions();
       await dataService.bulkUpsertPredictions(rows);
       setPredictions(simPred);
-      addToast(
-        `Loaded 2026-modeled 2027 season (${rows.length} entries across all 5 predictors)`
-      );
+
+      if (simOfficial && Object.keys(simOfficial).length > 0) {
+        await dataService.clearAllOfficialVotes();
+        const { cloudSynced } =
+          await dataService.bulkUpsertOfficialVotes(simOfficial);
+        setOfficialVotes(simOfficial);
+        if (isCloudMode && !cloudSynced) setPhase2CloudReady(false);
+        addToast(
+          `Loaded 2027 sim (${rows.length} votes) + ${
+            Object.keys(simOfficial).length
+          } official Brownlow results!`
+        );
+      } else {
+        addToast(
+          `Loaded 2026-modeled 2027 season (${rows.length} entries across all 5 predictors)`
+        );
+      }
     } catch (err) {
       addToast(err.message || "Could not load simulated 2027 season");
       hydrate();
@@ -1128,6 +1146,13 @@ export default function App() {
                 onGoFixtures={() => handleSelectTab("fixtures")}
                 onSeedDemo={handleSeedDemo}
                 onLoadSimulatedSeason={handleLoadSimulatedSeason}
+                onOpenBrownlowNight={() => {
+                  setInsightsJump((prev) => ({
+                    subTab: "brownlow",
+                    nonce: prev.nonce + 1,
+                  }));
+                  handleSelectTab("insights");
+                }}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
                 onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
               />
@@ -1156,11 +1181,13 @@ export default function App() {
 
             {activeTab === "insights" && (
               <InsightsTab
+                key={`insights-${insightsJump.nonce}`}
                 currentSeat={currentSeat}
                 predictions={predictions}
                 officialVotes={officialVotes}
                 savedMultis={savedMultis}
                 ineligible={ineligible}
+                initialSubTab={insightsJump.subTab}
                 isCloudMode={isCloudMode}
                 phase2CloudReady={phase2CloudReady}
                 onSaveOfficialVote={handleSaveOfficialVote}

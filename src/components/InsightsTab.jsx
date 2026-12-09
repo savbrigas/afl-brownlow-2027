@@ -88,6 +88,7 @@ export function InsightsTab({
   officialVotes = {},
   savedMultis = [],
   ineligible = {},
+  initialSubTab = "profiles",
   isCloudMode,
   phase2CloudReady,
   onSaveOfficialVote,
@@ -100,7 +101,7 @@ export function InsightsTab({
   const defaultSeat = CONFIG.USERS.includes(currentSeat)
     ? currentSeat
     : CONFIG.USERS[0];
-  const [subTab, setSubTab] = useState("profiles");
+  const [subTab, setSubTab] = useState(initialSubTab || "profiles");
   const [selectedMate, setSelectedMate] = useState(defaultSeat);
 
   // Debates filters
