@@ -5,7 +5,9 @@ import {
   calcPlayerDeepStats,
 } from "../lib/analytics";
 import { formatCount, formatVotes } from "../lib/consensus";
+import { getPlayerHistoricalProfile } from "../lib/playerHistoryEngine";
 import { ClubBadge } from "./ClubBadge";
+import { PlayerHistoryPanel } from "./PlayerHistoryPanel";
 
 export function PlayerModal({
   playerName,
@@ -18,6 +20,7 @@ export function PlayerModal({
   onClose,
 }) {
   const [reason, setReason] = useState("Suspended");
+  const [modalTabOverride, setModalTabOverride] = useState(null);
 
   const stats = useMemo(
     () => (playerName ? calcPlayerDeepStats(predictions, playerName) : null),
@@ -29,7 +32,19 @@ export function PlayerModal({
     return calcOpponentStrengthSplits(predictions).byPlayer[playerName] || null;
   }, [predictions, playerName]);
 
+  const hist = useMemo(
+    () =>
+      playerName
+        ? getPlayerHistoricalProfile(playerName, stats?.lastR || 0)
+        : null,
+    [playerName, stats?.lastR]
+  );
+
   if (!playerName || !stats) return null;
+
+  const defaultTab =
+    stats.tot <= 0 && hist ? "history" : "season";
+  const modalTab = modalTabOverride || defaultTab;
 
   const { club } = stats;
   const cHex = clubColor(club);
@@ -71,26 +86,48 @@ export function PlayerModal({
                     <span className="pm-hero-pill">#{stats.rank} Overall</span>
                   )}
                   <span className="pm-hero-club">{clubName(club)}</span>
+                  {hist?.career?.brownlowWins > 0 && (
+                    <span className="pm-hero-pill">
+                      &#127941; {hist.career.brownlowWins}&times; Winner
+                    </span>
+                  )}
                   {ineligInfo && (
                     <span className="inelig-pill">INELIGIBLE</span>
                   )}
                 </div>
                 <h3 className="pm-hero-name">{playerName}</h3>
-                {stats.lastR > 0 && (
+                {stats.lastR > 0 ? (
                   <div className="pm-hero-sub">
                     24R Pace: <strong>{formatVotes(stats.pace, true)}</strong>{" "}
                     votes · Poll rate: {stats.pollRatePct}%
+                    {hist?.hasHistory
+                      ? ` · Career: ${hist.career.votes}v`
+                      : ""}
                   </div>
-                )}
+                ) : hist?.hasHistory ? (
+                  <div className="pm-hero-sub">
+                    Career: <strong>{hist.career.votes}v</strong> (
+                    {hist.career.c3}×3v)
+                    {hist.career.vpg > 0
+                      ? ` · ${hist.career.vpg.toFixed(2)} v/g`
+                      : ""}
+                  </div>
+                ) : null}
               </div>
             </div>
 
             <div className="pm-hero-right">
               <div className="pm-hero-stat">
                 <span className="pm-hero-votes">
-                  {formatVotes(stats.tot, true)}
+                  {stats.tot > 0
+                    ? formatVotes(stats.tot, true)
+                    : hist?.hasHistory
+                    ? hist.career.votes
+                    : "0"}
                 </span>
-                <span className="pm-hero-votes-lbl">votes</span>
+                <span className="pm-hero-votes-lbl">
+                  {stats.tot > 0 ? "2027 votes" : "career v"}
+                </span>
               </div>
               <div className="pm-hero-btns">
                 {onToggleWatchlist && (
@@ -137,8 +174,75 @@ export function PlayerModal({
         </div>
 
         <div className="mod-hero-body">
+          {/* Modal View Switcher: 2027 Season vs Career & History */}
+          {hist && (
+            <div className="seg pm-view-seg" aria-label="Player profile view">
+              <button
+                type="button"
+                className={modalTab === "season" ? "active" : ""}
+                onClick={() => setModalTabOverride("season")}
+              >
+                2027 Season ({formatVotes(stats.tot, true)}v)
+              </button>
+              <button
+                type="button"
+                className={modalTab === "history" ? "active" : ""}
+                onClick={() => setModalTabOverride("history")}
+              >
+                Career &amp; History
+                {hist.hasHistory ? ` (${hist.career.votes}v)` : ""}
+              </button>
+            </div>
+          )}
 
-        {onToggleIneligible && (
+          {modalTab === "history" && (
+            <PlayerHistoryPanel hist={hist} club={club} />
+          )}
+
+          {modalTab === "season" && (
+            <>
+              {/* Quick Historical Snapshot Banner on 2027 Season view */}
+              {hist && (
+                <button
+                  type="button"
+                  className="ph-quick-strip"
+                  onClick={() => setModalTabOverride("history")}
+                >
+                  <div className="ph-quick-pills">
+                    {hist.hasHistory && (
+                      <span className="pill p-no">
+                        Career: <strong>{hist.career.votes}v</strong> (
+                        {hist.career.c3}×3v)
+                      </span>
+                    )}
+                    {hist.umpireIndex && (
+                      <span
+                        className={`pill ${
+                          hist.umpireIndex.tone === "ok"
+                            ? "p-ok"
+                            : hist.umpireIndex.tone === "warn"
+                            ? "p-warn"
+                            : "p-info"
+                        }`}
+                      >
+                        2026: {hist.umpireIndex.tag} (
+                        {hist.umpireIndex.diff > 0 ? "+" : ""}
+                        {formatVotes(hist.umpireIndex.diff, true)}v)
+                      </span>
+                    )}
+                    {hist.upcomingBunny && (
+                      <span className="pill p-ok">
+                        &#127919; R{hist.upcomingBunny.round} vs{" "}
+                        {hist.upcomingBunny.opponent} ({hist.upcomingBunny.histVotes}
+                        v hist)
+                      </span>
+                    )}
+                  </div>
+                  <span className="ph-quick-link">Full History &rarr;</span>
+                </button>
+              )}
+
+              {onToggleIneligible && (
           <div className={`inelig-bar ${ineligInfo ? "is-flagged" : ""}`}>
             {ineligInfo ? (
               <>
@@ -482,6 +586,8 @@ export function PlayerModal({
             </tbody>
           </table>
         </div>
+            </>
+          )}
         </div>
       </div>
     </div>
