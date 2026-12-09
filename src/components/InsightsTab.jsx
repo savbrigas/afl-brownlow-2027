@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import { FIXTURES, ROUNDS } from "../data/fixtures";
 import { calcStandings, formatVotes } from "../lib/consensus";
@@ -26,6 +26,12 @@ import { shortPlayerName } from "../lib/format";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
 import { PlayerPicker } from "./PlayerPicker";
+
+const PastResults2026Section = lazy(() =>
+  import("./PastResults2026Section").then((m) => ({
+    default: m.PastResults2026Section,
+  }))
+);
 
 function DeltaBarList({ items, positive, onOpenPlayer, isClub = false }) {
   if (!items.length) {
@@ -281,6 +287,13 @@ export function InsightsTab({
             {officialStandings.scoredGames > 0
               ? ` (${officialStandings.scoredGames})`
               : ""}
+          </button>
+          <button
+            type="button"
+            className={subTab === "past2026" ? "active" : ""}
+            onClick={() => handleSwitchSubTab("past2026")}
+          >
+            Past Results (2026)
           </button>
         </div>
       </div>
@@ -1873,6 +1886,21 @@ export function InsightsTab({
             </div>
           </div>
         </>
+      )}
+
+      {/* ============================================================
+          SUB-TAB 5: PAST RESULTS (2026 ARCHIVE)
+          ============================================================ */}
+      {subTab === "past2026" && (
+        <Suspense
+          fallback={
+            <div className="card empty-state">
+              <p className="sub">Loading 2026 Brownlow archive...</p>
+            </div>
+          }
+        >
+          <PastResults2026Section onOpenPlayer={onOpenPlayer} />
+        </Suspense>
       )}
     </section>
   );

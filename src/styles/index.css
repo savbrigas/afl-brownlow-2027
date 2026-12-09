@@ -6129,11 +6129,153 @@ a,
   min-width: 58px;
 }
 
-
-
-
-
-
-
-
-
+/* ============================================================
+   PAST RESULTS (2026 ARCHIVE) IN INSIGHTS TAB
+   ============================================================ */
+.past-round-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.past-round-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  margin-bottom: 10px;
+}
+.past-round-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.past-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.past-match-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 820px) {
+  .past-match-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.past-match-card {
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.past-off-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+.past-off-lbl {
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gold, #d97706);
+  min-width: 58px;
+}
+.past-tip-row {
+  display: grid;
+  grid-template-columns: 62px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+}
+.past-tip-cons {
+  padding-bottom: 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px dashed var(--bd);
+}
+.past-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--fg);
+  cursor: pointer;
+  line-height: 1.3;
+}
+.past-chip-pts {
+  font-size: 10px;
+  font-weight: 900;
+  opacity: 0.85;
+}
+.past-chip-exact {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.5);
+  color: var(--ok);
+}
+.past-chip-hit {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.42);
+  color: var(--brand);
+}
+.past-chip-miss {
+  opacity: 0.58;
+}
+.past-score-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--bd);
+  color: var(--mut);
+  white-space: nowrap;
+}
+.past-score-hi {
+  color: var(--ok);
+  border-color: rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.1);
+}
+.past-score-perf {
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.18);
+}
+[data-theme="dark"] .past-score-perf {
+  color: #fbbf24;
+}
+@media (max-width: 520px) {
+  .past-tip-row {
+    grid-template-columns: 52px 1fr auto;
+    gap: 5px;
+  }
+  .past-tip-row .sim-du-who {
+    min-width: 0;
+    font-size: 11px;
+  }
+}
