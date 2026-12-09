@@ -6053,6 +6053,82 @@ a,
   }
 }
 
+/* 2026 -> 2027 Season Simulator Cards */
+.sim-dna-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 640px) {
+  .sim-dna-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 1020px) {
+  .sim-dna-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.sim-dna-card {
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.sim-dna-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sim-du-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 780px) {
+  .sim-du-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.sim-du-card {
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-du-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--bd);
+}
+.sim-du-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sim-du-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sim-du-who {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--mut);
+  min-width: 58px;
+}
+
 
 
 

@@ -623,6 +623,28 @@ export default function App() {
     }
   };
 
+  const handleLoadSimulatedSeason = async (simPred) => {
+    try {
+      const rows = [];
+      [...CONFIG.USERS, CONFIG.AFL].forEach((predictor) => {
+        const map = simPred?.[predictor];
+        if (!map) return;
+        Object.entries(map).forEach(([match_id, e]) => {
+          if (e) rows.push({ predictor, match_id, ...e });
+        });
+      });
+      await dataService.clearAllPredictions();
+      await dataService.bulkUpsertPredictions(rows);
+      setPredictions(simPred);
+      addToast(
+        `Loaded 2026-modeled 2027 season (${rows.length} entries across all 5 predictors)`
+      );
+    } catch (err) {
+      addToast(err.message || "Could not load simulated 2027 season");
+      hydrate();
+    }
+  };
+
   const handleSeedOfficialDemo = async (maxRound = 24) => {
     const rounds = typeof maxRound === "number" ? maxRound : 24;
     try {
@@ -1101,8 +1123,11 @@ export default function App() {
               <ProjectionCentreTab
                 predictions={predictions}
                 ineligible={ineligible}
+                isAdmin={isAdmin}
+                isCloudMode={isCloudMode}
                 onGoFixtures={() => handleSelectTab("fixtures")}
                 onSeedDemo={handleSeedDemo}
+                onLoadSimulatedSeason={handleLoadSimulatedSeason}
                 onOpenPlayer={(p) => setInspectPlayer(p)}
                 onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
               />
