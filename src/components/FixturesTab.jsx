@@ -11,6 +11,7 @@ import {
 } from "../lib/insights";
 import { shortPlayerName } from "../lib/format";
 import { hapticTap } from "../lib/haptics";
+import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 import {
   calcClubStrengths,
   calcMatchVoteEdge,
@@ -660,6 +661,10 @@ export function FixturesTab({
   const [editingMatches, setEditingMatches] = useState({});
   const [jumpMatchId, setJumpMatchId] = useState(null);
   const touchStartRef = useRef(null);
+  const roundSheetRef = useSheetDragDismiss(
+    () => setRoundGridOpen(false),
+    roundGridOpen
+  );
 
   const clubStrengths = useMemo(
     () => calcClubStrengths(predictions),
@@ -1788,6 +1793,7 @@ export function FixturesTab({
             }}
           >
             <div
+              ref={roundSheetRef}
               className="mod mod-mob-sheet rg-modal"
               role="dialog"
               aria-modal="true"

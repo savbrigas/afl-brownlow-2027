@@ -30,6 +30,7 @@ import {
 import { dataService } from "../lib/dataService";
 import { shortPlayerName } from "../lib/format";
 import { hapticTap } from "../lib/haptics";
+import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
 
@@ -291,6 +292,10 @@ export function BetBuilderTab({
   const [ownerFilter, setOwnerFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [slipDrawerOpen, setSlipDrawerOpen] = useState(false);
+  const slipSheetRef = useSheetDragDismiss(
+    () => setSlipDrawerOpen(false),
+    slipDrawerOpen
+  );
   const [openSavedLegs, setOpenSavedLegs] = useState({});
   const defaultSavedLegsOpen =
     typeof window === "undefined" || window.innerWidth >= 768;
@@ -2263,6 +2268,7 @@ export function BetBuilderTab({
           }}
         >
           <div
+            ref={slipSheetRef}
             className="mod mod-sheet"
             role="dialog"
             aria-modal="true"

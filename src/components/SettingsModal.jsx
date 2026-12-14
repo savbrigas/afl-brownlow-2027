@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CONFIG } from "../data/config";
 import { hapticTap, isHapticsEnabled, setHapticsEnabled } from "../lib/haptics";
+import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 import {
   getPushPrefs,
   isIosNeedsHomeScreen,
@@ -56,6 +57,7 @@ export function SettingsModal({
   const [pushPrefs, setPushPrefs] = useState(() =>
     getPushPrefs(currentSeat, theme?.pushPrefs)
   );
+  const sheetRef = useSheetDragDismiss(onClose);
 
   const iosNeedsInstall = isIosNeedsHomeScreen();
   const vapidReady = isVapidConfigured();
@@ -110,6 +112,7 @@ export function SettingsModal({
       }}
     >
       <div
+        ref={sheetRef}
         className="mod mod-mob-sheet"
         role="dialog"
         aria-modal="true"

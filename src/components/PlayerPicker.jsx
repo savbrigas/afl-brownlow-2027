@@ -4,6 +4,7 @@ import { clubName } from "../data/config";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
 import { shortPlayerName } from "../lib/format";
 import { hapticTap } from "../lib/haptics";
+import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 import { ClubBadge } from "./ClubBadge";
 
 let cachedPlayerHistory = null;
@@ -128,6 +129,11 @@ export const PlayerPicker = memo(function PlayerPicker({
       return next;
     });
   };
+
+  const sheetRef = useSheetDragDismiss(
+    () => setOpen(false),
+    open && isMobileSheet
+  );
 
   useEffect(() => {
     if (!open) return undefined;
@@ -575,6 +581,7 @@ export const PlayerPicker = memo(function PlayerPicker({
             }}
           >
             <div
+              ref={sheetRef}
               className="mod mod-sheet pp-sheet"
               role="dialog"
               aria-modal="true"

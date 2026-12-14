@@ -8,6 +8,7 @@ import {
   rankMatchPlayers,
   suggestTop3ForMatch,
 } from "../lib/matchStatsEngine";
+import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 import { getVenueContext } from "../lib/venueIntel";
 import { ClubBadge } from "./ClubBadge";
 
@@ -28,6 +29,7 @@ export function MatchStatsModal({
   const [teamFilter, setTeamFilter] = useState("ALL"); // "ALL" | home | away
   const [sortBy, setSortBy] = useState("brownlow"); // "brownlow" | "di" | "gl" | "tk"
   const [search, setSearch] = useState("");
+  const sheetRef = useSheetDragDismiss(onClose);
 
   // Local draft for 3-2-1 selection inside the match card
   const [draft, setDraft] = useState(() => ({
@@ -221,6 +223,7 @@ export function MatchStatsModal({
       }}
     >
       <div
+        ref={sheetRef}
         className="mod mod-wide mod-mob-sheet mod-with-hero ms-modal"
         role="dialog"
         aria-modal="true"

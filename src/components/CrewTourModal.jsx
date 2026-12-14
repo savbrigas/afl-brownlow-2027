@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { hapticTap } from "../lib/haptics";
+import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 
 const TOUR_STEPS = [
   {
@@ -67,6 +68,7 @@ const TOUR_STEPS = [
 
 export function CrewTourModal({ currentSeat, onJumpTab, onClose }) {
   const [stepIdx, setStepIdx] = useState(0);
+  const sheetRef = useSheetDragDismiss(onClose);
   const step = TOUR_STEPS[stepIdx];
   const isLast = stepIdx === TOUR_STEPS.length - 1;
 
@@ -94,6 +96,7 @@ export function CrewTourModal({ currentSeat, onJumpTab, onClose }) {
       }}
     >
       <div
+        ref={sheetRef}
         className="mod mod-mob-sheet tour-mod"
         role="dialog"
         aria-modal="true"

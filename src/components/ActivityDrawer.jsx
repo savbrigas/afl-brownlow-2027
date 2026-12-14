@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { formatRelativeTime } from "../lib/activityLog";
 import { hapticTap } from "../lib/haptics";
+import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 
 function iconForType(type) {
   if (type === "vote") return "✅";
@@ -25,6 +26,8 @@ export function ActivityDrawer({
   onJumpRound,
   onClose,
 }) {
+  const sheetRef = useSheetDragDismiss(onClose);
+
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") onClose();
@@ -41,6 +44,7 @@ export function ActivityDrawer({
       }}
     >
       <div
+        ref={sheetRef}
         className="mod mod-mob-sheet act-drawer act-popover"
         role="dialog"
         aria-modal="true"

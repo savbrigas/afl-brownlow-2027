@@ -6,6 +6,7 @@ import {
 } from "../lib/analytics";
 import { formatCount, formatVotes } from "../lib/consensus";
 import { getPlayerHistoricalProfile } from "../lib/playerHistoryEngine";
+import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 import { ClubBadge } from "./ClubBadge";
 import { PlayerHistoryPanel } from "./PlayerHistoryPanel";
 
@@ -26,6 +27,7 @@ export function PlayerModal({
   const [modalTabOverride, setModalTabOverride] = useState(null);
   const [injGames, setInjGames] = useState(3);
   const [injNote, setInjNote] = useState("");
+  const sheetRef = useSheetDragDismiss(onClose);
 
   const stats = useMemo(
     () => (playerName ? calcPlayerDeepStats(predictions, playerName) : null),
@@ -76,6 +78,7 @@ export function PlayerModal({
       }}
     >
       <div
+        ref={sheetRef}
         className="mod mod-wide mod-mob-sheet mod-with-hero"
         role="dialog"
         aria-modal="true"

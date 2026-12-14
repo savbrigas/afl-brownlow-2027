@@ -10976,6 +10976,74 @@ button.active .pill-cnt {
   flex-wrap: wrap;
 }
 
+/* --- Modal Scroll Hardening, iOS Drag-to-Hide & Balanced Rundown Grid --- */
+.mod-with-hero {
+  max-height: 90dvh;
+}
+.mod-with-hero .pm-hero-banner,
+.mod-with-hero .cmp-hero-banner {
+  flex-shrink: 0;
+}
+.mod-hero-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.mod-mob-sheet,
+.mod-sheet {
+  will-change: transform;
+  overscroll-behavior: contain;
+}
+.sheet-handle {
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+}
+.sheet-handle::after {
+  content: "";
+  position: absolute;
+  inset: -12px -44px;
+}
+@media (max-width: 767px) {
+  .mod-mob-sheet {
+    max-height: 90dvh;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mod-mob-sheet.mod-with-hero .pm-hero-banner,
+  .mod-mob-sheet.mod-with-hero .cmp-hero-banner {
+    touch-action: none;
+  }
+  .mod-mob-sheet .mod-head,
+  .mod-sheet .pp-sheet-head,
+  .mod-sheet .mod-head {
+    touch-action: none;
+  }
+}
+
+/* Balanced Rundown Workbench & Symmetrical Splits Row */
+.rd-splits-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+@media (min-width: 860px) {
+  .rd-splits-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+@media (min-width: 960px) {
+  .rd-top.rd-workbench .rbr-list {
+    max-height: 820px;
+    overflow-y: auto;
+    padding-right: 4px;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Prevent iOS Safari auto-zoom on search/text inputs (keeps viewport locked to 100%) */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 767px) {

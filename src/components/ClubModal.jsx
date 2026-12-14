@@ -4,6 +4,7 @@ import { PLAYERS_BY_TEAM } from "../data/players";
 import { calcClubDeepDive } from "../lib/analytics";
 import { formatCount } from "../lib/consensus";
 import { hapticTap } from "../lib/haptics";
+import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 import { calcClubStrengths } from "../lib/venueIntel";
 import { ClubBadge } from "./ClubBadge";
 
@@ -19,6 +20,7 @@ export function ClubModal({
 }) {
   const [careerMap, setCareerMap] = useState(null);
   const [rosterView, setRosterView] = useState("depth");
+  const sheetRef = useSheetDragDismiss(onClose);
 
   useEffect(() => {
     if (!clubCode) return undefined;
@@ -187,6 +189,7 @@ export function ClubModal({
       }}
     >
       <div
+        ref={sheetRef}
         className="mod mod-wide mod-mob-sheet mod-with-hero"
         role="dialog"
         aria-modal="true"
@@ -262,7 +265,7 @@ export function ClubModal({
           </div>
         </div>
 
-        <div className="mod-body-pad">
+        <div className="mod-hero-body">
           {/* Cannibalisation Risk Meter */}
           <div className="pm-section">
             <div className="pm-sec-head">

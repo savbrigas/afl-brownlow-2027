@@ -1378,72 +1378,78 @@ export function RundownTab({
               })}
             </div>
           </CollapsibleCard>
-          <CollapsibleCard
-            title={`Leaders After First ${firstW} Rounds`}
-            subtitle={`Rounds 1–${firstW}`}
-            defaultOpenMobile={false}
-            defaultOpenDesktop
-            headerRight={
-              <div className="seg">
-                <button
-                  type="button"
-                  className={firstW === 5 ? "active" : ""}
-                  onClick={() => setFirstW(5)}
-                >
-                  First 5
-                </button>
-                <button
-                  type="button"
-                  className={firstW === 10 ? "active" : ""}
-                  onClick={() => setFirstW(10)}
-                >
-                  First 10
-                </button>
-              </div>
-            }
-          >
-            <RundownTable
-              rows={firstN.list.slice(0, 5)}
-              emptyMsg={`No confirmed votes in Rounds 1–${firstW}.`}
-              maxTot={firstN.list[0]?.tot}
-              onOpenPlayer={onOpenPlayer}
-              ineligible={ineligible}
-            />
-          </CollapsibleCard>
-
-          <CollapsibleCard
-            title={`Best in Last ${lastW} Rounds`}
-            subtitle={`Rounds ${lastStart}–${lastR}`}
-            defaultOpenMobile={false}
-            defaultOpenDesktop
-            headerRight={
-              <div className="seg">
-                <button
-                  type="button"
-                  className={lastW === 5 ? "active" : ""}
-                  onClick={() => setLastW(5)}
-                >
-                  Last 5
-                </button>
-                <button
-                  type="button"
-                  className={lastW === 10 ? "active" : ""}
-                  onClick={() => setLastW(10)}
-                >
-                  Last 10
-                </button>
-              </div>
-            }
-          >
-            <RundownTable
-              rows={lastN.list.slice(0, 5)}
-              emptyMsg={`No confirmed votes in Rounds ${lastStart}–${lastR}.`}
-              maxTot={lastN.list[0]?.tot}
-              onOpenPlayer={onOpenPlayer}
-              ineligible={ineligible}
-            />
-          </CollapsibleCard>
         </div>
+      </div>
+
+      {/* Symmetrical 2-Column Row: First N Rounds (Left) & Best in Last N Rounds (Right) */}
+      <div className="rd-splits-grid">
+        <CollapsibleCard
+          title={`Leaders After First ${firstW} Rounds`}
+          subtitle={`Rounds 1–${firstW}`}
+          defaultOpenMobile={false}
+          defaultOpenDesktop
+          headerRight={
+            <div className="seg">
+              <button
+                type="button"
+                className={firstW === 5 ? "active" : ""}
+                onClick={() => setFirstW(5)}
+              >
+                First 5
+              </button>
+              <button
+                type="button"
+                className={firstW === 10 ? "active" : ""}
+                onClick={() => setFirstW(10)}
+              >
+                First 10
+              </button>
+            </div>
+          }
+        >
+          <RundownTable
+            rows={firstN.list.slice(0, 5)}
+            emptyMsg={`No confirmed votes in Rounds 1–${firstW}.`}
+            maxTot={firstN.list[0]?.tot}
+            onOpenPlayer={onOpenPlayer}
+            ineligible={ineligible}
+            viewStyle={standingsStyle}
+          />
+        </CollapsibleCard>
+
+        <CollapsibleCard
+          title={`Best in Last ${lastW} Rounds`}
+          subtitle={`Rounds ${lastStart}–${lastR}`}
+          defaultOpenMobile={false}
+          defaultOpenDesktop
+          headerRight={
+            <div className="seg">
+              <button
+                type="button"
+                className={lastW === 5 ? "active" : ""}
+                onClick={() => setLastW(5)}
+              >
+                Last 5
+              </button>
+              <button
+                type="button"
+                className={lastW === 10 ? "active" : ""}
+                onClick={() => setLastW(10)}
+              >
+                Last 10
+              </button>
+            </div>
+          }
+        >
+          <RundownTable
+            rows={lastN.list.slice(0, 5)}
+            emptyMsg={`No confirmed votes in Rounds ${lastStart}–${lastR}.`}
+            maxTot={lastN.list[0]?.tot}
+            onOpenPlayer={onOpenPlayer}
+            ineligible={ineligible}
+            viewStyle={standingsStyle}
+          />
+        </CollapsibleCard>
       </div>
 
       {/* Unified Leaders per Club, Teammate Gap & Cannibalisation Radar */}

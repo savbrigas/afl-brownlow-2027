@@ -6,6 +6,7 @@ import { LEG_TYPES, formatOdds, makeLegId } from "../lib/betBuilder";
 import { calcStandings, formatCount, formatVotes } from "../lib/consensus";
 import { shortPlayerName } from "../lib/format";
 import { buildOddsModel, calcLegModelOdds } from "../lib/oddsModel";
+import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 import { ClubBadge } from "./ClubBadge";
 
 const ALL_PLAYERS_SORTED = Object.values(PLAYERS_BY_TEAM)
@@ -155,6 +156,7 @@ export function CompareModal({
   onAddH2HLeg,
   onClose,
 }) {
+  const sheetRef = useSheetDragDismiss(onClose);
   const standings = useMemo(
     () => calcStandings(predictions, "Consensus", 1, 24),
     [predictions]
@@ -319,6 +321,7 @@ export function CompareModal({
       }}
     >
       <div
+        ref={sheetRef}
         className="mod mod-wide mod-mob-sheet mod-with-hero"
         role="dialog"
         aria-modal="true"
