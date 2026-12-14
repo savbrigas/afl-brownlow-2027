@@ -145,30 +145,33 @@ html, body {
   }
 }
 .app-header-in {
-  max-width: 1000px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 10px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
 }
 @media (min-width: 768px) {
   .app-header-in {
-    padding: 10px 32px;
+    padding: 10px 28px;
+    gap: 12px;
   }
 }
 @media (min-width: 1120px) {
   .app-header-in {
-    padding: 10px 40px;
+    padding: 10px 48px;
+    gap: 18px;
   }
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   min-width: 0;
-  flex: 1;
+  flex: 0 1 auto;
+  overflow: hidden;
 }
 .mark {
   width: 36px;
@@ -202,28 +205,36 @@ html, body {
   font-weight: 800;
   letter-spacing: -0.015em;
   line-height: 1.2;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.brand-title-full {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .brand-sub {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-top: 1px;
-  font-size: 12px;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 11.5px;
   color: var(--mut);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .sync-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   padding: 1px 7px;
   border-radius: 999px;
+  flex-shrink: 0;
 }
 .sync-badge.live {
   background: var(--okb);
@@ -242,11 +253,13 @@ html, body {
 
 .nav {
   display: none;
-  gap: 4px;
+  gap: 3px;
   background: var(--sub);
   padding: 4px;
   border-radius: 10px;
   border: 1px solid var(--bd);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 @media (min-width: 768px) {
   .nav {
@@ -257,7 +270,7 @@ html, body {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  padding: 7px 14px;
+  padding: 6px 11px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -265,8 +278,22 @@ html, body {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+@media (min-width: 768px) and (max-width: 1060px) {
+  .nb {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  .search-kbd {
+    display: none;
+  }
+  .brand-sub {
+    display: none;
+  }
 }
 .nb:hover {
   color: var(--ink);
@@ -366,19 +393,27 @@ html, body {
 
 /* Main Layout */
 .app-main {
-  max-width: 1000px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 20px max(16px, env(safe-area-inset-right, 0px)) 20px
     max(16px, env(safe-area-inset-left, 0px));
 }
 @media (min-width: 768px) {
   .app-main {
-    padding: 24px 32px 28px;
+    max-width: 1080px;
+    padding: 24px 64px 32px;
   }
 }
-@media (min-width: 1120px) {
+@media (min-width: 1024px) {
   .app-main {
-    padding: 26px 40px 32px;
+    max-width: 1160px;
+    padding: 28px 128px 36px;
+  }
+}
+@media (min-width: 1280px) {
+  .app-main {
+    max-width: 1240px;
+    padding: 28px 160px 40px;
   }
 }
 .head {
@@ -4541,9 +4576,11 @@ html, body {
 
 /* #3 Slimmer Single-Row Mobile Header */
 .brand-title {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  overflow: hidden;
 }
 .brand-title-mob, .sync-dot-mob {
   display: none;
@@ -7289,9 +7326,12 @@ button, a, .clickable, .clickable-row, .podium-card, .pp-trigger, .pp-opt, .pp-q
    ============================================================ */
 
 /* Prevent CSS Grid / Flex children from stretching beyond viewport */
-.app-main, .tab-pane, .tab-transition, .card, .match-card, .tw, .ms-table-wrap {
+.tab-pane, .tab-transition, .card, .match-card, .tw, .ms-table-wrap {
   min-width: 0;
   max-width: 100%;
+}
+.app-main {
+  min-width: 0;
 }
 .grid {
   grid-template-columns: minmax(0, 1fr);
