@@ -3586,11 +3586,9 @@ html, body {
 @keyframes tabFade {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 .tab-pane {
@@ -5218,7 +5216,17 @@ button, a, .clickable, .clickable-row, .podium-card, .pp-trigger, .pp-opt, .pp-q
 }
 
 .rg-modal {
-  max-width: 480px;
+  max-width: 500px;
+}
+@media (min-width: 768px) {
+  .rg-popover-bd {
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 78px;
+  }
+  .rg-popover-bd .rg-modal {
+    animation: bcPopIn 0.16s ease-out;
+  }
 }
 .rg-grid {
   display: grid;
@@ -6765,11 +6773,9 @@ button, a, .clickable, .clickable-row, .podium-card, .pp-trigger, .pp-opt, .pp-q
 @keyframes tabFadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 @keyframes skelShimmer {
@@ -6781,7 +6787,7 @@ button, a, .clickable, .clickable-row, .podium-card, .pp-trigger, .pp-opt, .pp-q
   }
 }
 .tab-transition {
-  animation: tabFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tabFadeIn 0.18s ease-out;
 }
 .skel-bar, .skel-line {
   background: linear-gradient(

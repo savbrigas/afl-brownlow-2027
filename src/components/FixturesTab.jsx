@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import { FIXTURES, ROUNDS } from "../data/fixtures";
 import { PLAYER_TO_CLUB } from "../data/players";
@@ -617,6 +618,15 @@ export function FixturesTab({
   const [editingMatches, setEditingMatches] = useState({});
   const [jumpMatchId, setJumpMatchId] = useState(null);
   const touchStartRef = useRef(null);
+
+  useEffect(() => {
+    if (!roundGridOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setRoundGridOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [roundGridOpen]);
 
   const toggleGlance = () => {
     hapticTap(6);
@@ -1704,100 +1714,103 @@ export function FixturesTab({
         </div>
       )}
 
-      {roundGridOpen && (
-        <div
-          className="bd bd-mob-sheet"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setRoundGridOpen(false);
-          }}
-        >
+      {roundGridOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="mod mod-mob-sheet rg-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Select AFL Round"
+            className="bd bd-mob-sheet rg-popover-bd"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setRoundGridOpen(false);
+            }}
           >
-            <div className="sheet-handle mob-only-handle" aria-hidden="true" />
-            <div className="mod-head">
-              <div>
-                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
-                  2027 Season Rounds
-                </h3>
-                <div className="sub" style={{ marginTop: 2 }}>
-                  {activeMode === CONFIG.AFL ? "AFL.com.au" : activeMode}:{" "}
-                  <strong>
-                    {seasonProgress.doneTotal}/{seasonProgress.totalGames}
-                  </strong>{" "}
-                  matches confirmed
+            <div
+              className="mod mod-mob-sheet rg-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Select AFL Round"
+            >
+              <div className="sheet-handle mob-only-handle" aria-hidden="true" />
+              <div className="mod-head">
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
+                    2027 Season Rounds
+                  </h3>
+                  <div className="sub" style={{ marginTop: 2 }}>
+                    {activeMode === CONFIG.AFL ? "AFL.com.au" : activeMode}:{" "}
+                    <strong>
+                      {seasonProgress.doneTotal}/{seasonProgress.totalGames}
+                    </strong>{" "}
+                    matches confirmed
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setRoundGridOpen(false)}
+                  aria-label="Close round picker"
+                >
+                  &times;
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setRoundGridOpen(false)}
-                aria-label="Close round picker"
-              >
-                &times;
-              </button>
-            </div>
 
-            <div className="rg-grid">
-              {seasonProgress.byRound.map((item) => {
-                const stateCls = item.complete
-                  ? "rg-ok"
-                  : item.partial
-                  ? "rg-part"
-                  : "rg-open";
-                const isCur = item.r === round;
-                return (
+              <div className="rg-grid">
+                {seasonProgress.byRound.map((item) => {
+                  const stateCls = item.complete
+                    ? "rg-ok"
+                    : item.partial
+                    ? "rg-part"
+                    : "rg-open";
+                  const isCur = item.r === round;
+                  return (
+                    <button
+                      key={item.r}
+                      type="button"
+                      className={`rg-tile ${stateCls} ${isCur ? "is-cur" : ""}`}
+                      onClick={() => {
+                        hapticTap(6);
+                        setRound(item.r);
+                        setRoundGridOpen(false);
+                      }}
+                    >
+                      <span className="rg-num">R{item.r}</span>
+                      <span className="rg-cnt">
+                        {item.complete ? "✓" : `${item.done}/${item.total}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rg-foot">
+                <div className="rg-legend">
+                  <span className="rg-leg-item">
+                    <i className="rg-leg-dot rg-ok" /> Complete
+                  </span>
+                  <span className="rg-leg-item">
+                    <i className="rg-leg-dot rg-part" /> In Progress
+                  </span>
+                  <span className="rg-leg-item">
+                    <i className="rg-leg-dot rg-open" /> Pending
+                  </span>
+                </div>
+                {activeRound !== round && (
                   <button
-                    key={item.r}
                     type="button"
-                    className={`rg-tile ${stateCls} ${isCur ? "is-cur" : ""}`}
+                    className="btn btn-sm btn-p"
                     onClick={() => {
-                      hapticTap(6);
-                      setRound(item.r);
+                      hapticTap(8);
+                      setRound(activeRound);
                       setRoundGridOpen(false);
                     }}
                   >
-                    <span className="rg-num">R{item.r}</span>
-                    <span className="rg-cnt">
-                      {item.complete ? "✓" : `${item.done}/${item.total}`}
-                    </span>
+                    Next Pending (R{activeRound})
                   </button>
-                );
-              })}
-            </div>
-
-            <div className="rg-foot">
-              <div className="rg-legend">
-                <span className="rg-leg-item">
-                  <i className="rg-leg-dot rg-ok" /> Complete
-                </span>
-                <span className="rg-leg-item">
-                  <i className="rg-leg-dot rg-part" /> In Progress
-                </span>
-                <span className="rg-leg-item">
-                  <i className="rg-leg-dot rg-open" /> Pending
-                </span>
+                )}
               </div>
-              {activeRound !== round && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-p"
-                  onClick={() => {
-                    hapticTap(8);
-                    setRound(activeRound);
-                    setRoundGridOpen(false);
-                  }}
-                >
-                  Next Pending (R{activeRound})
-                </button>
-              )}
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </section>
   );
 }
