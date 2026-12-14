@@ -11600,6 +11600,153 @@ button.active .pill-cnt {
   }
 }
 
+/* Historical All-Time (2016-2026) Brownlow Score Hub */
+.bl-era-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--sf);
+  border: 1px solid var(--bd);
+}
+.bl-hist-banner {
+  padding: 11px 14px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--acc) 32%, var(--bd));
+  border-left: 3.5px solid var(--acc);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--acc) 9%, var(--sf)) 0%,
+    var(--sf) 100%
+  );
+}
+[data-theme="dark"] .bl-hist-banner {
+  background: linear-gradient(
+    90deg,
+    rgba(240, 185, 41, 0.1) 0%,
+    rgba(24, 24, 27, 0.94) 100%
+  );
+  border-color: rgba(240, 185, 41, 0.28);
+  border-left-color: var(--acc);
+}
+.bl-hist-sub {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+.bl-hist-sub strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+.bl-year-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--mut);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bl-year-badge strong {
+  color: var(--acc);
+  font-weight: 900;
+}
+.bl-yr-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--acc-soft);
+  color: var(--acc);
+  border: 1px solid color-mix(in srgb, var(--acc) 32%, transparent);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.bl-year-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 720px) {
+  .bl-year-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.bl-year-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease, background-color 0.14s ease;
+}
+.bl-year-card:hover {
+  border-color: var(--acc);
+  background: var(--sf);
+}
+.bl-year-card:active {
+  transform: scale(0.985);
+}
+.bl-yc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--bd);
+}
+.bl-yc-year {
+  font-family: var(--font-display, "Anton", Impact, sans-serif);
+  font-size: 20px;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  color: var(--acc);
+}
+.bl-yc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.bl-yc-lbl {
+  width: 68px;
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--mut);
+}
+.bl-yc-val {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.bl-yc-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
 /* Prevent iOS Safari auto-zoom on search/text inputs (keeps viewport locked to 100%) */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 767px) {

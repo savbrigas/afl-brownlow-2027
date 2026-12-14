@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { CONFIG, clubName } from "../data/config";
 import { FIXTURES } from "../data/fixtures";
 import { buildSeasonBrownlowRatings } from "../lib/brownlowRatingCore";
@@ -6,6 +6,12 @@ import { formatVotes } from "../lib/consensus";
 import { shortPlayerName } from "../lib/format";
 import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
+
+const HistoricalBrownlowScoreView = lazy(() =>
+  import("./HistoricalBrownlowScoreView").then((m) => ({
+    default: m.HistoricalBrownlowScoreView,
+  }))
+);
 
 const SORTED_CLUBS = Object.keys(CONFIG.CLUBS).sort((a, b) =>
   clubName(a).localeCompare(clubName(b))
@@ -23,6 +29,7 @@ export function BrownlowScoreHubSection({
   onOpenMatchStats,
   onGoFixtures,
 }) {
+  const [eraOverride, setEraOverride] = useState(null); // null -> auto ("2027" if synced else "alltime")
   const [hubView, setHubView] = useState("performances"); // "performances" | "players" | "clubs"
   const [clubFilter, setClubFilter] = useState("ALL");
   const [roundFilter, setRoundFilter] = useState("ALL");
@@ -38,6 +45,8 @@ export function BrownlowScoreHubSection({
     () => buildSeasonBrownlowRatings(matchStats, predictions),
     [matchStats, predictions]
   );
+
+  const era = eraOverride || (seasonBL.hasData ? "2027" : "alltime");
 
   useEffect(() => {
     if (seasonBL.summaryOnlyCount > 0 && onEnsureAllMatchStats) {
@@ -165,63 +174,137 @@ export function BrownlowScoreHubSection({
     setSortBy("rating");
   };
 
+  const eraBar = (
+    <div className="bl-era-bar">
+      <div className="seg" role="tablist" aria-label="Brownlow Score Hub era">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={era === "2027"}
+          className={era === "2027" ? "active" : ""}
+          onClick={() => {
+            hapticTap(6);
+            setEraOverride("2027");
+          }}
+        >
+          2027 Season
+          {seasonBL.syncedMatchesCount > 0 && (
+            <span className="pill-cnt">{seasonBL.syncedMatchesCount}g</span>
+          )}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={era === "alltime"}
+          className={era === "alltime" ? "active" : ""}
+          onClick={() => {
+            hapticTap(6);
+            setEraOverride("alltime");
+          }}
+        >
+          ★ All-Time (2016–2026)
+        </button>
+      </div>
+      <span className="sub" style={{ fontSize: 11.5 }}>
+        {era === "alltime"
+          ? "11 AFL seasons · 2,169 H&A matches"
+          : seasonBL.hasData
+          ? `Live 2027 box scores (${seasonBL.syncedMatchesCount} synced)`
+          : "Sync 2027 games or explore All-Time (2016–2026)"}
+      </span>
+    </div>
+  );
+
+  if (era === "alltime") {
+    return (
+      <div className="bl-hub-wrap">
+        {eraBar}
+        <Suspense
+          fallback={
+            <div className="card" style={{ padding: 24, textAlign: "center" }}>
+              <span className="sub">Loading 2016–2026 All-Time Brownlow Scores...</span>
+            </div>
+          }
+        >
+          <HistoricalBrownlowScoreView
+            onOpenPlayer={onOpenPlayer}
+            onOpenClub={onOpenClub}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
   if (!seasonBL.hasData) {
     return (
-      <div className="card empty-state" style={{ marginTop: 8 }}>
-        <div className="bc-kicker" style={{ marginBottom: 4 }}>
-          FOTMOB-STYLE 0–100 MATCH RATINGS
-        </div>
-        <h3>
-          {loadingAllMatchStats
-            ? "Loading synced match box scores..."
-            : "No match box scores synced yet"}
-        </h3>
-        <p className="sub" style={{ maxWidth: 520, margin: "6px auto 14px" }}>
-          The Brownlow Score Hub ranks every player performance of the season
-          out of 100 — weighting disposals, low-scoring goal scarcity, clutch
-          margins, team scoring share &amp; winning-team impact. Sync any round
-          of match stats to unlock the Hub, Player Profiles &amp; Club Ratings.
-        </p>
-        <div className="empty-actions">
-          {onSyncMatchStats && (
-            <>
-              <button
-                type="button"
-                className="btn btn-p"
-                disabled={syncingMatchStats}
-                onClick={() => {
-                  hapticTap(10);
-                  onSyncMatchStats(
-                    FIXTURES.filter((m) => m.r === 1),
-                    "2027",
-                    "Round 1"
-                  );
-                }}
-              >
-                {syncingMatchStats ? "Syncing..." : "↻ Sync Round 1 (2027)"}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={syncingMatchStats}
-                onClick={() => {
-                  hapticTap(10);
-                  onSyncMatchStats(
-                    FIXTURES.filter((m) => m.r <= 2),
-                    "preview2026",
-                    "Rounds 1–2 Preview"
-                  );
-                }}
-              >
-                Load 2026 Preview Stats (R1–R2)
-              </button>
-            </>
-          )}
-          {onGoFixtures && (
-            <button type="button" className="btn" onClick={onGoFixtures}>
-              Go to Fixtures
+      <div className="bl-hub-wrap">
+        {eraBar}
+        <div className="card empty-state">
+          <div className="bc-kicker" style={{ marginBottom: 4 }}>
+            FOTMOB-STYLE 0–100 MATCH RATINGS
+          </div>
+          <h3>
+            {loadingAllMatchStats
+              ? "Loading synced match box scores..."
+              : "No 2027 match box scores synced yet"}
+          </h3>
+          <p className="sub" style={{ maxWidth: 520, margin: "6px auto 14px" }}>
+            The Brownlow Score Hub ranks every player performance of the 2027
+            season out of 100 — weighting disposals, low-scoring goal scarcity,
+            clutch margins, team scoring share &amp; winning-team impact. Sync
+            any round of match stats or explore the 2016–2026 All-Time archive.
+          </p>
+          <div className="empty-actions">
+            <button
+              type="button"
+              className="btn btn-p"
+              onClick={() => {
+                hapticTap(8);
+                setEraOverride("alltime");
+              }}
+            >
+              ★ Explore All-Time (2016–2026)
             </button>
-          )}
+            {onSyncMatchStats && (
+              <>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={syncingMatchStats}
+                  onClick={() => {
+                    hapticTap(10);
+                    onSyncMatchStats(
+                      FIXTURES.filter((m) => m.r === 1),
+                      "2027",
+                      "Round 1"
+                    );
+                  }}
+                >
+                  {syncingMatchStats ? "Syncing..." : "↻ Sync Round 1 (2027)"}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={syncingMatchStats}
+                  onClick={() => {
+                    hapticTap(10);
+                    onSyncMatchStats(
+                      FIXTURES.filter((m) => m.r <= 2),
+                      "preview2026",
+                      "Rounds 1–2 Preview"
+                    );
+                  }}
+                >
+                  Load 2026 Preview Stats (R1–R2)
+                </button>
+              </>
+            )}
+            {onGoFixtures && (
+              <button type="button" className="btn" onClick={onGoFixtures}>
+                Go to Fixtures
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -229,8 +312,9 @@ export function BrownlowScoreHubSection({
 
   return (
     <div className="bl-hub-wrap">
+      {eraBar}
       {loadingAllMatchStats && (
-        <div className="notice-banner" style={{ marginBottom: 12 }}>
+        <div className="notice-banner" style={{ marginBottom: 4 }}>
           <span>Hydrating full box scores from cloud sync...</span>
         </div>
       )}
