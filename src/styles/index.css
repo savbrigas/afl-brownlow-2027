@@ -11229,6 +11229,377 @@ button.active .pill-cnt {
   }
 }
 
+/* ==========================================================================
+   Brownlow Score Integration — Player Profile, Club Deep-Dive & Score Hub
+   ========================================================================== */
+
+.pm-hero-bl {
+  align-items: center;
+  padding-right: 10px;
+  margin-right: 2px;
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.bl-summary-card {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--acc) 7%, var(--sf)) 0%,
+    var(--sf) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--acc) 26%, var(--bd));
+  border-radius: 12px;
+  padding: 12px;
+}
+[data-theme="dark"] .bl-summary-card {
+  background: linear-gradient(
+    180deg,
+    rgba(240, 185, 41, 0.08) 0%,
+    rgba(24, 24, 27, 0.92) 100%
+  );
+  border-color: rgba(240, 185, 41, 0.24);
+}
+
+.bl-mini-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+@media (max-width: 560px) {
+  .bl-mini-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+.bl-mini-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  min-width: 0;
+}
+.bl-mini-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bl-mini-val {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.bl-round-log {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.bl-round-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease, background-color 0.14s ease;
+}
+.bl-round-chip:hover {
+  border-color: var(--acc);
+  background: var(--sub);
+}
+.bl-round-chip:active {
+  transform: scale(0.97);
+}
+.bl-rc-rnd {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.bl-rc-stat {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bl-best-strip {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--ink);
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.bl-best-strip:hover {
+  border-color: var(--acc);
+  background: var(--sub);
+}
+.bl-best-txt {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.bl-best-cta {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--acc);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Brownlow Score Hub (Insights -> Brownlow Score Hub) */
+.bl-hub-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bl-kpi-val {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.bl-kpi-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 900;
+}
+.bl-hub-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bl-filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+}
+.bl-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bl-pill-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bl-ctx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.bl-perf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.bl-perf-row {
+  display: grid;
+  grid-template-columns: 26px 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.bl-perf-row:hover {
+  border-color: color-mix(in srgb, var(--acc) 55%, var(--bd));
+}
+.bl-perf-row.is-top {
+  border-color: color-mix(in srgb, var(--acc) 60%, var(--bd));
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--acc) 10%, var(--sf)) 0%,
+    var(--sub) 100%
+  );
+}
+.bl-perf-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bl-perf-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.bl-perf-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-perf-player:hover strong {
+  color: var(--acc);
+}
+.bl-perf-player strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bl-perf-match-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--mut);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+.bl-perf-match-btn:hover {
+  border-color: var(--acc);
+  color: var(--ink);
+}
+.bl-res-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.bl-res-tag.is-w {
+  background: var(--okb);
+  color: var(--ok);
+}
+.bl-res-tag.is-l {
+  background: var(--errb);
+  color: var(--err);
+}
+.bl-perf-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 11.5px;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.bl-perf-stats strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+.bl-ctx-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--acc-soft);
+  color: var(--acc);
+  border: 1px solid color-mix(in srgb, var(--acc) 32%, transparent);
+}
+.bl-perf-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+  .pm-hero-bl {
+    padding-right: 7px;
+  }
+  .bl-hub-toolbar .seg {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .bl-filter-panel {
+    padding: 9px;
+  }
+  .bl-filter-row > .inp,
+  .bl-filter-row > .sel {
+    flex: 1 1 130px;
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .bl-pill-filters .dot-seg {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .bl-perf-row {
+    grid-template-columns: 20px 32px minmax(0, 1fr) auto;
+    gap: 7px;
+    padding: 9px 8px;
+  }
+  .bl-perf-player {
+    font-size: 13px;
+  }
+  .bl-perf-stats {
+    gap: 3px 7px;
+    font-size: 11px;
+  }
+  .bl-best-strip {
+    padding: 7px 8px;
+    gap: 7px;
+  }
+  .bl-best-txt {
+    font-size: 11.5px;
+  }
+}
+
 /* Prevent iOS Safari auto-zoom on search/text inputs (keeps viewport locked to 100%) */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 767px) {
@@ -11239,4 +11610,5 @@ button.active .pill-cnt {
     }
   }
 }
+
 

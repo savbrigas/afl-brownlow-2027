@@ -1,6 +1,7 @@
-import { Suspense, lazy, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import { FIXTURES, ROUNDS } from "../data/fixtures";
+import { buildSeasonBrownlowRatings } from "../lib/brownlowRatingCore";
 import { calcStandings, formatVotes } from "../lib/consensus";
 import {
   buildTipsterProfileShareText,
@@ -33,6 +34,12 @@ import { PlayerPicker } from "./PlayerPicker";
 const PastResults2026Section = lazy(() =>
   import("./PastResults2026Section").then((m) => ({
     default: m.PastResults2026Section,
+  }))
+);
+
+const BrownlowScoreHubSection = lazy(() =>
+  import("./BrownlowScoreHubSection").then((m) => ({
+    default: m.BrownlowScoreHubSection,
   }))
 );
 
@@ -96,6 +103,7 @@ function DeltaBarList({ items, positive, onOpenPlayer, onOpenClub, isClub = fals
 export function InsightsTab({
   currentSeat,
   predictions,
+  matchStats = {},
   officialVotes = {},
   savedMultis = [],
   ineligible = {},
@@ -103,6 +111,11 @@ export function InsightsTab({
   initialSubTab = "profiles",
   isCloudMode,
   phase2CloudReady,
+  syncingMatchStats = false,
+  loadingAllMatchStats = false,
+  onEnsureAllMatchStats,
+  onSyncMatchStats,
+  onOpenMatchStats,
   onSaveOfficialVote,
   onDeleteOfficialVote,
   onGoFixtures,
@@ -116,6 +129,21 @@ export function InsightsTab({
     : CONFIG.USERS[0];
   const [subTab, setSubTab] = useState(initialSubTab || "profiles");
   const [selectedMate, setSelectedMate] = useState(defaultSeat);
+
+  const seasonBL = useMemo(
+    () => buildSeasonBrownlowRatings(matchStats, predictions),
+    [matchStats, predictions]
+  );
+
+  useEffect(() => {
+    if (
+      (subTab === "lab" || subTab === "scores") &&
+      seasonBL.summaryOnlyCount > 0 &&
+      onEnsureAllMatchStats
+    ) {
+      onEnsureAllMatchStats();
+    }
+  }, [subTab, seasonBL.summaryOnlyCount, onEnsureAllMatchStats]);
 
   // Debates filters
   const [debateRound, setDebateRound] = useState("ALL");
@@ -281,6 +309,13 @@ export function InsightsTab({
         <div className="seg" aria-label="Insights sub-navigation">
           <button
             type="button"
+            className={subTab === "scores" ? "active" : ""}
+            onClick={() => handleSwitchSubTab("scores")}
+          >
+            &#9733; Brownlow Score Hub
+          </button>
+          <button
+            type="button"
             className={subTab === "profiles" ? "active" : ""}
             onClick={() => handleSwitchSubTab("profiles")}
           >
@@ -319,6 +354,32 @@ export function InsightsTab({
           </button>
         </div>
       </div>
+
+      {/* ============================================================
+          SUB-TAB 0: BROWNLOW SCORE HUB (0-100 PERFORMANCES & CLUB BL)
+          ============================================================ */}
+      {subTab === "scores" && (
+        <Suspense
+          fallback={
+            <div className="card empty-state">
+              <p className="sub">Loading Brownlow Score Hub...</p>
+            </div>
+          }
+        >
+          <BrownlowScoreHubSection
+            matchStats={matchStats}
+            predictions={predictions}
+            syncingMatchStats={syncingMatchStats}
+            loadingAllMatchStats={loadingAllMatchStats}
+            onEnsureAllMatchStats={onEnsureAllMatchStats}
+            onSyncMatchStats={onSyncMatchStats}
+            onOpenPlayer={onOpenPlayer}
+            onOpenClub={onOpenClub}
+            onOpenMatchStats={onOpenMatchStats}
+            onGoFixtures={onGoFixtures}
+          />
+        </Suspense>
+      )}
 
       {/* ============================================================
           SUB-TAB 1B: TEAM & PLAYER LAB (#1, #2, #3, #7)
@@ -361,8 +422,8 @@ export function InsightsTab({
             <>
               {/* #1 Club Vote Power Rankings (All 18 Clubs) */}
               <CollapsibleCard
-                title="Club Vote Power Rankings"
-                subtitle="All 18 AFL clubs ranked by total consensus votes & votes/game (out of 6 max), plus #1 concentration & unique vote-getters."
+                title="Club Vote Power Rankings &amp; Club BL Score"
+                subtitle="All 18 AFL clubs ranked by consensus votes &amp; votes/game, plus each club's aggregated 0–100 Brownlow Match Rating and squad average player BL."
                 badge={`#1 ${clubPower.clubs[0]?.club || ""}`}
                 defaultOpenMobile
                 defaultOpenDesktop
@@ -374,6 +435,16 @@ export function InsightsTab({
                       <tr>
                         <th>#</th>
                         <th>Club</th>
+                        {seasonBL.hasData && (
+                          <>
+                            <th className="r" title="Club Aggregated Brownlow Match Rating (0-100)">
+                              Club BL
+                            </th>
+                            <th className="r proj-hide-xs" title="Average Player Brownlow Score (0-100)">
+                              Avg BL
+                            </th>
+                          </>
+                        )}
                         <th className="r">Votes</th>
                         <th className="r">V/Game</th>
                         <th className="r">Pollers</th>
@@ -383,6 +454,7 @@ export function InsightsTab({
                     </thead>
                     <tbody>
                       {clubPower.clubs.map((c, idx) => {
+                        const cBl = seasonBL.byClub[c.club] || null;
                         const barPct = Math.max(
                           4,
                           Math.round((c.totalVotes / clubPower.maxVotes) * 100)
@@ -419,7 +491,21 @@ export function InsightsTab({
                               </span>
                             </td>
                             <td>
-                              <div className="player-cell">
+                              <button
+                                type="button"
+                                className="player-cell"
+                                style={{
+                                  background: "transparent",
+                                  border: 0,
+                                  padding: 0,
+                                  width: "100%",
+                                  color: "inherit",
+                                  textAlign: "left",
+                                  cursor: "pointer",
+                                }}
+                                onClick={() => onOpenClub?.(c.club)}
+                                title={`Open ${c.name} Club Vote Depth Chart & BL Ratings`}
+                              >
                                 <ClubBadge code={c.club} />
                                 <div style={{ minWidth: 0, flex: 1 }}>
                                   <strong style={{ fontSize: 13 }}>
@@ -435,8 +521,32 @@ export function InsightsTab({
                                     />
                                   </div>
                                 </div>
-                              </div>
+                              </button>
                             </td>
+                            {seasonBL.hasData && (
+                              <>
+                                <td className="r">
+                                  {cBl ? (
+                                    <span
+                                      className={`bl-score-pill tier-${cBl.aggTier}`}
+                                      title={`Club Aggregated BL: ${cBl.aggClubRating}/100 · Top-5 Avg ${cBl.top5AvgRating} · ${cBl.eliteCount} Elite games`}
+                                    >
+                                      {cBl.aggClubRating}
+                                    </span>
+                                  ) : (
+                                    <span style={{ color: "var(--mut)" }}>
+                                      —
+                                    </span>
+                                  )}
+                                </td>
+                                <td
+                                  className="r proj-hide-xs"
+                                  style={{ color: "var(--mut)" }}
+                                >
+                                  {cBl ? cBl.avgPlayerRating : "—"}
+                                </td>
+                              </>
+                            )}
                             <td className="r">
                               <strong>{formatVotes(c.totalVotes, true)}</strong>
                             </td>

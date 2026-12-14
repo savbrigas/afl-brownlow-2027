@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { clubColor } from "../data/config";
 import { PLAYERS_BY_TEAM } from "../data/players";
 import { calcClubDeepDive } from "../lib/analytics";
+import { buildSeasonBrownlowRatings } from "../lib/brownlowRatingCore";
 import { formatCount } from "../lib/consensus";
 import { hapticTap } from "../lib/haptics";
 import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
@@ -11,9 +12,12 @@ import { ClubBadge } from "./ClubBadge";
 export function ClubModal({
   clubCode,
   predictions,
+  matchStats = {},
   injuries = {},
   ineligible = {},
   onOpenPlayer,
+  onOpenMatchStats,
+  onEnsureAllMatchStats,
   onSelectClub,
   onJumpFixtures,
   onClose,
@@ -21,6 +25,18 @@ export function ClubModal({
   const [careerMap, setCareerMap] = useState(null);
   const [rosterView, setRosterView] = useState("depth");
   const sheetRef = useSheetDragDismiss(onClose);
+
+  const seasonBL = useMemo(
+    () => buildSeasonBrownlowRatings(matchStats, predictions),
+    [matchStats, predictions]
+  );
+  const clubBL = clubCode ? seasonBL.byClub[clubCode] || null : null;
+
+  useEffect(() => {
+    if (clubCode && seasonBL.summaryOnlyCount > 0 && onEnsureAllMatchStats) {
+      onEnsureAllMatchStats();
+    }
+  }, [clubCode, seasonBL.summaryOnlyCount, onEnsureAllMatchStats]);
 
   useEffect(() => {
     if (!clubCode) return undefined;
@@ -64,10 +80,13 @@ export function ClubModal({
     const smokies = [];
 
     data.players.forEach((pl, idx) => {
+      const pBl = seasonBL.byPlayer[pl.p] || null;
       const enriched = {
         ...pl,
         rank: idx + 1,
         careerVotes: careerMap ? careerMap[pl.p] || 0 : null,
+        avgBL: pBl ? pBl.avgRating : null,
+        avgBLTier: pBl ? pBl.avgTier : null,
       };
       if (
         idx === 0 ||
@@ -82,12 +101,17 @@ export function ClubModal({
       }
     });
 
-    // Add unpolled 2027 squad members who have proven career Brownlow votes
+    // Add unpolled 2027 squad members who have proven career Brownlow votes or strong match BL scores
     const squad = PLAYERS_BY_TEAM[clubCode] || [];
-    if (careerMap) {
-      const unpolledProven = squad
-        .filter((name) => !polledNames.has(name) && (careerMap[name] || 0) >= 5)
-        .map((name) => ({
+    const unpolledProven = squad
+      .filter((name) => {
+        if (polledNames.has(name)) return false;
+        const pBl = seasonBL.byPlayer[name];
+        return (careerMap?.[name] || 0) >= 5 || (pBl && pBl.avgRating >= 62);
+      })
+      .map((name) => {
+        const pBl = seasonBL.byPlayer[name] || null;
+        return {
           p: name,
           c: clubCode,
           tot: 0,
@@ -96,17 +120,23 @@ export function ClubModal({
           c1: 0,
           sharePct: 0,
           rank: null,
-          careerVotes: careerMap[name] || 0,
+          careerVotes: careerMap ? careerMap[name] || 0 : null,
+          avgBL: pBl ? pBl.avgRating : null,
+          avgBLTier: pBl ? pBl.avgTier : null,
           injured: injuries?.[name] || null,
           ineligible: Boolean(ineligible?.[name]),
-        }))
-        .sort((a, b) => b.careerVotes - a.careerVotes)
-        .slice(0, 6);
-      smokies.push(...unpolledProven);
-    }
+        };
+      })
+      .sort(
+        (a, b) =>
+          (b.avgBL || 0) - (a.avgBL || 0) ||
+          (b.careerVotes || 0) - (a.careerVotes || 0)
+      )
+      .slice(0, 6);
+    smokies.push(...unpolledProven);
 
     return { primary, stealers, smokies };
-  }, [data, clubCode, careerMap, injuries, ineligible]);
+  }, [data, clubCode, careerMap, injuries, ineligible, seasonBL.byPlayer]);
 
   if (!clubCode || !data) return null;
 
@@ -150,6 +180,15 @@ export function ClubModal({
           )}
         </span>
         <span className="club-vote-nums">
+          {pl.avgBL != null && (
+            <span
+              className={`bl-score-pill tier-${pl.avgBLTier || "quiet"}`}
+              style={{ height: 20, minWidth: 26, fontSize: 10.5 }}
+              title={`2027 Season Avg Brownlow Match Rating: ${pl.avgBL}/100`}
+            >
+              {pl.avgBL}
+            </span>
+          )}
           {pl.tot > 0 && (
             <span className="club-depth-split" title="3 / 2 / 1 vote split">
               {formatCount(pl.c3, true)}/{formatCount(pl.c2, true)}/
@@ -162,7 +201,10 @@ export function ClubModal({
             </span>
           )}
           <strong>{pl.tot}v</strong>
-          <span className="sub" style={{ fontSize: 11, minWidth: 28, textAlign: "right" }}>
+          <span
+            className="sub"
+            style={{ fontSize: 11, minWidth: 28, textAlign: "right" }}
+          >
             {pl.sharePct}%
           </span>
         </span>
@@ -208,6 +250,14 @@ export function ClubModal({
               <div className="pm-hero-tags">
                 <ClubBadge code={clubCode} />
                 <span className="pm-hero-pill">Club Vote Depth Chart</span>
+                {clubBL && (
+                  <span
+                    className={`bl-score-pill tier-${clubBL.aggTier}`}
+                    title={`Aggregated Club Brownlow Rating: ${clubBL.aggClubRating}/100 across ${clubBL.games} synced games`}
+                  >
+                    BL {clubBL.aggClubRating}
+                  </span>
+                )}
                 {clubStrength && (
                   <span className="pm-hero-club">
                     {clubStrength.expWins} Exp Wins &middot; {clubStrength.tier}
@@ -243,18 +293,28 @@ export function ClubModal({
 
           <div className="pm-hero-stats">
             <div className="pm-hstat">
-              <span className="pm-hstat-val">{data.clubTotal2027}</span>
-              <span className="pm-hstat-lbl">2027 Votes</span>
+              <span className="pm-hstat-val">
+                {clubBL ? `${clubBL.aggClubRating}` : data.clubTotal2027}
+              </span>
+              <span className="pm-hstat-lbl">
+                {clubBL ? "Club BL / 100" : "2027 Votes"}
+              </span>
             </div>
             <div className="pm-hstat">
               <span className="pm-hstat-val">
-                {clubStrength ? clubStrength.expWins : "—"}
+                {clubBL
+                  ? `${clubBL.avgPlayerRating}`
+                  : clubStrength
+                  ? clubStrength.expWins
+                  : "—"}
               </span>
-              <span className="pm-hstat-lbl">Pred. Wins</span>
+              <span className="pm-hstat-lbl">
+                {clubBL ? "Avg Player BL" : "Pred. Wins"}
+              </span>
             </div>
             <div className="pm-hstat">
-              <span className="pm-hstat-val">{data.clubTotal2026}</span>
-              <span className="pm-hstat-lbl">2026 Official</span>
+              <span className="pm-hstat-val">{data.clubTotal2027}</span>
+              <span className="pm-hstat-lbl">2027 Votes</span>
             </div>
             <div className="pm-hstat">
               <span className="pm-hstat-val">
@@ -266,6 +326,68 @@ export function ClubModal({
         </div>
 
         <div className="mod-hero-body">
+          {/* Club Aggregated Brownlow Score Profile (when match box scores are synced) */}
+          {clubBL && (
+            <div className="pm-section bl-summary-card">
+              <div className="pm-sec-head">
+                <div>
+                  <strong>Club Brownlow Match Rating (0–100)</strong>
+                  <div className="sub" style={{ fontSize: 11.5 }}>
+                    Aggregated across {clubBL.games} synced match
+                    {clubBL.games === 1 ? "" : "es"} ({clubBL.wins}W–
+                    {clubBL.games - clubBL.wins}L)
+                  </div>
+                </div>
+                <span className={`bl-score-pill tier-${clubBL.aggTier}`}>
+                  {clubBL.aggClubRating} / 100
+                </span>
+              </div>
+              <div className="bl-mini-kpis">
+                <div className="bl-mini-kpi">
+                  <span className="bl-mini-lbl">Top-5 Stars Avg</span>
+                  <strong className="bl-mini-val">{clubBL.top5AvgRating}</strong>
+                </div>
+                <div className="bl-mini-kpi">
+                  <span className="bl-mini-lbl">Squad Avg BL</span>
+                  <strong className="bl-mini-val">{clubBL.avgPlayerRating}</strong>
+                </div>
+                <div className="bl-mini-kpi">
+                  <span className="bl-mini-lbl">Elite (85+) Games</span>
+                  <strong className="bl-mini-val">{clubBL.eliteCount}</strong>
+                </div>
+                <div className="bl-mini-kpi">
+                  <span className="bl-mini-lbl">Strong (74+) Games</span>
+                  <strong className="bl-mini-val">{clubBL.strongCount}</strong>
+                </div>
+              </div>
+              {clubBL.bestPerf && (
+                <button
+                  type="button"
+                  className="bl-best-strip"
+                  onClick={() => {
+                    hapticTap(6);
+                    if (onOpenMatchStats) {
+                      onClose();
+                      onOpenMatchStats(clubBL.bestPerf.match);
+                    } else {
+                      onOpenPlayer?.(clubBL.bestPerf.player);
+                    }
+                  }}
+                >
+                  <span className={`bl-score-pill tier-${clubBL.bestPerf.tier}`}>
+                    {clubBL.bestPerf.rating}
+                  </span>
+                  <span className="bl-best-txt">
+                    <strong>Best Game:</strong> {clubBL.bestPerf.player} (R
+                    {clubBL.bestPerf.round} vs {clubBL.bestPerf.opp} &middot;{" "}
+                    {clubBL.bestPerf.di}D {clubBL.bestPerf.gl}.
+                    {clubBL.bestPerf.bh})
+                  </span>
+                  <span className="bl-best-cta">Stats &rarr;</span>
+                </button>
+              )}
+            </div>
+          )}
           {/* Cannibalisation Risk Meter */}
           <div className="pm-section">
             <div className="pm-sec-head">

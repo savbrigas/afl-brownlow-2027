@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FixturesTab } from "./components/FixturesTab";
 import { Header } from "./components/Header";
@@ -130,6 +130,8 @@ export default function App() {
     () => bootCache?.matchStats || {}
   );
   const [loadingMatchDetail, setLoadingMatchDetail] = useState(false);
+  const [loadingAllMatchStats, setLoadingAllMatchStats] = useState(false);
+  const loadingAllStatsRef = useRef(false);
   const [syncingMatchStats, setSyncingMatchStats] = useState(false);
   const [syncingAflPredictor, setSyncingAflPredictor] = useState(false);
   const [slipLegs, setSlipLegs] = useState([]);
@@ -306,6 +308,23 @@ export default function App() {
     },
     [matchStats]
   );
+
+  const handleEnsureAllMatchStats = useCallback(async () => {
+    if (loadingAllStatsRef.current) return;
+    loadingAllStatsRef.current = true;
+    setLoadingAllMatchStats(true);
+    try {
+      const allFull = await dataService.fetchAllMatchStatDetails();
+      if (allFull && Object.keys(allFull).length > 0) {
+        setMatchStats((prev) => ({ ...prev, ...allFull }));
+      }
+    } catch {
+      // Non-fatal fallback; individual matches still hydrate on click
+    } finally {
+      loadingAllStatsRef.current = false;
+      setLoadingAllMatchStats(false);
+    }
+  }, []);
 
   // #4 Idle Tab Prefetching — silently preload primary secondary tabs after first paint
   useEffect(() => {
@@ -1798,6 +1817,9 @@ export default function App() {
                     currentSeat={currentSeat}
                     predictions={predictions}
                     officialVotes={officialVotes}
+                    matchStats={matchStats}
+                    syncingMatchStats={syncingMatchStats}
+                    loadingAllMatchStats={loadingAllMatchStats}
                     savedMultis={savedMultis}
                     ineligible={ineligible}
                     injuries={injuries}
@@ -1813,6 +1835,9 @@ export default function App() {
                     onDeleteMarketOdds={handleDeleteMarketOdds}
                     onSaveOfficialVote={handleSaveOfficialVote}
                     onDeleteOfficialVote={handleDeleteOfficialVote}
+                    onEnsureAllMatchStats={handleEnsureAllMatchStats}
+                    onSyncMatchStats={handleSyncMatchStats}
+                    onOpenMatchStats={(m) => handleOpenMatchStats(m, currentSeat)}
                     onGoFixtures={() => handleSelectTab("fixtures")}
                     onSeedDemo={handleSeedDemo}
                     onLoadSimulatedSeason={handleLoadSimulatedSeason}
@@ -1924,8 +1949,11 @@ export default function App() {
             <ClubModal
               clubCode={inspectClub}
               predictions={predictions}
+              matchStats={matchStats}
               injuries={injuries}
               ineligible={ineligible}
+              onEnsureAllMatchStats={handleEnsureAllMatchStats}
+              onOpenMatchStats={(m) => handleOpenMatchStats(m, currentSeat)}
               onOpenPlayer={(p) => {
                 setInspectClub(null);
                 setInspectPlayer(p);
@@ -1971,9 +1999,12 @@ export default function App() {
             <PlayerModal
               playerName={inspectPlayer}
               predictions={predictions}
+              matchStats={matchStats}
               ineligible={ineligible}
               injuries={injuries}
               isWatchlisted={watchlist.includes(inspectPlayer)}
+              onEnsureAllMatchStats={handleEnsureAllMatchStats}
+              onOpenMatchStats={(m) => handleOpenMatchStats(m, currentSeat)}
               onToggleWatchlist={handleToggleWatchlist}
               onToggleIneligible={handleToggleIneligible}
               onSetInjury={handleSetInjury}

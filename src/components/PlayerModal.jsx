@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import {
   calcOpponentStrengthSplits,
   calcPlayerDeepStats,
 } from "../lib/analytics";
+import { buildSeasonBrownlowRatings } from "../lib/brownlowRatingCore";
 import { formatCount, formatVotes } from "../lib/consensus";
 import { getPlayerHistoricalProfile } from "../lib/playerHistoryEngine";
 import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
@@ -13,6 +14,7 @@ import { PlayerHistoryPanel } from "./PlayerHistoryPanel";
 export function PlayerModal({
   playerName,
   predictions,
+  matchStats = {},
   ineligible,
   injuries = {},
   isWatchlisted = false,
@@ -20,6 +22,8 @@ export function PlayerModal({
   onToggleIneligible,
   onSetInjury,
   onOpenClub,
+  onOpenMatchStats,
+  onEnsureAllMatchStats,
   onComparePlayer,
   onClose,
 }) {
@@ -28,6 +32,18 @@ export function PlayerModal({
   const [injGames, setInjGames] = useState(3);
   const [injNote, setInjNote] = useState("");
   const sheetRef = useSheetDragDismiss(onClose);
+
+  const seasonBL = useMemo(
+    () => buildSeasonBrownlowRatings(matchStats, predictions),
+    [matchStats, predictions]
+  );
+  const playerBL = playerName ? seasonBL.byPlayer[playerName] || null : null;
+
+  useEffect(() => {
+    if (playerName && seasonBL.summaryOnlyCount > 0 && onEnsureAllMatchStats) {
+      onEnsureAllMatchStats();
+    }
+  }, [playerName, seasonBL.summaryOnlyCount, onEnsureAllMatchStats]);
 
   const stats = useMemo(
     () => (playerName ? calcPlayerDeepStats(predictions, playerName) : null),
@@ -50,7 +66,7 @@ export function PlayerModal({
   if (!playerName || !stats) return null;
 
   const defaultTab =
-    stats.tot <= 0 && hist ? "history" : "season";
+    stats.tot <= 0 && !playerBL && hist ? "history" : "season";
   const modalTab = modalTabOverride || defaultTab;
 
   const { club } = stats;
@@ -151,6 +167,20 @@ export function PlayerModal({
             </div>
 
             <div className="pm-hero-right">
+              {playerBL && (
+                <div
+                  className="pm-hero-stat pm-hero-bl"
+                  title={`2027 Season Average Brownlow Match Rating across ${playerBL.games} synced games (Peak: ${playerBL.peakRating}/100)`}
+                >
+                  <span
+                    className={`bl-score-pill tier-${playerBL.avgTier}`}
+                    style={{ height: 26, minWidth: 38, fontSize: 13.5 }}
+                  >
+                    {playerBL.avgRating}
+                  </span>
+                  <span className="pm-hero-votes-lbl">avg BL</span>
+                </div>
+              )}
               <div className="pm-hero-stat">
                 <span className="pm-hero-votes">
                   {stats.tot > 0
@@ -235,6 +265,77 @@ export function PlayerModal({
 
           {modalTab === "season" && (
             <>
+              {/* 2027 Brownlow Match Rating (0-100) Profile Card */}
+              {playerBL && (
+                <div className="pm-section bl-summary-card">
+                  <div className="pm-sec-head">
+                    <div>
+                      <strong>2027 Brownlow Match Ratings (0–100)</strong>
+                      <div className="sub" style={{ fontSize: 11.5 }}>
+                        FotMob-style match impact across {playerBL.games} synced
+                        game{playerBL.games === 1 ? "" : "s"} &middot;{" "}
+                        {playerBL.avgDi} avg D &middot; {playerBL.totalGoals}G
+                      </div>
+                    </div>
+                    <span className={`bl-score-pill tier-${playerBL.avgTier}`}>
+                      Avg {playerBL.avgRating}
+                    </span>
+                  </div>
+                  <div className="bl-mini-kpis">
+                    <div className="bl-mini-kpi">
+                      <span className="bl-mini-lbl">Avg BL Score</span>
+                      <strong className="bl-mini-val">
+                        {playerBL.avgRating}
+                      </strong>
+                    </div>
+                    <div className="bl-mini-kpi">
+                      <span className="bl-mini-lbl">Season Peak</span>
+                      <strong className="bl-mini-val">
+                        {playerBL.peakRating}
+                      </strong>
+                    </div>
+                    <div className="bl-mini-kpi">
+                      <span className="bl-mini-lbl">Elite (85+)</span>
+                      <strong className="bl-mini-val">
+                        {playerBL.eliteCount}
+                      </strong>
+                    </div>
+                    <div className="bl-mini-kpi">
+                      <span className="bl-mini-lbl">Strong (74+)</span>
+                      <strong className="bl-mini-val">
+                        {playerBL.strongCount}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="bl-round-log">
+                    {playerBL.performances.map((perf) => (
+                      <button
+                        key={perf.id}
+                        type="button"
+                        className="bl-round-chip"
+                        onClick={() => {
+                          if (onOpenMatchStats) {
+                            onClose();
+                            onOpenMatchStats(perf.match);
+                          }
+                        }}
+                        title={`R${perf.round} ${perf.isHome ? "vs" : "@"} ${perf.opp} (${perf.scoreText}) · ${perf.di}D ${perf.gl}.${perf.bh} ${perf.tk}T · ${perf.breakdown}`}
+                      >
+                        <span className="bl-rc-rnd">
+                          R{perf.round} {perf.isHome ? "v" : "@"} {perf.opp}
+                        </span>
+                        <span className={`bl-score-pill tier-${perf.tier}`}>
+                          {perf.rating}
+                        </span>
+                        <span className="bl-rc-stat">
+                          {perf.di}D{perf.gl > 0 ? ` ${perf.gl}G` : ""}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Quick Historical Snapshot Banner on 2027 Season view */}
               {hist && (
                 <button

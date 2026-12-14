@@ -18,6 +18,7 @@ const InsightsTab = lazy(loadInsightsTab);
 const BetBuilderTab = lazy(loadBetBuilderTab);
 
 const INSIGHT_QUICK_LINKS = [
+  { id: "scores", label: "★ Brownlow Score Hub" },
   { id: "profiles", label: "Tipster Profiles" },
   { id: "lab", label: "Team & Player Lab" },
   { id: "debates", label: "Debates" },
@@ -31,6 +32,9 @@ export function InsightsCentreTab({
   currentSeat,
   predictions,
   officialVotes,
+  matchStats = {},
+  syncingMatchStats = false,
+  loadingAllMatchStats = false,
   savedMultis = [],
   ineligible = {},
   injuries = {},
@@ -46,6 +50,9 @@ export function InsightsCentreTab({
   onDeleteMarketOdds,
   onSaveOfficialVote,
   onDeleteOfficialVote,
+  onEnsureAllMatchStats,
+  onSyncMatchStats,
+  onOpenMatchStats,
   onGoFixtures,
   onSeedDemo,
   onLoadSimulatedSeason,
@@ -147,14 +154,14 @@ export function InsightsCentreTab({
                 <span className="pill p-info">
                   {hubSummary.lastR > 0
                     ? `Through R${hubSummary.lastR}`
-                    : "5 Deep-Dives"}
+                    : "6 Deep-Dives"}
                 </span>
               </div>
               <div className="ic-hub-kicker is-cyan">CREW ANALYTICS</div>
               <h3 className="ic-hub-title">Crew &amp; Player Insights</h3>
               <p className="sub ic-hub-desc">
-                Tipster profiles, consensus sensitivity, Team &amp; Player Lab,
-                biggest debates, Brownlow Night &amp; 2026 Past Results.
+                Brownlow Score Hub (0–100), tipster profiles, Team &amp; Player
+                Lab, biggest debates, Brownlow Night &amp; 2026 Past Results.
               </p>
             </button>
             <div
@@ -358,6 +365,9 @@ export function InsightsCentreTab({
               currentSeat={currentSeat}
               predictions={predictions}
               officialVotes={officialVotes}
+              matchStats={matchStats}
+              syncingMatchStats={syncingMatchStats}
+              loadingAllMatchStats={loadingAllMatchStats}
               savedMultis={savedMultis}
               ineligible={ineligible}
               injuries={injuries}
@@ -366,6 +376,9 @@ export function InsightsCentreTab({
               phase2CloudReady={phase2CloudReady}
               onSaveOfficialVote={onSaveOfficialVote}
               onDeleteOfficialVote={onDeleteOfficialVote}
+              onEnsureAllMatchStats={onEnsureAllMatchStats}
+              onSyncMatchStats={onSyncMatchStats}
+              onOpenMatchStats={onOpenMatchStats}
               onGoFixtures={onGoFixtures}
               onSeedDemo={onSeedDemo}
               onOpenPlayer={onOpenPlayer}

@@ -417,6 +417,22 @@ export const dataService = {
     return normalizeMatchStatRow(data, false);
   },
 
+  async fetchAllMatchStatDetails() {
+    const localAll = readLocalMatchStats();
+    if (!isSupabaseConfigured) {
+      return localAll;
+    }
+    const { data, error } = await supabase.from("match_stats").select("*");
+    if (error) {
+      if (isMissingTableError(error)) return localAll;
+      throw new Error(error.message);
+    }
+    const cloudFull = normalizeMatchStatsFromRows(data || [], false);
+    const merged = { ...localAll, ...cloudFull };
+    writeLocalMatchStats(merged);
+    return merged;
+  },
+
   async bootstrap() {
     const currentSeat = this.getSavedSeat();
     const local = readLocalStore();

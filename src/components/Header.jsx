@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 const INSIGHTS_DROPDOWN_ITEMS = [
   { section: "hub", subTab: "profiles", label: "Insights Hub Menu", tag: "Overview" },
+  { section: "insights", subTab: "scores", label: "Brownlow Score Hub", tag: "0–100" },
   { section: "projections", subTab: "profiles", label: "Projection Centre", tag: "Model" },
   { section: "insights", subTab: "profiles", label: "Tipster Profiles", tag: "Crew" },
   { section: "insights", subTab: "lab", label: "Team & Player Lab", tag: "Stats" },
