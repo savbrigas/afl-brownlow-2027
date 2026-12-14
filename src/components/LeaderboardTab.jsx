@@ -42,10 +42,10 @@ const LeaderboardMobileRow = memo(function LeaderboardMobileRow({
   const rankCls =
     showMedals && idx === 0
       ? "st-rank-1"
-      : showMedals && idx === 1
-      ? "st-rank-2"
-      : showMedals && idx === 2
-      ? "st-rank-3"
+      : showMedals && idx <= 4
+      ? "st-rank-top5"
+      : showMedals && idx <= 9
+      ? "st-rank-top10"
       : "";
   const cardCls =
     showMedals && idx === 0
@@ -383,6 +383,7 @@ export function LeaderboardTab({
     <section className="tab-pane">
       <div className="head">
         <div>
+          <div className="bc-kicker">2027 VOTE TRACKER</div>
           <h2>Leaderboard &amp; Round Tracker</h2>
           <p className="sub">
             Switch between Consensus and individual predictors to inspect
@@ -448,13 +449,15 @@ export function LeaderboardTab({
           {(watchlist.length > 0 || watchlistOnly) && (
             <button
               type="button"
-              className={`btn btn-sm watch-pill-btn ${
+              className={`btn btn-sm watch-pill-btn dot-pill ${
                 watchlistOnly ? "active" : ""
               }`}
               onClick={() => setWatchlistOnly((w) => !w)}
               title="Filter to your starred watchlist players"
             >
-              ★ {watchlist.length}
+              <span className="pill-dot dot-gold" aria-hidden="true" />
+              <span>★ Watchlist</span>
+              <span className="pill-cnt">{watchlist.length}</span>
             </button>
           )}
           <button
@@ -482,7 +485,11 @@ export function LeaderboardTab({
                 checked={eligibleOnly}
                 onChange={(e) => setEligibleOnly(e.target.checked)}
               />
+              <span className="pill-dot dot-ok" aria-hidden="true" />
               <span>Eligible Only</span>
+              <span className="pill-cnt">
+                {Math.max(0, list.length - ineligibleCount)}
+              </span>
             </label>
           )}
           <select
@@ -491,7 +498,7 @@ export function LeaderboardTab({
             onChange={(e) => setClubFilter(e.target.value)}
             aria-label="Filter by club"
           >
-            <option value="ALL">All Clubs</option>
+            <option value="ALL">All Clubs ({list.length})</option>
             {Object.keys(CONFIG.CLUBS)
               .sort()
               .map((c) => (
@@ -592,7 +599,7 @@ export function LeaderboardTab({
                 className={mobLayout === "cards" ? "active" : ""}
                 onClick={() => setMobLayout("cards")}
               >
-                Leaderboard
+                Leaderboard <span className="pill-cnt">{rows.length}</span>
               </button>
               <button
                 type="button"
@@ -604,24 +611,37 @@ export function LeaderboardTab({
             </div>
 
             {mobLayout === "cards" && (
-              <div className="lb-view-sorts" aria-label="Sort leaderboard">
-                {[
-                  { k: "tot", lbl: "Votes" },
-                  { k: "pace", lbl: "Pace" },
-                  { k: "c3", lbl: "3s" },
-                ].map((s) => (
-                  <button
-                    key={s.k}
-                    type="button"
-                    className={`lb-mob-sort-btn ${
-                      sortKey === s.k ? "active" : ""
-                    }`}
-                    onClick={() => setSortKey(s.k)}
-                  >
-                    {s.lbl}
-                    {sortKey === s.k ? " ▾" : ""}
-                  </button>
-                ))}
+              <div className="lb-view-right">
+                <div className="st-zone-legend" aria-hidden="true">
+                  <span>
+                    <i className="pill-dot dot-gold" /> #1
+                  </span>
+                  <span>
+                    <i className="pill-dot dot-ok" /> Top 5
+                  </span>
+                  <span>
+                    <i className="pill-dot dot-warn" /> Top 10
+                  </span>
+                </div>
+                <div className="lb-view-sorts" aria-label="Sort leaderboard">
+                  {[
+                    { k: "tot", lbl: "Votes" },
+                    { k: "pace", lbl: "Pace" },
+                    { k: "c3", lbl: "3s" },
+                  ].map((s) => (
+                    <button
+                      key={s.k}
+                      type="button"
+                      className={`lb-mob-sort-btn ${
+                        sortKey === s.k ? "active" : ""
+                      }`}
+                      onClick={() => setSortKey(s.k)}
+                    >
+                      {s.lbl}
+                      {sortKey === s.k ? " ▾" : ""}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>

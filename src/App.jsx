@@ -1628,11 +1628,23 @@ export default function App() {
     handleSelectTab("fixtures");
   };
 
+  const handleSelectInsightsSection = (section = "hub", subTab = "profiles") => {
+    setInsightsJump((prev) => ({
+      section,
+      subTab,
+      nonce: prev.nonce + 1,
+    }));
+    setActiveTab("insights");
+    setSettingsOpen(false);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
   return (
     <div className="app-shell">
       <Header
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
+        onSelectInsightsSection={handleSelectInsightsSection}
         isAdmin={isAdmin}
         currentSeat={currentSeat}
         onOpenSettings={handleOpenSettings}

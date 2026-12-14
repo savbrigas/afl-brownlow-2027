@@ -1,8 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 
+const INSIGHTS_DROPDOWN_ITEMS = [
+  { section: "hub", subTab: "profiles", label: "Insights Hub Menu", tag: "Overview" },
+  { section: "projections", subTab: "profiles", label: "Projection Centre", tag: "Model" },
+  { section: "insights", subTab: "profiles", label: "Tipster Profiles", tag: "Crew" },
+  { section: "insights", subTab: "lab", label: "Team & Player Lab", tag: "Stats" },
+  { section: "insights", subTab: "debates", label: "Biggest Debates", tag: "Splits" },
+  { section: "insights", subTab: "brownlow", label: "Brownlow Night", tag: "Live" },
+  { section: "insights", subTab: "past2026", label: "2026 Past Results", tag: "Archive" },
+  { section: "bets", subTab: "profiles", label: "Bet Builder", tag: "Markets" },
+];
+
 export function Header({
   activeTab,
   onSelectTab,
+  onSelectInsightsSection,
   isAdmin,
   currentSeat,
   onOpenSettings,
@@ -16,7 +28,9 @@ export function Header({
   theme,
 }) {
   const [hiddenOnScroll, setHiddenOnScroll] = useState(false);
+  const [insightsMenuOpen, setInsightsMenuOpen] = useState(false);
   const lastYRef = useRef(0);
+  const dropdownRef = useRef(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -56,6 +70,24 @@ export function Header({
     };
   }, []);
 
+  useEffect(() => {
+    if (!insightsMenuOpen) return undefined;
+    const onDocClick = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setInsightsMenuOpen(false);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setInsightsMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [insightsMenuOpen]);
+
   const syncLabel = isCloudMode
     ? realtimeStatus === "SUBSCRIBED"
       ? "Live Sync"
@@ -94,40 +126,98 @@ export function Header({
           </div>
         </div>
 
-        <nav className="nav" aria-label="Primary navigation">
+        {/* #4 Minimalist Underline Desktop Navigation + Insights Centre Dropdown */}
+        <nav className="nav nav-underline" aria-label="Primary navigation">
           <button
             type="button"
             className={`nb ${activeTab === "fixtures" ? "active" : ""}`}
-            onClick={() => onSelectTab("fixtures")}
+            onClick={() => {
+              setInsightsMenuOpen(false);
+              onSelectTab("fixtures");
+            }}
           >
             Fixtures
           </button>
           <button
             type="button"
             className={`nb ${activeTab === "rundown" ? "active" : ""}`}
-            onClick={() => onSelectTab("rundown")}
+            onClick={() => {
+              setInsightsMenuOpen(false);
+              onSelectTab("rundown");
+            }}
           >
             Rundown
           </button>
           <button
             type="button"
             className={`nb ${activeTab === "leaderboard" ? "active" : ""}`}
-            onClick={() => onSelectTab("leaderboard")}
+            onClick={() => {
+              setInsightsMenuOpen(false);
+              onSelectTab("leaderboard");
+            }}
           >
             Leaderboard
           </button>
-          <button
-            type="button"
-            className={`nb ${activeTab === "insights" ? "active" : ""}`}
-            onClick={() => onSelectTab("insights")}
+
+          <div
+            ref={dropdownRef}
+            className={`nav-dd ${insightsMenuOpen ? "is-open" : ""}`}
+            onMouseEnter={() => setInsightsMenuOpen(true)}
+            onMouseLeave={() => setInsightsMenuOpen(false)}
           >
-            Insights Centre
-          </button>
+            <button
+              type="button"
+              className={`nb ${activeTab === "insights" ? "active" : ""}`}
+              aria-haspopup="menu"
+              aria-expanded={insightsMenuOpen}
+              onClick={() => {
+                setInsightsMenuOpen(false);
+                onSelectTab("insights");
+              }}
+            >
+              <span>Insights Centre</span>
+              <span className="nav-dd-caret" aria-hidden="true">
+                &#9662;
+              </span>
+            </button>
+
+            {insightsMenuOpen && (
+              <div
+                className="nav-dd-menu"
+                role="menu"
+                aria-label="Insights Centre quick links"
+              >
+                {INSIGHTS_DROPDOWN_ITEMS.map((item) => (
+                  <button
+                    key={`${item.section}-${item.subTab}`}
+                    type="button"
+                    role="menuitem"
+                    className="nav-dd-item"
+                    onClick={() => {
+                      setInsightsMenuOpen(false);
+                      if (onSelectInsightsSection) {
+                        onSelectInsightsSection(item.section, item.subTab);
+                      } else {
+                        onSelectTab("insights");
+                      }
+                    }}
+                  >
+                    <span>{item.label}</span>
+                    <span className="nav-dd-tag">{item.tag}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {isAdmin && (
             <button
               type="button"
               className={`nb ${activeTab === "admin" ? "active" : ""}`}
-              onClick={() => onSelectTab("admin")}
+              onClick={() => {
+                setInsightsMenuOpen(false);
+                onSelectTab("admin");
+              }}
             >
               Admin
             </button>
@@ -165,7 +255,7 @@ export function Header({
           {onOpenActivity && (
             <button
               type="button"
-              className="refresh-btn act-bell-btn"
+              className="refresh-btn act-bell-btn bell-gold-ring"
               onClick={onOpenActivity}
               aria-label={`Open crew activity feed${unreadActivityCount > 0 ? ` (${unreadActivityCount} new)` : ""}`}
               title="Crew Activity Feed"
@@ -222,6 +312,9 @@ export function Header({
           >
             <span className="av">{currentSeat ? currentSeat[0] : "?"}</span>
             <span>{currentSeat || "Pick Name"}</span>
+            <span className="chip-caret" aria-hidden="true">
+              &#9662;
+            </span>
           </button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import { FIXTURES } from "../data/fixtures";
+import { PLAYER_TO_CLUB } from "../data/players";
 import { calcStandings, formatCount, formatVotes } from "../lib/consensus";
 import {
   buildRoundRecapText,
@@ -41,10 +42,10 @@ function RundownTable({
         const rankCls =
           i === 0
             ? "st-rank-1"
-            : i === 1
-            ? "st-rank-2"
-            : i === 2
-            ? "st-rank-3"
+            : i <= 4
+            ? "st-rank-top5"
+            : i <= 9
+            ? "st-rank-top10"
             : "";
         const cardCls =
           i === 0
@@ -189,6 +190,7 @@ export function RundownTab({
   const [stealerFilter, setStealerFilter] = useState("all");
   const [replayRound, setReplayRound] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [workbenchRound, setWorkbenchRound] = useState(null);
 
   const isCustomWeights = useMemo(
     () =>
@@ -209,6 +211,10 @@ export function RundownTab({
   const displayRound =
     replayRound != null ? Math.min(Math.max(1, replayRound), lastR) : lastR;
   const isTimeMachine = displayRound < lastR;
+  const activeWbRound =
+    workbenchRound != null
+      ? Math.min(Math.max(1, workbenchRound), lastR)
+      : displayRound;
 
   useEffect(() => {
     if (!isPlaying) return undefined;
@@ -262,6 +268,99 @@ export function RundownTab({
     [predictions, all.list.length, displayRound]
   );
 
+  const roundMatchConsensus = useMemo(() => {
+    const games = FIXTURES.filter((m) => m.r === activeWbRound);
+    return games.map((m) => {
+      const playerVotes = {};
+      let mateCount = 0;
+
+      const addVote = (player, pts, w) => {
+        if (!player || w <= 0) return;
+        playerVotes[player] = (playerVotes[player] || 0) + pts * w;
+      };
+
+      if (activeWeights) {
+        const sources = [...CONFIG.USERS, CONFIG.AFL].filter((src) => {
+          const w = Number(activeWeights[src]) || 0;
+          if (w <= 0) return false;
+          const e = predictions?.[src]?.[m.id];
+          return Boolean(e && e.ok && e.v3 && e.v2 && e.v1);
+        });
+        const totalW = sources.reduce(
+          (sum, src) => sum + (Number(activeWeights[src]) || 0),
+          0
+        );
+        mateCount = sources.filter((s) => CONFIG.USERS.includes(s)).length;
+        if (totalW > 0) {
+          sources.forEach((src) => {
+            const w = (Number(activeWeights[src]) || 0) / totalW;
+            const e = predictions[src][m.id];
+            addVote(e.v3, 3, w);
+            addVote(e.v2, 2, w);
+            addVote(e.v1, 1, w);
+          });
+        }
+      } else {
+        const activeUsers = CONFIG.USERS.filter((u) => {
+          const e = predictions?.[u]?.[m.id];
+          return e && e.ok && e.v3 && e.v2 && e.v1;
+        });
+        const aflEntry = predictions?.[CONFIG.AFL]?.[m.id];
+        const hasAfl = Boolean(
+          aflEntry && aflEntry.ok && aflEntry.v3 && aflEntry.v2 && aflEntry.v1
+        );
+        mateCount = activeUsers.length;
+        const userWeight = activeUsers.length
+          ? hasAfl
+            ? (1 - CONFIG.AFL_WEIGHT) / activeUsers.length
+            : 1 / activeUsers.length
+          : 0;
+        const aflWeight = hasAfl
+          ? activeUsers.length
+            ? CONFIG.AFL_WEIGHT
+            : 1
+          : 0;
+        activeUsers.forEach((u) => {
+          const e = predictions[u][m.id];
+          addVote(e.v3, 3, userWeight);
+          addVote(e.v2, 2, userWeight);
+          addVote(e.v1, 1, userWeight);
+        });
+        if (hasAfl) {
+          addVote(aflEntry.v3, 3, aflWeight);
+          addVote(aflEntry.v2, 2, aflWeight);
+          addVote(aflEntry.v1, 1, aflWeight);
+        }
+      }
+
+      const ranked = Object.entries(playerVotes)
+        .map(([p, v]) => ({ p, v, c: PLAYER_TO_CLUB[p] || m.h }))
+        .sort((a, b) => b.v - a.v);
+
+      let homeVotes = 0;
+      let awayVotes = 0;
+      ranked.forEach((row) => {
+        if (row.c === m.a) awayVotes += row.v;
+        else homeVotes += row.v;
+      });
+      const totVotes = homeVotes + awayVotes;
+      const hasVotes = totVotes > 0;
+      const homePct = hasVotes ? Math.round((homeVotes / totVotes) * 100) : 50;
+      const awayPct = hasVotes ? 100 - homePct : 50;
+
+      return {
+        match: m,
+        hasVotes,
+        mateCount,
+        homeVotes,
+        awayVotes,
+        homePct,
+        awayPct,
+        topPlayers: ranked.slice(0, 3),
+      };
+    });
+  }, [predictions, activeWbRound, activeWeights]);
+
   const stealerByClub = useMemo(() => {
     const map = {};
     calcVoteStealers(all.list).forEach((c) => {
@@ -275,6 +374,7 @@ export function RundownTab({
       <section className="tab-pane">
         <div className="head">
           <div>
+            <div className="bc-kicker">2027 CONSENSUS COUNT</div>
             <h2>Season Rundown</h2>
             <p className="sub">
               Consensus model: 90% Gunners, Rags, Niko &amp; Jarrod + 10%
@@ -414,24 +514,44 @@ export function RundownTab({
 
   return (
     <section>
-      <div className="head">
-        <div>
-          <h2>Season Rundown</h2>
-          <p className="sub">
+      {/* #6 Broadcast Hero Strip */}
+      <div className="bc-hero">
+        <div className="bc-hero-main">
+          <div className="bc-kicker">2027 CONSENSUS COUNT</div>
+          <h2 className="bc-hero-title">
+            2027 BROWNLOW <span>RUNDOWN</span>
+          </h2>
+          <p className="bc-hero-sub">
             {isCustomWeights
               ? "What-If Sandbox active — temporary custom weights applied."
               : "Consensus model: 90% Gunners, Rags, Niko & Jarrod + 10% AFL.com.au Control."}
           </p>
+          <div className="bc-hero-stats">
+            <span className="bc-stat is-gold">
+              <strong>R{lastR}</strong>/24 Active
+            </span>
+            <span className="bc-stat">
+              <strong>{all.scoredGames}</strong>/{FIXTURES.length} Games
+            </span>
+            <span className="bc-stat">
+              <strong>{all.activeUsers}</strong>/{CONFIG.USERS.length} Crew
+            </span>
+            <span className="bc-stat">
+              <strong>{all.list.length}</strong> Polled ({clubsWithVotes} Clubs)
+            </span>
+          </div>
         </div>
-        <div className="bar-group">
+        <div className="bc-hero-actions">
           {ineligibleCount > 0 && (
-            <label className="elig-toggle">
+            <label className="elig-toggle dot-pill">
               <input
                 type="checkbox"
                 checked={eligibleOnly}
                 onChange={(e) => setEligibleOnly(e.target.checked)}
               />
-              <span>Eligible Only ({ineligibleCount} out)</span>
+              <span className="pill-dot dot-ok" aria-hidden="true" />
+              <span>Eligible Only</span>
+              <span className="pill-cnt">{ineligibleCount} out</span>
             </label>
           )}
           {onOpenCompare && (
@@ -649,38 +769,6 @@ export function RundownTab({
             })}
         </div>
       )}
-
-      <div className="kpi-grid kpi-grid-3">
-        <div className="kpi">
-          <div className="kpi-lbl">Season Progress</div>
-          <div className="kpi-val">
-            Round {lastR}{" "}
-            <span style={{ fontSize: 13, fontWeight: 600, color: "var(--mut)" }}>
-              / 24
-            </span>
-          </div>
-          <div className="kpi-sub">
-            {all.scoredGames} of {FIXTURES.length} matches scored
-          </div>
-        </div>
-
-        <div className="kpi">
-          <div className="kpi-lbl">Active Predictors</div>
-          <div className="kpi-val">
-            {all.activeUsers}{" "}
-            <span style={{ fontSize: 13, fontWeight: 600, color: "var(--mut)" }}>
-              / {CONFIG.USERS.length}
-            </span>
-          </div>
-          <div className="kpi-sub">90% Group + 10% AFL.com.au</div>
-        </div>
-
-        <div className="kpi">
-          <div className="kpi-lbl">Players Polled</div>
-          <div className="kpi-val">{all.list.length}</div>
-          <div className="kpi-sub">Across {clubsWithVotes} AFL clubs</div>
-        </div>
-      </div>
 
       {roundRecap?.hasData && (
         <CollapsibleCard
@@ -931,14 +1019,18 @@ export function RundownTab({
         />
       </CollapsibleCard>
 
-      <div className="rd-top">
+      {/* #10 Desktop Split-Screen Workbench: Top 15 Standings Left + Round-by-Round Match Consensus Right */}
+      <div className="rd-top rd-workbench">
         <div className="card">
           <div className="ch">
             <div>
+              <div className="bc-kicker" style={{ marginBottom: 2 }}>
+                LEADERBOARD STANDINGS
+              </div>
               <h3>
                 {eligibleOnly
-                  ? "Eligible Consensus Top 10"
-                  : "Overall Consensus Top 10"}
+                  ? "Eligible Consensus Top 15"
+                  : "Overall Consensus Top 15"}
                 {isTimeMachine ? ` — After R${displayRound}` : ""}
               </h3>
               <p className="sub">
@@ -949,12 +1041,25 @@ export function RundownTab({
                 · Click any player for breakdown
               </p>
             </div>
-            {isTimeMachine && (
-              <span className="pill p-warn">Replay Mode</span>
-            )}
+            <div className="bar-group" style={{ gap: 8 }}>
+              <div className="st-zone-legend" aria-hidden="true">
+                <span>
+                  <i className="pill-dot dot-gold" /> #1
+                </span>
+                <span>
+                  <i className="pill-dot dot-ok" /> Top 5
+                </span>
+                <span>
+                  <i className="pill-dot dot-warn" /> Top 10
+                </span>
+              </div>
+              {isTimeMachine && (
+                <span className="pill p-warn">Replay Mode</span>
+              )}
+            </div>
           </div>
           <RundownTable
-            rows={replayVisibleList.slice(0, 10)}
+            rows={replayVisibleList.slice(0, 15)}
             emptyMsg="No votes yet."
             maxTot={replayVisibleList[0]?.tot}
             onOpenPlayer={onOpenPlayer}
@@ -967,6 +1072,113 @@ export function RundownTab({
         </div>
 
         <div className="rd-col">
+          <CollapsibleCard
+            title="Round by Round"
+            subtitle={`Round ${activeWbRound} club vote share & consensus BOGs`}
+            badge={`R${activeWbRound}`}
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+            headerRight={
+              <select
+                className="sel rbr-round-sel"
+                aria-label="Select round for Round by Round match consensus"
+                value={activeWbRound}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => setWorkbenchRound(Number(e.target.value))}
+              >
+                {Array.from({ length: lastR }, (_, i) => i + 1).map((rNum) => (
+                  <option key={rNum} value={rNum}>
+                    Round {rNum}
+                  </option>
+                ))}
+              </select>
+            }
+          >
+            <div className="rbr-list">
+              {roundMatchConsensus.map((item) => {
+                const { match: m } = item;
+                return (
+                  <div
+                    key={m.id}
+                    className={`rbr-card ${item.hasVotes ? "" : "is-pending"}`}
+                  >
+                    <div className="rbr-teams">
+                      <button
+                        type="button"
+                        className="rbr-team is-home"
+                        onClick={() => onOpenClub?.(m.h)}
+                        title={`Open ${clubName(m.h)} profile`}
+                      >
+                        <ClubBadge code={m.h} showCode={false} />
+                        <span className="rbr-team-name">{clubName(m.h)}</span>
+                      </button>
+                      <span className="rbr-vs">VS</span>
+                      <button
+                        type="button"
+                        className="rbr-team is-away"
+                        onClick={() => onOpenClub?.(m.a)}
+                        title={`Open ${clubName(m.a)} profile`}
+                      >
+                        <span className="rbr-team-name">{clubName(m.a)}</span>
+                        <ClubBadge code={m.a} showCode={false} />
+                      </button>
+                    </div>
+
+                    {item.hasVotes ? (
+                      <div className="rbr-bar-row">
+                        <span className="rbr-pct is-home">{item.homePct}%</span>
+                        <div
+                          className="rbr-bar-track"
+                          role="img"
+                          aria-label={`${clubName(m.h)} ${item.homePct}% vs ${clubName(m.a)} ${item.awayPct}% of consensus votes`}
+                        >
+                          <div
+                            className="rbr-bar-home"
+                            style={{ width: `${item.homePct}%` }}
+                          />
+                          <div
+                            className="rbr-bar-away"
+                            style={{ width: `${item.awayPct}%` }}
+                          />
+                        </div>
+                        <span className="rbr-pct is-away">{item.awayPct}%</span>
+                      </div>
+                    ) : (
+                      <div className="rbr-pending-row">
+                        Awaiting confirmed crew votes
+                      </div>
+                    )}
+
+                    <div className="rbr-meta-row">
+                      <span className="rbr-venue">{m.v}</span>
+                      <span className="rbr-home-badge">{m.h} AT HOME</span>
+                    </div>
+
+                    {item.topPlayers.length > 0 && (
+                      <div className="rbr-chips">
+                        {item.topPlayers.map((tp, idx) => (
+                          <button
+                            key={tp.p}
+                            type="button"
+                            className={`rbr-chip ${idx === 0 ? "is-bog" : ""}`}
+                            onClick={() => onOpenPlayer?.(tp.p)}
+                          >
+                            <span className="rbr-chip-club">{tp.c}</span>
+                            <span className="rbr-chip-name">
+                              {shortPlayerName(tp.p)}
+                            </span>
+                            <strong className="rbr-chip-v">
+                              {formatVotes(tp.v, true)}v
+                            </strong>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </CollapsibleCard>
           <CollapsibleCard
             title={`Leaders After First ${firstW} Rounds`}
             subtitle={`Rounds 1–${firstW}`}

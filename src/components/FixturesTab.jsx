@@ -912,6 +912,11 @@ export function FixturesTab({
     >
       <div className="head fix-head">
         <div>
+          <div className="bc-kicker">
+            {isClubMode
+              ? `${clubName(clubFilter).toUpperCase()} · 2027 FIXTURE`
+              : `ROUND ${round} · 2027 SEASON`}
+          </div>
           <h2>Round Fixtures</h2>
           <p className="sub fix-head-sub">
             Assign 3, 2, and 1 Brownlow votes per match. Confirm to lock in and
@@ -1160,11 +1165,21 @@ export function FixturesTab({
                   ))}
               </select>
 
-              <div className="seg">
+              <div className="seg dot-seg" aria-label="Filter by completion">
                 {[
-                  { id: "all", label: "All" },
-                  { id: "open", label: "Pending" },
-                  { id: "done", label: "Confirmed" },
+                  { id: "all", label: "All", count: games.length, dot: null },
+                  {
+                    id: "open",
+                    label: "Pending",
+                    count: Math.max(0, games.length - confirmedCount),
+                    dot: "dot-warn",
+                  },
+                  {
+                    id: "done",
+                    label: "Confirmed",
+                    count: confirmedCount,
+                    dot: "dot-ok",
+                  },
                 ].map((item) => (
                   <button
                     key={item.id}
@@ -1172,7 +1187,14 @@ export function FixturesTab({
                     className={filter === item.id ? "active" : ""}
                     onClick={() => setFilter(item.id)}
                   >
-                    {item.label}
+                    {item.dot && (
+                      <span
+                        className={`pill-dot ${item.dot}`}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{item.label}</span>
+                    <span className="pill-cnt">{item.count}</span>
                   </button>
                 ))}
               </div>

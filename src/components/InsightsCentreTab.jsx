@@ -91,24 +91,46 @@ export function InsightsCentreTab({
   if (section === "hub") {
     return (
       <section className="tab-pane ic-hub-wrap">
-        <div className="head">
-          <div>
-            <h2>Insights Centre</h2>
-            <p className="sub">
-              Season projections, crew &amp; player analytics, and Brownlow bet
-              markets — all in one hub.
+        {/* #6 Broadcast Hero Strip */}
+        <div className="bc-hero">
+          <div className="bc-hero-main">
+            <div className="bc-kicker">2027 ANALYTICS &amp; MARKETS</div>
+            <h2 className="bc-hero-title">
+              INSIGHTS <span>CENTRE</span>
+            </h2>
+            <p className="bc-hero-sub">
+              Season extrapolation models, crew &amp; player analytics, and
+              Brownlow value markets — all in one broadcast hub.
             </p>
+            <div className="bc-hero-stats">
+              <span className="bc-stat">
+                <strong>R{hubSummary.lastR || 1}</strong> Active
+              </span>
+              <span className="bc-stat">
+                <strong>{hubSummary.scoredGames}</strong> Games Modelled
+              </span>
+              {hubSummary.leader && (
+                <span className="bc-stat is-gold">
+                  #1 <strong>{shortPlayerName(hubSummary.leader.p)}</strong> (
+                  {formatVotes(hubSummary.leader.tot, true)}v)
+                </span>
+              )}
+              {hubSummary.multisCount > 0 && (
+                <span className="bc-stat">
+                  <strong>{hubSummary.multisCount}</strong> Saved Multis
+                </span>
+              )}
+            </div>
           </div>
-          {hubSummary.leader && (
-            <span className="pill p-ok" style={{ fontSize: 11.5 }}>
-              #1 {shortPlayerName(hubSummary.leader.p)} (
-              {formatVotes(hubSummary.leader.tot, true)}v)
-            </span>
-          )}
         </div>
 
-        <div className="ic-hub-grid" role="list" aria-label="Insights Centre areas">
-          {/* 1. Crew & Player Insights */}
+        {/* #7 2px Colored Top-Border Editorial Cards */}
+        <div
+          className="ic-hub-grid"
+          role="list"
+          aria-label="Insights Centre areas"
+        >
+          {/* 1. Crew & Player Insights (Cyan) */}
           <div className="card ic-hub-card ic-card-insights" role="listitem">
             <button
               type="button"
@@ -116,27 +138,29 @@ export function InsightsCentreTab({
               onClick={() => openSection("insights")}
             >
               <div className="ic-hub-top">
-                <span className="ic-hub-icon" aria-hidden="true">
+                <span
+                  className="ic-hub-icon ic-ico-cyan"
+                  aria-hidden="true"
+                >
                   &#129504;
                 </span>
-                <div className="ic-hub-badges">
-                  <span className="pill p-info">
-                    {hubSummary.lastR > 0
-                      ? `Through R${hubSummary.lastR}`
-                      : "5 Deep-Dives"}
-                  </span>
-                  <span className="ic-hub-arrow" aria-hidden="true">
-                    &rarr;
-                  </span>
-                </div>
+                <span className="pill p-info">
+                  {hubSummary.lastR > 0
+                    ? `Through R${hubSummary.lastR}`
+                    : "5 Deep-Dives"}
+                </span>
               </div>
+              <div className="ic-hub-kicker is-cyan">CREW ANALYTICS</div>
               <h3 className="ic-hub-title">Crew &amp; Player Insights</h3>
               <p className="sub ic-hub-desc">
                 Tipster profiles, consensus sensitivity, Team &amp; Player Lab,
                 biggest debates, Brownlow Night &amp; 2026 Past Results.
               </p>
             </button>
-            <div className="ic-hub-chips" aria-label="Quick jump to insights sub-tabs">
+            <div
+              className="ic-hub-chips"
+              aria-label="Quick jump to insights sub-tabs"
+            >
               {INSIGHT_QUICK_LINKS.map((item) => (
                 <button
                   key={item.id}
@@ -148,9 +172,17 @@ export function InsightsCentreTab({
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              className="ic-hub-cta is-cyan"
+              onClick={() => openSection("insights")}
+            >
+              <span>Open Crew Insights</span>
+              <span aria-hidden="true">&rarr;</span>
+            </button>
           </div>
 
-          {/* 2. Projection Centre */}
+          {/* 2. Projection Centre (Turf Green) */}
           <div className="card ic-hub-card ic-card-projections" role="listitem">
             <button
               type="button"
@@ -158,29 +190,36 @@ export function InsightsCentreTab({
               onClick={() => openSection("projections")}
             >
               <div className="ic-hub-top">
-                <span className="ic-hub-icon" aria-hidden="true">
+                <span
+                  className="ic-hub-icon ic-ico-green"
+                  aria-hidden="true"
+                >
                   &#128200;
                 </span>
-                <div className="ic-hub-badges">
-                  <span className="pill p-ok">
-                    {hubSummary.scoredGames > 0
-                      ? `${hubSummary.scoredGames} Games Modelled`
-                      : "24R Extrapolation"}
-                  </span>
-                  <span className="ic-hub-arrow" aria-hidden="true">
-                    &rarr;
-                  </span>
-                </div>
+                <span className="pill p-ok">
+                  {hubSummary.scoredGames > 0
+                    ? `${hubSummary.scoredGames} Games`
+                    : "24R Model"}
+                </span>
               </div>
+              <div className="ic-hub-kicker is-green">SEASON MODEL</div>
               <h3 className="ic-hub-title">Projection Centre</h3>
               <p className="sub ic-hub-desc">
                 Extrapolated final 2027 totals combining player &amp; team form,
                 remaining opponents, injury deductions &amp; 2027 simulator.
               </p>
             </button>
+            <button
+              type="button"
+              className="ic-hub-cta is-green"
+              onClick={() => openSection("projections")}
+            >
+              <span>Open Projections</span>
+              <span aria-hidden="true">&rarr;</span>
+            </button>
           </div>
 
-          {/* 3. Bet Builder */}
+          {/* 3. Bet Builder (Brownlow Gold) */}
           <div className="card ic-hub-card ic-card-bets" role="listitem">
             <button
               type="button"
@@ -188,27 +227,34 @@ export function InsightsCentreTab({
               onClick={() => openSection("bets")}
             >
               <div className="ic-hub-top">
-                <span className="ic-hub-icon" aria-hidden="true">
+                <span
+                  className="ic-hub-icon ic-ico-gold"
+                  aria-hidden="true"
+                >
                   &#127903;
                 </span>
-                <div className="ic-hub-badges">
-                  <span className="pill p-warn">
-                    {hubSummary.slipCount > 0
-                      ? `${hubSummary.slipCount} in Slip`
-                      : hubSummary.multisCount > 0
-                      ? `${hubSummary.multisCount} Saved`
-                      : "Markets & Multis"}
-                  </span>
-                  <span className="ic-hub-arrow" aria-hidden="true">
-                    &rarr;
-                  </span>
-                </div>
+                <span className="pill p-warn">
+                  {hubSummary.slipCount > 0
+                    ? `${hubSummary.slipCount} in Slip`
+                    : hubSummary.multisCount > 0
+                    ? `${hubSummary.multisCount} Saved`
+                    : "Markets & Slips"}
+                </span>
               </div>
+              <div className="ic-hub-kicker is-gold">MARKETS &amp; MULTIS</div>
               <h3 className="ic-hub-title">Bet Builder</h3>
               <p className="sub ic-hub-desc">
                 Quick multi builder, head-to-head &amp; club markets, model vs
                 Sportsbet value edges, and your saved multi tracker.
               </p>
+            </button>
+            <button
+              type="button"
+              className="ic-hub-cta is-gold"
+              onClick={() => openSection("bets")}
+            >
+              <span>Open Bet Builder</span>
+              <span aria-hidden="true">&rarr;</span>
             </button>
           </div>
         </div>
