@@ -562,35 +562,13 @@ export function MatchStatsModal({
                     <table className="tbl ms-tbl">
                       <thead>
                         <tr>
-                          <th
-                            className={`ms-th-sort ${
-                              sortBy === "brownlow" ? "is-sort-active" : ""
-                            }`}
-                            aria-sort={
-                              sortBy === "brownlow"
-                                ? sortDir === "desc"
-                                  ? "descending"
-                                  : "ascending"
-                                : "none"
-                            }
-                          >
-                            <button
-                              type="button"
-                              className="ms-th-btn is-left"
-                              onClick={() => handleColumnSort("brownlow")}
-                              title="Sort by Brownlow Score"
-                            >
-                              <span className="ms-th-lbl">Player</span>
-                              <span className="ms-th-arrow" aria-hidden="true">
-                                {sortBy === "brownlow"
-                                  ? sortDir === "desc"
-                                    ? "▼"
-                                    : "▲"
-                                  : "▾"}
-                              </span>
-                            </button>
-                          </th>
+                          <th>Player</th>
                           {[
+                            {
+                              key: "brownlow",
+                              label: "BL",
+                              title: "Sort by Brownlow Match Rating (0–100)",
+                            },
                             { key: "di", label: "D", title: "Sort by Disposals" },
                             { key: "ki", label: "K", title: "Sort by Kicks" },
                             { key: "hb", label: "H", title: "Sort by Handballs" },
@@ -698,6 +676,18 @@ export function MatchStatsModal({
                                     </span>
                                   )}
                                 </div>
+                              </td>
+                              <td
+                                className={`ms-stat-col ${
+                                  sortBy === "brownlow" ? "ms-col-active" : ""
+                                }`.trim()}
+                              >
+                                <span
+                                  className={`bl-score-pill tier-${pl.ratingTier || "quiet"}`}
+                                  title={`Brownlow Match Rating: ${pl.brownlowRating}/100 · ${pl.ratingBreakdown}`}
+                                >
+                                  {pl.brownlowRating}
+                                </span>
                               </td>
                               <td
                                 className={`ms-stat-col ${
@@ -818,6 +808,21 @@ export function MatchStatsModal({
                       </tbody>
                     </table>
                   </div>
+                  <div className="ms-rating-foot">
+                    <span>
+                      <strong>BL (0–100)</strong>: Match rating factoring stats,
+                      low-scoring goal weight, clutch margin, team goal share
+                      &amp; winning side.
+                    </span>
+                    <span className="ms-rating-scale" aria-hidden="true">
+                      <span className="bl-score-pill tier-elite">85+</span>
+                      <span>Elite</span>
+                      <span className="bl-score-pill tier-strong">74+</span>
+                      <span>Strong</span>
+                      <span className="bl-score-pill tier-solid">58+</span>
+                      <span>Solid</span>
+                    </span>
+                  </div>
                 </>
               )}
 
@@ -903,7 +908,7 @@ export function MatchStatsModal({
                           >
                             {rankedPlayers.map((pl) => (
                               <option key={`a-${pl.c}-${pl.p}`} value={pl.p}>
-                                {pl.p} ({pl.c}) · {pl.di}D {pl.gl}.{pl.bh}
+                                {pl.p} ({pl.c}) · BL {pl.brownlowRating} · {pl.di}D {pl.gl}.{pl.bh}
                               </option>
                             ))}
                           </select>
@@ -932,7 +937,7 @@ export function MatchStatsModal({
                           >
                             {rankedPlayers.map((pl) => (
                               <option key={`b-${pl.c}-${pl.p}`} value={pl.p}>
-                                {pl.p} ({pl.c}) · {pl.di}D {pl.gl}.{pl.bh}
+                                {pl.p} ({pl.c}) · BL {pl.brownlowRating} · {pl.di}D {pl.gl}.{pl.bh}
                               </option>
                             ))}
                           </select>
@@ -955,7 +960,7 @@ export function MatchStatsModal({
                             >
                               {rankedPlayers.map((pl) => (
                                 <option key={`${sel.id}-${pl.c}-${pl.p}`} value={pl.p}>
-                                  {pl.p} ({pl.c}) · {pl.di}D {pl.gl}.{pl.bh}
+                                  {pl.p} ({pl.c}) · BL {pl.brownlowRating} · {pl.di}D {pl.gl}.{pl.bh}
                                 </option>
                               ))}
                             </select>
@@ -1174,12 +1179,20 @@ export function MatchStatsModal({
                         <div className="pm-sec-head">
                           <strong>Match Box Score Head-to-Head</strong>
                           <span className="sub" style={{ fontSize: 11 }}>
-                            Brownlow impact: {tossVerdict.scoreA} vs{" "}
-                            {tossVerdict.scoreB}
+                            BL Rating:{" "}
+                            <strong>{effectiveTossA.brownlowRating}</strong> vs{" "}
+                            <strong>{effectiveTossB.brownlowRating}</strong> / 100
                           </span>
                         </div>
                         <div className="ms-h2h-grid">
                           {[
+                            {
+                              lbl: "Brownlow Score",
+                              a: `${effectiveTossA.brownlowRating} / 100`,
+                              b: `${effectiveTossB.brownlowRating} / 100`,
+                              numA: effectiveTossA.brownlowRatingExact,
+                              numB: effectiveTossB.brownlowRatingExact,
+                            },
                             { lbl: "Disposals", a: effectiveTossA.di, b: effectiveTossB.di },
                             { lbl: "Kicks", a: effectiveTossA.ki, b: effectiveTossB.ki },
                             { lbl: "Handballs", a: effectiveTossA.hb, b: effectiveTossB.hb },

@@ -11145,6 +11145,79 @@ button.active .pill-cnt {
   }
 }
 
+/* FotMob-Style 0-100 Brownlow Match Rating Pills */
+.bl-score-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.bl-score-pill.tier-elite {
+  background: var(--acc);
+  color: #0a0a0a;
+  box-shadow: 0 1px 6px rgba(240, 185, 41, 0.35);
+}
+.bl-score-pill.tier-strong {
+  background: #16a34a;
+  color: #ffffff;
+}
+[data-theme="dark"] .bl-score-pill.tier-strong {
+  background: #22c55e;
+  color: #052e16;
+}
+.bl-score-pill.tier-solid {
+  background: rgba(2, 132, 199, 0.16);
+  color: #0369a1;
+  border: 1px solid rgba(2, 132, 199, 0.32);
+}
+[data-theme="dark"] .bl-score-pill.tier-solid {
+  background: rgba(41, 182, 255, 0.18);
+  color: #38bdf8;
+  border-color: rgba(41, 182, 255, 0.34);
+}
+.bl-score-pill.tier-quiet {
+  background: var(--sub);
+  color: var(--mut);
+  border: 1px solid var(--bd);
+}
+.bl-score-pill.tier-low {
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--err);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+.ms-rating-foot {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--mut);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.ms-rating-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+@media (max-width: 767px) {
+  .bl-score-pill {
+    min-width: 26px;
+    height: 20px;
+    font-size: 10.5px;
+    padding: 0 4px;
+  }
+}
+
 /* Prevent iOS Safari auto-zoom on search/text inputs (keeps viewport locked to 100%) */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 767px) {

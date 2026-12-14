@@ -52,37 +52,279 @@ export function calcBrownlowMatchScore(pl) {
 }
 
 /**
- * Enrich all players in a synced match_stats record with Brownlow Match Score
+ * Build match-level environment context for the FotMob-style 0–100 Brownlow Rating:
+ *  - goalScarcityMult: boosts goals in low-scoring slogs (e.g. 55–48) & dampens junk-time shootouts
+ *  - clutchMult: amplifies contested impact & goals in close games (<= 18 pts), dampens 55+ blowouts
+ *  - paceMult: adjusts disposal value for wet/low-possession vs fast dry-deck matches
+ *  - teamGoals / match top marks: enables team scoring-share and on-ground dominance bonuses
+ */
+export function buildMatchRatingContext(matchStat) {
+  const players = Array.isArray(matchStat?.players) ? matchStat.players : [];
+  const hClub = matchStat?.home_club || "";
+  const aClub = matchStat?.away_club || "";
+  const hPts = Number(matchStat?.home_pts) || 0;
+  const aPts = Number(matchStat?.away_pts) || 0;
+  const totalMatchPts = hPts + aPts;
+  const hasScore = totalMatchPts > 0;
+  const winnerClub = hPts > aPts ? hClub : aPts > hPts ? aClub : null;
+  const margin = Math.abs(hPts - aPts);
+
+  // Average AFL combined score is ~168 pts. Low-scoring slogs boost goal value up to +48%;
+  // high-scoring shootouts moderate goal value down to -22%.
+  const goalScarcityMult = hasScore
+    ? clamp(168 / Math.max(85, totalMatchPts), 0.78, 1.48)
+    : 1.0;
+
+  // Close games intensify every goal & clearance; 55+ pt blowouts discount late junk-time stats.
+  const clutchMult = !hasScore
+    ? 1.0
+    : margin <= 12
+    ? 1.12
+    : margin <= 24
+    ? 1.06
+    : margin >= 60
+    ? 0.92
+    : margin >= 42
+    ? 0.96
+    : 1.0;
+
+  let totalDisposals = 0;
+  const teamGoals = {};
+  const diList = [];
+  const glList = [];
+
+  players.forEach((pl) => {
+    const ki = Number(pl.ki) || 0;
+    const hb = Number(pl.hb) || 0;
+    const di = Number(pl.di) || ki + hb;
+    const gl = Number(pl.gl) || 0;
+    totalDisposals += di;
+    if (pl.c) teamGoals[pl.c] = (teamGoals[pl.c] || 0) + gl;
+    diList.push(di);
+    glList.push(gl);
+  });
+
+  diList.sort((a, b) => b - a);
+  glList.sort((a, b) => b - a);
+
+  const activeCount = Math.max(1, players.length);
+  const avgDiPerPlayer = totalDisposals / activeCount;
+  // Average AFL match averages ~16.2 disposals per player across 44–46 players.
+  const paceMult =
+    players.length >= 20
+      ? clamp(16.2 / Math.max(10.5, avgDiPerPlayer), 0.86, 1.24)
+      : 1.0;
+
+  return {
+    hClub,
+    aClub,
+    hPts,
+    aPts,
+    totalMatchPts,
+    hasScore,
+    winnerClub,
+    margin,
+    goalScarcityMult,
+    clutchMult,
+    paceMult,
+    teamGoals,
+    topDi: diList[0] || 0,
+    secondDi: diList[1] || 0,
+    topGl: glList[0] || 0,
+    secondGl: glList[1] || 0,
+  };
+}
+
+export function getBrownlowRatingTier(rating) {
+  if (rating >= 85) return "elite";
+  if (rating >= 74) return "strong";
+  if (rating >= 58) return "solid";
+  if (rating >= 40) return "quiet";
+  return "low";
+}
+
+/**
+ * FotMob-style 0–100 Brownlow Match Rating for a single player in a specific match.
+ * 100 = near-perfect historic performance; typical 3-vote BOG lands around 83–92;
+ * solid role game around 52–65; quiet/sub game below 40.
+ */
+export function calcBrownlowRating100(pl, ctx) {
+  if (!pl) {
+    return {
+      rating: 0,
+      exact: 0,
+      tier: "low",
+      breakdown: "No stats recorded",
+    };
+  }
+
+  const ki = Number(pl.ki) || 0;
+  const hb = Number(pl.hb) || 0;
+  const di = Number(pl.di) || ki + hb;
+  const tk = Number(pl.tk) || 0;
+  const gl = Number(pl.gl) || 0;
+  const bh = Number(pl.bh) || 0;
+  const mk = Number(pl.mk) || 0;
+  const cl = Number(pl.cl) || 0;
+  const cp = Number(pl.cp) || 0;
+  const ho = Number(pl.ho) || 0;
+  const if50 = Number(pl.if50) || 0;
+  const ga = Number(pl.ga) || 0;
+
+  const hasAnyStat =
+    di > 0 || tk > 0 || gl > 0 || bh > 0 || mk > 0 || cl > 0 || ho > 0;
+  if (!hasAnyStat) {
+    return {
+      rating: 0,
+      exact: 0,
+      tier: "low",
+      breakdown: "0 stats recorded",
+    };
+  }
+
+  const goalMult = (ctx?.goalScarcityMult ?? 1) * (ctx?.clutchMult ?? 1);
+  const paceMult = ctx?.paceMult ?? 1;
+  const pressureMult =
+    ctx?.hasScore && ctx.totalMatchPts < 140 ? 1.12 : ctx?.clutchMult > 1.05 ? 1.06 : 1.0;
+
+  // 1. Ball-winning & kick quality (adjusted for game pace; mild diminishing returns past 40D)
+  const effectiveKi = ki <= 24 ? ki : 24 + (ki - 24) * 0.72;
+  const effectiveHb = hb <= 20 ? hb : 20 + (hb - 20) * 0.65;
+  const eyeCatchVol =
+    di >= 28 ? Math.min(8.5, (di - 27) * 0.52) : 0;
+  const possessionPts = (effectiveKi * 1.18 + effectiveHb * 0.76 + eyeCatchVol) * paceMult;
+
+  // 2. Scoreboard impact (low-scoring scarcity + clutch margin + team goal share + inaccuracy penalty)
+  const bagBonus =
+    (gl >= 7 ? 15 : gl >= 6 ? 11.5 : gl >= 5 ? 8 : gl >= 4 ? 4.2 : 0) *
+    (ctx?.goalScarcityMult ?? 1);
+  const clubGoals = Math.max(1, ctx?.teamGoals?.[pl.c] || 0);
+  const goalSharePts =
+    gl >= 2 && clubGoals > 0
+      ? Math.min(7.5, (gl / clubGoals) * 14.5 * (ctx?.goalScarcityMult ?? 1))
+      : 0;
+  // Wasteful kicking (e.g. 0.5 or 1.6) slightly hurts match impact
+  const wastePenalty = Math.max(0, bh - gl - 2) * 0.75;
+  const scoringPts = Math.max(
+    0,
+    gl * 5.5 * goalMult + bh * 0.42 + bagBonus + goalSharePts - wastePenalty
+  );
+
+  // 3. Inside / contested engine & defensive pressure
+  const insidePts =
+    cl * 2.05 * (ctx?.clutchMult ?? 1) +
+    cp * 0.95 +
+    tk * 1.55 * pressureMult;
+
+  // 4. Aerial, forward-entry, playmaking & ruck dominance
+  const ruckPts = Math.min(11, ho * 0.27);
+  const linkPts =
+    mk * 0.52 +
+    if50 * 0.62 +
+    ga * 1.35 * (ctx?.goalScarcityMult ?? 1) +
+    ruckPts;
+
+  // 5. On-ground standout separation (clearly ahead of #2 on the ground in D or G)
+  let standoutPts = 0;
+  if (di >= 24 && di === ctx?.topDi && di - (ctx?.secondDi || 0) >= 3) {
+    standoutPts += Math.min(3.5, (di - ctx.secondDi) * 0.55);
+  }
+  if (gl >= 3 && gl === ctx?.topGl && gl - (ctx?.secondGl || 0) >= 2) {
+    standoutPts += Math.min(3.5, (gl - ctx.secondGl) * 1.15);
+  }
+
+  const rawImpact = possessionPts + scoringPts + insidePts + linkPts + standoutPts;
+
+  // 6. Game result & winning-team weighting (scaled by player involvement so passengers don't get free boost)
+  const isWinner = Boolean(ctx?.winnerClub && pl.c === ctx.winnerClub);
+  const isLoser = Boolean(ctx?.winnerClub && pl.c !== ctx.winnerClub);
+  const involvementScale = clamp(rawImpact / 36, 0.2, 1.0);
+  const margin = ctx?.margin || 0;
+
+  let resultAdj = 0;
+  if (isWinner) {
+    // Winning side gives stronger Brownlow boost, peaking in close-to-solid wins
+    const winBonus =
+      margin <= 18
+        ? 8.2
+        : margin <= 42
+        ? 7.2
+        : Math.max(4.8, 7.2 - (margin - 42) * 0.04);
+    resultAdj = winBonus * involvementScale;
+  } else if (isLoser) {
+    // Narrow loss barely penalises a star; heavy thrashing drags match rating down
+    const lossPen = clamp(1.4 + margin * 0.085, 1.4, 6.8);
+    resultAdj = -lossPen * involvementScale;
+  }
+
+  const effectiveScore = Math.max(0, rawImpact + resultAdj);
+
+  // Smooth FotMob-calibrated asymptotic curve -> 0..100
+  // Solid game ~55–65; strong 1–2v game ~74–82; typical 3v BOG ~85–91; monster ~95; all-time ~98–100.
+  const exact = clamp(
+    100 * (1 - Math.exp(-Math.pow(effectiveScore / 52, 1.08))),
+    0,
+    100
+  );
+  const rating = Math.round(exact);
+  const tier = getBrownlowRatingTier(rating);
+
+  const parts = [];
+  parts.push(`On-field ${round1(rawImpact)}`);
+  if (gl > 0 && ctx?.hasScore) {
+    if (ctx.goalScarcityMult >= 1.15) {
+      parts.push(`Low-scoring goal boost ×${ctx.goalScarcityMult.toFixed(2)}`);
+    } else if (ctx.goalScarcityMult <= 0.88) {
+      parts.push(`High-scoring game ×${ctx.goalScarcityMult.toFixed(2)}`);
+    }
+  }
+  if (ctx?.clutchMult >= 1.06) {
+    parts.push(`Close-game clutch ×${ctx.clutchMult.toFixed(2)}`);
+  }
+  if (isWinner) parts.push(`Win +${round1(resultAdj)}`);
+  else if (isLoser) parts.push(`Loss ${round1(resultAdj)}`);
+
+  return {
+    rating,
+    exact: round1(exact),
+    tier,
+    breakdown: parts.join(" · "),
+  };
+}
+
+/**
+ * Enrich all players in a synced match_stats record with FotMob-style 0–100 Brownlow Match Rating
  * and rank them highest-to-lowest.
  */
 export function rankMatchPlayers(matchStat) {
   if (!matchStat || !Array.isArray(matchStat.players)) return [];
-  const hPts = Number(matchStat.home_pts) || 0;
-  const aPts = Number(matchStat.away_pts) || 0;
-  const winnerClub = hPts > aPts ? matchStat.home_club : aPts > hPts ? matchStat.away_club : null;
-  const margin = Math.abs(hPts - aPts);
+  const ctx = buildMatchRatingContext(matchStat);
 
   return matchStat.players
     .map((pl) => {
       const baseScore = calcBrownlowMatchScore(pl);
-      const isWinner = winnerClub ? pl.c === winnerClub : false;
-      const isLoser = winnerClub ? pl.c !== winnerClub : false;
-      // Modest team-result weighting for default Brownlow sort order
-      const teamAdj = isWinner
-        ? Math.min(10, 3.5 + margin * 0.14)
-        : isLoser
-        ? -Math.min(5, margin * 0.08)
-        : 0;
-      const sortScore = round1(baseScore + teamAdj);
+      const isWinner = ctx.winnerClub ? pl.c === ctx.winnerClub : false;
+      const isLoser = ctx.winnerClub ? pl.c !== ctx.winnerClub : false;
+      const bl = calcBrownlowRating100(pl, ctx);
       return {
         ...pl,
         isWinner,
         isLoser,
         baseScore,
-        sortScore,
+        brownlowRating: bl.rating,
+        brownlowRatingExact: bl.exact,
+        ratingTier: bl.tier,
+        ratingBreakdown: bl.breakdown,
+        sortScore: bl.exact,
       };
     })
-    .sort((a, b) => b.sortScore - a.sortScore || b.di - a.di || b.gl - a.gl);
+    .sort(
+      (a, b) =>
+        b.brownlowRatingExact - a.brownlowRatingExact ||
+        b.baseScore - a.baseScore ||
+        b.di - a.di ||
+        b.gl - a.gl
+    );
 }
 
 /**
