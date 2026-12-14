@@ -533,9 +533,27 @@ export function RundownTab({
           aria-label="Brownlow Medal Top 3 Podium"
         >
           {[
-            { rec: replayVisibleList[1], place: 2, medal: "🥈", cls: "pod-2" },
-            { rec: replayVisibleList[0], place: 1, medal: "🥇", cls: "pod-1" },
-            { rec: replayVisibleList[2], place: 3, medal: "🥉", cls: "pod-3" },
+            {
+              rec: replayVisibleList[1],
+              place: 2,
+              medal: "🥈",
+              label: "#2",
+              cls: "pod-2",
+            },
+            {
+              rec: replayVisibleList[0],
+              place: 1,
+              medal: "🥇",
+              label: "#1 Leader",
+              cls: "pod-1",
+            },
+            {
+              rec: replayVisibleList[2],
+              place: 3,
+              medal: "🥉",
+              label: "#3",
+              cls: "pod-3",
+            },
           ]
             .filter((slot) => Boolean(slot.rec))
             .map((slot) => {
@@ -547,7 +565,7 @@ export function RundownTab({
                   ? p2
                     ? `+${formatVotes(p.tot - p2.tot, true)}v clear`
                     : "Leader"
-                  : `-${formatVotes(p1.tot - p.tot, true)}v behind #1`;
+                  : `-${formatVotes(p1.tot - p.tot, true)}v off #1`;
               const mv = replayMovement[p.p];
               const isSusp = Boolean(ineligible?.[p.p]);
               return (
@@ -560,7 +578,10 @@ export function RundownTab({
                 >
                   <div className="pod-top">
                     <span className="pod-rank">
-                      {slot.medal} #{slot.place}
+                      <span className="pod-medal" aria-hidden="true">
+                        {slot.medal}
+                      </span>
+                      <span>{slot.label}</span>
                     </span>
                     <div className="bar-group" style={{ gap: 4 }}>
                       {isSusp && <span className="inelig-pill">OUT</span>}
@@ -573,10 +594,19 @@ export function RundownTab({
                   <div className="pod-who">
                     <ClubBadge code={p.c} size="lg" showCode={false} />
                     <div className="pod-id">
-                      <div className="pod-name">{p.p}</div>
-                      <div className="sub" style={{ fontSize: 11.5 }}>
-                        {clubName(p.c)}
+                      <div className="pod-name" title={p.p}>
+                        {slot.place === 1 ? (
+                          p.p
+                        ) : (
+                          <>
+                            <span className="name-full">{p.p}</span>
+                            <span className="name-short">
+                              {shortPlayerName(p.p)}
+                            </span>
+                          </>
+                        )}
                       </div>
+                      <div className="pod-club-sub">{clubName(p.c)}</div>
                     </div>
                   </div>
 
@@ -587,8 +617,12 @@ export function RundownTab({
                     </div>
                     <div className="pod-meta">
                       <span className="pod-gap">{gapText}</span>
-                      <span className="sub" style={{ fontSize: 11 }}>
-                        Pace {formatVotes(calcProjectedPace(p.tot, displayRound), true)}
+                      <span className="pod-pace">
+                        Pace{" "}
+                        {formatVotes(
+                          calcProjectedPace(p.tot, displayRound),
+                          true
+                        )}
                       </span>
                     </div>
                   </div>

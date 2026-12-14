@@ -321,7 +321,7 @@ export function MatchStatsModal({
                   return (
                     <div
                       key={sl.key}
-                      className={`ms-slot-pill ${chosen ? "has-val" : ""}`}
+                      className={`ms-slot-pill ${sl.cls} ${chosen ? "has-val" : ""}`}
                     >
                       <span className={`rv-pts ${sl.cls}`}>{sl.pts}</span>
                       <span className="ms-slot-name">

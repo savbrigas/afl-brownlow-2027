@@ -6,8 +6,30 @@ export function MobileNav({
   settingsOpen,
   onOpenSettings,
 }) {
+  const activeIdx =
+    settingsOpen || activeTab === "admin"
+      ? 6
+      : activeTab === "fixtures"
+      ? 0
+      : activeTab === "rundown"
+      ? 1
+      : activeTab === "leaderboard"
+      ? 2
+      : activeTab === "projections"
+      ? 3
+      : activeTab === "bets"
+      ? 4
+      : activeTab === "insights"
+      ? 5
+      : 0;
+
   return (
-    <nav className="mnav" aria-label="Mobile navigation">
+    <nav
+      className="mnav"
+      aria-label="Mobile navigation"
+      style={{ "--mnav-idx": activeIdx, "--mnav-count": 7 }}
+    >
+      <span className="mnav-indicator" aria-hidden="true" />
       <button
         type="button"
         className={activeTab === "fixtures" && !settingsOpen ? "active" : ""}
