@@ -19,7 +19,6 @@ import { VoteRaceChart } from "./VoteRaceChart";
 function RundownTable({
   rows,
   emptyMsg,
-  maxTot,
   onOpenPlayer,
   movementMap = null,
   showNewTop10 = false,
@@ -34,112 +33,131 @@ function RundownTable({
       </p>
     );
   }
-  const top = maxTot || rows[0]?.tot || 1;
   const hasForm = showRecentForm && paceLastR >= 2;
 
   return (
-    <div style={{ overflowX: "auto" }}>
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Player</th>
-            {hasForm && <th className="r form-col">Last 5</th>}
-            <th className="r">3-2-1</th>
-            {paceLastR > 0 && <th className="r">24R Pace</th>}
-            <th className="r">Votes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => {
-            const pct = Math.max(4, Math.round((r.tot / top) * 100));
-            const rankCls =
-              i === 0 ? "rank-1" : i === 1 ? "rank-2" : i === 2 ? "rank-3" : "";
-            const medalRowCls =
-              i === 0
-                ? "row-medal-1"
-                : i === 1
-                ? "row-medal-2"
-                : i === 2
-                ? "row-medal-3"
-                : "";
-            const mv = movementMap ? movementMap[r.p] : null;
-            const isSusp = Boolean(ineligible?.[r.p]);
-            return (
-              <tr
-                key={r.p}
-                className={`clickable ${medalRowCls} ${
-                  isSusp ? "row-inelig" : ""
-                }`.trim()}
-                onClick={() => onOpenPlayer(r.p)}
-              >
-                <td>
-                  <div className="rank-cell">
-                    <span className={`rank-badge ${rankCls}`}>{i + 1}</span>
-                    {mv && (
-                      <MovementBadge
-                        movement={mv}
-                        showNewTop10={showNewTop10}
-                      />
-                    )}
-                  </div>
-                </td>
-                <td>
-                  <div className="player-cell">
-                    <ClubBadge code={r.c} />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div className="player-name-line">
-                        <span style={{ fontWeight: 700 }} title={r.p}>
-                          <span className="name-full">{r.p}</span>
-                          <span className="name-short">
-                            {shortPlayerName(r.p)}
-                          </span>
-                        </span>
-                        {isSusp && (
-                          <span
-                            className="inelig-pill"
-                            title={ineligible[r.p].reason || "Suspended"}
-                          >
-                            INELIGIBLE
-                          </span>
-                        )}
-                      </div>
-                      <div className="player-bar-track">
-                        <div
-                          className="player-bar-fill"
-                          style={{
-                            width: `${pct}%`,
-                            background: i === 0 ? "var(--acc)" : clubColor(r.c),
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </td>
-                {hasForm && (
-                  <td className="r form-col">
-                    <RecentForm rnd={r.rnd} lastR={paceLastR} dec />
-                  </td>
+    <div className="st-list" role="list">
+      {rows.map((r, i) => {
+        const rankCls =
+          i === 0
+            ? "st-rank-1"
+            : i === 1
+            ? "st-rank-2"
+            : i === 2
+            ? "st-rank-3"
+            : "";
+        const cardCls =
+          i === 0
+            ? "st-row-1"
+            : i === 1
+            ? "st-row-2"
+            : i === 2
+            ? "st-row-3"
+            : "";
+        const mv = movementMap ? movementMap[r.p] : null;
+        const isSusp = Boolean(ineligible?.[r.p]);
+        const hasMove = Boolean(mv && mv.delta !== 0);
+
+        return (
+          <div
+            key={r.p}
+            role="listitem"
+            tabIndex={0}
+            className={`st-row ${cardCls} ${isSusp ? "row-inelig" : ""}`.trim()}
+            onClick={() => onOpenPlayer(r.p)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onOpenPlayer(r.p);
+              }
+            }}
+          >
+            <span className={`st-rank ${rankCls}`}>{i + 1}</span>
+            <ClubBadge code={r.c} showCode={false} />
+            <div className="st-who">
+              <div className="st-name-line">
+                <strong className="st-name" title={r.p}>
+                  <span className="name-full">{r.p}</span>
+                  <span className="name-short">{shortPlayerName(r.p)}</span>
+                </strong>
+                {isSusp && (
+                  <span
+                    className="inelig-pill"
+                    title={ineligible[r.p].reason || "Suspended"}
+                  >
+                    OUT
+                  </span>
                 )}
-                <td className="r" style={{ color: "var(--mut)" }}>
+                {showNewTop10 && mv?.isNewTop10 && (
+                  <span className="st-new-pill">NEW</span>
+                )}
+              </div>
+              <div className="st-meta-line">
+                <span>{clubName(r.c)}</span>
+                <span className="st-dot" aria-hidden="true">
+                  &middot;
+                </span>
+                <span>
                   {formatCount(r.c3, true)}/{formatCount(r.c2, true)}/
                   {formatCount(r.c1, true)}
-                </td>
+                </span>
                 {paceLastR > 0 && (
-                  <td className="r" style={{ color: "var(--mut)" }}>
-                    {formatVotes(calcProjectedPace(r.tot, paceLastR), true)}
-                  </td>
+                  <>
+                    <span className="st-dot" aria-hidden="true">
+                      &middot;
+                    </span>
+                    <span>
+                      Pace {formatVotes(calcProjectedPace(r.tot, paceLastR), true)}
+                    </span>
+                  </>
                 )}
-                <td className="r">
-                  <strong style={{ fontSize: 14 }}>
-                    {formatVotes(r.tot, true)}
-                  </strong>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                {mv?.prevRank && mv.delta !== 0 && (
+                  <>
+                    <span className="st-dot" aria-hidden="true">
+                      &middot;
+                    </span>
+                    <span className="st-was">was #{mv.prevRank}</span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="st-right">
+              {hasForm && (
+                <div className="st-form-desktop">
+                  <RecentForm rnd={r.rnd} lastR={paceLastR} dec />
+                </div>
+              )}
+              <div className="st-votes">
+                <strong>{formatVotes(r.tot, true)}</strong>
+                <span>v</span>
+              </div>
+              {mv && (
+                <span
+                  className={`st-delta ${
+                    hasMove
+                      ? mv.delta > 0
+                        ? "is-up"
+                        : "is-dn"
+                      : "is-flat"
+                  }`}
+                  title={
+                    mv.prevRank
+                      ? `Was #${mv.prevRank} last round`
+                      : "New entry in standings"
+                  }
+                >
+                  {hasMove
+                    ? mv.delta > 0
+                      ? `▲ ${mv.delta}`
+                      : `▼ ${Math.abs(mv.delta)}`
+                    : "–"}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

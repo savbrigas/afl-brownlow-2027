@@ -32,7 +32,6 @@ const LeaderboardMobileRow = memo(function LeaderboardMobileRow({
   isSusp,
   isStar,
   showMedals,
-  barPct,
   density,
   dec,
   lastR,
@@ -40,28 +39,29 @@ const LeaderboardMobileRow = memo(function LeaderboardMobileRow({
   onOpenPlayer,
   onToggleWatchlist,
 }) {
-  const medalCls =
-    showMedals && idx === 0
-      ? "row-medal-1"
-      : showMedals && idx === 1
-      ? "row-medal-2"
-      : showMedals && idx === 2
-      ? "row-medal-3"
-      : "";
   const rankCls =
     showMedals && idx === 0
-      ? "rank-1"
+      ? "st-rank-1"
       : showMedals && idx === 1
-      ? "rank-2"
+      ? "st-rank-2"
       : showMedals && idx === 2
-      ? "rank-3"
+      ? "st-rank-3"
       : "";
+  const cardCls =
+    showMedals && idx === 0
+      ? "st-row-1"
+      : showMedals && idx === 1
+      ? "st-row-2"
+      : showMedals && idx === 2
+      ? "st-row-3"
+      : "";
+  const hasMove = Boolean(mv && mv.delta !== 0);
 
   return (
     <div
       role="button"
       tabIndex={0}
-      className={`lb-mob-row ${medalCls} ${isSusp ? "row-inelig" : ""} ${
+      className={`st-row ${cardCls} ${isSusp ? "row-inelig" : ""} ${
         density === "compact" ? "is-compact" : ""
       }`.trim()}
       onClick={() => onOpenPlayer(p.p)}
@@ -72,78 +72,88 @@ const LeaderboardMobileRow = memo(function LeaderboardMobileRow({
         }
       }}
     >
-      <div className="lb-mob-top">
-        <div className="lb-mob-who">
-          <span className={`rank-badge ${rankCls}`}>{idx + 1}</span>
-          <ClubBadge code={p.c} showCode={false} />
-          <div className="lb-mob-name-wrap">
-            <div className="lb-mob-name-line">
-              <strong className="lb-mob-name" title={p.p}>
-                {shortPlayerName(p.p)}
-              </strong>
-              {isSusp && <span className="inelig-pill">OUT</span>}
-              {mv && (mv.delta !== 0 || mv.isNewTop10) && (
-                <MovementBadge
-                  movement={mv}
-                  showNewTop10={view === "Consensus"}
-                  compact
-                />
-              )}
-            </div>
-          </div>
-        </div>
+      <span className={`st-rank ${rankCls}`}>{idx + 1}</span>
+      <ClubBadge code={p.c} showCode={false} />
 
-        <div className="lb-mob-right">
-          {onToggleWatchlist && (
-            <button
-              type="button"
-              className={`star-btn ${isStar ? "is-on" : ""}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleWatchlist(p.p);
-              }}
-              aria-label={
-                isStar
-                  ? `Remove ${p.p} from Watchlist`
-                  : `Add ${p.p} to Watchlist`
-              }
-            >
-              {isStar ? "★" : "☆"}
-            </button>
+      <div className="st-who">
+        <div className="st-name-line">
+          <strong className="st-name" title={p.p}>
+            <span className="name-full">{p.p}</span>
+            <span className="name-short">{shortPlayerName(p.p)}</span>
+          </strong>
+          {isSusp && <span className="inelig-pill">OUT</span>}
+          {view === "Consensus" && mv?.isNewTop10 && (
+            <span className="st-new-pill">NEW</span>
           )}
-          <div className="lb-mob-votes">
-            <strong>{formatVotes(p.tot, dec)}</strong>
-            <span>v</span>
-          </div>
         </div>
-      </div>
-
-      <div className="lb-mob-bar-track" aria-hidden="true">
-        <div
-          className="lb-mob-bar-fill"
-          style={{
-            width: `${barPct}%`,
-            background: showMedals && idx === 0 ? "var(--acc)" : clubColor(p.c),
-          }}
-        />
-      </div>
-
-      <div className="lb-mob-meta">
-        <span className="lb-mob-stat">
-          Pace{" "}
-          <strong>{formatVotes(calcProjectedPace(p.tot, lastR), true)}</strong>
-        </span>
-        <span className="lb-mob-stat">
-          3-2-1:{" "}
-          <strong>
+        <div className="st-meta-line">
+          <span>{clubName(p.c)}</span>
+          <span className="st-dot" aria-hidden="true">
+            &middot;
+          </span>
+          <span>
             {formatCount(p.c3, dec)}/{formatCount(p.c2, dec)}/
             {formatCount(p.c1, dec)}
-          </strong>
-        </span>
+          </span>
+          <span className="st-dot" aria-hidden="true">
+            &middot;
+          </span>
+          <span>Pace {formatVotes(calcProjectedPace(p.tot, lastR), true)}</span>
+          {mv?.prevRank && mv.delta !== 0 && (
+            <>
+              <span className="st-dot" aria-hidden="true">
+                &middot;
+              </span>
+              <span className="st-was">was #{mv.prevRank}</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="st-right">
         {lastR >= 2 && (
-          <div className="lb-mob-form">
+          <div className="st-form-desktop">
             <RecentForm rnd={p.rnd} lastR={lastR} dec={dec} />
           </div>
+        )}
+        {onToggleWatchlist && (
+          <button
+            type="button"
+            className={`star-btn ${isStar ? "is-on" : ""}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleWatchlist(p.p);
+            }}
+            aria-label={
+              isStar
+                ? `Remove ${p.p} from Watchlist`
+                : `Add ${p.p} to Watchlist`
+            }
+          >
+            {isStar ? "★" : "☆"}
+          </button>
+        )}
+        <div className="st-votes">
+          <strong>{formatVotes(p.tot, dec)}</strong>
+          <span>v</span>
+        </div>
+        {mv && (
+          <span
+            className={`st-delta ${
+              hasMove ? (mv.delta > 0 ? "is-up" : "is-dn") : "is-flat"
+            }`}
+            title={
+              mv.prevRank
+                ? `Was #${mv.prevRank} last round`
+                : "New entry in standings"
+            }
+          >
+            {hasMove
+              ? mv.delta > 0
+                ? `▲ ${mv.delta}`
+                : `▼ ${Math.abs(mv.delta)}`
+              : "–"}
+          </span>
         )}
       </div>
     </div>
@@ -574,9 +584,9 @@ export function LeaderboardTab({
         </div>
       ) : (
         <>
-          {/* Mobile-only layout switcher: Clean Cards (no right cutoff) vs Full R1-R24 Grid */}
-          <div className="lb-mob-toolbar">
-            <div className="seg" aria-label="Mobile leaderboard view">
+          {/* Layout Switcher (Desktop & Mobile): Screenshot-style Cards vs Full R1-R24 Grid */}
+          <div className="lb-view-toolbar">
+            <div className="seg lb-view-seg" aria-label="Leaderboard view">
               <button
                 type="button"
                 className={mobLayout === "cards" ? "active" : ""}
@@ -594,7 +604,7 @@ export function LeaderboardTab({
             </div>
 
             {mobLayout === "cards" && (
-              <div className="lb-mob-sorts" aria-label="Sort leaderboard">
+              <div className="lb-view-sorts" aria-label="Sort leaderboard">
                 {[
                   { k: "tot", lbl: "Votes" },
                   { k: "pace", lbl: "Pace" },
@@ -616,11 +626,10 @@ export function LeaderboardTab({
             )}
           </div>
 
-          {/* Mobile Zero-Overflow Leaderboard Card List */}
+          {/* Stacked Pill-Card Leaderboard List (Default on Desktop & Mobile) */}
           {mobLayout === "cards" && (
-            <div className="lb-mob-list" aria-label="Mobile leaderboard list">
+            <div className="st-list lb-st-list" aria-label="Leaderboard list">
               {(() => {
-                const maxTot = Math.max(1, list[0]?.tot || rows[0]?.tot || 1);
                 const showMedals =
                   sortKey === "tot" &&
                   !search.trim() &&
@@ -635,7 +644,6 @@ export function LeaderboardTab({
                     isSusp={Boolean(ineligible?.[p.p])}
                     isStar={watchSet.has(p.p)}
                     showMedals={showMedals}
-                    barPct={Math.max(5, Math.round((p.tot / maxTot) * 100))}
                     density={density}
                     dec={dec}
                     lastR={lastR}
@@ -648,12 +656,9 @@ export function LeaderboardTab({
             </div>
           )}
 
-          {/* Full R1-R24 Round Tracker Table (always shown on desktop; toggled on mobile) */}
-          <div
-            className={`lb-table-shell ${
-              mobLayout === "cards" ? "lb-mob-hidden" : ""
-            }`.trim()}
-          >
+          {/* Full R1-R24 Round Tracker Table */}
+          {mobLayout === "grid" && (
+          <div className="lb-table-shell">
             <div className="lb-mob-swipe-hint">
               &larr; Swipe sideways across R1&ndash;R24 &rarr;
             </div>
@@ -726,6 +731,7 @@ export function LeaderboardTab({
               </table>
             </div>
           </div>
+          )}
         </>
       )}
     </section>

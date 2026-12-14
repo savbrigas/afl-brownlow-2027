@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+
 export function Header({
   activeTab,
   onSelectTab,
@@ -13,6 +15,47 @@ export function Header({
   realtimeStatus,
   theme,
 }) {
+  const [hiddenOnScroll, setHiddenOnScroll] = useState(false);
+  const lastYRef = useRef(0);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    lastYRef.current = window.scrollY || 0;
+
+    const onScroll = () => {
+      const y = window.scrollY || 0;
+      if (window.innerWidth >= 768) {
+        setHiddenOnScroll(false);
+        lastYRef.current = y;
+        return;
+      }
+      if (y <= 44) {
+        setHiddenOnScroll(false);
+        lastYRef.current = y;
+        return;
+      }
+      const delta = y - lastYRef.current;
+      if (delta > 10 && y > 68) {
+        setHiddenOnScroll(true);
+        lastYRef.current = y;
+      } else if (delta < -8) {
+        setHiddenOnScroll(false);
+        lastYRef.current = y;
+      }
+    };
+
+    const onResize = () => {
+      if (window.innerWidth >= 768) setHiddenOnScroll(false);
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
   const syncLabel = isCloudMode
     ? realtimeStatus === "SUBSCRIBED"
       ? "Live Sync"
@@ -20,7 +63,7 @@ export function Header({
     : "Local Preview";
 
   return (
-    <header className="app-header">
+    <header className={`app-header ${hiddenOnScroll ? "is-hidden" : ""}`}>
       <div className="app-header-in">
         <div className="brand">
           <img

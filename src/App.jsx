@@ -278,6 +278,28 @@ export default function App() {
     [currentSeat, matchStats, addToast]
   );
 
+  const handleEnsureMatchStat = useCallback(
+    async (matchId) => {
+      if (!matchId) return;
+      const existing = matchStats?.[matchId];
+      const needsDetail =
+        existing &&
+        (existing._summaryOnly ||
+          !Array.isArray(existing.players) ||
+          existing.players.length === 0);
+      if (!needsDetail) return;
+      try {
+        const full = await dataService.fetchMatchStatDetail(matchId);
+        if (full) {
+          setMatchStats((prev) => ({ ...prev, [matchId]: full }));
+        }
+      } catch {
+        // Silent fallback to season stars in picker
+      }
+    },
+    [matchStats]
+  );
+
   // #4 Idle Tab Prefetching — silently preload primary secondary tabs after first paint
   useEffect(() => {
     if (loading || typeof window === "undefined") return undefined;
@@ -1697,8 +1719,10 @@ export default function App() {
                     onSyncMatchStats={handleSyncMatchStats}
                     onSyncAflPredictor={(r) => handleSyncAflPredictor(r, "2027")}
                     onOpenMatchStats={handleOpenMatchStats}
+                    onEnsureMatchStat={handleEnsureMatchStat}
                     onOpenPlayer={handleOpenPlayer}
                     onOpenClub={handleOpenClub}
+                    onGoRundown={() => handleSelectTab("rundown")}
                   />
                 )}
 

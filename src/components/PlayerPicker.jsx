@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { clubName } from "../data/config";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
+import { shortPlayerName } from "../lib/format";
 import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
 
@@ -30,6 +31,42 @@ function getBunnyVotes(player, playerClub, match, historyMap) {
   return hit && hit[1] >= 4 ? hit[1] : 0;
 }
 
+/**
+ * Lightweight zero-dependency match box-score ranker so PlayerPicker never
+ * statically pulls the 79 kB playerHistory chunk into the initial bundle.
+ */
+function getTopMatchPerformers(matchStat, clubTab = "ALL") {
+  const list = matchStat?.players;
+  if (!Array.isArray(list) || list.length === 0) return [];
+  return list
+    .filter((pl) => pl?.p && (clubTab === "ALL" || pl.c === clubTab))
+    .map((pl) => {
+      const di = Number(pl.di) || (Number(pl.ki) || 0) + (Number(pl.hb) || 0);
+      const gl = Number(pl.gl) || 0;
+      const tk = Number(pl.tk) || 0;
+      const cl = Number(pl.cl) || 0;
+      const score = di * 1.0 + gl * 4.5 + tk * 1.35 + cl * 1.5;
+      const statParts = [];
+      if (di > 0) statParts.push(`${di}d`);
+      if (gl > 0) statParts.push(`${gl}g`);
+      else if (tk >= 5) statParts.push(`${tk}t`);
+      return {
+        p: pl.p,
+        c: pl.c || PLAYER_TO_CLUB[pl.p] || "",
+        score,
+        statText: statParts.join(" "),
+      };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 6);
+}
+
+const SLOTS = [
+  { key: "v3", pts: 3, label: "3v", cls: "rv-3" },
+  { key: "v2", pts: 2, label: "2v", cls: "rv-2" },
+  { key: "v1", pts: 1, label: "1v", cls: "rv-1" },
+];
+
 export const PlayerPicker = memo(function PlayerPicker({
   match,
   value,
@@ -37,6 +74,12 @@ export const PlayerPicker = memo(function PlayerPicker({
   other2,
   onChange,
   label,
+  slotKey = null, // "v3" | "v2" | "v1" — enables mobile single-sheet 3->2->1 mode
+  quickEntry = null, // { v3, v2, v1, ok }
+  onQuickUpdate = null, // (nextEntry) => void
+  onQuickConfirm = null, // (nextEntry) => void
+  matchStat = null,
+  onEnsureMatchStat = null,
   hotPlayersByClub,
   hotFormByPlayer = {},
   ineligible = {},
@@ -44,18 +87,43 @@ export const PlayerPicker = memo(function PlayerPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [isMobileSheet, setIsMobileSheet] = useState(false);
+  const [activeSlot, setActiveSlot] = useState(slotKey || "v3");
+  const [sheetDraft, setSheetDraft] = useState(null);
   const [query, setQuery] = useState("");
   const [clubTab, setClubTab] = useState("ALL");
   const [historyMap, setHistoryMap] = useState(() => cachedPlayerHistory);
   const rootRef = useRef(null);
   const inputRef = useRef(null);
 
+  const isMultiSheet = Boolean(
+    isMobileSheet && slotKey && quickEntry && onQuickUpdate
+  );
+
   const openPicker = () => {
-    setIsMobileSheet(typeof window !== "undefined" && window.innerWidth < 768);
+    const mobile = typeof window !== "undefined" && window.innerWidth < 768;
+    setIsMobileSheet(mobile);
     setOpen((o) => {
       const next = !o;
-      if (next && !cachedPlayerHistory) {
-        loadPlayerHistory().then((map) => setHistoryMap(map));
+      if (next) {
+        if (mobile && slotKey && quickEntry) {
+          setActiveSlot(slotKey);
+          setSheetDraft({
+            v3: quickEntry.v3 || "",
+            v2: quickEntry.v2 || "",
+            v1: quickEntry.v1 || "",
+          });
+        }
+        if (!cachedPlayerHistory) {
+          loadPlayerHistory().then((map) => setHistoryMap(map));
+        }
+        if (
+          matchStat &&
+          (matchStat._summaryOnly ||
+            !Array.isArray(matchStat.players) ||
+            matchStat.players.length === 0)
+        ) {
+          onEnsureMatchStat?.(match.id);
+        }
       }
       return next;
     });
@@ -98,7 +166,13 @@ export const PlayerPicker = memo(function PlayerPicker({
 
   const clubs = useMemo(() => [match.h, match.a], [match.h, match.a]);
 
+  const matchTopPerformers = useMemo(
+    () => getTopMatchPerformers(matchStat, clubTab),
+    [matchStat, clubTab]
+  );
+
   const quickStars = useMemo(() => {
+    if (matchTopPerformers.length > 0) return [];
     if (!hotPlayersByClub) return [];
     const hHot = (hotPlayersByClub[match.h] || []).slice(0, 3);
     const aHot = (hotPlayersByClub[match.a] || []).slice(0, 3);
@@ -107,7 +181,7 @@ export const PlayerPicker = memo(function PlayerPicker({
       return merged.filter((p) => p.c === clubTab);
     }
     return merged;
-  }, [hotPlayersByClub, match.h, match.a, clubTab]);
+  }, [matchTopPerformers.length, hotPlayersByClub, match.h, match.a, clubTab]);
 
   const q = query.trim().toLowerCase();
 
@@ -123,16 +197,86 @@ export const PlayerPicker = memo(function PlayerPicker({
       .filter((g) => g.players.length > 0);
   }, [clubs, clubTab, q]);
 
+  const activeDraft =
+    isMultiSheet && sheetDraft
+      ? sheetDraft
+      : {
+          v3: quickEntry?.v3 || "",
+          v2: quickEntry?.v2 || "",
+          v1: quickEntry?.v1 || "",
+        };
+
+  const currentVal = isMultiSheet ? activeDraft[activeSlot] || "" : value;
+  const currentOther1 = isMultiSheet
+    ? activeDraft[activeSlot === "v3" ? "v2" : "v3"] || ""
+    : other1;
+  const currentOther2 = isMultiSheet
+    ? activeDraft[activeSlot === "v1" ? "v2" : "v1"] || ""
+    : other2;
+
   const selectedClub = value ? PLAYER_TO_CLUB[value] || "" : "";
   const selectedSusp = value ? ineligible?.[value] : null;
   const selectedInj = value ? injuries?.[value] : null;
 
   const handleSelect = (player) => {
     hapticTap(8);
-    onChange(player);
-    setOpen(false);
+    if (!isMultiSheet) {
+      onChange(player);
+      setOpen(false);
+      setQuery("");
+      setClubTab("ALL");
+      return;
+    }
+
+    const next = { ...activeDraft };
+    if (!player) {
+      next[activeSlot] = "";
+    } else {
+      // If player was already in another slot, swap cleanly so there are never dupes
+      const existingSlot = ["v3", "v2", "v1"].find(
+        (k) => k !== activeSlot && next[k] === player
+      );
+      if (existingSlot) {
+        next[existingSlot] = next[activeSlot] || "";
+      }
+      next[activeSlot] = player;
+    }
+
+    setSheetDraft(next);
+    onQuickUpdate({ ...quickEntry, ...next, ok: false });
     setQuery("");
-    setClubTab("ALL");
+
+    // Auto-advance 3v -> 2v -> 1v to the next empty slot
+    if (player) {
+      const order = ["v3", "v2", "v1"];
+      const curIdx = order.indexOf(activeSlot);
+      const nextEmptyAfter = order.find(
+        (k, idx) => idx > curIdx && !next[k]
+      );
+      const anyEmpty = order.find((k) => !next[k]);
+      if (nextEmptyAfter) {
+        setActiveSlot(nextEmptyAfter);
+      } else if (anyEmpty) {
+        setActiveSlot(anyEmpty);
+      }
+    }
+  };
+
+  const sheetAllFilled = Boolean(
+    activeDraft.v3 &&
+      activeDraft.v2 &&
+      activeDraft.v1 &&
+      activeDraft.v3 !== activeDraft.v2 &&
+      activeDraft.v3 !== activeDraft.v1 &&
+      activeDraft.v2 !== activeDraft.v1
+  );
+
+  const getPlayerSlotTag = (player) => {
+    if (!isMultiSheet) return null;
+    if (activeDraft.v3 === player) return { pts: 3, cls: "rv-3" };
+    if (activeDraft.v2 === player) return { pts: 2, cls: "rv-2" };
+    if (activeDraft.v1 === player) return { pts: 1, cls: "rv-1" };
+    return null;
   };
 
   const pickerBody = (
@@ -164,7 +308,7 @@ export const PlayerPicker = memo(function PlayerPicker({
               {c}
             </button>
           ))}
-          {value && (
+          {currentVal && (
             <button
               type="button"
               className="pp-clear-btn"
@@ -177,13 +321,58 @@ export const PlayerPicker = memo(function PlayerPicker({
       </div>
 
       <div className="pp-list">
+        {/* #2 Match-Stats Top Performers right inside PlayerPicker */}
+        {!q && matchTopPerformers.length > 0 && (
+          <div className="pp-group">
+            <div className="pp-group-lbl">
+              &#128202; Top Performers in This Match
+            </div>
+            <div className="pp-quick-grid">
+              {matchTopPerformers.map((perf) => {
+                const slotTag = getPlayerSlotTag(perf.p);
+                const used =
+                  !isMultiSheet &&
+                  (perf.p === currentOther1 || perf.p === currentOther2) &&
+                  perf.p !== currentVal;
+                const susp = ineligible?.[perf.p];
+                return (
+                  <button
+                    key={`ms-${perf.p}`}
+                    type="button"
+                    className={`pp-quick-chip pp-ms-chip ${
+                      perf.p === currentVal || slotTag ? "selected" : ""
+                    } ${used ? "used" : ""}`}
+                    onClick={() => handleSelect(perf.p)}
+                    title={`${perf.p} (${perf.statText || "Box score leader"})`}
+                  >
+                    {slotTag && (
+                      <span className={`rv-pts ${slotTag.cls}`}>
+                        {slotTag.pts}
+                      </span>
+                    )}
+                    {perf.c && <ClubBadge code={perf.c} showCode={false} />}
+                    <span>{shortPlayerName(perf.p)}</span>
+                    {perf.statText && (
+                      <span className="pp-ms-stat">{perf.statText}</span>
+                    )}
+                    {susp && <span className="inelig-pill">OUT</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {!q && quickStars.length > 0 && (
           <div className="pp-group">
             <div className="pp-group-lbl">Top Vote-Getters So Far</div>
             <div className="pp-quick-grid">
               {quickStars.map((star) => {
+                const slotTag = getPlayerSlotTag(star.p);
                 const used =
-                  (star.p === other1 || star.p === other2) && star.p !== value;
+                  !isMultiSheet &&
+                  (star.p === currentOther1 || star.p === currentOther2) &&
+                  star.p !== currentVal;
                 const susp = ineligible?.[star.p];
                 const inj = injuries?.[star.p];
                 const hotV = hotFormByPlayer?.[star.p] || 0;
@@ -193,7 +382,7 @@ export const PlayerPicker = memo(function PlayerPicker({
                     key={`hot-${star.p}`}
                     type="button"
                     className={`pp-quick-chip ${
-                      star.p === value ? "selected" : ""
+                      star.p === currentVal || slotTag ? "selected" : ""
                     } ${used ? "used" : ""}`}
                     onClick={() => handleSelect(star.p)}
                     title={
@@ -204,20 +393,34 @@ export const PlayerPicker = memo(function PlayerPicker({
                         : star.p
                     }
                   >
+                    {slotTag && (
+                      <span className={`rv-pts ${slotTag.cls}`}>
+                        {slotTag.pts}
+                      </span>
+                    )}
                     <ClubBadge code={star.c} />
                     <span>{star.p}</span>
                     {hotV >= 3 && (
-                      <span className="pp-hint-pill pp-hint-hot" title={`${hotV} votes in last 3 rounds`}>
+                      <span
+                        className="pp-hint-pill pp-hint-hot"
+                        title={`${hotV} votes in last 3 rounds`}
+                      >
                         &#128293;{hotV}
                       </span>
                     )}
                     {bunnyV >= 4 && (
-                      <span className="pp-hint-pill pp-hint-bunny" title={`Bunny club: ${bunnyV} historical votes vs opponent`}>
+                      <span
+                        className="pp-hint-pill pp-hint-bunny"
+                        title={`Bunny club: ${bunnyV} historical votes vs opponent`}
+                      >
                         &#127919;{bunnyV}v
                       </span>
                     )}
                     {inj && (
-                      <span className="pp-hint-pill pp-hint-inj" title={inj.note || `Out ${inj.gamesOut || 1} games`}>
+                      <span
+                        className="pp-hint-pill pp-hint-inj"
+                        title={inj.note || `Out ${inj.gamesOut || 1} games`}
+                      >
                         &#129301;{inj.gamesOut || 1}g
                       </span>
                     )}
@@ -238,8 +441,11 @@ export const PlayerPicker = memo(function PlayerPicker({
                 <ClubBadge code={g.club} /> {clubName(g.club)}
               </div>
               {g.players.map((player) => {
+                const slotTag = getPlayerSlotTag(player);
                 const used =
-                  (player === other1 || player === other2) && player !== value;
+                  !isMultiSheet &&
+                  (player === currentOther1 || player === currentOther2) &&
+                  player !== currentVal;
                 const susp = ineligible?.[player];
                 const inj = injuries?.[player];
                 const hotV = hotFormByPlayer?.[player] || 0;
@@ -248,25 +454,36 @@ export const PlayerPicker = memo(function PlayerPicker({
                   <button
                     key={`${g.club}-${player}`}
                     type="button"
-                    className={`pp-opt ${player === value ? "selected" : ""} ${
-                      used ? "used" : ""
-                    }`}
+                    className={`pp-opt ${
+                      player === currentVal || slotTag ? "selected" : ""
+                    } ${used ? "used" : ""}`}
                     onClick={() => handleSelect(player)}
                   >
                     <span className="pp-opt-who">
                       <span>{player}</span>
                       {hotV >= 3 && (
-                        <span className="pp-hint-pill pp-hint-hot" title={`${hotV} consensus votes in last 3 rounds`}>
+                        <span
+                          className="pp-hint-pill pp-hint-hot"
+                          title={`${hotV} consensus votes in last 3 rounds`}
+                        >
                           &#128293; {hotV}v L3
                         </span>
                       )}
                       {bunnyV >= 4 && (
-                        <span className="pp-hint-pill pp-hint-bunny" title={`${bunnyV} historical Brownlow votes vs this opponent`}>
+                        <span
+                          className="pp-hint-pill pp-hint-bunny"
+                          title={`${bunnyV} historical Brownlow votes vs this opponent`}
+                        >
                           &#127919; {bunnyV}v vs Opp
                         </span>
                       )}
                       {inj && (
-                        <span className="pp-hint-pill pp-hint-inj" title={inj.note || `Injured: out ${inj.gamesOut || 1} games`}>
+                        <span
+                          className="pp-hint-pill pp-hint-inj"
+                          title={
+                            inj.note || `Injured: out ${inj.gamesOut || 1} games`
+                          }
+                        >
                           &#129301; -{inj.gamesOut || 1}g
                         </span>
                       )}
@@ -279,7 +496,11 @@ export const PlayerPicker = memo(function PlayerPicker({
                         </span>
                       )}
                     </span>
-                    {player === value ? (
+                    {slotTag ? (
+                      <span className={`rv-pts ${slotTag.cls}`}>
+                        {slotTag.pts}
+                      </span>
+                    ) : player === currentVal ? (
                       <span className="pp-tag pp-tag-sel">&#10003;</span>
                     ) : used ? (
                       <span className="pp-tag">picked</span>
@@ -311,7 +532,10 @@ export const PlayerPicker = memo(function PlayerPicker({
               {selectedInj && (
                 <span
                   className="pp-hint-pill pp-hint-inj"
-                  title={selectedInj.note || `Injured: out ${selectedInj.gamesOut || 1} games`}
+                  title={
+                    selectedInj.note ||
+                    `Injured: out ${selectedInj.gamesOut || 1} games`
+                  }
                 >
                   &#129301;
                 </span>
@@ -354,12 +578,14 @@ export const PlayerPicker = memo(function PlayerPicker({
               className="mod mod-sheet pp-sheet"
               role="dialog"
               aria-modal="true"
-              aria-label={label}
+              aria-label={isMultiSheet ? `Pick 3-2-1 for ${match.h} vs ${match.a}` : label}
             >
               <div className="sheet-handle" aria-hidden="true" />
               <div className="pp-sheet-head">
                 <div>
-                  <div className="pp-sheet-title">{label}</div>
+                  <div className="pp-sheet-title">
+                    {isMultiSheet ? "Quick Pick 3-2-1" : label}
+                  </div>
                   <div className="pp-sheet-clubs">
                     <ClubBadge code={match.h} />
                     <span>vs</span>
@@ -375,7 +601,66 @@ export const PlayerPicker = memo(function PlayerPicker({
                   &times;
                 </button>
               </div>
+
+              {/* #1 Single-Sheet 3 -> 2 -> 1 Slot Stepper */}
+              {isMultiSheet && (
+                <div className="pp-slot-bar" role="tablist" aria-label="Vote slots">
+                  {SLOTS.map((sl) => {
+                    const picked = activeDraft[sl.key];
+                    const isAct = activeSlot === sl.key;
+                    return (
+                      <button
+                        key={sl.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={isAct}
+                        className={`pp-slot-tab ${sl.cls} ${
+                          isAct ? "is-active" : ""
+                        } ${picked ? "is-filled" : ""}`}
+                        onClick={() => {
+                          hapticTap(6);
+                          setActiveSlot(sl.key);
+                        }}
+                      >
+                        <span className={`rv-pts ${sl.cls}`}>{sl.pts}</span>
+                        <span className="pp-slot-tab-name">
+                          {picked ? shortPlayerName(picked) : `Pick ${sl.label}`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {pickerBody}
+
+              {isMultiSheet && onQuickConfirm && (
+                <div className="pp-sheet-foot">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setOpen(false)}
+                  >
+                    Done
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-p btn-sm pp-sheet-confirm"
+                    disabled={!sheetAllFilled}
+                    onClick={() => {
+                      hapticTap([12, 24, 14]);
+                      onQuickConfirm({ ...quickEntry, ...activeDraft, ok: true });
+                      setOpen(false);
+                      setQuery("");
+                      setClubTab("ALL");
+                    }}
+                  >
+                    {sheetAllFilled
+                      ? "✓ Confirm 3-2-1 Tips"
+                      : "Pick 3 Players to Confirm"}
+                  </button>
+                </div>
+              )}
             </div>
           </div>,
           document.body

@@ -134,6 +134,7 @@ const FixtureMatchCard = memo(
     onSaveVote,
     onDeleteVote,
     onOpenMatchStats,
+    onEnsureMatchStat,
     onOpenPlayer,
     onOpenClub,
     onSetMatchEditing,
@@ -155,6 +156,27 @@ const FixtureMatchCard = memo(
         [field]: val,
         ok: false,
       });
+    };
+
+    const handleQuickUpdate = (nextEntry) => {
+      onSaveVote(activeMode, match.id, {
+        ...nextEntry,
+        ok: false,
+      });
+    };
+
+    const handleQuickConfirm = (nextEntry) => {
+      const wasConfirmed = isConfirmed;
+      onSetMatchEditing(match.id, false);
+      onSaveVote(
+        activeMode,
+        match.id,
+        { ...nextEntry, ok: true },
+        `${match.h} vs ${match.a} tips confirmed`
+      );
+      if (!wasConfirmed) {
+        onAfterConfirm(match.id);
+      }
     };
 
     const swapFields = (fA, fB) => {
@@ -236,8 +258,7 @@ const FixtureMatchCard = memo(
               </button>
             </div>
             <div className="match-meta">
-              {match.id}
-              {match.v ? ` · ${match.v}` : ""} ·{" "}
+              {match.v ? `${match.v} · ` : ""}
               <strong style={{ color: "var(--ink)" }}>
                 {matchConfirmationSummary(predictions, match.id)}
               </strong>
@@ -327,13 +348,22 @@ const FixtureMatchCard = memo(
 
         <div className="match-vote-editors">
           <div className="vr vr-swap">
-            <span className="vl vl-3">3 Votes</span>
+            <span className="vl vl-3">
+              <span className="vl-full">3 Votes</span>
+              <span className="vl-short">3v</span>
+            </span>
             <PlayerPicker
               match={match}
               value={entry.v3}
               other1={entry.v2}
               other2={entry.v1}
-              label={`3 votes for ${match.id}`}
+              label={`3 votes for ${match.h} vs ${match.a}`}
+              slotKey="v3"
+              quickEntry={entry}
+              onQuickUpdate={handleQuickUpdate}
+              onQuickConfirm={handleQuickConfirm}
+              matchStat={ms}
+              onEnsureMatchStat={onEnsureMatchStat}
               hotPlayersByClub={hotPlayersByClub}
               hotFormByPlayer={hotFormByPlayer}
               ineligible={ineligible}
@@ -353,13 +383,22 @@ const FixtureMatchCard = memo(
           </div>
 
           <div className="vr vr-swap">
-            <span className="vl vl-2">2 Votes</span>
+            <span className="vl vl-2">
+              <span className="vl-full">2 Votes</span>
+              <span className="vl-short">2v</span>
+            </span>
             <PlayerPicker
               match={match}
               value={entry.v2}
               other1={entry.v3}
               other2={entry.v1}
-              label={`2 votes for ${match.id}`}
+              label={`2 votes for ${match.h} vs ${match.a}`}
+              slotKey="v2"
+              quickEntry={entry}
+              onQuickUpdate={handleQuickUpdate}
+              onQuickConfirm={handleQuickConfirm}
+              matchStat={ms}
+              onEnsureMatchStat={onEnsureMatchStat}
               hotPlayersByClub={hotPlayersByClub}
               hotFormByPlayer={hotFormByPlayer}
               ineligible={ineligible}
@@ -379,13 +418,22 @@ const FixtureMatchCard = memo(
           </div>
 
           <div className="vr vr-swap">
-            <span className="vl vl-1">1 Vote</span>
+            <span className="vl vl-1">
+              <span className="vl-full">1 Vote</span>
+              <span className="vl-short">1v</span>
+            </span>
             <PlayerPicker
               match={match}
               value={entry.v1}
               other1={entry.v3}
               other2={entry.v2}
-              label={`1 vote for ${match.id}`}
+              label={`1 vote for ${match.h} vs ${match.a}`}
+              slotKey="v1"
+              quickEntry={entry}
+              onQuickUpdate={handleQuickUpdate}
+              onQuickConfirm={handleQuickConfirm}
+              matchStat={ms}
+              onEnsureMatchStat={onEnsureMatchStat}
               hotPlayersByClub={hotPlayersByClub}
               hotFormByPlayer={hotFormByPlayer}
               ineligible={ineligible}
@@ -409,14 +457,17 @@ const FixtureMatchCard = memo(
           )}
 
           <div className="card-actions">
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={!any}
-              onClick={() => onDeleteVote(activeMode, match.id)}
-            >
-              Clear
-            </button>
+            {any ? (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onDeleteVote(activeMode, match.id)}
+              >
+                Clear
+              </button>
+            ) : (
+              <span />
+            )}
             <div className="bar-group">
               {isConfirmed && isEditing && (
                 <button
@@ -439,7 +490,7 @@ const FixtureMatchCard = memo(
                     activeMode,
                     match.id,
                     { ...entry, ok: true },
-                    `${match.id} tips confirmed`
+                    `${match.h} vs ${match.a} tips confirmed`
                   );
                   if (!wasConfirmed) {
                     onAfterConfirm(match.id);
@@ -492,6 +543,7 @@ const FixtureMatchCard = memo(
       prev.onSaveVote !== next.onSaveVote ||
       prev.onDeleteVote !== next.onDeleteVote ||
       prev.onOpenMatchStats !== next.onOpenMatchStats ||
+      prev.onEnsureMatchStat !== next.onEnsureMatchStat ||
       prev.onOpenPlayer !== next.onOpenPlayer ||
       prev.onOpenClub !== next.onOpenClub ||
       prev.onSetMatchEditing !== next.onSetMatchEditing ||
@@ -541,8 +593,10 @@ export function FixturesTab({
   onSyncMatchStats,
   onSyncAflPredictor,
   onOpenMatchStats,
+  onEnsureMatchStat,
   onOpenPlayer,
   onOpenClub,
+  onGoRundown,
 }) {
   const userSeat = currentSeat || CONFIG.USERS[0];
   const [mode, setMode] = useState(userSeat);
@@ -867,22 +921,19 @@ export function FixturesTab({
             </span>
           </p>
         </div>
-        <div className="seg fix-mode-seg">
+        {activeMode === CONFIG.AFL && (
           <button
             type="button"
-            className={activeMode === userSeat ? "active" : ""}
-            onClick={() => setMode(userSeat)}
+            className="btn btn-sm fix-afl-exit-pill"
+            onClick={() => {
+              hapticTap(6);
+              setMode(userSeat);
+            }}
+            title={`Switch back to ${userSeat}'s tips`}
           >
-            {userSeat}
+            AFL 10% Mode &times;
           </button>
-          <button
-            type="button"
-            className={activeMode === CONFIG.AFL ? "active" : ""}
-            onClick={() => setMode(CONFIG.AFL)}
-          >
-            AFL 10%
-          </button>
-        </div>
+        )}
       </div>
 
       {/* Compact Round, Focus, Sync & Filter Bar (with integrated slim progress bar) */}
@@ -1075,6 +1126,23 @@ export function FixturesTab({
                 filtersOpen ? "is-open" : ""
               }`}
             >
+              <div className="seg fix-mode-seg" aria-label="Tipping mode">
+                <button
+                  type="button"
+                  className={activeMode === userSeat ? "active" : ""}
+                  onClick={() => setMode(userSeat)}
+                >
+                  {userSeat}
+                </button>
+                <button
+                  type="button"
+                  className={activeMode === CONFIG.AFL ? "active" : ""}
+                  onClick={() => setMode(CONFIG.AFL)}
+                >
+                  AFL 10%
+                </button>
+              </div>
+
               <select
                 className="sel"
                 style={{ width: "auto", minWidth: 136 }}
@@ -1536,12 +1604,62 @@ export function FixturesTab({
               onSaveVote={onSaveVote}
               onDeleteVote={onDeleteVote}
               onOpenMatchStats={onOpenMatchStats}
+              onEnsureMatchStat={onEnsureMatchStat}
               onOpenPlayer={onOpenPlayer}
               onOpenClub={onOpenClub}
               onSetMatchEditing={handleSetMatchEditing}
               onAfterConfirm={handleAfterConfirm}
             />
           ))}
+        </div>
+      )}
+
+      {/* #4 Round Complete -> Next Round 1-Tap Card at Bottom of Fixtures */}
+      {!isClubMode && confirmedCount === games.length && games.length > 0 && (
+        <div className="card round-done-banner" aria-label={`Round ${round} complete`}>
+          <div className="round-done-info">
+            <span className="round-done-check" aria-hidden="true">
+              &#10003;
+            </span>
+            <div>
+              <strong>
+                Round {round} Complete ({confirmedCount}/{games.length})
+              </strong>
+              <div className="sub" style={{ fontSize: 12 }}>
+                {roundIndex < ROUNDS.length - 1
+                  ? `All Round ${round} tips locked in — ready for Round ${ROUNDS[roundIndex + 1]}?`
+                  : "All 24 rounds locked in — check the final Brownlow standings!"}
+              </div>
+            </div>
+          </div>
+          {roundIndex < ROUNDS.length - 1 ? (
+            <button
+              type="button"
+              className="btn btn-p btn-sm"
+              onClick={() => {
+                hapticTap([10, 18, 12]);
+                setRound(ROUNDS[roundIndex + 1]);
+                setFocusIdx(0);
+                setFilter("all");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            >
+              Go to Round {ROUNDS[roundIndex + 1]} &rarr;
+            </button>
+          ) : (
+            onGoRundown && (
+              <button
+                type="button"
+                className="btn btn-p btn-sm"
+                onClick={() => {
+                  hapticTap(10);
+                  onGoRundown();
+                }}
+              >
+                View Rundown &rarr;
+              </button>
+            )
+          )}
         </div>
       )}
 
