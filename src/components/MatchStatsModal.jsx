@@ -617,7 +617,7 @@ export function MatchStatsModal({
                             return (
                               <th
                                 key={col.key}
-                                className={`r ms-th-sort ${col.cls || ""} ${
+                                className={`ms-stat-col ms-th-sort ${col.cls || ""} ${
                                   isActive ? "is-sort-active" : ""
                                 }`.trim()}
                                 aria-sort={
@@ -700,14 +700,14 @@ export function MatchStatsModal({
                                 </div>
                               </td>
                               <td
-                                className={`r ${
+                                className={`ms-stat-col ${
                                   sortBy === "di" ? "ms-col-active" : ""
                                 }`.trim()}
                               >
                                 <strong>{pl.di}</strong>
                               </td>
                               <td
-                                className={`r ${
+                                className={`ms-stat-col ${
                                   sortBy === "ki" ? "ms-col-active" : ""
                                 }`.trim()}
                                 style={{ color: "var(--mut)" }}
@@ -715,7 +715,7 @@ export function MatchStatsModal({
                                 {pl.ki}
                               </td>
                               <td
-                                className={`r ${
+                                className={`ms-stat-col ${
                                   sortBy === "hb" ? "ms-col-active" : ""
                                 }`.trim()}
                                 style={{ color: "var(--mut)" }}
@@ -723,14 +723,14 @@ export function MatchStatsModal({
                                 {pl.hb}
                               </td>
                               <td
-                                className={`r ${
+                                className={`ms-stat-col ${
                                   sortBy === "tk" ? "ms-col-active" : ""
                                 }`.trim()}
                               >
                                 {pl.tk}
                               </td>
                               <td
-                                className={`r ${
+                                className={`ms-stat-col ${
                                   sortBy === "gl" ? "ms-col-active" : ""
                                 }`.trim()}
                               >
@@ -748,7 +748,7 @@ export function MatchStatsModal({
                                 )}
                               </td>
                               <td
-                                className={`r proj-hide-xs ${
+                                className={`ms-stat-col proj-hide-xs ${
                                   sortBy === "cl" ? "ms-col-active" : ""
                                 }`.trim()}
                                 style={{ color: "var(--mut)" }}
@@ -756,7 +756,7 @@ export function MatchStatsModal({
                                 {pl.cl || "–"}
                               </td>
                               <td
-                                className={`r proj-hide-xs ${
+                                className={`ms-stat-col proj-hide-xs ${
                                   sortBy === "mk" ? "ms-col-active" : ""
                                 }`.trim()}
                                 style={{ color: "var(--mut)" }}

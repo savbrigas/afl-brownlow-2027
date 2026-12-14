@@ -11049,10 +11049,19 @@ button.active .pill-cnt {
   vertical-align: middle;
   background: var(--sub);
 }
+.ms-tbl th.ms-stat-col,
+.ms-tbl td.ms-stat-col {
+  text-align: center !important;
+  padding-left: 3px;
+  padding-right: 3px;
+}
 .ms-tbl th.ms-th-sort {
   padding: 2px 1px;
   border-bottom: 2px solid var(--bd);
   transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.ms-tbl th.ms-stat-col.ms-th-sort {
+  padding: 2px 3px;
 }
 .ms-tbl th.ms-th-sort.is-sort-active {
   border-bottom-color: var(--acc);
