@@ -11044,6 +11044,98 @@ button.active .pill-cnt {
   }
 }
 
+/* Interactive Sortable Stat Category Headers (Arrow Underneath Each Letter) */
+.ms-tbl thead th {
+  vertical-align: middle;
+  background: var(--sub);
+}
+.ms-tbl th.ms-th-sort {
+  padding: 2px 1px;
+  border-bottom: 2px solid var(--bd);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.ms-tbl th.ms-th-sort.is-sort-active {
+  border-bottom-color: var(--acc);
+  background: var(--acc-soft);
+}
+.ms-th-btn {
+  width: 100%;
+  min-width: 30px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--mut);
+  font: inherit;
+  padding: 4px 3px 3px;
+  border-radius: 6px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  line-height: 1;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+.ms-th-btn.is-left {
+  align-items: flex-start;
+  padding-left: 6px;
+}
+.ms-th-btn:hover {
+  color: var(--ink);
+  background: rgba(148, 163, 184, 0.12);
+}
+.ms-th-sort.is-sort-active .ms-th-btn {
+  color: var(--acc);
+}
+.ms-th-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+.ms-th-arrow {
+  font-size: 9px;
+  line-height: 1;
+  opacity: 0.55;
+  transition: opacity 0.14s ease, transform 0.14s ease, color 0.14s ease;
+}
+.ms-th-btn:hover .ms-th-arrow {
+  opacity: 0.9;
+}
+.ms-th-sort.is-sort-active .ms-th-arrow {
+  opacity: 1;
+  color: var(--acc);
+  font-size: 9.5px;
+}
+.ms-tbl td.ms-col-active {
+  background: rgba(200, 155, 60, 0.09);
+  color: var(--ink) !important;
+  font-weight: 800;
+}
+[data-theme="dark"] .ms-tbl td.ms-col-active {
+  background: rgba(240, 185, 41, 0.1);
+}
+.ms-sort-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .ms-th-btn {
+    min-width: 26px;
+    min-height: 34px;
+    padding: 3px 2px 2px;
+  }
+  .ms-th-lbl {
+    font-size: 10.5px;
+  }
+  .ms-th-arrow {
+    font-size: 8.5px;
+  }
+}
+
 /* Prevent iOS Safari auto-zoom on search/text inputs (keeps viewport locked to 100%) */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 767px) {

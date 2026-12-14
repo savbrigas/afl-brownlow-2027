@@ -27,9 +27,20 @@ export function MatchStatsModal({
 }) {
   const [activeView, setActiveView] = useState("box"); // "box" | "tossup"
   const [teamFilter, setTeamFilter] = useState("ALL"); // "ALL" | home | away
-  const [sortBy, setSortBy] = useState("brownlow"); // "brownlow" | "di" | "gl" | "tk"
+  const [sortBy, setSortBy] = useState("brownlow"); // "brownlow" | "di" | "ki" | "hb" | "tk" | "gl" | "cl" | "mk"
+  const [sortDir, setSortDir] = useState("desc"); // "desc" | "asc"
   const [search, setSearch] = useState("");
   const sheetRef = useSheetDragDismiss(onClose);
+
+  const handleColumnSort = (colKey) => {
+    hapticTap(6);
+    if (sortBy === colKey) {
+      setSortDir((d) => (d === "desc" ? "asc" : "desc"));
+    } else {
+      setSortBy(colKey);
+      setSortDir("desc");
+    }
+  };
 
   // Local draft for 3-2-1 selection inside the match card
   const [draft, setDraft] = useState(() => ({
@@ -73,11 +84,25 @@ export function MatchStatsModal({
       if (q && !pl.p.toLowerCase().includes(q)) return false;
       return true;
     });
-    if (sortBy === "di") return [...list].sort((a, b) => b.di - a.di || b.sortScore - a.sortScore);
-    if (sortBy === "gl") return [...list].sort((a, b) => b.gl - a.gl || b.bh - a.bh || b.sortScore - a.sortScore);
-    if (sortBy === "tk") return [...list].sort((a, b) => b.tk - a.tk || b.sortScore - a.sortScore);
-    return list;
-  }, [rankedPlayers, teamFilter, sortBy, search]);
+    const dir = sortDir === "asc" ? -1 : 1;
+    if (sortBy === "brownlow") {
+      if (sortDir === "desc") return list;
+      return [...list].sort((a, b) => (a.sortScore || 0) - (b.sortScore || 0));
+    }
+    if (sortBy === "gl") {
+      return [...list].sort(
+        (a, b) =>
+          ((b.gl || 0) - (a.gl || 0)) * dir ||
+          ((b.bh || 0) - (a.bh || 0)) * dir ||
+          (b.sortScore || 0) - (a.sortScore || 0)
+      );
+    }
+    return [...list].sort(
+      (a, b) =>
+        ((Number(b[sortBy]) || 0) - (Number(a[sortBy]) || 0)) * dir ||
+        (b.sortScore || 0) - (a.sortScore || 0)
+    );
+  }, [rankedPlayers, teamFilter, sortBy, sortDir, search]);
 
   const tossVerdict = useMemo(() => {
     if (!effectiveTossA || !effectiveTossB || !matchStat) return null;
@@ -506,18 +531,21 @@ export function MatchStatsModal({
                     </div>
 
                     <div className="bar-group">
-                      <select
-                        className="sel"
-                        style={{ width: "auto", fontSize: 12 }}
-                        value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value)}
-                        aria-label="Sort players"
+                      <button
+                        type="button"
+                        className={`btn btn-sm ms-sort-reset-btn ${
+                          sortBy === "brownlow" ? "btn-p" : ""
+                        }`}
+                        onClick={() => handleColumnSort("brownlow")}
+                        title="Sort by overall Brownlow Score (tap again to flip order)"
                       >
-                        <option value="brownlow">Sort: Brownlow Score</option>
-                        <option value="di">Sort: Disposals</option>
-                        <option value="gl">Sort: Goals</option>
-                        <option value="tk">Sort: Tackles</option>
-                      </select>
+                        <span>&#9733; Brownlow</span>
+                        {sortBy === "brownlow" && (
+                          <span aria-hidden="true">
+                            {sortDir === "desc" ? "▼" : "▲"}
+                          </span>
+                        )}
+                      </button>
                       <input
                         type="search"
                         className="inp"
@@ -534,14 +562,98 @@ export function MatchStatsModal({
                     <table className="tbl ms-tbl">
                       <thead>
                         <tr>
-                          <th>Player</th>
-                          <th className="r">D</th>
-                          <th className="r">K</th>
-                          <th className="r">H</th>
-                          <th className="r">T</th>
-                          <th className="r">G.B</th>
-                          <th className="r proj-hide-xs">CL</th>
-                          <th className="r proj-hide-xs">M</th>
+                          <th
+                            className={`ms-th-sort ${
+                              sortBy === "brownlow" ? "is-sort-active" : ""
+                            }`}
+                            aria-sort={
+                              sortBy === "brownlow"
+                                ? sortDir === "desc"
+                                  ? "descending"
+                                  : "ascending"
+                                : "none"
+                            }
+                          >
+                            <button
+                              type="button"
+                              className="ms-th-btn is-left"
+                              onClick={() => handleColumnSort("brownlow")}
+                              title="Sort by Brownlow Score"
+                            >
+                              <span className="ms-th-lbl">Player</span>
+                              <span className="ms-th-arrow" aria-hidden="true">
+                                {sortBy === "brownlow"
+                                  ? sortDir === "desc"
+                                    ? "▼"
+                                    : "▲"
+                                  : "▾"}
+                              </span>
+                            </button>
+                          </th>
+                          {[
+                            { key: "di", label: "D", title: "Sort by Disposals" },
+                            { key: "ki", label: "K", title: "Sort by Kicks" },
+                            { key: "hb", label: "H", title: "Sort by Handballs" },
+                            { key: "tk", label: "T", title: "Sort by Tackles" },
+                            {
+                              key: "gl",
+                              label: "G.B",
+                              title: "Sort by Goals & Behinds",
+                            },
+                            {
+                              key: "cl",
+                              label: "CL",
+                              title: "Sort by Clearances",
+                              cls: "proj-hide-xs",
+                            },
+                            {
+                              key: "mk",
+                              label: "M",
+                              title: "Sort by Marks",
+                              cls: "proj-hide-xs",
+                            },
+                          ].map((col) => {
+                            const isActive = sortBy === col.key;
+                            return (
+                              <th
+                                key={col.key}
+                                className={`r ms-th-sort ${col.cls || ""} ${
+                                  isActive ? "is-sort-active" : ""
+                                }`.trim()}
+                                aria-sort={
+                                  isActive
+                                    ? sortDir === "desc"
+                                      ? "descending"
+                                      : "ascending"
+                                    : "none"
+                                }
+                              >
+                                <button
+                                  type="button"
+                                  className="ms-th-btn"
+                                  onClick={() => handleColumnSort(col.key)}
+                                  title={`${col.title} (${
+                                    isActive && sortDir === "desc"
+                                      ? "click for lowest first"
+                                      : "click for highest first"
+                                  })`}
+                                  aria-label={col.title}
+                                >
+                                  <span className="ms-th-lbl">{col.label}</span>
+                                  <span
+                                    className="ms-th-arrow"
+                                    aria-hidden="true"
+                                  >
+                                    {isActive
+                                      ? sortDir === "desc"
+                                        ? "▼"
+                                        : "▲"
+                                      : "▾"}
+                                  </span>
+                                </button>
+                              </th>
+                            );
+                          })}
                           <th className="r">Vote / &#9878;</th>
                         </tr>
                       </thead>
@@ -587,17 +699,41 @@ export function MatchStatsModal({
                                   )}
                                 </div>
                               </td>
-                              <td className="r">
+                              <td
+                                className={`r ${
+                                  sortBy === "di" ? "ms-col-active" : ""
+                                }`.trim()}
+                              >
                                 <strong>{pl.di}</strong>
                               </td>
-                              <td className="r" style={{ color: "var(--mut)" }}>
+                              <td
+                                className={`r ${
+                                  sortBy === "ki" ? "ms-col-active" : ""
+                                }`.trim()}
+                                style={{ color: "var(--mut)" }}
+                              >
                                 {pl.ki}
                               </td>
-                              <td className="r" style={{ color: "var(--mut)" }}>
+                              <td
+                                className={`r ${
+                                  sortBy === "hb" ? "ms-col-active" : ""
+                                }`.trim()}
+                                style={{ color: "var(--mut)" }}
+                              >
                                 {pl.hb}
                               </td>
-                              <td className="r">{pl.tk}</td>
-                              <td className="r">
+                              <td
+                                className={`r ${
+                                  sortBy === "tk" ? "ms-col-active" : ""
+                                }`.trim()}
+                              >
+                                {pl.tk}
+                              </td>
+                              <td
+                                className={`r ${
+                                  sortBy === "gl" ? "ms-col-active" : ""
+                                }`.trim()}
+                              >
                                 {pl.gl > 0 || pl.bh > 0 ? (
                                   <strong
                                     style={{
@@ -612,13 +748,17 @@ export function MatchStatsModal({
                                 )}
                               </td>
                               <td
-                                className="r proj-hide-xs"
+                                className={`r proj-hide-xs ${
+                                  sortBy === "cl" ? "ms-col-active" : ""
+                                }`.trim()}
                                 style={{ color: "var(--mut)" }}
                               >
                                 {pl.cl || "–"}
                               </td>
                               <td
-                                className="r proj-hide-xs"
+                                className={`r proj-hide-xs ${
+                                  sortBy === "mk" ? "ms-col-active" : ""
+                                }`.trim()}
                                 style={{ color: "var(--mut)" }}
                               >
                                 {pl.mk || "–"}
