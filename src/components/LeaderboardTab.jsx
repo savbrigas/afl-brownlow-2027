@@ -45,6 +45,7 @@ export function LeaderboardTab({
   const [watchlistOnly, setWatchlistOnly] = useState(false);
   const [density, setDensity] = useState(readBoardDensity);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [mobLayout, setMobLayout] = useState("cards"); // mobile-only: "cards" | "grid"
 
   const watchSet = useMemo(() => new Set(watchlist), [watchlist]);
 
@@ -323,37 +324,52 @@ export function LeaderboardTab({
           )}
         </div>
       ) : (
-        <div className="tw">
-          <table className={`tk ${density === "compact" ? "tk-compact" : ""}`}>
-            <thead>
-              <tr>
-                <th className="sc1">Player</th>
-                <th
-                  className="sc2 sortable"
-                  onClick={() => setSortKey("tot")}
-                >
-                  Total{sortMark("tot")}
-                </th>
-                {onToggleWatchlist && <th title="Personal Watchlist">★</th>}
-                <th className="sortable" onClick={() => setSortKey("pace")}>
-                  24R Pace{sortMark("pace")}
-                </th>
-                {lastR >= 2 && <th>Last 5</th>}
-                <th className="sortable" onClick={() => setSortKey("c3")}>
-                  3s{sortMark("c3")}
-                </th>
-                <th className="sortable" onClick={() => setSortKey("c2")}>
-                  2s{sortMark("c2")}
-                </th>
-                <th className="sortable" onClick={() => setSortKey("c1")}>
-                  1s{sortMark("c1")}
-                </th>
-                {ROUNDS.map((r) => (
-                  <th key={r}>R{r}</th>
+        <>
+          {/* Mobile-only layout switcher: Clean Cards (no right cutoff) vs Full R1-R24 Grid */}
+          <div className="lb-mob-toolbar">
+            <div className="seg" aria-label="Mobile leaderboard view">
+              <button
+                type="button"
+                className={mobLayout === "cards" ? "active" : ""}
+                onClick={() => setMobLayout("cards")}
+              >
+                Leaderboard
+              </button>
+              <button
+                type="button"
+                className={mobLayout === "grid" ? "active" : ""}
+                onClick={() => setMobLayout("grid")}
+              >
+                R1&ndash;R24 Grid
+              </button>
+            </div>
+
+            {mobLayout === "cards" && (
+              <div className="lb-mob-sorts" aria-label="Sort leaderboard">
+                {[
+                  { k: "tot", lbl: "Votes" },
+                  { k: "pace", lbl: "Pace" },
+                  { k: "c3", lbl: "3s" },
+                ].map((s) => (
+                  <button
+                    key={s.k}
+                    type="button"
+                    className={`lb-mob-sort-btn ${
+                      sortKey === s.k ? "active" : ""
+                    }`}
+                    onClick={() => setSortKey(s.k)}
+                  >
+                    {s.lbl}
+                    {sortKey === s.k ? " ▾" : ""}
+                  </button>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Zero-Overflow Leaderboard Card List */}
+          {mobLayout === "cards" && (
+            <div className="lb-mob-list" aria-label="Mobile leaderboard list">
               {(() => {
                 const maxTot = Math.max(1, list[0]?.tot || rows[0]?.tot || 1);
                 const showMedals =
@@ -365,9 +381,6 @@ export function LeaderboardTab({
                   const mv = movementMap[p.p];
                   const isSusp = Boolean(ineligible?.[p.p]);
                   const isStar = watchSet.has(p.p);
-                  const hasSubBadge = Boolean(
-                    isSusp || (mv && (mv.delta !== 0 || mv.isNewTop10))
-                  );
                   const medalCls =
                     showMedals && idx === 0
                       ? "row-medal-1"
@@ -376,125 +389,321 @@ export function LeaderboardTab({
                       : showMedals && idx === 2
                       ? "row-medal-3"
                       : "";
+                  const rankCls =
+                    showMedals && idx === 0
+                      ? "rank-1"
+                      : showMedals && idx === 1
+                      ? "rank-2"
+                      : showMedals && idx === 2
+                      ? "rank-3"
+                      : "";
                   const barPct = Math.max(
                     5,
                     Math.round((p.tot / maxTot) * 100)
                   );
                   return (
-                    <tr
-                      key={p.p}
-                      className={`${medalCls} ${isSusp ? "row-inelig" : ""}`.trim()}
+                    <div
+                      key={`mob-${p.p}`}
+                      role="button"
+                      tabIndex={0}
+                      className={`lb-mob-row ${medalCls} ${
+                        isSusp ? "row-inelig" : ""
+                      } ${density === "compact" ? "is-compact" : ""}`.trim()}
                       onClick={() => onOpenPlayer(p.p)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onOpenPlayer(p.p);
+                        }
+                      }}
                     >
-                      <td className="sc1">
-                        <div className="lb-player-cell">
-                          <span className="lb-rank-num">{idx + 1}</span>
-                          <ClubBadge code={p.c} />
-                          <div className="lb-name-stack">
-                            <strong className="lb-player-name" title={p.p}>
-                              <span className="name-full">{p.p}</span>
-                              <span className="name-short">
+                      <div className="lb-mob-top">
+                        <div className="lb-mob-who">
+                          <span className={`rank-badge ${rankCls}`}>
+                            {idx + 1}
+                          </span>
+                          <ClubBadge code={p.c} showCode={false} />
+                          <div className="lb-mob-name-wrap">
+                            <div className="lb-mob-name-line">
+                              <strong className="lb-mob-name" title={p.p}>
                                 {shortPlayerName(p.p)}
-                              </span>
-                            </strong>
-                            {hasSubBadge && (
-                              <div className="lb-meta-badges">
-                                {isSusp && (
-                                  <span
-                                    className="inelig-pill"
-                                    title={ineligible[p.p].reason || "Suspended"}
-                                  >
-                                    OUT
-                                  </span>
-                                )}
+                              </strong>
+                              {isSusp && <span className="inelig-pill">OUT</span>}
+                              {mv && (mv.delta !== 0 || mv.isNewTop10) && (
                                 <MovementBadge
                                   movement={mv}
                                   showNewTop10={view === "Consensus"}
                                   compact
                                 />
-                              </div>
-                            )}
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </td>
-                      <td className="sc2">
-                        <div className="lb-tot-wrap">
-                          <span>{formatVotes(p.tot, dec)}</span>
-                          <div className="lb-tot-track" aria-hidden="true">
-                            <div
-                              className="lb-tot-fill"
-                              style={{
-                                width: `${barPct}%`,
-                                background:
-                                  showMedals && idx === 0
-                                    ? "var(--acc)"
-                                    : clubColor(p.c),
+
+                        <div className="lb-mob-right">
+                          {onToggleWatchlist && (
+                            <button
+                              type="button"
+                              className={`star-btn ${isStar ? "is-on" : ""}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleWatchlist(p.p);
                               }}
-                            />
+                              aria-label={
+                                isStar
+                                  ? `Remove ${p.p} from Watchlist`
+                                  : `Add ${p.p} to Watchlist`
+                              }
+                            >
+                              {isStar ? "★" : "☆"}
+                            </button>
+                          )}
+                          <div className="lb-mob-votes">
+                            <strong>{formatVotes(p.tot, dec)}</strong>
+                            <span>v</span>
                           </div>
                         </div>
-                      </td>
-                      {onToggleWatchlist && (
-                        <td className="watch-col">
-                          <button
-                            type="button"
-                            className={`star-btn ${isStar ? "is-on" : ""}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onToggleWatchlist(p.p);
-                            }}
-                            aria-label={
-                              isStar
-                                ? `Remove ${p.p} from Watchlist`
-                                : `Add ${p.p} to Watchlist`
-                            }
-                            title={
-                              isStar
-                                ? "Remove from Watchlist"
-                                : "Add to ★ Watchlist"
-                            }
-                          >
-                            {isStar ? "★" : "☆"}
-                          </button>
-                        </td>
-                      )}
-                      <td style={{ color: "var(--mut)" }}>
-                        {formatVotes(calcProjectedPace(p.tot, lastR), true)}
-                      </td>
-                      {lastR >= 2 && (
-                        <td>
-                          <RecentForm rnd={p.rnd} lastR={lastR} dec={dec} />
-                        </td>
-                      )}
-                      <td>{formatCount(p.c3, dec)}</td>
-                      <td>{formatCount(p.c2, dec)}</td>
-                      <td>{formatCount(p.c1, dec)}</td>
-                      {ROUNDS.map((r) => {
-                        const v = p.rnd[r] || 0;
-                        if (!v) {
-                          return (
-                            <td key={r} style={{ color: "var(--bd)" }}>
-                              &ndash;
-                            </td>
-                          );
-                        }
-                        const cls =
-                          v >= 2.5 ? "v-hi" : v >= 1.5 ? "v-md" : "v-lo";
-                        return (
-                          <td key={r}>
-                            <span className={`vc ${cls}`}>
-                              {formatVotes(v, dec)}
-                            </span>
-                          </td>
-                        );
-                      })}
-                    </tr>
+                      </div>
+
+                      <div className="lb-mob-bar-track" aria-hidden="true">
+                        <div
+                          className="lb-mob-bar-fill"
+                          style={{
+                            width: `${barPct}%`,
+                            background:
+                              showMedals && idx === 0
+                                ? "var(--acc)"
+                                : clubColor(p.c),
+                          }}
+                        />
+                      </div>
+
+                      <div className="lb-mob-meta">
+                        <span className="lb-mob-stat">
+                          Pace{" "}
+                          <strong>
+                            {formatVotes(calcProjectedPace(p.tot, lastR), true)}
+                          </strong>
+                        </span>
+                        <span className="lb-mob-stat">
+                          3-2-1:{" "}
+                          <strong>
+                            {formatCount(p.c3, dec)}/{formatCount(p.c2, dec)}/
+                            {formatCount(p.c1, dec)}
+                          </strong>
+                        </span>
+                        {lastR >= 2 && (
+                          <div className="lb-mob-form">
+                            <RecentForm rnd={p.rnd} lastR={lastR} dec={dec} />
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   );
                 });
               })()}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          )}
+
+          {/* Full R1-R24 Round Tracker Table (always shown on desktop; toggled on mobile) */}
+          <div
+            className={`lb-table-shell ${
+              mobLayout === "cards" ? "lb-mob-hidden" : ""
+            }`.trim()}
+          >
+            <div className="lb-mob-swipe-hint">
+              &larr; Swipe sideways across R1&ndash;R24 &rarr;
+            </div>
+            <div className="tw">
+              <table
+                className={`tk ${density === "compact" ? "tk-compact" : ""}`}
+              >
+                <thead>
+                  <tr>
+                    <th className="sc1">Player</th>
+                    <th
+                      className="sc2 sortable"
+                      onClick={() => setSortKey("tot")}
+                    >
+                      Total{sortMark("tot")}
+                    </th>
+                    {onToggleWatchlist && <th title="Personal Watchlist">★</th>}
+                    <th className="sortable" onClick={() => setSortKey("pace")}>
+                      24R Pace{sortMark("pace")}
+                    </th>
+                    {lastR >= 2 && <th>Last 5</th>}
+                    <th className="sortable" onClick={() => setSortKey("c3")}>
+                      3s{sortMark("c3")}
+                    </th>
+                    <th className="sortable" onClick={() => setSortKey("c2")}>
+                      2s{sortMark("c2")}
+                    </th>
+                    <th className="sortable" onClick={() => setSortKey("c1")}>
+                      1s{sortMark("c1")}
+                    </th>
+                    {ROUNDS.map((r) => (
+                      <th key={r}>R{r}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(() => {
+                    const maxTot = Math.max(
+                      1,
+                      list[0]?.tot || rows[0]?.tot || 1
+                    );
+                    const showMedals =
+                      sortKey === "tot" &&
+                      !search.trim() &&
+                      clubFilter === "ALL" &&
+                      !watchlistOnly;
+                    return rows.map((p, idx) => {
+                      const mv = movementMap[p.p];
+                      const isSusp = Boolean(ineligible?.[p.p]);
+                      const isStar = watchSet.has(p.p);
+                      const hasSubBadge = Boolean(
+                        isSusp || (mv && (mv.delta !== 0 || mv.isNewTop10))
+                      );
+                      const medalCls =
+                        showMedals && idx === 0
+                          ? "row-medal-1"
+                          : showMedals && idx === 1
+                          ? "row-medal-2"
+                          : showMedals && idx === 2
+                          ? "row-medal-3"
+                          : "";
+                      const barPct = Math.max(
+                        5,
+                        Math.round((p.tot / maxTot) * 100)
+                      );
+                      return (
+                        <tr
+                          key={p.p}
+                          className={`${medalCls} ${
+                            isSusp ? "row-inelig" : ""
+                          }`.trim()}
+                          onClick={() => onOpenPlayer(p.p)}
+                        >
+                          <td className="sc1">
+                            <div className="lb-player-cell">
+                              <span className="lb-rank-num">{idx + 1}</span>
+                              <ClubBadge code={p.c} />
+                              <div className="lb-name-stack">
+                                <strong className="lb-player-name" title={p.p}>
+                                  <span className="name-full">{p.p}</span>
+                                  <span className="name-short">
+                                    {shortPlayerName(p.p)}
+                                  </span>
+                                </strong>
+                                {hasSubBadge && (
+                                  <div className="lb-meta-badges">
+                                    {isSusp && (
+                                      <span
+                                        className="inelig-pill"
+                                        title={
+                                          ineligible[p.p].reason || "Suspended"
+                                        }
+                                      >
+                                        OUT
+                                      </span>
+                                    )}
+                                    <MovementBadge
+                                      movement={mv}
+                                      showNewTop10={view === "Consensus"}
+                                      compact
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="sc2">
+                            <div className="lb-tot-wrap">
+                              <span>{formatVotes(p.tot, dec)}</span>
+                              <div className="lb-tot-track" aria-hidden="true">
+                                <div
+                                  className="lb-tot-fill"
+                                  style={{
+                                    width: `${barPct}%`,
+                                    background:
+                                      showMedals && idx === 0
+                                        ? "var(--acc)"
+                                        : clubColor(p.c),
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+                          {onToggleWatchlist && (
+                            <td className="watch-col">
+                              <button
+                                type="button"
+                                className={`star-btn ${isStar ? "is-on" : ""}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleWatchlist(p.p);
+                                }}
+                                aria-label={
+                                  isStar
+                                    ? `Remove ${p.p} from Watchlist`
+                                    : `Add ${p.p} to Watchlist`
+                                }
+                                title={
+                                  isStar
+                                    ? "Remove from Watchlist"
+                                    : "Add to ★ Watchlist"
+                                }
+                              >
+                                {isStar ? "★" : "☆"}
+                              </button>
+                            </td>
+                          )}
+                          <td style={{ color: "var(--mut)" }}>
+                            {formatVotes(
+                              calcProjectedPace(p.tot, lastR),
+                              true
+                            )}
+                          </td>
+                          {lastR >= 2 && (
+                            <td>
+                              <RecentForm
+                                rnd={p.rnd}
+                                lastR={lastR}
+                                dec={dec}
+                              />
+                            </td>
+                          )}
+                          <td>{formatCount(p.c3, dec)}</td>
+                          <td>{formatCount(p.c2, dec)}</td>
+                          <td>{formatCount(p.c1, dec)}</td>
+                          {ROUNDS.map((r) => {
+                            const v = p.rnd[r] || 0;
+                            if (!v) {
+                              return (
+                                <td key={r} style={{ color: "var(--bd)" }}>
+                                  &ndash;
+                                </td>
+                              );
+                            }
+                            const cls =
+                              v >= 2.5 ? "v-hi" : v >= 1.5 ? "v-md" : "v-lo";
+                            return (
+                              <td key={r}>
+                                <span className={`vc ${cls}`}>
+                                  {formatVotes(v, dec)}
+                                </span>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    });
+                  })()}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
     </section>
   );
