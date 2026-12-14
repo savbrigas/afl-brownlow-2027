@@ -36,6 +36,7 @@ const LeaderboardMobileRow = memo(function LeaderboardMobileRow({
   dec,
   lastR,
   view,
+  isLadder = false,
   onOpenPlayer,
   onToggleWatchlist,
 }) {
@@ -86,32 +87,36 @@ const LeaderboardMobileRow = memo(function LeaderboardMobileRow({
             <span className="st-new-pill">NEW</span>
           )}
         </div>
-        <div className="st-meta-line">
-          <span>{clubName(p.c)}</span>
-          <span className="st-dot" aria-hidden="true">
-            &middot;
-          </span>
-          <span>
-            {formatCount(p.c3, dec)}/{formatCount(p.c2, dec)}/
-            {formatCount(p.c1, dec)}
-          </span>
-          <span className="st-dot" aria-hidden="true">
-            &middot;
-          </span>
-          <span>Pace {formatVotes(calcProjectedPace(p.tot, lastR), true)}</span>
-          {mv?.prevRank && mv.delta !== 0 && (
-            <>
-              <span className="st-dot" aria-hidden="true">
-                &middot;
-              </span>
-              <span className="st-was">was #{mv.prevRank}</span>
-            </>
-          )}
-        </div>
+        {!isLadder && (
+          <div className="st-meta-line">
+            <span>{clubName(p.c)}</span>
+            <span className="st-dot" aria-hidden="true">
+              &middot;
+            </span>
+            <span>
+              {formatCount(p.c3, dec)}/{formatCount(p.c2, dec)}/
+              {formatCount(p.c1, dec)}
+            </span>
+            <span className="st-dot" aria-hidden="true">
+              &middot;
+            </span>
+            <span>
+              Pace {formatVotes(calcProjectedPace(p.tot, lastR), true)}
+            </span>
+            {mv?.prevRank && mv.delta !== 0 && (
+              <>
+                <span className="st-dot" aria-hidden="true">
+                  &middot;
+                </span>
+                <span className="st-was">was #{mv.prevRank}</span>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="st-right">
-        {lastR >= 2 && (
+        {!isLadder && lastR >= 2 && (
           <div className="st-form-desktop">
             <RecentForm rnd={p.rnd} lastR={lastR} dec={dec} />
           </div>
@@ -133,9 +138,14 @@ const LeaderboardMobileRow = memo(function LeaderboardMobileRow({
             {isStar ? "★" : "☆"}
           </button>
         )}
+        {isLadder && (
+          <span className="st-ladder-pace">
+            {formatVotes(calcProjectedPace(p.tot, lastR), true)}
+          </span>
+        )}
         <div className="st-votes">
           <strong>{formatVotes(p.tot, dec)}</strong>
-          <span>v</span>
+          {!isLadder && <span>v</span>}
         </div>
         {mv && (
           <span
@@ -591,7 +601,7 @@ export function LeaderboardTab({
         </div>
       ) : (
         <>
-          {/* Layout Switcher (Desktop & Mobile): Screenshot-style Cards vs Full R1-R24 Grid */}
+          {/* Layout Switcher (Desktop & Mobile): Cards, Compact Ladder, or Full R1-R24 Grid */}
           <div className="lb-view-toolbar">
             <div className="seg lb-view-seg" aria-label="Leaderboard view">
               <button
@@ -599,7 +609,14 @@ export function LeaderboardTab({
                 className={mobLayout === "cards" ? "active" : ""}
                 onClick={() => setMobLayout("cards")}
               >
-                Leaderboard <span className="pill-cnt">{rows.length}</span>
+                Cards <span className="pill-cnt">{rows.length}</span>
+              </button>
+              <button
+                type="button"
+                className={mobLayout === "ladder" ? "active" : ""}
+                onClick={() => setMobLayout("ladder")}
+              >
+                Ladder
               </button>
               <button
                 type="button"
@@ -610,7 +627,7 @@ export function LeaderboardTab({
               </button>
             </div>
 
-            {mobLayout === "cards" && (
+            {(mobLayout === "cards" || mobLayout === "ladder") && (
               <div className="lb-view-right">
                 <div className="st-zone-legend" aria-hidden="true">
                   <span>
@@ -646,33 +663,60 @@ export function LeaderboardTab({
             )}
           </div>
 
-          {/* Stacked Pill-Card Leaderboard List (Default on Desktop & Mobile) */}
-          {mobLayout === "cards" && (
-            <div className="st-list lb-st-list" aria-label="Leaderboard list">
-              {(() => {
-                const showMedals =
-                  sortKey === "tot" &&
-                  !search.trim() &&
-                  clubFilter === "ALL" &&
-                  !watchlistOnly;
-                return rows.map((p, idx) => (
-                  <LeaderboardMobileRow
-                    key={`mob-${p.p}`}
-                    p={p}
-                    idx={idx}
-                    mv={movementMap[p.p]}
-                    isSusp={Boolean(ineligible?.[p.p])}
-                    isStar={watchSet.has(p.p)}
-                    showMedals={showMedals}
-                    density={density}
-                    dec={dec}
-                    lastR={lastR}
-                    view={view}
-                    onOpenPlayer={onOpenPlayer}
-                    onToggleWatchlist={onToggleWatchlist}
-                  />
-                ));
-              })()}
+          {/* Stacked Pill-Card or Ultra-Clean Hairline Ladder List */}
+          {(mobLayout === "cards" || mobLayout === "ladder") && (
+            <div
+              className={
+                mobLayout === "ladder"
+                  ? "card st-ladder-card"
+                  : "st-list lb-st-list"
+              }
+              aria-label="Leaderboard list"
+            >
+              <div
+                className={
+                  mobLayout === "ladder" ? "st-ladder" : "st-list lb-st-list"
+                }
+              >
+                {mobLayout === "ladder" && (
+                  <div className="st-ladder-head" aria-hidden="true">
+                    <span className="st-lh-rank">#</span>
+                    <span className="st-lh-player">PLAYER</span>
+                    <span className="st-lh-right">
+                      <span className="st-lh-pace">PACE</span>
+                      <span className="st-lh-votes">VOTES</span>
+                      {view === "Consensus" && (
+                        <span className="st-lh-delta">Δ</span>
+                      )}
+                    </span>
+                  </div>
+                )}
+                {(() => {
+                  const showMedals =
+                    sortKey === "tot" &&
+                    !search.trim() &&
+                    clubFilter === "ALL" &&
+                    !watchlistOnly;
+                  return rows.map((p, idx) => (
+                    <LeaderboardMobileRow
+                      key={`mob-${p.p}`}
+                      p={p}
+                      idx={idx}
+                      mv={movementMap[p.p]}
+                      isSusp={Boolean(ineligible?.[p.p])}
+                      isStar={watchSet.has(p.p)}
+                      showMedals={showMedals}
+                      density={density}
+                      dec={dec}
+                      lastR={lastR}
+                      view={view}
+                      isLadder={mobLayout === "ladder"}
+                      onOpenPlayer={onOpenPlayer}
+                      onToggleWatchlist={onToggleWatchlist}
+                    />
+                  ));
+                })()}
+              </div>
             </div>
           )}
 

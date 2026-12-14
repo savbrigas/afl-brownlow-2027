@@ -77,6 +77,11 @@ const SpotlightModal = lazy(() =>
     default: m.SpotlightModal,
   }))
 );
+const CrewTourModal = lazy(() =>
+  import("./components/CrewTourModal").then((m) => ({
+    default: m.CrewTourModal,
+  }))
+);
 
 const AUTO_SYNC_THROTTLE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_auto_sync_last`;
 
@@ -144,6 +149,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("fixtures");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [localActivityLog, setLocalActivityLog] = useState(readActivityLog);
   const [activitySeenTs, setActivitySeenTs] = useState(getActivitySeenTs);
   const [inspectPlayer, setInspectPlayer] = useState(null);
@@ -154,6 +160,7 @@ export default function App() {
   const [fixturesClubJump, setFixturesClubJump] = useState({
     club: "ALL",
     round: null,
+    matchId: null,
     nonce: 0,
   });
   const [boardClubJump, setBoardClubJump] = useState({
@@ -1623,6 +1630,18 @@ export default function App() {
     setFixturesClubJump((prev) => ({
       club: "ALL",
       round: Number(roundNum) || 1,
+      matchId: null,
+      nonce: prev.nonce + 1,
+    }));
+    handleSelectTab("fixtures");
+  };
+
+  const handleJumpToMatch = (match) => {
+    if (!match) return;
+    setFixturesClubJump((prev) => ({
+      club: "ALL",
+      round: Number(match.r) || 1,
+      matchId: match.id,
       nonce: prev.nonce + 1,
     }));
     handleSelectTab("fixtures");
@@ -1650,6 +1669,7 @@ export default function App() {
         onOpenSettings={handleOpenSettings}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenActivity={handleOpenActivity}
+        onOpenTour={() => setTourOpen(true)}
         unreadActivityCount={unreadActivityCount}
         onRefreshSync={handleManualRefresh}
         syncing={syncing}
@@ -1725,6 +1745,7 @@ export default function App() {
                     syncingAflPredictor={syncingAflPredictor}
                     initialClubFilter={fixturesClubJump.club}
                     initialRound={fixturesClubJump.round}
+                    initialMatchId={fixturesClubJump.matchId}
                     onSaveVote={handleSaveVote}
                     onDeleteVote={handleDeleteVote}
                     onBulkConfirm={handleBulkConfirm}
@@ -1747,6 +1768,8 @@ export default function App() {
                     onOpenPlayer={handleOpenPlayer}
                     onOpenClub={handleOpenClub}
                     onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
+                    onOpenMatchStats={(m) => handleOpenMatchStats(m, currentSeat)}
+                    onJumpToMatch={handleJumpToMatch}
                     onToast={addToast}
                   />
                 )}
@@ -1875,7 +1898,16 @@ export default function App() {
               onSendTestPush={handleSendTestPush}
               onDownloadFullBackup={handleDownloadFullBackup}
               onOpenAdmin={() => handleSelectTab("admin")}
+              onOpenTour={() => setTourOpen(true)}
               onClose={() => setSettingsOpen(false)}
+            />
+          )}
+
+          {tourOpen && (
+            <CrewTourModal
+              currentSeat={currentSeat}
+              onJumpTab={handleSelectTab}
+              onClose={() => setTourOpen(false)}
             />
           )}
 
@@ -1903,6 +1935,7 @@ export default function App() {
                 setFixturesClubJump((prev) => ({
                   club,
                   round: null,
+                  matchId: null,
                   nonce: prev.nonce + 1,
                 }));
                 handleSelectTab("fixtures");

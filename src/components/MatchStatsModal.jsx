@@ -8,6 +8,7 @@ import {
   rankMatchPlayers,
   suggestTop3ForMatch,
 } from "../lib/matchStatsEngine";
+import { getVenueContext } from "../lib/venueIntel";
 import { ClubBadge } from "./ClubBadge";
 
 export function MatchStatsModal({
@@ -239,6 +240,25 @@ export function MatchStatsModal({
               <span className="pm-hero-club">
                 {matchStat?.venue || match.v || "AFL Venue"}
               </span>
+              {(() => {
+                const vc = getVenueContext(match);
+                return (
+                  <span
+                    className="pm-hero-pill"
+                    style={{
+                      background:
+                        vc.kind === "home"
+                          ? "rgba(74, 222, 128, 0.24)"
+                          : vc.kind === "gather"
+                          ? "rgba(41, 182, 255, 0.24)"
+                          : "rgba(255, 255, 255, 0.14)",
+                    }}
+                    title={vc.detail}
+                  >
+                    {vc.badge}
+                  </span>
+                );
+              })()}
               {matchStat?.is_preview && (
                 <span className="pm-hero-pill" style={{ background: "rgba(245,158,11,0.32)" }}>
                   2026 Preview Box Score

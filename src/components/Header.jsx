@@ -20,6 +20,7 @@ export function Header({
   onOpenSettings,
   onOpenSearch,
   onOpenActivity,
+  onOpenTour,
   unreadActivityCount = 0,
   onRefreshSync,
   syncing = false,
@@ -98,12 +99,70 @@ export function Header({
     <header className={`app-header ${hiddenOnScroll ? "is-hidden" : ""}`}>
       <div className="app-header-in">
         <div className="brand">
-          <img
-            src="/logo.png"
-            alt="AFL Brownlow Predictor logo"
-            className="mark-img"
-            style={{ borderColor: theme.acc }}
-          />
+          <span
+            className="brand-crest"
+            style={{ "--crest-acc": theme?.acc || "var(--acc)" }}
+            aria-hidden="true"
+          >
+            <svg viewBox="0 0 40 40" width="38" height="38" fill="none">
+              <defs>
+                <linearGradient
+                  id="blGoldGrad"
+                  x1="0"
+                  y1="0"
+                  x2="40"
+                  y2="40"
+                  gradientUnits="userSpaceOnUse"
+                >
+                  <stop offset="0%" stopColor="#fde047" />
+                  <stop offset="52%" stopColor="#f0b929" />
+                  <stop offset="100%" stopColor="#b8841e" />
+                </linearGradient>
+              </defs>
+              <rect
+                x="1.5"
+                y="1.5"
+                width="37"
+                height="37"
+                rx="10"
+                fill="#121212"
+                stroke="url(#blGoldGrad)"
+                strokeWidth="2.2"
+              />
+              <path
+                d="M12 6.5L16.5 11.5H23.5L28 6.5"
+                stroke="url(#blGoldGrad)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.88"
+              />
+              <text
+                x="20"
+                y="26.5"
+                textAnchor="middle"
+                fill="url(#blGoldGrad)"
+                fontFamily="Anton, Impact, sans-serif"
+                fontSize="17"
+                letterSpacing="0.8"
+              >
+                BL
+              </text>
+              <text
+                x="20"
+                y="34.5"
+                textAnchor="middle"
+                fill="#ffffff"
+                fontFamily="Inter, sans-serif"
+                fontWeight="800"
+                fontSize="6.5"
+                letterSpacing="1.6"
+                opacity="0.85"
+              >
+                2027
+              </text>
+            </svg>
+          </span>
           <div style={{ minWidth: 0 }}>
             <h1 className="brand-title">
               <span className="brand-title-full">AFL Brownlow Predictor</span>
@@ -220,6 +279,19 @@ export function Header({
               }}
             >
               Admin
+            </button>
+          )}
+          {onOpenTour && (
+            <button
+              type="button"
+              className="nb nb-tour"
+              onClick={() => {
+                setInsightsMenuOpen(false);
+                onOpenTour();
+              }}
+              title="Quick 4-step walkthrough of the 2027 Brownlow Predictor"
+            >
+              Site tour
             </button>
           )}
         </nav>

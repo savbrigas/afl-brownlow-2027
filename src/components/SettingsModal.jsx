@@ -47,6 +47,7 @@ export function SettingsModal({
   onSendTestPush,
   onDownloadFullBackup,
   onOpenAdmin,
+  onOpenTour,
   onClose,
 }) {
   const [pushBusy, setPushBusy] = useState(false);
@@ -197,6 +198,35 @@ export function SettingsModal({
             style={{ width: 19, height: 19, cursor: "pointer" }}
           />
         </div>
+
+        {onOpenTour && (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
+              padding: "12px 0",
+              borderBottom: "1px solid var(--bd)",
+            }}
+          >
+            <div>
+              <strong>Quick Crew Site Tour</strong>
+              <div className="sub">4-step guide to tipping, stats &amp; insights</div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                hapticTap(6);
+                onClose();
+                onOpenTour();
+              }}
+            >
+              Start Tour
+            </button>
+          </div>
+        )}
 
         <div
           style={{

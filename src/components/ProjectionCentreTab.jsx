@@ -5,8 +5,10 @@ import { shortPlayerName } from "../lib/format";
 import { hapticTap } from "../lib/haptics";
 import { buildProjectionModel } from "../lib/projectionEngine";
 import { simulate2027From2026 } from "../lib/seasonSimulator2026";
+import { calcClubStrengths, calcProjectionMovers } from "../lib/venueIntel";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
+import { ModelExplainerStrip } from "./ModelExplainerStrip";
 
 const SIM_VIEWS = [
   { key: "Official", label: "Official (AFL)" },
@@ -26,6 +28,7 @@ export function ProjectionCentreTab({
   onLoadSimulatedSeason,
   onOpenBrownlowNight,
   onOpenPlayer,
+  onOpenClub,
   onOpenCompare,
 }) {
   // "live" = 2027 multi-factor extrapolation | "sim2026" = 2026 Excel -> 2027 Season Simulator
@@ -62,6 +65,19 @@ export function ProjectionCentreTab({
     if (activeCutoff === probeModel.actualLastR) return probeModel;
     return buildProjectionModel(predictions, ineligible, activeCutoff, injuries);
   }, [probeModel, predictions, ineligible, activeCutoff, injuries]);
+
+  const clubStrengths = useMemo(
+    () => calcClubStrengths(predictions),
+    [predictions]
+  );
+
+  const liveMovers = useMemo(
+    () =>
+      model.ready
+        ? calcProjectionMovers(predictions, model.cutoffR, null, ineligible)
+        : { ready: false, topRisers: [], topFallers: [], fromRound: 1, toRound: 1 },
+    [model.ready, model.cutoffR, predictions, ineligible]
+  );
 
   const sim2026 = useMemo(
     () =>
@@ -140,6 +156,7 @@ export function ProjectionCentreTab({
     <section className="tab-pane">
       <div className="head" style={{ marginBottom: 8 }}>
         <div>
+          <div className="bc-kicker">OUR READ ON 2027</div>
           <h2>Projection Centre</h2>
           <p className="sub">
             Simulate the full 2027 fixture &amp; Brownlow Night results from
@@ -148,6 +165,13 @@ export function ProjectionCentreTab({
           </p>
         </div>
       </div>
+
+      {/* #4 Warm-Gold Collapsible Model Explainer Strip */}
+      <ModelExplainerStrip
+        id="projections"
+        lead="A prediction, not a result."
+        body="Projections combine player & club form, remaining fixture difficulty, real home-ground advantage (neutralising derbies, Gather Round & shared Melbourne clashes), and injury deductions. As real 2027 rounds are tipped, live results replace projections week by week."
+      />
 
       <div className="sticky-subtabs">
         <div className="seg" aria-label="Projection Centre mode">
@@ -879,6 +903,167 @@ export function ProjectionCentreTab({
           </div>
         </div>
       </div>
+
+      {/* #8 Risers & Fallers Live Form Movers Strip */}
+      {liveMovers.ready && (
+        <div
+          className="movers-strip"
+          aria-label={`Projected risers and fallers R${liveMovers.fromRound} to R${liveMovers.toRound}`}
+        >
+          <div className="movers-col is-risers">
+            <div className="movers-head">
+              <span className="movers-kicker is-up">
+                ▲ TOP RISERS · R{liveMovers.fromRound}–R{liveMovers.toRound}
+              </span>
+              <span className="movers-sub">Projected 24R Pace</span>
+            </div>
+            <div className="movers-list">
+              {liveMovers.topRisers.length === 0 ? (
+                <div className="sub" style={{ fontSize: 12 }}>
+                  No major risers yet.
+                </div>
+              ) : (
+                liveMovers.topRisers.map((m) => (
+                  <button
+                    key={m.p}
+                    type="button"
+                    className="mover-row"
+                    onClick={() => onOpenPlayer?.(m.p)}
+                  >
+                    <ClubBadge code={m.c} showCode={false} />
+                    <span className="mover-name">
+                      <span className="name-full">{m.p}</span>
+                      <span className="name-short">
+                        {shortPlayerName(m.p)}
+                      </span>
+                    </span>
+                    <span className="mover-pace">{m.curPace}v</span>
+                    <span className="mover-delta is-up">+{m.deltaPace}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="movers-col is-fallers">
+            <div className="movers-head">
+              <span className="movers-kicker is-dn">
+                ▼ COOLING OFF · R{liveMovers.fromRound}–R{liveMovers.toRound}
+              </span>
+              <span className="movers-sub">Projected 24R Pace</span>
+            </div>
+            <div className="movers-list">
+              {liveMovers.topFallers.length === 0 ? (
+                <div className="sub" style={{ fontSize: 12 }}>
+                  No major fallers yet.
+                </div>
+              ) : (
+                liveMovers.topFallers.map((m) => (
+                  <button
+                    key={m.p}
+                    type="button"
+                    className="mover-row"
+                    onClick={() => onOpenPlayer?.(m.p)}
+                  >
+                    <ClubBadge code={m.c} showCode={false} />
+                    <span className="mover-name">
+                      <span className="name-full">{m.p}</span>
+                      <span className="name-short">
+                        {shortPlayerName(m.p)}
+                      </span>
+                    </span>
+                    <span className="mover-pace">{m.curPace}v</span>
+                    <span className="mover-delta is-dn">{m.deltaPace}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* #7 2027 Predicted Club Wins & Winning-Team Vote Dominance Ladder */}
+      {clubStrengths.hasData && (
+        <CollapsibleCard
+          title="Predicted 2027 Club Wins & Vote Dominance"
+          subtitle="Winning teams historically claim ~75% of Brownlow votes · tap any club for its Depth Chart"
+          badge={`${clubStrengths.scoredGames} games`}
+          defaultOpenMobile={false}
+          defaultOpenDesktop
+          style={{ marginBottom: 16 }}
+        >
+          <div className="st-ladder club-wins-ladder" role="list">
+            <div className="st-ladder-head" aria-hidden="true">
+              <span className="st-lh-rank">#</span>
+              <span className="st-lh-player">CLUB</span>
+              <span className="st-lh-right">
+                <span className="st-lh-pace">AVG V/G</span>
+                <span className="st-lh-votes">EXP WINS</span>
+                <span className="st-lh-tier">TIER</span>
+              </span>
+            </div>
+            {clubStrengths.ladder.map((cRec, idx) => {
+              const rankCls =
+                idx === 0
+                  ? "st-rank-1"
+                  : idx <= 7
+                  ? "st-rank-top5"
+                  : "";
+              const tierCls =
+                cRec.tier === "Contender"
+                  ? "p-ok"
+                  : cRec.tier === "Top 8"
+                  ? "p-info"
+                  : cRec.tier === "Mid-Table"
+                  ? "p-warn"
+                  : "p-no";
+              return (
+                <div
+                  key={cRec.club}
+                  role="listitem"
+                  tabIndex={0}
+                  className="st-row"
+                  onClick={() => {
+                    hapticTap(6);
+                    onOpenClub?.(cRec.club);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onOpenClub?.(cRec.club);
+                    }
+                  }}
+                >
+                  <span className={`st-rank ${rankCls}`}>{idx + 1}</span>
+                  <ClubBadge code={cRec.club} showCode={false} />
+                  <div className="st-who">
+                    <div className="st-name-line">
+                      <strong className="st-name">{cRec.name}</strong>
+                      <span className="sub" style={{ fontSize: 11 }}>
+                        {cRec.voteSharePct}% vote share
+                      </span>
+                    </div>
+                  </div>
+                  <div className="st-right">
+                    <span className="st-ladder-pace">
+                      {cRec.avgVotesPerGame.toFixed(1)}v
+                    </span>
+                    <div className="st-votes">
+                      <strong>{cRec.expWins.toFixed(1)}</strong>
+                    </div>
+                    <span
+                      className={`pill ${tierCls} cw-tier-pill`}
+                      style={{ fontSize: 10, padding: "1px 6px" }}
+                    >
+                      {cRec.tier}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </CollapsibleCard>
+      )}
 
       {/* Main Projected Final Standings Table */}
       <div className="card" style={{ marginBottom: 16 }}>

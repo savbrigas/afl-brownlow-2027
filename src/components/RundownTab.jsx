@@ -11,8 +11,15 @@ import {
 } from "../lib/insights";
 import { shortPlayerName } from "../lib/format";
 import { buildRoundRecap, calcVoteStealers } from "../lib/analytics";
+import {
+  calcClubStrengths,
+  calcMatchVoteEdge,
+  calcProjectionMovers,
+  getVenueContext,
+} from "../lib/venueIntel";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
+import { ModelExplainerStrip } from "./ModelExplainerStrip";
 import { MovementBadge } from "./MovementBadge";
 import { RecentForm } from "./RecentForm";
 import { VoteRaceChart } from "./VoteRaceChart";
@@ -26,6 +33,7 @@ function RundownTable({
   paceLastR = 0,
   showRecentForm = false,
   ineligible = {},
+  viewStyle = "cards",
 }) {
   if (!rows.length) {
     return (
@@ -35,9 +43,24 @@ function RundownTable({
     );
   }
   const hasForm = showRecentForm && paceLastR >= 2;
+  const isLadder = viewStyle === "ladder";
 
   return (
-    <div className="st-list" role="list">
+    <div
+      className={isLadder ? "st-ladder" : "st-list"}
+      role="list"
+    >
+      {isLadder && (
+        <div className="st-ladder-head" aria-hidden="true">
+          <span className="st-lh-rank">#</span>
+          <span className="st-lh-player">PLAYER</span>
+          <span className="st-lh-right">
+            {paceLastR > 0 && <span className="st-lh-pace">PACE</span>}
+            <span className="st-lh-votes">VOTES</span>
+            {movementMap && <span className="st-lh-delta">Δ</span>}
+          </span>
+        </div>
+      )}
       {rows.map((r, i) => {
         const rankCls =
           i === 0
@@ -93,45 +116,52 @@ function RundownTable({
                   <span className="st-new-pill">NEW</span>
                 )}
               </div>
-              <div className="st-meta-line">
-                <span>{clubName(r.c)}</span>
-                <span className="st-dot" aria-hidden="true">
-                  &middot;
-                </span>
-                <span>
-                  {formatCount(r.c3, true)}/{formatCount(r.c2, true)}/
-                  {formatCount(r.c1, true)}
-                </span>
-                {paceLastR > 0 && (
-                  <>
-                    <span className="st-dot" aria-hidden="true">
-                      &middot;
-                    </span>
-                    <span>
-                      Pace {formatVotes(calcProjectedPace(r.tot, paceLastR), true)}
-                    </span>
-                  </>
-                )}
-                {mv?.prevRank && mv.delta !== 0 && (
-                  <>
-                    <span className="st-dot" aria-hidden="true">
-                      &middot;
-                    </span>
-                    <span className="st-was">was #{mv.prevRank}</span>
-                  </>
-                )}
-              </div>
+              {!isLadder && (
+                <div className="st-meta-line">
+                  <span>{clubName(r.c)}</span>
+                  <span className="st-dot" aria-hidden="true">
+                    &middot;
+                  </span>
+                  <span>
+                    {formatCount(r.c3, true)}/{formatCount(r.c2, true)}/
+                    {formatCount(r.c1, true)}
+                  </span>
+                  {paceLastR > 0 && (
+                    <>
+                      <span className="st-dot" aria-hidden="true">
+                        &middot;
+                      </span>
+                      <span>
+                        Pace {formatVotes(calcProjectedPace(r.tot, paceLastR), true)}
+                      </span>
+                    </>
+                  )}
+                  {mv?.prevRank && mv.delta !== 0 && (
+                    <>
+                      <span className="st-dot" aria-hidden="true">
+                        &middot;
+                      </span>
+                      <span className="st-was">was #{mv.prevRank}</span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="st-right">
-              {hasForm && (
+              {!isLadder && hasForm && (
                 <div className="st-form-desktop">
                   <RecentForm rnd={r.rnd} lastR={paceLastR} dec />
                 </div>
               )}
+              {isLadder && paceLastR > 0 && (
+                <span className="st-ladder-pace">
+                  {formatVotes(calcProjectedPace(r.tot, paceLastR), true)}
+                </span>
+              )}
               <div className="st-votes">
                 <strong>{formatVotes(r.tot, true)}</strong>
-                <span>v</span>
+                {!isLadder && <span>v</span>}
               </div>
               {mv && (
                 <span
@@ -179,6 +209,8 @@ export function RundownTab({
   onOpenPlayer,
   onOpenClub,
   onOpenCompare,
+  onOpenMatchStats,
+  onJumpToMatch,
   onToast,
 }) {
   const [firstW, setFirstW] = useState(5);
@@ -191,6 +223,7 @@ export function RundownTab({
   const [replayRound, setReplayRound] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [workbenchRound, setWorkbenchRound] = useState(null);
+  const [standingsStyle, setStandingsStyle] = useState("cards");
 
   const isCustomWeights = useMemo(
     () =>
@@ -348,6 +381,8 @@ export function RundownTab({
       const homePct = hasVotes ? Math.round((homeVotes / totVotes) * 100) : 50;
       const awayPct = hasVotes ? 100 - homePct : 50;
 
+      const venueCtx = getVenueContext(m);
+
       return {
         match: m,
         hasVotes,
@@ -356,10 +391,24 @@ export function RundownTab({
         awayVotes,
         homePct,
         awayPct,
+        venueCtx,
         topPlayers: ranked.slice(0, 3),
       };
     });
   }, [predictions, activeWbRound, activeWeights]);
+
+  const clubStrengths = useMemo(
+    () => calcClubStrengths(predictions, activeWeights),
+    [predictions, activeWeights]
+  );
+
+  const movers = useMemo(
+    () =>
+      all.list.length
+        ? calcProjectionMovers(predictions, displayRound, activeWeights, ineligible)
+        : { ready: false, topRisers: [], topFallers: [], fromRound: 1, toRound: 1 },
+    [predictions, all.list.length, displayRound, activeWeights, ineligible]
+  );
 
   const stealerByClub = useMemo(() => {
     const map = {};
@@ -582,6 +631,21 @@ export function RundownTab({
           </button>
         </div>
       </div>
+
+      {/* #4 Warm-Gold Collapsible Model Explainer Strip */}
+      <ModelExplainerStrip
+        id="rundown"
+        lead={
+          isCustomWeights
+            ? "What-If Sandbox active — custom crew weights."
+            : "A live consensus, not a final count."
+        }
+        body={
+          isCustomWeights
+            ? "Standings below reflect your temporary predictor sliders and do not alter saved votes. Hit Reset Default anytime to return to 90% Crew + 10% AFL.com.au."
+            : "Standings blend 90% Gunners, Rags, Niko & Jarrod with 10% AFL.com.au Control. As each 2027 round is tipped, projected pace, club vote edges, and form movers update automatically."
+        }
+      />
 
       {weightsOpen && (
         <div className="card wi-card">
@@ -1019,6 +1083,84 @@ export function RundownTab({
         />
       </CollapsibleCard>
 
+      {/* #8 Risers & Fallers Live Form Movers Strip */}
+      {movers.ready && (
+        <div
+          className="movers-strip"
+          aria-label={`Projected vote risers and fallers from Round ${movers.fromRound} to Round ${movers.toRound}`}
+        >
+          <div className="movers-col is-risers">
+            <div className="movers-head">
+              <span className="movers-kicker is-up">
+                ▲ TOP RISERS · R{movers.fromRound}–R{movers.toRound}
+              </span>
+              <span className="movers-sub">Projected 24R Pace</span>
+            </div>
+            <div className="movers-list">
+              {movers.topRisers.length === 0 ? (
+                <div className="sub" style={{ fontSize: 12 }}>
+                  No major risers yet.
+                </div>
+              ) : (
+                movers.topRisers.map((m) => (
+                  <button
+                    key={m.p}
+                    type="button"
+                    className="mover-row"
+                    onClick={() => onOpenPlayer?.(m.p)}
+                  >
+                    <ClubBadge code={m.c} showCode={false} />
+                    <span className="mover-name">
+                      <span className="name-full">{m.p}</span>
+                      <span className="name-short">
+                        {shortPlayerName(m.p)}
+                      </span>
+                    </span>
+                    <span className="mover-pace">{m.curPace}v</span>
+                    <span className="mover-delta is-up">+{m.deltaPace}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="movers-col is-fallers">
+            <div className="movers-head">
+              <span className="movers-kicker is-dn">
+                ▼ COOLING OFF · R{movers.fromRound}–R{movers.toRound}
+              </span>
+              <span className="movers-sub">Projected 24R Pace</span>
+            </div>
+            <div className="movers-list">
+              {movers.topFallers.length === 0 ? (
+                <div className="sub" style={{ fontSize: 12 }}>
+                  No major fallers yet.
+                </div>
+              ) : (
+                movers.topFallers.map((m) => (
+                  <button
+                    key={m.p}
+                    type="button"
+                    className="mover-row"
+                    onClick={() => onOpenPlayer?.(m.p)}
+                  >
+                    <ClubBadge code={m.c} showCode={false} />
+                    <span className="mover-name">
+                      <span className="name-full">{m.p}</span>
+                      <span className="name-short">
+                        {shortPlayerName(m.p)}
+                      </span>
+                    </span>
+                    <span className="mover-pace">{m.curPace}v</span>
+                    <span className="mover-delta is-dn">{m.deltaPace}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* #10 Desktop Split-Screen Workbench: Top 15 Standings Left + Round-by-Round Match Consensus Right */}
       <div className="rd-top rd-workbench">
         <div className="card">
@@ -1053,13 +1195,30 @@ export function RundownTab({
                   <i className="pill-dot dot-warn" /> Top 10
                 </span>
               </div>
+              {/* #2 Compact Ladder vs Cards View Toggle */}
+              <div className="seg" aria-label="Standings density view">
+                <button
+                  type="button"
+                  className={standingsStyle === "cards" ? "active" : ""}
+                  onClick={() => setStandingsStyle("cards")}
+                >
+                  Cards
+                </button>
+                <button
+                  type="button"
+                  className={standingsStyle === "ladder" ? "active" : ""}
+                  onClick={() => setStandingsStyle("ladder")}
+                >
+                  Ladder
+                </button>
+              </div>
               {isTimeMachine && (
                 <span className="pill p-warn">Replay Mode</span>
               )}
             </div>
           </div>
           <RundownTable
-            rows={replayVisibleList.slice(0, 15)}
+            rows={replayVisibleList.slice(0, standingsStyle === "ladder" ? 20 : 15)}
             emptyMsg="No votes yet."
             maxTot={replayVisibleList[0]?.tot}
             onOpenPlayer={onOpenPlayer}
@@ -1068,13 +1227,14 @@ export function RundownTab({
             paceLastR={displayRound}
             showRecentForm
             ineligible={ineligible}
+            viewStyle={standingsStyle}
           />
         </div>
 
         <div className="rd-col">
           <CollapsibleCard
             title="Round by Round"
-            subtitle={`Round ${activeWbRound} club vote share & consensus BOGs`}
+            subtitle={`Round ${activeWbRound} club vote share · tap any match for stats or tips`}
             badge={`R${activeWbRound}`}
             defaultOpenMobile={false}
             defaultOpenDesktop
@@ -1096,7 +1256,22 @@ export function RundownTab({
           >
             <div className="rbr-list">
               {roundMatchConsensus.map((item) => {
-                const { match: m } = item;
+                const { match: m, venueCtx } = item;
+                const preEdge = !item.hasVotes
+                  ? calcMatchVoteEdge(m, clubStrengths)
+                  : null;
+                const barHomePct = item.hasVotes
+                  ? item.homePct
+                  : preEdge?.homeWinPct ?? 50;
+                const barAwayPct = item.hasVotes
+                  ? item.awayPct
+                  : preEdge?.awayWinPct ?? 50;
+                const venueToneCls =
+                  venueCtx.kind === "home"
+                    ? "is-home"
+                    : venueCtx.kind === "gather"
+                    ? "is-gather"
+                    : "is-neutral";
                 return (
                   <div
                     key={m.id}
@@ -1107,51 +1282,75 @@ export function RundownTab({
                         type="button"
                         className="rbr-team is-home"
                         onClick={() => onOpenClub?.(m.h)}
-                        title={`Open ${clubName(m.h)} profile`}
+                        title={`Open ${clubName(m.h)} depth chart`}
                       >
                         <ClubBadge code={m.h} showCode={false} />
                         <span className="rbr-team-name">{clubName(m.h)}</span>
                       </button>
-                      <span className="rbr-vs">VS</span>
+                      <span className="rbr-vs">V</span>
                       <button
                         type="button"
                         className="rbr-team is-away"
                         onClick={() => onOpenClub?.(m.a)}
-                        title={`Open ${clubName(m.a)} profile`}
+                        title={`Open ${clubName(m.a)} depth chart`}
                       >
                         <span className="rbr-team-name">{clubName(m.a)}</span>
                         <ClubBadge code={m.a} showCode={false} />
                       </button>
                     </div>
 
-                    {item.hasVotes ? (
-                      <div className="rbr-bar-row">
-                        <span className="rbr-pct is-home">{item.homePct}%</span>
-                        <div
-                          className="rbr-bar-track"
-                          role="img"
-                          aria-label={`${clubName(m.h)} ${item.homePct}% vs ${clubName(m.a)} ${item.awayPct}% of consensus votes`}
-                        >
-                          <div
-                            className="rbr-bar-home"
-                            style={{ width: `${item.homePct}%` }}
-                          />
-                          <div
-                            className="rbr-bar-away"
-                            style={{ width: `${item.awayPct}%` }}
-                          />
-                        </div>
-                        <span className="rbr-pct is-away">{item.awayPct}%</span>
-                      </div>
-                    ) : (
-                      <div className="rbr-pending-row">
-                        Awaiting confirmed crew votes
-                      </div>
-                    )}
+                    {/* #3 TrueFooty-Style Full-Bar Embedded Percentage Fill (clickable -> Match Stats / Fixture) */}
+                    <button
+                      type="button"
+                      className={`rbr-bar-embed ${item.hasVotes ? "" : "is-proj"}`}
+                      onClick={() => {
+                        if (onOpenMatchStats) onOpenMatchStats(m);
+                        else if (onJumpToMatch) onJumpToMatch(m);
+                      }}
+                      title={
+                        item.hasVotes
+                          ? `Open ${clubName(m.h)} vs ${clubName(m.a)} Match Stats & Toss-Up`
+                          : `Jump to ${clubName(m.h)} vs ${clubName(m.a)} in Fixtures`
+                      }
+                      aria-label={`${clubName(m.h)} ${barHomePct}% vs ${clubName(m.a)} ${barAwayPct}% ${
+                        item.hasVotes ? "of consensus votes" : "projected club edge"
+                      }`}
+                    >
+                      <div
+                        className="rbr-embed-home"
+                        style={{ width: `${Math.max(12, Math.min(88, barHomePct))}%` }}
+                      />
+                      <span className="rbr-embed-lbl is-left">
+                        {barHomePct}%
+                        {!item.hasVotes && <small> proj</small>}
+                      </span>
+                      <span className="rbr-embed-lbl is-right">
+                        {barAwayPct}%
+                      </span>
+                    </button>
 
                     <div className="rbr-meta-row">
-                      <span className="rbr-venue">{m.v}</span>
-                      <span className="rbr-home-badge">{m.h} AT HOME</span>
+                      <span className="rbr-venue">
+                        R{m.r} &middot; {m.v}
+                      </span>
+                      <div className="rbr-meta-right">
+                        <span
+                          className={`rbr-venue-badge ${venueToneCls}`}
+                          title={venueCtx.detail}
+                        >
+                          {venueCtx.badge}
+                        </span>
+                        {onJumpToMatch && (
+                          <button
+                            type="button"
+                            className="rbr-link-btn"
+                            onClick={() => onJumpToMatch(m)}
+                            title={`Jump to Round ${m.r} fixture card`}
+                          >
+                            Tip &rarr;
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {item.topPlayers.length > 0 && (

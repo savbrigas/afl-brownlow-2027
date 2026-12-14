@@ -326,6 +326,7 @@ export function InsightsCentreTab({
               onLoadSimulatedSeason={onLoadSimulatedSeason}
               onOpenBrownlowNight={() => openSection("insights", "brownlow")}
               onOpenPlayer={onOpenPlayer}
+              onOpenClub={onOpenClub}
               onOpenCompare={onOpenCompare}
             />
           )}

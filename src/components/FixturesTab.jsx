@@ -11,6 +11,11 @@ import {
 } from "../lib/insights";
 import { shortPlayerName } from "../lib/format";
 import { hapticTap } from "../lib/haptics";
+import {
+  calcClubStrengths,
+  calcMatchVoteEdge,
+  getVenueContext,
+} from "../lib/venueIntel";
 import { ClubBadge } from "./ClubBadge";
 import { PlayerPicker } from "./PlayerPicker";
 
@@ -132,6 +137,7 @@ const FixtureMatchCard = memo(
     hotFormByPlayer,
     ineligible,
     injuries,
+    voteEdge,
     onSaveVote,
     onDeleteVote,
     onOpenMatchStats,
@@ -258,11 +264,46 @@ const FixtureMatchCard = memo(
                 <ClubBadge code={match.a} /> {clubName(match.a)}
               </button>
             </div>
-            <div className="match-meta">
-              {match.v ? `${match.v} · ` : ""}
-              <strong style={{ color: "var(--ink)" }}>
-                {matchConfirmationSummary(predictions, match.id)}
-              </strong>
+            <div className="match-meta match-meta-intel">
+              <span>
+                {match.v ? `${match.v} · ` : ""}
+                <strong style={{ color: "var(--ink)" }}>
+                  {matchConfirmationSummary(predictions, match.id)}
+                </strong>
+              </span>
+              {(() => {
+                const vc = getVenueContext(match);
+                const vCls =
+                  vc.kind === "home"
+                    ? "is-home"
+                    : vc.kind === "gather"
+                    ? "is-gather"
+                    : "is-neutral";
+                return (
+                  <span className="match-intel-pills">
+                    <span
+                      className={`rbr-venue-badge ${vCls}`}
+                      title={vc.detail}
+                    >
+                      {vc.badge}
+                    </span>
+                    {voteEdge?.hasData && (
+                      <span
+                        className={`vote-edge-pill ${
+                          voteEdge.isTossUp ? "is-even" : ""
+                        }`}
+                        title={`Winning-team vote edge based on 2027 club vote dominance & venue: ${clubName(
+                          match.h
+                        )} ${voteEdge.homeWinPct}% vs ${clubName(
+                          match.a
+                        )} ${voteEdge.awayWinPct}%`}
+                      >
+                        {voteEdge.label}
+                      </span>
+                    )}
+                  </span>
+                );
+              })()}
             </div>
           </div>
           {isConfirmed ? (
@@ -588,6 +629,7 @@ export function FixturesTab({
   syncingAflPredictor = false,
   initialClubFilter = "ALL",
   initialRound = null,
+  initialMatchId = null,
   onSaveVote,
   onDeleteVote,
   onBulkConfirm,
@@ -618,6 +660,19 @@ export function FixturesTab({
   const [editingMatches, setEditingMatches] = useState({});
   const [jumpMatchId, setJumpMatchId] = useState(null);
   const touchStartRef = useRef(null);
+
+  const clubStrengths = useMemo(
+    () => calcClubStrengths(predictions),
+    [predictions]
+  );
+
+  const voteEdgeByMatch = useMemo(() => {
+    const map = {};
+    FIXTURES.forEach((m) => {
+      map[m.id] = calcMatchVoteEdge(m, clubStrengths);
+    });
+    return map;
+  }, [clubStrengths]);
 
   useEffect(() => {
     if (!roundGridOpen) return undefined;
@@ -650,6 +705,14 @@ export function FixturesTab({
       setJumpMatchId((cur) => (cur === matchId ? null : cur));
     }, 950);
   }, []);
+
+  useEffect(() => {
+    if (!initialMatchId) return undefined;
+    const id = window.setTimeout(() => {
+      jumpToMatch(initialMatchId);
+    }, 120);
+    return () => window.clearTimeout(id);
+  }, [initialMatchId, jumpToMatch]);
 
   const handleSetMatchEditing = useCallback((matchId, editing) => {
     setEditingMatches((prev) => {
@@ -1633,6 +1696,7 @@ export function FixturesTab({
               hotFormByPlayer={hotFormByPlayer}
               ineligible={ineligible}
               injuries={injuries}
+              voteEdge={voteEdgeByMatch[match.id] || null}
               onSaveVote={onSaveVote}
               onDeleteVote={onDeleteVote}
               onOpenMatchStats={onOpenMatchStats}
