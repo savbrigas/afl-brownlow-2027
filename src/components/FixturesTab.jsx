@@ -515,9 +515,11 @@ const GLANCE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_glance_open`;
 function readGlanceOpen() {
   try {
     const v = localStorage.getItem(GLANCE_KEY);
-    return v === null ? true : v === "1";
+    if (v !== null) return v === "1";
+    if (typeof window !== "undefined" && window.innerWidth < 768) return false;
+    return false;
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -555,6 +557,7 @@ export function FixturesTab({
   const [focusMode, setFocusMode] = useState(false);
   const [focusIdx, setFocusIdx] = useState(0);
   const [glanceOpen, setGlanceOpen] = useState(readGlanceOpen);
+  const [statusOpen, setStatusOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [roundGridOpen, setRoundGridOpen] = useState(false);
   const [editingMatches, setEditingMatches] = useState({});
@@ -853,10 +856,10 @@ export function FixturesTab({
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <div className="head">
+      <div className="head fix-head">
         <div>
-          <h2>Round Fixtures &amp; Vote Input</h2>
-          <p className="sub">
+          <h2>Round Fixtures</h2>
+          <p className="sub fix-head-sub">
             Assign 3, 2, and 1 Brownlow votes per match. Confirm to lock in and
             reveal what the boys picked.{" "}
             <span className="swipe-hint">
@@ -864,399 +867,266 @@ export function FixturesTab({
             </span>
           </p>
         </div>
-        <div className="seg">
+        <div className="seg fix-mode-seg">
           <button
             type="button"
             className={activeMode === userSeat ? "active" : ""}
             onClick={() => setMode(userSeat)}
           >
-            {userSeat}&apos;s Tips
+            {userSeat}
           </button>
           <button
             type="button"
             className={activeMode === CONFIG.AFL ? "active" : ""}
             onClick={() => setMode(CONFIG.AFL)}
           >
-            AFL.com.au (10% Control)
+            AFL 10%
           </button>
         </div>
       </div>
 
-      {/* My Quick Glance Collapsible Home Strip (#12) */}
-      <div className="qg-strip" aria-label="My Quick Glance summary">
-        <button
-          type="button"
-          className="qg-head"
-          onClick={toggleGlance}
-          aria-expanded={glanceOpen}
-        >
-          <span className="qg-head-left">
-            <strong>&#9889; My Quick Glance</strong>
-            <span className={`pill ${quickGlance.pendingInActiveR === 0 ? "p-ok" : "p-warn"}`} style={{ fontSize: 10.5, padding: "1px 7px" }}>
-              {quickGlance.pendingInActiveR === 0
-                ? `R${activeRound} Complete`
-                : `R${activeRound}: ${quickGlance.pendingInActiveR} pending`}
-            </span>
-            {quickGlance.leader && (
-              <span className="qg-mini-leader">
-                #1 {shortPlayerName(quickGlance.leader.p)} ({quickGlance.leader.tot.toFixed(1)}v)
-              </span>
-            )}
-          </span>
-          <span className={`chev ${glanceOpen ? "chev-open" : ""}`}>&#9662;</span>
-        </button>
+      {/* Compact Round, Focus, Sync & Filter Bar (with integrated slim progress bar) */}
+      {(() => {
+        const syncedStatsCount = games.filter((g) =>
+          Boolean(matchStats?.[g.id])
+        ).length;
+        const isSyncBusy =
+          activeMode === CONFIG.AFL
+            ? syncingAflPredictor || syncingMatchStats
+            : syncingMatchStats;
+        const handleQuickSync = () => {
+          hapticTap(10);
+          if (activeMode === CONFIG.AFL && onSyncAflPredictor) {
+            onSyncAflPredictor(round);
+            return;
+          }
+          onSyncMatchStats?.(
+            games,
+            "2027",
+            isClubMode ? clubName(clubFilter) : `Round ${round}`
+          );
+        };
 
-        {glanceOpen && (
-          <div className="qg-body">
-            <div className="qg-cell">
-              <div className="kpi-lbl">Your Active Round</div>
-              <div className="qg-val-row">
-                <strong>
-                  Round {activeRound}:{" "}
-                  {quickGlance.activeRTotal - quickGlance.pendingInActiveR}/
-                  {quickGlance.activeRTotal}
-                </strong>
-                {activeRound !== round && (
+        return (
+          <div className="bar fix-bar-compact">
+            <div className="bar-group fix-primary-row">
+              {!isClubMode ? (
+                <>
                   <button
                     type="button"
-                    className="btn btn-sm btn-p"
+                    className="btn fix-nav-arrow"
+                    disabled={roundIndex <= 0}
+                    onClick={() => {
+                      if (roundIndex > 0) {
+                        setRound(ROUNDS[roundIndex - 1]);
+                        setFocusIdx(0);
+                      }
+                    }}
+                    aria-label="Previous round"
+                  >
+                    &larr;
+                  </button>
+                  <button
+                    type="button"
+                    className="btn fix-round-btn"
                     onClick={() => {
                       hapticTap(6);
-                      setClubFilter("ALL");
-                      setRound(activeRound);
-                      setFocusIdx(0);
+                      setRoundGridOpen(true);
                     }}
+                    aria-label="Open visual R1 to R24 round grid"
                   >
-                    Go R{activeRound}
+                    <span>
+                      Round {round} ({confirmedCount}/{games.length})
+                    </span>
+                    <span className="chev" aria-hidden="true">
+                      &#9662;
+                    </span>
                   </button>
-                )}
-              </div>
-              <span className="sub" style={{ fontSize: 11 }}>
-                {quickGlance.pendingInActiveR === 0
-                  ? "All tips locked in!"
-                  : `${quickGlance.pendingInActiveR} match${quickGlance.pendingInActiveR === 1 ? "" : "es"} left to confirm`}
-              </span>
-            </div>
+                  <button
+                    type="button"
+                    className="btn fix-nav-arrow"
+                    disabled={roundIndex >= ROUNDS.length - 1}
+                    onClick={() => {
+                      if (roundIndex < ROUNDS.length - 1) {
+                        setRound(ROUNDS[roundIndex + 1]);
+                        setFocusIdx(0);
+                      }
+                    }}
+                    aria-label="Next round"
+                  >
+                    &rarr;
+                  </button>
 
-            <div className="qg-cell">
-              <div className="kpi-lbl">#1 Consensus Leader</div>
-              {quickGlance.leader ? (
-                <button
-                  type="button"
-                  className="qg-leader-btn"
-                  onClick={() => onOpenPlayer?.(quickGlance.leader.p)}
-                >
-                  <ClubBadge code={quickGlance.leader.c} />
-                  <strong>{quickGlance.leader.p}</strong>
-                  <span className="pill p-ok" style={{ fontSize: 10.5, padding: "1px 6px" }}>
-                    {quickGlance.leader.tot.toFixed(1)}v
-                  </span>
-                </button>
-              ) : (
-                <span className="sub" style={{ fontSize: 11.5 }}>
-                  Confirm tips to crown #1
-                </span>
-              )}
-              {quickGlance.leader && (
-                <span className="sub" style={{ fontSize: 11 }}>
-                  {quickGlance.margin > 0
-                    ? `Leads #2 by +${quickGlance.margin.toFixed(1)} votes`
-                    : "Tied at the top"}
-                </span>
-              )}
-            </div>
-
-            <div className="qg-cell">
-              <div className="kpi-lbl">
-                &#9733; Watchlist Pulse
-                {quickGlance.latestR > 0 ? ` (R${quickGlance.latestR})` : ""}
-              </div>
-              {quickGlance.watchRows.length > 0 ? (
-                <div className="qg-watch-chips">
-                  {quickGlance.watchRows.map((w) => (
+                  {activeRound !== round && (
                     <button
-                      key={w.p}
                       type="button"
-                      className="qg-watch-chip"
-                      onClick={() => onOpenPlayer?.(w.p)}
-                      title={`${w.p}: ${w.tot} total votes${w.lastV ? ` (+${w.lastV} in R${quickGlance.latestR})` : ""}`}
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setRound(activeRound);
+                        setFocusIdx(0);
+                      }}
+                      title={`Jump to Round ${activeRound} (next round with pending tips)`}
                     >
-                      {w.c && <ClubBadge code={w.c} />}
-                      <span>{shortPlayerName(w.p)}</span>
-                      <strong>{w.tot}v</strong>
-                      {w.lastV > 0 && (
-                        <span className="qg-watch-delta">+{w.lastV}</span>
-                      )}
+                      R{activeRound}
                     </button>
-                  ))}
-                </div>
+                  )}
+                </>
               ) : (
-                <span className="sub" style={{ fontSize: 11 }}>
-                  Star any player in Leaderboard or Profile to track them here
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="bar">
-        <div className="bar-group fix-primary-row">
-          {!isClubMode ? (
-            <>
-              <button
-                type="button"
-                className="btn"
-                disabled={roundIndex <= 0}
-                onClick={() => {
-                  if (roundIndex > 0) {
-                    setRound(ROUNDS[roundIndex - 1]);
-                    setFocusIdx(0);
-                  }
-                }}
-                aria-label="Previous round"
-              >
-                &larr;
-              </button>
-              <button
-                type="button"
-                className="btn fix-round-btn"
-                onClick={() => {
-                  hapticTap(6);
-                  setRoundGridOpen(true);
-                }}
-                aria-label="Open visual R1 to R24 round grid"
-              >
-                <span>
-                  Round {round} ({confirmedCount}/{games.length})
-                </span>
-                <span className="chev" aria-hidden="true">
-                  &#9662;
-                </span>
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={roundIndex >= ROUNDS.length - 1}
-                onClick={() => {
-                  if (roundIndex < ROUNDS.length - 1) {
-                    setRound(ROUNDS[roundIndex + 1]);
-                    setFocusIdx(0);
-                  }
-                }}
-                aria-label="Next round"
-              >
-                &rarr;
-              </button>
-
-              {activeRound !== round && (
                 <button
                   type="button"
                   className="btn btn-sm"
                   onClick={() => {
-                    setRound(activeRound);
+                    setClubFilter("ALL");
                     setFocusIdx(0);
                   }}
-                  title={`Jump to Round ${activeRound} (next round with pending tips)`}
                 >
-                  R{activeRound}
+                  &larr; Back to R{round}
                 </button>
               )}
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                setClubFilter("ALL");
-                setFocusIdx(0);
-              }}
-            >
-              &larr; Back to R{round}
-            </button>
-          )}
-
-          <button
-            type="button"
-            className={`btn btn-sm ${focusMode ? "btn-p" : ""}`}
-            onClick={() => {
-              hapticTap(8);
-              setFocusMode((f) => {
-                if (!f) {
-                  const firstOpen = filteredGames.findIndex(
-                    (g) => !predMap[g.id]?.ok
-                  );
-                  setFocusIdx(firstOpen >= 0 ? firstOpen : 0);
-                }
-                return !f;
-              });
-            }}
-            title="Focus Mode: tip one swipeable match card at a time"
-          >
-            {focusMode ? "▤ Grid View" : "🎯 Focus Mode"}
-          </button>
-
-          <button
-            type="button"
-            className={`btn btn-sm mob-filter-toggle ${
-              filtersOpen || activeFilterCount > 0 ? "is-active" : ""
-            }`}
-            aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpen((o) => !o)}
-          >
-            <span>
-              Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-            </span>
-            <span className={`chev ${filtersOpen ? "chev-open" : ""}`}>
-              &#9662;
-            </span>
-          </button>
-
-          <div
-            className={`bar-group mob-filter-body ${
-              filtersOpen ? "is-open" : ""
-            }`}
-          >
-            <select
-              className="sel"
-              style={{ width: "auto", minWidth: 136 }}
-              value={clubFilter}
-              onChange={(e) => setClubFilter(e.target.value)}
-              aria-label="Filter fixtures by club"
-            >
-              <option value="ALL">All Clubs (By Round)</option>
-              {Object.keys(CONFIG.CLUBS)
-                .sort((a, b) => clubName(a).localeCompare(clubName(b)))
-                .map((c) => (
-                  <option key={c} value={c}>
-                    {clubName(c)} (Season)
-                  </option>
-                ))}
-            </select>
-
-            <div className="seg">
-              {[
-                { id: "all", label: "All" },
-                { id: "open", label: "Pending" },
-                { id: "done", label: "Confirmed" },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={filter === item.id ? "active" : ""}
-                  onClick={() => setFilter(item.id)}
-                >
-                  {item.label}
-                </button>
-              ))}
             </div>
 
-            <div className="seg" aria-label="Card density">
+            <div className="bar-group fix-tools-row">
               <button
                 type="button"
-                className={density === "comfort" ? "active" : ""}
-                onClick={() => toggleDensity("comfort")}
-              >
-                Comfort
-              </button>
-              <button
-                type="button"
-                className={density === "compact" ? "active" : ""}
-                onClick={() => toggleDensity("compact")}
-              >
-                Compact
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="bar-group fix-progress-group">
-          <div style={{ minWidth: 155, flex: 1 }}>
-            <div
-              className="sub"
-              style={{ fontWeight: 600, marginBottom: 4, textAlign: "right" }}
-            >
-              {isClubMode
-                ? `${clubName(clubFilter)}: `
-                : `${activeMode === CONFIG.AFL ? "AFL.com.au" : activeMode}: `}
-              {confirmedCount}/{games.length} confirmed
-            </div>
-            <div className="progress-track">
-              <div
-                className={`progress-fill ${
-                  confirmedCount === games.length && games.length > 0
-                    ? "complete"
-                    : ""
-                }`}
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-          </div>
-
-          {readyRows.length > 0 && (
-            <button
-              type="button"
-              className="btn btn-p btn-sm"
-              onClick={() => {
-                hapticTap([12, 24, 14]);
-                onBulkConfirm(readyRows, round);
-              }}
-            >
-              Confirm Ready ({readyRows.length})
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* All-User Match Stats & AFL Predictor Sync Strip */}
-      {(onSyncMatchStats || (activeMode === CONFIG.AFL && onSyncAflPredictor)) && (
-        <div className="ms-sync-bar" aria-label="AFL Match Stats Sync">
-          <div className="ms-sync-left">
-            <span className="pill p-info" style={{ fontSize: 11 }}>
-              &#128202;{" "}
-              {games.filter((g) => Boolean(matchStats?.[g.id])).length}/
-              {games.length}{" "}
-              {isClubMode ? `${clubFilter}` : `R${round}`} Stats Ready
-            </span>
-            <span className="sub" style={{ fontSize: 11.5 }}>
-              Sync box scores for quick 3-2-1 voting &amp; Toss-Up recommendations
-            </span>
-          </div>
-          <div className="bar-group">
-            {activeMode === CONFIG.AFL && onSyncAflPredictor && (
-              <button
-                type="button"
-                className="btn btn-sm btn-p"
-                disabled={syncingAflPredictor}
+                className={`btn btn-sm ${focusMode ? "btn-p" : ""}`}
                 onClick={() => {
-                  hapticTap(10);
-                  onSyncAflPredictor(round);
+                  hapticTap(8);
+                  setFocusMode((f) => {
+                    if (!f) {
+                      const firstOpen = filteredGames.findIndex(
+                        (g) => !predMap[g.id]?.ok
+                      );
+                      setFocusIdx(firstOpen >= 0 ? firstOpen : 0);
+                    }
+                    return !f;
+                  });
                 }}
+                title="Focus Mode: tip one swipeable match card at a time"
               >
-                {syncingAflPredictor
-                  ? "Syncing AFL.com.au..."
-                  : `↻ Sync AFL.com.au (R${round})`}
+                {focusMode ? "▤ Grid" : "🎯 Focus"}
               </button>
-            )}
-            {onSyncMatchStats && (
-              <>
+
+              {(onSyncMatchStats ||
+                (activeMode === CONFIG.AFL && onSyncAflPredictor)) && (
                 <button
                   type="button"
-                  className="btn btn-sm btn-p"
-                  disabled={syncingMatchStats}
+                  className={`btn btn-sm fix-sync-btn ${
+                    isSyncBusy ? "is-busy" : ""
+                  }`}
+                  disabled={isSyncBusy}
+                  onClick={handleQuickSync}
+                  title={
+                    activeMode === CONFIG.AFL
+                      ? `Sync AFL.com.au Predictor votes for Round ${round}`
+                      : `Sync 2027 match box scores for ${
+                          isClubMode ? clubName(clubFilter) : `Round ${round}`
+                        } (${syncedStatsCount}/${games.length} ready)`
+                  }
+                >
+                  <span aria-hidden="true">&#8635;</span>
+                  <span>
+                    {isSyncBusy
+                      ? "Syncing..."
+                      : activeMode === CONFIG.AFL
+                      ? "Sync AFL"
+                      : "Sync Stats"}
+                  </span>
+                  {activeMode !== CONFIG.AFL && syncedStatsCount > 0 && (
+                    <span className="fix-sync-badge">
+                      {syncedStatsCount}/{games.length}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                className={`btn btn-sm mob-filter-toggle ${
+                  filtersOpen || activeFilterCount > 0 ? "is-active" : ""
+                }`}
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((o) => !o)}
+              >
+                <span>
+                  Filters
+                  {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+                </span>
+                <span className={`chev ${filtersOpen ? "chev-open" : ""}`}>
+                  &#9662;
+                </span>
+              </button>
+
+              {readyRows.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-p btn-sm"
                   onClick={() => {
-                    hapticTap(10);
-                    onSyncMatchStats(
-                      games,
-                      "2027",
-                      isClubMode ? clubName(clubFilter) : `Round ${round}`
-                    );
+                    hapticTap([12, 24, 14]);
+                    onBulkConfirm(readyRows, round);
                   }}
                 >
-                  {syncingMatchStats
-                    ? "Syncing..."
-                    : `↻ Sync ${isClubMode ? clubFilter : `R${round}`} Stats`}
+                  Confirm ({readyRows.length})
                 </button>
+              )}
+            </div>
+
+            <div
+              className={`bar-group mob-filter-body ${
+                filtersOpen ? "is-open" : ""
+              }`}
+            >
+              <select
+                className="sel"
+                style={{ width: "auto", minWidth: 136 }}
+                value={clubFilter}
+                onChange={(e) => setClubFilter(e.target.value)}
+                aria-label="Filter fixtures by club"
+              >
+                <option value="ALL">All Clubs (By Round)</option>
+                {Object.keys(CONFIG.CLUBS)
+                  .sort((a, b) => clubName(a).localeCompare(clubName(b)))
+                  .map((c) => (
+                    <option key={c} value={c}>
+                      {clubName(c)} (Season)
+                    </option>
+                  ))}
+              </select>
+
+              <div className="seg">
+                {[
+                  { id: "all", label: "All" },
+                  { id: "open", label: "Pending" },
+                  { id: "done", label: "Confirmed" },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={filter === item.id ? "active" : ""}
+                    onClick={() => setFilter(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="seg" aria-label="Card density">
+                <button
+                  type="button"
+                  className={density === "comfort" ? "active" : ""}
+                  onClick={() => toggleDensity("comfort")}
+                >
+                  Comfort
+                </button>
+                <button
+                  type="button"
+                  className={density === "compact" ? "active" : ""}
+                  onClick={() => toggleDensity("compact")}
+                >
+                  Compact
+                </button>
+              </div>
+
+              {onSyncMatchStats && (
                 <button
                   type="button"
                   className="btn btn-sm"
@@ -1269,52 +1139,261 @@ export function FixturesTab({
                       isClubMode ? clubName(clubFilter) : `Round ${round}`
                     );
                   }}
-                  title="Load real 2026 AFL match box scores for these club matchups (great for pre-season testing)"
+                  title="Load real 2026 AFL match box scores for these club matchups (pre-season testing)"
                 >
-                  2026 Preview
+                  &#128202; 2026 Preview Stats
                 </button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+              )}
 
-      {/* Round Completion "Who's Done" Strip */}
-      {!isClubMode && (
-        <div className="done-strip" aria-label={`Round ${round} mate completion`}>
-          <span className="done-strip-lbl">R{round} Status:</span>
-          <div className="done-strip-pills">
-            {mateProgress.map((m) => {
-              const cls = m.complete
-                ? "done-pill done-ok"
-                : m.done > 0
-                ? "done-pill done-part"
-                : "done-pill done-none";
-              return (
-                <span
-                  key={m.seat}
-                  className={`${cls} ${m.seat === activeMode ? "done-me" : ""}`}
-                  title={`${m.label}: ${m.done} of ${m.total} confirmed in Round ${round}`}
+              {activeMode === CONFIG.AFL && onSyncMatchStats && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={syncingMatchStats}
+                  onClick={() => {
+                    hapticTap(8);
+                    onSyncMatchStats(
+                      games,
+                      "2027",
+                      isClubMode ? clubName(clubFilter) : `Round ${round}`
+                    );
+                  }}
                 >
-                  <span className="done-name">{m.label}</span>
-                  <span className="done-count">
-                    {m.complete ? "✓" : `${m.done}/${m.total}`}
-                  </span>
-                </span>
-              );
-            })}
-            {blindTipping && (
-              <span
-                className="pill p-warn"
-                style={{ fontSize: 10.5, padding: "2px 8px" }}
-                title="Strict Blind Tipping Mode is active — mates' picks stay hidden until you confirm your own 3-2-1"
+                  ↻ Sync R{round} Box Scores
+                </button>
+              )}
+            </div>
+
+            {/* Integrated slim round progress strip */}
+            <div
+              className="fix-bar-progress"
+              role="progressbar"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`Round progress: ${confirmedCount} of ${games.length} confirmed`}
+            >
+              <div
+                className={`fix-bar-progress-fill ${
+                  confirmedCount === games.length && games.length > 0
+                    ? "complete"
+                    : ""
+                }`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Option A: Slim 1-Line Collapsible Summary Pills (Quick Glance & R{round} Status) */}
+      {(() => {
+        const crewDoneCount = mateProgress.filter(
+          (m) => m.seat !== CONFIG.AFL && m.complete
+        ).length;
+        const crewTotalCount = mateProgress.filter(
+          (m) => m.seat !== CONFIG.AFL
+        ).length;
+        return (
+          <div className="fix-pills-block">
+            <div className="fix-mini-pills">
+              <button
+                type="button"
+                className={`fix-mini-pill ${glanceOpen ? "is-open" : ""}`}
+                onClick={() => {
+                  toggleGlance();
+                  if (!glanceOpen) setStatusOpen(false);
+                }}
+                aria-expanded={glanceOpen}
               >
-                &#128274; Blind Mode
-              </span>
+                <span aria-hidden="true">&#9889;</span>
+                <span className="fix-mini-pill-txt">
+                  {quickGlance.pendingInActiveR === 0
+                    ? `R${activeRound} Done`
+                    : `R${activeRound}: ${quickGlance.pendingInActiveR} left`}
+                  {quickGlance.leader
+                    ? ` · #1 ${shortPlayerName(quickGlance.leader.p)}`
+                    : ""}
+                </span>
+                <span className={`chev ${glanceOpen ? "chev-open" : ""}`}>
+                  &#9662;
+                </span>
+              </button>
+
+              {!isClubMode && (
+                <button
+                  type="button"
+                  className={`fix-mini-pill ${statusOpen ? "is-open" : ""}`}
+                  onClick={() => {
+                    hapticTap(6);
+                    setStatusOpen((prev) => {
+                      const next = !prev;
+                      if (next && glanceOpen) toggleGlance();
+                      return next;
+                    });
+                  }}
+                  aria-expanded={statusOpen}
+                >
+                  <span aria-hidden="true">&#128101;</span>
+                  <span className="fix-mini-pill-txt">
+                    R{round}: {crewDoneCount}/{crewTotalCount} Crew
+                    {blindTipping ? " · 🔒" : ""}
+                  </span>
+                  <span className={`chev ${statusOpen ? "chev-open" : ""}`}>
+                    &#9662;
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {glanceOpen && (
+              <div className="qg-strip fix-pill-drawer" aria-label="My Quick Glance details">
+                <div className="qg-body">
+                  <div className="qg-cell">
+                    <div className="kpi-lbl">Your Active Round</div>
+                    <div className="qg-val-row">
+                      <strong>
+                        Round {activeRound}:{" "}
+                        {quickGlance.activeRTotal - quickGlance.pendingInActiveR}/
+                        {quickGlance.activeRTotal}
+                      </strong>
+                      {activeRound !== round && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-p"
+                          onClick={() => {
+                            hapticTap(6);
+                            setClubFilter("ALL");
+                            setRound(activeRound);
+                            setFocusIdx(0);
+                          }}
+                        >
+                          Go R{activeRound}
+                        </button>
+                      )}
+                    </div>
+                    <span className="sub" style={{ fontSize: 11 }}>
+                      {quickGlance.pendingInActiveR === 0
+                        ? "All tips locked in!"
+                        : `${quickGlance.pendingInActiveR} match${
+                            quickGlance.pendingInActiveR === 1 ? "" : "es"
+                          } left to confirm`}
+                    </span>
+                  </div>
+
+                  <div className="qg-cell">
+                    <div className="kpi-lbl">#1 Consensus Leader</div>
+                    {quickGlance.leader ? (
+                      <button
+                        type="button"
+                        className="qg-leader-btn"
+                        onClick={() => onOpenPlayer?.(quickGlance.leader.p)}
+                      >
+                        <ClubBadge code={quickGlance.leader.c} />
+                        <strong>{quickGlance.leader.p}</strong>
+                        <span
+                          className="pill p-ok"
+                          style={{ fontSize: 10.5, padding: "1px 6px" }}
+                        >
+                          {quickGlance.leader.tot.toFixed(1)}v
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="sub" style={{ fontSize: 11.5 }}>
+                        Confirm tips to crown #1
+                      </span>
+                    )}
+                    {quickGlance.leader && (
+                      <span className="sub" style={{ fontSize: 11 }}>
+                        {quickGlance.margin > 0
+                          ? `Leads #2 by +${quickGlance.margin.toFixed(1)} votes`
+                          : "Tied at the top"}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="qg-cell">
+                    <div className="kpi-lbl">
+                      &#9733; Watchlist Pulse
+                      {quickGlance.latestR > 0 ? ` (R${quickGlance.latestR})` : ""}
+                    </div>
+                    {quickGlance.watchRows.length > 0 ? (
+                      <div className="qg-watch-chips">
+                        {quickGlance.watchRows.map((w) => (
+                          <button
+                            key={w.p}
+                            type="button"
+                            className="qg-watch-chip"
+                            onClick={() => onOpenPlayer?.(w.p)}
+                            title={`${w.p}: ${w.tot} total votes${
+                              w.lastV
+                                ? ` (+${w.lastV} in R${quickGlance.latestR})`
+                                : ""
+                            }`}
+                          >
+                            {w.c && <ClubBadge code={w.c} />}
+                            <span>{shortPlayerName(w.p)}</span>
+                            <strong>{w.tot}v</strong>
+                            {w.lastV > 0 && (
+                              <span className="qg-watch-delta">+{w.lastV}</span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="sub" style={{ fontSize: 11 }}>
+                        Star any player in Leaderboard or Profile to track them
+                        here
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {!isClubMode && statusOpen && (
+              <div
+                className="done-strip fix-pill-drawer"
+                aria-label={`Round ${round} mate completion`}
+              >
+                <span className="done-strip-lbl">R{round} Status:</span>
+                <div className="done-strip-pills">
+                  {mateProgress.map((m) => {
+                    const cls = m.complete
+                      ? "done-pill done-ok"
+                      : m.done > 0
+                      ? "done-pill done-part"
+                      : "done-pill done-none";
+                    return (
+                      <span
+                        key={m.seat}
+                        className={`${cls} ${
+                          m.seat === activeMode ? "done-me" : ""
+                        }`}
+                        title={`${m.label}: ${m.done} of ${m.total} confirmed in Round ${round}`}
+                      >
+                        <span className="done-name">{m.label}</span>
+                        <span className="done-count">
+                          {m.complete ? "✓" : `${m.done}/${m.total}`}
+                        </span>
+                      </span>
+                    );
+                  })}
+                  {blindTipping && (
+                    <span
+                      className="pill p-warn"
+                      style={{ fontSize: 10.5, padding: "2px 8px" }}
+                      title="Strict Blind Tipping Mode is active — mates' picks stay hidden until you confirm your own 3-2-1"
+                    >
+                      &#128274; Blind Mode
+                    </span>
+                  )}
+                </div>
+              </div>
             )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Mini Match-Dot Strip for 1-Tap Jump */}
       {!isClubMode && games.length > 0 && (

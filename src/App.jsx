@@ -33,28 +33,20 @@ import { readWatchlist, saveWatchlist } from "./lib/watchlist";
 
 const loadAdminTab = () =>
   import("./components/AdminTab").then((m) => ({ default: m.AdminTab }));
-const loadBetBuilderTab = () =>
-  import("./components/BetBuilderTab").then((m) => ({
-    default: m.BetBuilderTab,
+const loadInsightsCentreTab = () =>
+  import("./components/InsightsCentreTab").then((m) => ({
+    default: m.InsightsCentreTab,
   }));
-const loadInsightsTab = () =>
-  import("./components/InsightsTab").then((m) => ({ default: m.InsightsTab }));
 const loadLeaderboardTab = () =>
   import("./components/LeaderboardTab").then((m) => ({
     default: m.LeaderboardTab,
-  }));
-const loadProjectionCentreTab = () =>
-  import("./components/ProjectionCentreTab").then((m) => ({
-    default: m.ProjectionCentreTab,
   }));
 const loadRundownTab = () =>
   import("./components/RundownTab").then((m) => ({ default: m.RundownTab }));
 
 const AdminTab = lazy(loadAdminTab);
-const BetBuilderTab = lazy(loadBetBuilderTab);
-const InsightsTab = lazy(loadInsightsTab);
+const InsightsCentreTab = lazy(loadInsightsCentreTab);
 const LeaderboardTab = lazy(loadLeaderboardTab);
-const ProjectionCentreTab = lazy(loadProjectionCentreTab);
 const RundownTab = lazy(loadRundownTab);
 const ActivityDrawer = lazy(() =>
   import("./components/ActivityDrawer").then((m) => ({
@@ -169,6 +161,7 @@ export default function App() {
     nonce: 0,
   });
   const [insightsJump, setInsightsJump] = useState({
+    section: "hub",
     subTab: "profiles",
     nonce: 0,
   });
@@ -293,7 +286,7 @@ export default function App() {
     const prefetch = () => {
       loadRundownTab().catch(() => {});
       loadLeaderboardTab().catch(() => {});
-      loadProjectionCentreTab().catch(() => {});
+      loadInsightsCentreTab().catch(() => {});
     };
 
     if (typeof window.requestIdleCallback === "function") {
@@ -842,8 +835,22 @@ export default function App() {
     if (tab === "admin" && !isAdmin) return;
     if (tab === activeTab) {
       setSettingsOpen(false);
+      if (tab === "insights") {
+        setInsightsJump((prev) => ({
+          section: "hub",
+          subTab: "profiles",
+          nonce: prev.nonce + 1,
+        }));
+      }
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
+    }
+    if (tab === "insights") {
+      setInsightsJump((prev) => ({
+        section: "hub",
+        subTab: "profiles",
+        nonce: prev.nonce + 1,
+      }));
     }
     setActiveTab(tab);
     setSettingsOpen(false);
@@ -1520,7 +1527,12 @@ export default function App() {
       added = true;
       return [...prev, legObj];
     });
-    setActiveTab("bets");
+    setInsightsJump((prev) => ({
+      section: "bets",
+      subTab: "profiles",
+      nonce: prev.nonce + 1,
+    }));
+    setActiveTab("insights");
     addToast(
       added
         ? `Added H2H leg to Multi Slip: ${label}`
@@ -1719,67 +1731,35 @@ export default function App() {
                   />
                 )}
 
-                {activeTab === "projections" && (
-                  <ProjectionCentreTab
-                    predictions={predictions}
-                    ineligible={ineligible}
-                    injuries={injuries}
-                    isAdmin={isAdmin}
-                    isCloudMode={isCloudMode}
-                    onGoFixtures={() => handleSelectTab("fixtures")}
-                    onSeedDemo={handleSeedDemo}
-                    onLoadSimulatedSeason={handleLoadSimulatedSeason}
-                    onOpenBrownlowNight={() => {
-                      setInsightsJump((prev) => ({
-                        subTab: "brownlow",
-                        nonce: prev.nonce + 1,
-                      }));
-                      handleSelectTab("insights");
-                    }}
-                    onOpenPlayer={handleOpenPlayer}
-                    onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
-                  />
-                )}
-
-                {activeTab === "bets" && (
-                  <BetBuilderTab
+                {activeTab === "insights" && (
+                  <InsightsCentreTab
+                    key={`ic-${insightsJump.nonce}`}
+                    initialSection={insightsJump.section}
+                    initialSubTab={insightsJump.subTab}
                     currentSeat={currentSeat}
                     predictions={predictions}
                     officialVotes={officialVotes}
                     savedMultis={savedMultis}
                     ineligible={ineligible}
+                    injuries={injuries}
                     marketOdds={marketOdds}
                     slipLegs={slipLegs}
                     onChangeSlipLegs={setSlipLegs}
+                    isAdmin={isAdmin}
                     isCloudMode={isCloudMode}
                     phase2CloudReady={phase2CloudReady}
                     onSaveMulti={handleSaveMulti}
                     onDeleteMulti={handleDeleteMulti}
                     onSaveMarketOdds={handleSaveMarketOdds}
                     onDeleteMarketOdds={handleDeleteMarketOdds}
-                    onOpenPlayer={handleOpenPlayer}
-                    onToast={addToast}
-                  />
-                )}
-
-                {activeTab === "insights" && (
-                  <InsightsTab
-                    key={`insights-${insightsJump.nonce}`}
-                    currentSeat={currentSeat}
-                    predictions={predictions}
-                    officialVotes={officialVotes}
-                    savedMultis={savedMultis}
-                    ineligible={ineligible}
-                    injuries={injuries}
-                    initialSubTab={insightsJump.subTab}
-                    isCloudMode={isCloudMode}
-                    phase2CloudReady={phase2CloudReady}
                     onSaveOfficialVote={handleSaveOfficialVote}
                     onDeleteOfficialVote={handleDeleteOfficialVote}
                     onGoFixtures={() => handleSelectTab("fixtures")}
                     onSeedDemo={handleSeedDemo}
+                    onLoadSimulatedSeason={handleLoadSimulatedSeason}
                     onOpenPlayer={handleOpenPlayer}
                     onOpenClub={handleOpenClub}
+                    onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
                     onToast={addToast}
                   />
                 )}

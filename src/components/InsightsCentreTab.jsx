@@ -1,0 +1,333 @@
+import { Suspense, lazy, useMemo, useState } from "react";
+import { calcStandings, formatVotes } from "../lib/consensus";
+import { shortPlayerName } from "../lib/format";
+import { hapticTap } from "../lib/haptics";
+import { ErrorBoundary } from "./ErrorBoundary";
+
+const loadProjectionCentreTab = () =>
+  import("./ProjectionCentreTab").then((m) => ({
+    default: m.ProjectionCentreTab,
+  }));
+const loadInsightsTab = () =>
+  import("./InsightsTab").then((m) => ({ default: m.InsightsTab }));
+const loadBetBuilderTab = () =>
+  import("./BetBuilderTab").then((m) => ({ default: m.BetBuilderTab }));
+
+const ProjectionCentreTab = lazy(loadProjectionCentreTab);
+const InsightsTab = lazy(loadInsightsTab);
+const BetBuilderTab = lazy(loadBetBuilderTab);
+
+const INSIGHT_QUICK_LINKS = [
+  { id: "profiles", label: "Tipster Profiles" },
+  { id: "lab", label: "Team & Player Lab" },
+  { id: "debates", label: "Debates" },
+  { id: "brownlow", label: "Brownlow Night" },
+  { id: "past2026", label: "2026 Past" },
+];
+
+export function InsightsCentreTab({
+  initialSection = "hub",
+  initialSubTab = "profiles",
+  currentSeat,
+  predictions,
+  officialVotes,
+  savedMultis = [],
+  ineligible = {},
+  injuries = {},
+  marketOdds = {},
+  slipLegs = [],
+  onChangeSlipLegs,
+  isAdmin = false,
+  isCloudMode = false,
+  phase2CloudReady = true,
+  onSaveMulti,
+  onDeleteMulti,
+  onSaveMarketOdds,
+  onDeleteMarketOdds,
+  onSaveOfficialVote,
+  onDeleteOfficialVote,
+  onGoFixtures,
+  onSeedDemo,
+  onLoadSimulatedSeason,
+  onOpenPlayer,
+  onOpenClub,
+  onOpenCompare,
+  onToast,
+}) {
+  const [section, setSection] = useState(initialSection || "hub");
+  const [insightsSubTab, setInsightsSubTab] = useState(
+    initialSubTab || "profiles"
+  );
+  const [insightsNonce, setInsightsNonce] = useState(0);
+
+  const hubSummary = useMemo(() => {
+    const standings = calcStandings(predictions, "Consensus", 1, 24);
+    const leader = standings.list[0] || null;
+    const officialCount = Object.values(officialVotes || {}).filter(
+      (v) => v?.ok
+    ).length;
+    return {
+      leader,
+      scoredGames: standings.scoredGames || 0,
+      lastR: standings.lastR || 0,
+      officialCount,
+      multisCount: savedMultis.length,
+      slipCount: slipLegs.length,
+    };
+  }, [predictions, officialVotes, savedMultis.length, slipLegs.length]);
+
+  const openSection = (nextSection, subTab = null) => {
+    hapticTap(8);
+    if (subTab) {
+      setInsightsSubTab(subTab);
+      setInsightsNonce((n) => n + 1);
+    }
+    setSection(nextSection);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  };
+
+  if (section === "hub") {
+    return (
+      <section className="tab-pane ic-hub-wrap">
+        <div className="head">
+          <div>
+            <h2>Insights Centre</h2>
+            <p className="sub">
+              Season projections, crew &amp; player analytics, and Brownlow bet
+              markets — all in one hub.
+            </p>
+          </div>
+          {hubSummary.leader && (
+            <span className="pill p-ok" style={{ fontSize: 11.5 }}>
+              #1 {shortPlayerName(hubSummary.leader.p)} (
+              {formatVotes(hubSummary.leader.tot, true)}v)
+            </span>
+          )}
+        </div>
+
+        <div className="ic-hub-grid" role="list" aria-label="Insights Centre areas">
+          {/* 1. Crew & Player Insights */}
+          <div className="card ic-hub-card ic-card-insights" role="listitem">
+            <button
+              type="button"
+              className="ic-hub-card-main"
+              onClick={() => openSection("insights")}
+            >
+              <div className="ic-hub-top">
+                <span className="ic-hub-icon" aria-hidden="true">
+                  &#129504;
+                </span>
+                <div className="ic-hub-badges">
+                  <span className="pill p-info">
+                    {hubSummary.lastR > 0
+                      ? `Through R${hubSummary.lastR}`
+                      : "5 Deep-Dives"}
+                  </span>
+                  <span className="ic-hub-arrow" aria-hidden="true">
+                    &rarr;
+                  </span>
+                </div>
+              </div>
+              <h3 className="ic-hub-title">Crew &amp; Player Insights</h3>
+              <p className="sub ic-hub-desc">
+                Tipster profiles, consensus sensitivity, Team &amp; Player Lab,
+                biggest debates, Brownlow Night &amp; 2026 Past Results.
+              </p>
+            </button>
+            <div className="ic-hub-chips" aria-label="Quick jump to insights sub-tabs">
+              {INSIGHT_QUICK_LINKS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="ic-hub-chip"
+                  onClick={() => openSection("insights", item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 2. Projection Centre */}
+          <div className="card ic-hub-card ic-card-projections" role="listitem">
+            <button
+              type="button"
+              className="ic-hub-card-main"
+              onClick={() => openSection("projections")}
+            >
+              <div className="ic-hub-top">
+                <span className="ic-hub-icon" aria-hidden="true">
+                  &#128200;
+                </span>
+                <div className="ic-hub-badges">
+                  <span className="pill p-ok">
+                    {hubSummary.scoredGames > 0
+                      ? `${hubSummary.scoredGames} Games Modelled`
+                      : "24R Extrapolation"}
+                  </span>
+                  <span className="ic-hub-arrow" aria-hidden="true">
+                    &rarr;
+                  </span>
+                </div>
+              </div>
+              <h3 className="ic-hub-title">Projection Centre</h3>
+              <p className="sub ic-hub-desc">
+                Extrapolated final 2027 totals combining player &amp; team form,
+                remaining opponents, injury deductions &amp; 2027 simulator.
+              </p>
+            </button>
+          </div>
+
+          {/* 3. Bet Builder */}
+          <div className="card ic-hub-card ic-card-bets" role="listitem">
+            <button
+              type="button"
+              className="ic-hub-card-main"
+              onClick={() => openSection("bets")}
+            >
+              <div className="ic-hub-top">
+                <span className="ic-hub-icon" aria-hidden="true">
+                  &#127903;
+                </span>
+                <div className="ic-hub-badges">
+                  <span className="pill p-warn">
+                    {hubSummary.slipCount > 0
+                      ? `${hubSummary.slipCount} in Slip`
+                      : hubSummary.multisCount > 0
+                      ? `${hubSummary.multisCount} Saved`
+                      : "Markets & Multis"}
+                  </span>
+                  <span className="ic-hub-arrow" aria-hidden="true">
+                    &rarr;
+                  </span>
+                </div>
+              </div>
+              <h3 className="ic-hub-title">Bet Builder</h3>
+              <p className="sub ic-hub-desc">
+                Quick multi builder, head-to-head &amp; club markets, model vs
+                Sportsbet value edges, and your saved multi tracker.
+              </p>
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <div className="ic-section-shell">
+      <div className="ic-subbar" role="navigation" aria-label="Insights Centre switcher">
+        <button
+          type="button"
+          className="btn btn-sm ic-back-btn"
+          onClick={() => openSection("hub")}
+        >
+          &larr; Hub
+        </button>
+        <div className="seg ic-section-seg">
+          <button
+            type="button"
+            className={section === "insights" ? "active" : ""}
+            onClick={() => openSection("insights")}
+          >
+            Insights
+          </button>
+          <button
+            type="button"
+            className={section === "projections" ? "active" : ""}
+            onClick={() => openSection("projections")}
+          >
+            Projections
+          </button>
+          <button
+            type="button"
+            className={section === "bets" ? "active" : ""}
+            onClick={() => openSection("bets")}
+          >
+            Bet Builder
+            {hubSummary.slipCount > 0 ? ` (${hubSummary.slipCount})` : ""}
+          </button>
+        </div>
+      </div>
+
+      <ErrorBoundary key={`ic-eb-${section}`}>
+        <Suspense
+          fallback={
+            <div className="skel-wrap" aria-label="Loading section">
+              <div className="skel-bar" />
+              <div className="grid">
+                {[1, 2].map((n) => (
+                  <div key={n} className="card skel-card">
+                    <div className="skel-line skel-md" />
+                    <div className="skel-line skel-full" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          }
+        >
+          {section === "projections" && (
+            <ProjectionCentreTab
+              predictions={predictions}
+              ineligible={ineligible}
+              injuries={injuries}
+              isAdmin={isAdmin}
+              isCloudMode={isCloudMode}
+              onGoFixtures={onGoFixtures}
+              onSeedDemo={onSeedDemo}
+              onLoadSimulatedSeason={onLoadSimulatedSeason}
+              onOpenBrownlowNight={() => openSection("insights", "brownlow")}
+              onOpenPlayer={onOpenPlayer}
+              onOpenCompare={onOpenCompare}
+            />
+          )}
+
+          {section === "bets" && (
+            <BetBuilderTab
+              currentSeat={currentSeat}
+              predictions={predictions}
+              officialVotes={officialVotes}
+              savedMultis={savedMultis}
+              ineligible={ineligible}
+              marketOdds={marketOdds}
+              slipLegs={slipLegs}
+              onChangeSlipLegs={onChangeSlipLegs}
+              isCloudMode={isCloudMode}
+              phase2CloudReady={phase2CloudReady}
+              onSaveMulti={onSaveMulti}
+              onDeleteMulti={onDeleteMulti}
+              onSaveMarketOdds={onSaveMarketOdds}
+              onDeleteMarketOdds={onDeleteMarketOdds}
+              onOpenPlayer={onOpenPlayer}
+              onToast={onToast}
+            />
+          )}
+
+          {section === "insights" && (
+            <InsightsTab
+              key={`insights-${insightsNonce}`}
+              currentSeat={currentSeat}
+              predictions={predictions}
+              officialVotes={officialVotes}
+              savedMultis={savedMultis}
+              ineligible={ineligible}
+              injuries={injuries}
+              initialSubTab={insightsSubTab}
+              isCloudMode={isCloudMode}
+              phase2CloudReady={phase2CloudReady}
+              onSaveOfficialVote={onSaveOfficialVote}
+              onDeleteOfficialVote={onDeleteOfficialVote}
+              onGoFixtures={onGoFixtures}
+              onSeedDemo={onSeedDemo}
+              onOpenPlayer={onOpenPlayer}
+              onOpenClub={onOpenClub}
+              onToast={onToast}
+            />
+          )}
+        </Suspense>
+      </ErrorBoundary>
+    </div>
+  );
+}
