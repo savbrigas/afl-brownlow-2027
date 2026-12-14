@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FixturesTab } from "./components/FixturesTab";
 import { Header } from "./components/Header";
 import { MobileNav } from "./components/MobileNav";
@@ -19,7 +20,6 @@ import {
   countVoteEntries,
   downloadBackupJson,
 } from "./lib/backupService";
-import { describeLeg } from "./lib/betBuilder";
 import { fireConfetti } from "./lib/confetti";
 import {
   calcStandings,
@@ -31,30 +31,31 @@ import { hapticTap } from "./lib/haptics";
 import { getPushPrefs, pushService } from "./lib/pushService";
 import { readWatchlist, saveWatchlist } from "./lib/watchlist";
 
-const AdminTab = lazy(() =>
-  import("./components/AdminTab").then((m) => ({ default: m.AdminTab }))
-);
-const BetBuilderTab = lazy(() =>
+const loadAdminTab = () =>
+  import("./components/AdminTab").then((m) => ({ default: m.AdminTab }));
+const loadBetBuilderTab = () =>
   import("./components/BetBuilderTab").then((m) => ({
     default: m.BetBuilderTab,
-  }))
-);
-const InsightsTab = lazy(() =>
-  import("./components/InsightsTab").then((m) => ({ default: m.InsightsTab }))
-);
-const LeaderboardTab = lazy(() =>
+  }));
+const loadInsightsTab = () =>
+  import("./components/InsightsTab").then((m) => ({ default: m.InsightsTab }));
+const loadLeaderboardTab = () =>
   import("./components/LeaderboardTab").then((m) => ({
     default: m.LeaderboardTab,
-  }))
-);
-const ProjectionCentreTab = lazy(() =>
+  }));
+const loadProjectionCentreTab = () =>
   import("./components/ProjectionCentreTab").then((m) => ({
     default: m.ProjectionCentreTab,
-  }))
-);
-const RundownTab = lazy(() =>
-  import("./components/RundownTab").then((m) => ({ default: m.RundownTab }))
-);
+  }));
+const loadRundownTab = () =>
+  import("./components/RundownTab").then((m) => ({ default: m.RundownTab }));
+
+const AdminTab = lazy(loadAdminTab);
+const BetBuilderTab = lazy(loadBetBuilderTab);
+const InsightsTab = lazy(loadInsightsTab);
+const LeaderboardTab = lazy(loadLeaderboardTab);
+const ProjectionCentreTab = lazy(loadProjectionCentreTab);
+const RundownTab = lazy(loadRundownTab);
 const ActivityDrawer = lazy(() =>
   import("./components/ActivityDrawer").then((m) => ({
     default: m.ActivityDrawer,
@@ -87,24 +88,59 @@ const SpotlightModal = lazy(() =>
 
 const AUTO_SYNC_THROTTLE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_auto_sync_last`;
 
+function mergeMatchStatsPreservingFull(prevMap = {}, nextMap = {}) {
+  const merged = { ...nextMap };
+  Object.entries(prevMap || {}).forEach(([id, prev]) => {
+    if (
+      prev &&
+      Array.isArray(prev.players) &&
+      prev.players.length > 0 &&
+      merged[id] &&
+      merged[id]._summaryOnly &&
+      merged[id].synced_at === prev.synced_at
+    ) {
+      merged[id] = { ...merged[id], players: prev.players, _summaryOnly: false };
+    }
+  });
+  return merged;
+}
+
 export default function App() {
   const isCloudMode = dataService.isCloudMode();
+  const [bootCache] = useState(() => dataService.readCachedBootstrap());
 
-  const [loading, setLoading] = useState(true);
-  const [currentSeat, setCurrentSeat] = useState(null);
-  const [profiles, setProfiles] = useState({});
-  const [predictions, setPredictions] = useState(createEmptyPredictions);
-  const [savedMultis, setSavedMultis] = useState([]);
-  const [ineligible, setIneligible] = useState({});
-  const [officialVotes, setOfficialVotes] = useState({});
-  const [marketOdds, setMarketOdds] = useState({});
-  const [matchStats, setMatchStats] = useState({});
+  const [loading, setLoading] = useState(() => !bootCache);
+  const [currentSeat, setCurrentSeat] = useState(
+    () => bootCache?.currentSeat ?? null
+  );
+  const [profiles, setProfiles] = useState(() => bootCache?.profiles || {});
+  const [predictions, setPredictions] = useState(
+    () => bootCache?.predictions || createEmptyPredictions()
+  );
+  const [savedMultis, setSavedMultis] = useState(
+    () => bootCache?.savedMultis || []
+  );
+  const [ineligible, setIneligible] = useState(
+    () => bootCache?.ineligible || {}
+  );
+  const [officialVotes, setOfficialVotes] = useState(
+    () => bootCache?.officialVotes || {}
+  );
+  const [marketOdds, setMarketOdds] = useState(
+    () => bootCache?.marketOdds || {}
+  );
+  const [matchStats, setMatchStats] = useState(
+    () => bootCache?.matchStats || {}
+  );
+  const [loadingMatchDetail, setLoadingMatchDetail] = useState(false);
   const [syncingMatchStats, setSyncingMatchStats] = useState(false);
   const [syncingAflPredictor, setSyncingAflPredictor] = useState(false);
   const [slipLegs, setSlipLegs] = useState([]);
   const [watchlist, setWatchlist] = useState(readWatchlist);
-  const [phase2CloudReady, setPhase2CloudReady] = useState(true);
-  const [theme, setTheme] = useState(DEFAULT_THEME);
+  const [phase2CloudReady, setPhase2CloudReady] = useState(
+    () => (bootCache ? Boolean(bootCache.phase2CloudReady) : true)
+  );
+  const [theme, setTheme] = useState(() => bootCache?.theme || DEFAULT_THEME);
   const [realtimeStatus, setRealtimeStatus] = useState("IDLE");
   const [pushStatus, setPushStatus] = useState({
     supported: false,
@@ -202,7 +238,9 @@ export default function App() {
       setIneligible(data.ineligible || {});
       setOfficialVotes(data.officialVotes || {});
       setMarketOdds(data.marketOdds || {});
-      setMatchStats(data.matchStats || {});
+      setMatchStats((prev) =>
+        mergeMatchStatsPreservingFull(prev, data.matchStats || {})
+      );
       setPhase2CloudReady(Boolean(data.phase2CloudReady));
       setTheme(data.theme || DEFAULT_THEME);
     } catch (err) {
@@ -211,6 +249,60 @@ export default function App() {
       setLoading(false);
     }
   }, [addToast]);
+
+  const handleOpenPlayer = useCallback((p) => {
+    setInspectPlayer(p);
+  }, []);
+
+  const handleOpenClub = useCallback((c) => {
+    setInspectClub(c);
+  }, []);
+
+  const handleOpenMatchStats = useCallback(
+    async (match, seat) => {
+      if (!match?.id) return;
+      setInspectMatchStats({ match, seat: seat || currentSeat });
+      const existing = matchStats?.[match.id];
+      const needsDetail =
+        existing &&
+        (existing._summaryOnly ||
+          !Array.isArray(existing.players) ||
+          existing.players.length === 0);
+      if (!needsDetail) return;
+
+      setLoadingMatchDetail(true);
+      try {
+        const full = await dataService.fetchMatchStatDetail(match.id);
+        if (full) {
+          setMatchStats((prev) => ({ ...prev, [match.id]: full }));
+        }
+      } catch (err) {
+        addToast(err.message || "Could not load full match box score");
+      } finally {
+        setLoadingMatchDetail(false);
+      }
+    },
+    [currentSeat, matchStats, addToast]
+  );
+
+  // #4 Idle Tab Prefetching — silently preload primary secondary tabs after first paint
+  useEffect(() => {
+    if (loading || typeof window === "undefined") return undefined;
+    if (navigator?.connection?.saveData) return undefined;
+
+    const prefetch = () => {
+      loadRundownTab().catch(() => {});
+      loadLeaderboardTab().catch(() => {});
+      loadProjectionCentreTab().catch(() => {});
+    };
+
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(prefetch, { timeout: 2500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(prefetch, 1400);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
 
   useEffect(() => {
     let active = true;
@@ -229,7 +321,9 @@ export default function App() {
         setIneligible(data.ineligible || {});
         setOfficialVotes(data.officialVotes || {});
         setMarketOdds(data.marketOdds || {});
-        setMatchStats(data.matchStats || {});
+        setMatchStats((prev) =>
+          mergeMatchStatsPreservingFull(prev, data.matchStats || {})
+        );
         setPhase2CloudReady(Boolean(data.phase2CloudReady));
         setTheme(data.theme || DEFAULT_THEME);
         setPushStatus(status);
@@ -1413,18 +1507,24 @@ export default function App() {
   };
 
   const handleAddH2HLeg = (legObj) => {
-    const sig = describeLeg(legObj);
+    const legKey = (l) =>
+      `${l?.type || ""}:${l?.player || ""}:${l?.playerB || ""}:${l?.club || ""}:${l?.line ?? ""}`;
+    const sig = legKey(legObj);
+    const label =
+      legObj?.player && legObj?.playerB
+        ? `${legObj.player} vs ${legObj.playerB}`
+        : legObj?.player || "H2H Leg";
     let added = false;
     setSlipLegs((prev) => {
-      if (prev.some((l) => describeLeg(l) === sig)) return prev;
+      if (prev.some((l) => legKey(l) === sig)) return prev;
       added = true;
       return [...prev, legObj];
     });
     setActiveTab("bets");
     addToast(
       added
-        ? `Added H2H leg to Multi Slip: ${sig}`
-        : `Opened Bet Builder (${sig} already in slip)`
+        ? `Added H2H leg to Multi Slip: ${label}`
+        : `Opened Bet Builder (${label} already in slip)`
     );
   };
 
@@ -1547,180 +1647,180 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <Suspense
-            fallback={
-              <div className="skel-wrap" aria-label="Loading view">
-                <div className="skel-bar" />
-                <div className="grid">
-                  {[1, 2].map((n) => (
-                    <div key={n} className="card skel-card">
-                      <div className="skel-line skel-md" />
-                      <div className="skel-line skel-full" />
-                      <div className="skel-line skel-full" />
-                    </div>
-                  ))}
+          <ErrorBoundary key={`eb-${activeTab}`}>
+            <Suspense
+              fallback={
+                <div className="skel-wrap" aria-label="Loading view">
+                  <div className="skel-bar" />
+                  <div className="grid">
+                    {[1, 2].map((n) => (
+                      <div key={n} className="card skel-card">
+                        <div className="skel-line skel-md" />
+                        <div className="skel-line skel-full" />
+                        <div className="skel-line skel-full" />
+                      </div>
+                    ))}
+                  </div>
                 </div>
+              }
+            >
+              <div key={activeTab} className="tab-transition">
+                {activeTab === "fixtures" && (
+                  <FixturesTab
+                    key={`${currentSeat || "none"}-${fixturesClubJump.nonce}`}
+                    currentSeat={currentSeat}
+                    predictions={predictions}
+                    ineligible={ineligible}
+                    injuries={injuries}
+                    watchlist={watchlist}
+                    blindTipping={Boolean(theme?.blindTipping)}
+                    matchStats={matchStats}
+                    syncingMatchStats={syncingMatchStats}
+                    syncingAflPredictor={syncingAflPredictor}
+                    initialClubFilter={fixturesClubJump.club}
+                    initialRound={fixturesClubJump.round}
+                    onSaveVote={handleSaveVote}
+                    onDeleteVote={handleDeleteVote}
+                    onBulkConfirm={handleBulkConfirm}
+                    onSyncMatchStats={handleSyncMatchStats}
+                    onSyncAflPredictor={(r) => handleSyncAflPredictor(r, "2027")}
+                    onOpenMatchStats={handleOpenMatchStats}
+                    onOpenPlayer={handleOpenPlayer}
+                    onOpenClub={handleOpenClub}
+                  />
+                )}
+
+                {activeTab === "rundown" && (
+                  <RundownTab
+                    predictions={predictions}
+                    ineligible={ineligible}
+                    onGoFixtures={() => handleSelectTab("fixtures")}
+                    onSeedDemo={handleSeedDemo}
+                    onOpenPlayer={handleOpenPlayer}
+                    onOpenClub={handleOpenClub}
+                    onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
+                    onToast={addToast}
+                  />
+                )}
+
+                {activeTab === "leaderboard" && (
+                  <LeaderboardTab
+                    key={`board-${boardClubJump.nonce}`}
+                    predictions={predictions}
+                    ineligible={ineligible}
+                    watchlist={watchlist}
+                    onToggleWatchlist={handleToggleWatchlist}
+                    initialClubFilter={boardClubJump.club}
+                    onGoFixtures={() => handleSelectTab("fixtures")}
+                    onSeedDemo={handleSeedDemo}
+                    onOpenPlayer={handleOpenPlayer}
+                    onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
+                    onToast={addToast}
+                  />
+                )}
+
+                {activeTab === "projections" && (
+                  <ProjectionCentreTab
+                    predictions={predictions}
+                    ineligible={ineligible}
+                    injuries={injuries}
+                    isAdmin={isAdmin}
+                    isCloudMode={isCloudMode}
+                    onGoFixtures={() => handleSelectTab("fixtures")}
+                    onSeedDemo={handleSeedDemo}
+                    onLoadSimulatedSeason={handleLoadSimulatedSeason}
+                    onOpenBrownlowNight={() => {
+                      setInsightsJump((prev) => ({
+                        subTab: "brownlow",
+                        nonce: prev.nonce + 1,
+                      }));
+                      handleSelectTab("insights");
+                    }}
+                    onOpenPlayer={handleOpenPlayer}
+                    onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
+                  />
+                )}
+
+                {activeTab === "bets" && (
+                  <BetBuilderTab
+                    currentSeat={currentSeat}
+                    predictions={predictions}
+                    officialVotes={officialVotes}
+                    savedMultis={savedMultis}
+                    ineligible={ineligible}
+                    marketOdds={marketOdds}
+                    slipLegs={slipLegs}
+                    onChangeSlipLegs={setSlipLegs}
+                    isCloudMode={isCloudMode}
+                    phase2CloudReady={phase2CloudReady}
+                    onSaveMulti={handleSaveMulti}
+                    onDeleteMulti={handleDeleteMulti}
+                    onSaveMarketOdds={handleSaveMarketOdds}
+                    onDeleteMarketOdds={handleDeleteMarketOdds}
+                    onOpenPlayer={handleOpenPlayer}
+                    onToast={addToast}
+                  />
+                )}
+
+                {activeTab === "insights" && (
+                  <InsightsTab
+                    key={`insights-${insightsJump.nonce}`}
+                    currentSeat={currentSeat}
+                    predictions={predictions}
+                    officialVotes={officialVotes}
+                    savedMultis={savedMultis}
+                    ineligible={ineligible}
+                    injuries={injuries}
+                    initialSubTab={insightsJump.subTab}
+                    isCloudMode={isCloudMode}
+                    phase2CloudReady={phase2CloudReady}
+                    onSaveOfficialVote={handleSaveOfficialVote}
+                    onDeleteOfficialVote={handleDeleteOfficialVote}
+                    onGoFixtures={() => handleSelectTab("fixtures")}
+                    onSeedDemo={handleSeedDemo}
+                    onOpenPlayer={handleOpenPlayer}
+                    onOpenClub={handleOpenClub}
+                    onToast={addToast}
+                  />
+                )}
+
+                {activeTab === "admin" && isAdmin && (
+                  <AdminTab
+                    isAdmin={isAdmin}
+                    theme={theme}
+                    profiles={profiles}
+                    predictions={predictions}
+                    subCounts={subCounts}
+                    ineligible={ineligible}
+                    injuries={injuries}
+                    officialVotesCount={
+                      Object.values(officialVotes).filter((e) => e?.ok).length
+                    }
+                    syncingAflPredictor={syncingAflPredictor}
+                    isCloudMode={isCloudMode}
+                    onUpdateTheme={handleUpdateTheme}
+                    onToggleAdmin={handleToggleAdmin}
+                    onToggleIneligible={handleToggleIneligible}
+                    onSetInjury={handleSetInjury}
+                    onSyncAflPredictor={handleSyncAflPredictor}
+                    onTriggerAutoSyncMatches={handleTriggerAutoSyncMatches}
+                    onImportBackup={handleImportBackup}
+                    onCreateSnapshot={handleCreateManualSnapshot}
+                    onRestoreSnapshot={handleRestoreSnapshot}
+                    onDownloadFullBackup={handleDownloadFullBackup}
+                    onBulkImportVotes={handleBulkImportVotes}
+                    onSeedDemo={handleSeedDemo}
+                    onSeedOfficialDemo={handleSeedOfficialDemo}
+                    onClearVotes={handleClearVotes}
+                    onClearOfficialVotes={handleClearOfficialVotes}
+                    onRunWeeklyReminder={handleRunWeeklyReminder}
+                    onSendCustomPush={handleSendCustomPush}
+                    onToast={addToast}
+                  />
+                )}
               </div>
-            }
-          >
-            <div key={activeTab} className="tab-transition">
-              {activeTab === "fixtures" && (
-                <FixturesTab
-                  key={`${currentSeat || "none"}-${fixturesClubJump.nonce}`}
-                  currentSeat={currentSeat}
-                  predictions={predictions}
-                  ineligible={ineligible}
-                  injuries={injuries}
-                  watchlist={watchlist}
-                  blindTipping={Boolean(theme?.blindTipping)}
-                  matchStats={matchStats}
-                  syncingMatchStats={syncingMatchStats}
-                  syncingAflPredictor={syncingAflPredictor}
-                  initialClubFilter={fixturesClubJump.club}
-                  initialRound={fixturesClubJump.round}
-                  onSaveVote={handleSaveVote}
-                  onDeleteVote={handleDeleteVote}
-                  onBulkConfirm={handleBulkConfirm}
-                  onSyncMatchStats={handleSyncMatchStats}
-                  onSyncAflPredictor={(r) => handleSyncAflPredictor(r, "2027")}
-                  onOpenMatchStats={(match, seat) =>
-                    setInspectMatchStats({ match, seat: seat || currentSeat })
-                  }
-                  onOpenPlayer={(p) => setInspectPlayer(p)}
-                  onOpenClub={(c) => setInspectClub(c)}
-                />
-              )}
-
-              {activeTab === "rundown" && (
-                <RundownTab
-                  predictions={predictions}
-                  ineligible={ineligible}
-                  onGoFixtures={() => handleSelectTab("fixtures")}
-                  onSeedDemo={handleSeedDemo}
-                  onOpenPlayer={(p) => setInspectPlayer(p)}
-                  onOpenClub={(c) => setInspectClub(c)}
-                  onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
-                  onToast={addToast}
-                />
-              )}
-
-              {activeTab === "leaderboard" && (
-                <LeaderboardTab
-                  key={`board-${boardClubJump.nonce}`}
-                  predictions={predictions}
-                  ineligible={ineligible}
-                  watchlist={watchlist}
-                  onToggleWatchlist={handleToggleWatchlist}
-                  initialClubFilter={boardClubJump.club}
-                  onGoFixtures={() => handleSelectTab("fixtures")}
-                  onSeedDemo={handleSeedDemo}
-                  onOpenPlayer={(p) => setInspectPlayer(p)}
-                  onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
-                  onToast={addToast}
-                />
-              )}
-
-              {activeTab === "projections" && (
-                <ProjectionCentreTab
-                  predictions={predictions}
-                  ineligible={ineligible}
-                  injuries={injuries}
-                  isAdmin={isAdmin}
-                  isCloudMode={isCloudMode}
-                  onGoFixtures={() => handleSelectTab("fixtures")}
-                  onSeedDemo={handleSeedDemo}
-                  onLoadSimulatedSeason={handleLoadSimulatedSeason}
-                  onOpenBrownlowNight={() => {
-                    setInsightsJump((prev) => ({
-                      subTab: "brownlow",
-                      nonce: prev.nonce + 1,
-                    }));
-                    handleSelectTab("insights");
-                  }}
-                  onOpenPlayer={(p) => setInspectPlayer(p)}
-                  onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
-                />
-              )}
-
-              {activeTab === "bets" && (
-                <BetBuilderTab
-                  currentSeat={currentSeat}
-                  predictions={predictions}
-                  officialVotes={officialVotes}
-                  savedMultis={savedMultis}
-                  ineligible={ineligible}
-                  marketOdds={marketOdds}
-                  slipLegs={slipLegs}
-                  onChangeSlipLegs={setSlipLegs}
-                  isCloudMode={isCloudMode}
-                  phase2CloudReady={phase2CloudReady}
-                  onSaveMulti={handleSaveMulti}
-                  onDeleteMulti={handleDeleteMulti}
-                  onSaveMarketOdds={handleSaveMarketOdds}
-                  onDeleteMarketOdds={handleDeleteMarketOdds}
-                  onOpenPlayer={(p) => setInspectPlayer(p)}
-                  onToast={addToast}
-                />
-              )}
-
-              {activeTab === "insights" && (
-                <InsightsTab
-                  key={`insights-${insightsJump.nonce}`}
-                  currentSeat={currentSeat}
-                  predictions={predictions}
-                  officialVotes={officialVotes}
-                  savedMultis={savedMultis}
-                  ineligible={ineligible}
-                  injuries={injuries}
-                  initialSubTab={insightsJump.subTab}
-                  isCloudMode={isCloudMode}
-                  phase2CloudReady={phase2CloudReady}
-                  onSaveOfficialVote={handleSaveOfficialVote}
-                  onDeleteOfficialVote={handleDeleteOfficialVote}
-                  onGoFixtures={() => handleSelectTab("fixtures")}
-                  onSeedDemo={handleSeedDemo}
-                  onOpenPlayer={(p) => setInspectPlayer(p)}
-                  onOpenClub={(c) => setInspectClub(c)}
-                  onToast={addToast}
-                />
-              )}
-
-              {activeTab === "admin" && isAdmin && (
-                <AdminTab
-                  isAdmin={isAdmin}
-                  theme={theme}
-                  profiles={profiles}
-                  predictions={predictions}
-                  subCounts={subCounts}
-                  ineligible={ineligible}
-                  injuries={injuries}
-                  officialVotesCount={
-                    Object.values(officialVotes).filter((e) => e?.ok).length
-                  }
-                  syncingAflPredictor={syncingAflPredictor}
-                  isCloudMode={isCloudMode}
-                  onUpdateTheme={handleUpdateTheme}
-                  onToggleAdmin={handleToggleAdmin}
-                  onToggleIneligible={handleToggleIneligible}
-                  onSetInjury={handleSetInjury}
-                  onSyncAflPredictor={handleSyncAflPredictor}
-                  onTriggerAutoSyncMatches={handleTriggerAutoSyncMatches}
-                  onImportBackup={handleImportBackup}
-                  onCreateSnapshot={handleCreateManualSnapshot}
-                  onRestoreSnapshot={handleRestoreSnapshot}
-                  onDownloadFullBackup={handleDownloadFullBackup}
-                  onBulkImportVotes={handleBulkImportVotes}
-                  onSeedDemo={handleSeedDemo}
-                  onSeedOfficialDemo={handleSeedOfficialDemo}
-                  onClearVotes={handleClearVotes}
-                  onClearOfficialVotes={handleClearOfficialVotes}
-                  onRunWeeklyReminder={handleRunWeeklyReminder}
-                  onSendCustomPush={handleSendCustomPush}
-                  onToast={addToast}
-                />
-              )}
-            </div>
-          </Suspense>
+            </Suspense>
+          </ErrorBoundary>
         )}
       </main>
 
@@ -1740,139 +1840,142 @@ export default function App() {
         />
       )}
 
-      <Suspense fallback={null}>
-        {settingsOpen && currentSeat && (
-          <SettingsModal
-            currentSeat={currentSeat}
-            profile={currentProfile}
-            isAdmin={isAdmin}
-            isCloudMode={isCloudMode}
-            pushStatus={pushStatus}
-            theme={theme}
-            onSwitchSeat={handleSelectSeat}
-            onToggleDark={handleToggleDark}
-            onUpdateTheme={handleUpdateTheme}
-            onUpdatePushPrefs={handleUpdatePushPrefs}
-            onEnablePush={handleEnablePush}
-            onDisablePush={handleDisablePush}
-            onSendTestPush={handleSendTestPush}
-            onDownloadFullBackup={handleDownloadFullBackup}
-            onOpenAdmin={() => handleSelectTab("admin")}
-            onClose={() => setSettingsOpen(false)}
-          />
-        )}
+      <ErrorBoundary>
+        <Suspense fallback={null}>
+          {settingsOpen && currentSeat && (
+            <SettingsModal
+              currentSeat={currentSeat}
+              profile={currentProfile}
+              isAdmin={isAdmin}
+              isCloudMode={isCloudMode}
+              pushStatus={pushStatus}
+              theme={theme}
+              onSwitchSeat={handleSelectSeat}
+              onToggleDark={handleToggleDark}
+              onUpdateTheme={handleUpdateTheme}
+              onUpdatePushPrefs={handleUpdatePushPrefs}
+              onEnablePush={handleEnablePush}
+              onDisablePush={handleDisablePush}
+              onSendTestPush={handleSendTestPush}
+              onDownloadFullBackup={handleDownloadFullBackup}
+              onOpenAdmin={() => handleSelectTab("admin")}
+              onClose={() => setSettingsOpen(false)}
+            />
+          )}
 
-        {activityOpen && (
-          <ActivityDrawer
-            items={activityItems}
-            onOpenPlayer={(p) => setInspectPlayer(p)}
-            onJumpRound={handleJumpToRound}
-            onClose={() => setActivityOpen(false)}
-          />
-        )}
+          {activityOpen && (
+            <ActivityDrawer
+              items={activityItems}
+              onOpenPlayer={handleOpenPlayer}
+              onJumpRound={handleJumpToRound}
+              onClose={() => setActivityOpen(false)}
+            />
+          )}
 
-        {inspectClub && (
-          <ClubModal
-            clubCode={inspectClub}
-            predictions={predictions}
-            injuries={injuries}
-            ineligible={ineligible}
-            onOpenPlayer={(p) => {
-              setInspectClub(null);
-              setInspectPlayer(p);
-            }}
-            onSelectClub={(c) => setInspectClub(c)}
-            onJumpFixtures={(club) => {
-              setFixturesClubJump((prev) => ({
-                club,
-                round: null,
-                nonce: prev.nonce + 1,
-              }));
-              handleSelectTab("fixtures");
-            }}
-            onClose={() => setInspectClub(null)}
-          />
-        )}
+          {inspectClub && (
+            <ClubModal
+              clubCode={inspectClub}
+              predictions={predictions}
+              injuries={injuries}
+              ineligible={ineligible}
+              onOpenPlayer={(p) => {
+                setInspectClub(null);
+                setInspectPlayer(p);
+              }}
+              onSelectClub={handleOpenClub}
+              onJumpFixtures={(club) => {
+                setFixturesClubJump((prev) => ({
+                  club,
+                  round: null,
+                  nonce: prev.nonce + 1,
+                }));
+                handleSelectTab("fixtures");
+              }}
+              onClose={() => setInspectClub(null)}
+            />
+          )}
 
-        {inspectMatchStats && (
-          <MatchStatsModal
-            key={`${inspectMatchStats.match.id}-${inspectMatchStats.seat || ""}`}
-            match={inspectMatchStats.match}
-            matchStat={matchStats?.[inspectMatchStats.match.id] || null}
-            currentSeat={inspectMatchStats.seat || currentSeat}
-            currentVoteEntry={
-              predictions?.[inspectMatchStats.seat || currentSeat]?.[
-                inspectMatchStats.match.id
-              ] || null
-            }
-            ineligible={ineligible}
-            syncing={syncingMatchStats}
-            onSyncMatch={(m, mode = "2027") =>
-              handleSyncMatchStats([m], mode, `${m.h} vs ${m.a}`)
-            }
-            onSaveVote={handleSaveVote}
-            onOpenPlayer={(p) => setInspectPlayer(p)}
-            onClose={() => setInspectMatchStats(null)}
-          />
-        )}
+          {inspectMatchStats && (
+            <MatchStatsModal
+              key={`${inspectMatchStats.match.id}-${inspectMatchStats.seat || ""}`}
+              match={inspectMatchStats.match}
+              matchStat={matchStats?.[inspectMatchStats.match.id] || null}
+              currentSeat={inspectMatchStats.seat || currentSeat}
+              currentVoteEntry={
+                predictions?.[inspectMatchStats.seat || currentSeat]?.[
+                  inspectMatchStats.match.id
+                ] || null
+              }
+              ineligible={ineligible}
+              syncing={syncingMatchStats}
+              loadingDetail={loadingMatchDetail}
+              onSyncMatch={(m, mode = "2027") =>
+                handleSyncMatchStats([m], mode, `${m.h} vs ${m.a}`)
+              }
+              onSaveVote={handleSaveVote}
+              onOpenPlayer={handleOpenPlayer}
+              onClose={() => setInspectMatchStats(null)}
+            />
+          )}
 
-        {inspectPlayer && (
-          <PlayerModal
-            playerName={inspectPlayer}
-            predictions={predictions}
-            ineligible={ineligible}
-            injuries={injuries}
-            isWatchlisted={watchlist.includes(inspectPlayer)}
-            onToggleWatchlist={handleToggleWatchlist}
-            onToggleIneligible={handleToggleIneligible}
-            onSetInjury={handleSetInjury}
-            onOpenClub={(c) => setInspectClub(c)}
-            onComparePlayer={(p) => {
-              setInspectPlayer(null);
-              setCompareState({ playerA: p });
-            }}
-            onClose={() => setInspectPlayer(null)}
-          />
-        )}
+          {inspectPlayer && (
+            <PlayerModal
+              playerName={inspectPlayer}
+              predictions={predictions}
+              ineligible={ineligible}
+              injuries={injuries}
+              isWatchlisted={watchlist.includes(inspectPlayer)}
+              onToggleWatchlist={handleToggleWatchlist}
+              onToggleIneligible={handleToggleIneligible}
+              onSetInjury={handleSetInjury}
+              onOpenClub={handleOpenClub}
+              onComparePlayer={(p) => {
+                setInspectPlayer(null);
+                setCompareState({ playerA: p });
+              }}
+              onClose={() => setInspectPlayer(null)}
+            />
+          )}
 
-        {compareState && (
-          <CompareModal
-            initialPlayerA={compareState.playerA}
-            predictions={predictions}
-            ineligible={ineligible}
-            onAddH2HLeg={handleAddH2HLeg}
-            onClose={() => setCompareState(null)}
-          />
-        )}
+          {compareState && (
+            <CompareModal
+              initialPlayerA={compareState.playerA}
+              predictions={predictions}
+              ineligible={ineligible}
+              onAddH2HLeg={handleAddH2HLeg}
+              onClose={() => setCompareState(null)}
+            />
+          )}
 
-        {searchOpen && (
-          <SpotlightModal
-            predictions={predictions}
-            ineligible={ineligible}
-            matchStats={matchStats}
-            onOpenPlayer={(p) => setInspectPlayer(p)}
-            onOpenClub={(c) => setInspectClub(c)}
-            onComparePlayer={(p) => setCompareState({ playerA: p })}
-            onJumpRound={handleJumpToRound}
-            onOpenMatchStats={(match) =>
-              setInspectMatchStats({ match, seat: currentSeat })
-            }
-            onJumpClubFixtures={(club) => {
-              setFixturesClubJump((prev) => ({
-                club,
-                round: null,
-                nonce: prev.nonce + 1,
-              }));
-              handleSelectTab("fixtures");
-            }}
-            onJumpClubBoard={(club) => {
-              setBoardClubJump((prev) => ({ club, nonce: prev.nonce + 1 }));
-              handleSelectTab("leaderboard");
-            }}
-            onClose={() => setSearchOpen(false)}
-          />
-        )}
-      </Suspense>
+          {searchOpen && (
+            <SpotlightModal
+              predictions={predictions}
+              ineligible={ineligible}
+              matchStats={matchStats}
+              onOpenPlayer={handleOpenPlayer}
+              onOpenClub={handleOpenClub}
+              onComparePlayer={(p) => setCompareState({ playerA: p })}
+              onJumpRound={handleJumpToRound}
+              onOpenMatchStats={(match) =>
+                handleOpenMatchStats(match, currentSeat)
+              }
+              onJumpClubFixtures={(club) => {
+                setFixturesClubJump((prev) => ({
+                  club,
+                  round: null,
+                  nonce: prev.nonce + 1,
+                }));
+                handleSelectTab("fixtures");
+              }}
+              onJumpClubBoard={(club) => {
+                setBoardClubJump((prev) => ({ club, nonce: prev.nonce + 1 }));
+                handleSelectTab("leaderboard");
+              }}
+              onClose={() => setSearchOpen(false)}
+            />
+          )}
+        </Suspense>
+      </ErrorBoundary>
 
       {showScrollTop && (
         <button

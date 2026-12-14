@@ -195,6 +195,85 @@ function normalizeMultiRow(row) {
 }
 
 const MATCH_STATS_STORAGE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_match_stats`;
+const CLOUD_CACHE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_cloud_cache_v1`;
+const MATCH_STATS_SUMMARY_COLS =
+  "match_id, season, round, home_club, away_club, home_score, away_score, home_pts, away_pts, venue, source, is_preview, synced_at";
+
+function stripHeavyPlayersForCache(statsMap = {}) {
+  const light = {};
+  Object.entries(statsMap || {}).forEach(([id, ms]) => {
+    if (!ms) return;
+    light[id] = {
+      match_id: ms.match_id || id,
+      season: Number(ms.season) || 2027,
+      round: Number(ms.round) || 1,
+      home_club: ms.home_club || "",
+      away_club: ms.away_club || "",
+      home_score: ms.home_score || "",
+      away_score: ms.away_score || "",
+      home_pts: Number(ms.home_pts) || 0,
+      away_pts: Number(ms.away_pts) || 0,
+      venue: ms.venue || "",
+      source: ms.source || "afltables",
+      is_preview: Boolean(ms.is_preview),
+      players: [],
+      _summaryOnly: true,
+      synced_at: ms.synced_at || null,
+    };
+  });
+  return light;
+}
+
+function readCloudCache() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CLOUD_CACHE_KEY) || "null");
+    if (!raw || typeof raw !== "object" || !raw.predictions) return null;
+    return {
+      currentSeat: CONFIG.USERS.includes(raw.currentSeat)
+        ? raw.currentSeat
+        : null,
+      profiles: raw.profiles || defaultProfilesMap(),
+      predictions: Object.assign(createEmptyPredictions(), raw.predictions || {}),
+      theme: { ...DEFAULT_THEME, ...(raw.theme || {}) },
+      savedMultis: Array.isArray(raw.savedMultis) ? raw.savedMultis : [],
+      ineligible:
+        raw.ineligible && typeof raw.ineligible === "object"
+          ? raw.ineligible
+          : {},
+      officialVotes:
+        raw.officialVotes && typeof raw.officialVotes === "object"
+          ? raw.officialVotes
+          : {},
+      marketOdds:
+        raw.marketOdds && typeof raw.marketOdds === "object"
+          ? raw.marketOdds
+          : {},
+      matchStats:
+        raw.matchStats && typeof raw.matchStats === "object"
+          ? raw.matchStats
+          : {},
+      phase2CloudReady:
+        raw.phase2CloudReady !== undefined ? Boolean(raw.phase2CloudReady) : true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCloudCache(snapshot) {
+  try {
+    localStorage.setItem(
+      CLOUD_CACHE_KEY,
+      JSON.stringify({
+        ...snapshot,
+        matchStats: stripHeavyPlayersForCache(snapshot.matchStats),
+        cachedAt: Date.now(),
+      })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function readLocalMatchStats() {
   try {
@@ -213,27 +292,33 @@ function writeLocalMatchStats(statsMap) {
   }
 }
 
-function normalizeMatchStatsFromRows(rows = []) {
+function normalizeMatchStatRow(row, summaryOnly = false) {
+  if (!row?.match_id) return null;
+  const players = Array.isArray(row.players) ? row.players : [];
+  return {
+    match_id: row.match_id,
+    season: Number(row.season) || 2027,
+    round: Number(row.round) || 1,
+    home_club: row.home_club || "",
+    away_club: row.away_club || "",
+    home_score: row.home_score || "",
+    away_score: row.away_score || "",
+    home_pts: Number(row.home_pts) || 0,
+    away_pts: Number(row.away_pts) || 0,
+    venue: row.venue || "",
+    source: row.source || "afltables",
+    is_preview: Boolean(row.is_preview),
+    players,
+    _summaryOnly: Boolean(summaryOnly && players.length === 0),
+    synced_at: row.synced_at || null,
+  };
+}
+
+function normalizeMatchStatsFromRows(rows = [], summaryOnly = false) {
   const map = {};
   rows.forEach((row) => {
-    if (row?.match_id) {
-      map[row.match_id] = {
-        match_id: row.match_id,
-        season: Number(row.season) || 2027,
-        round: Number(row.round) || 1,
-        home_club: row.home_club || "",
-        away_club: row.away_club || "",
-        home_score: row.home_score || "",
-        away_score: row.away_score || "",
-        home_pts: Number(row.home_pts) || 0,
-        away_pts: Number(row.away_pts) || 0,
-        venue: row.venue || "",
-        source: row.source || "afltables",
-        is_preview: Boolean(row.is_preview),
-        players: Array.isArray(row.players) ? row.players : [],
-        synced_at: row.synced_at || null,
-      };
-    }
+    const norm = normalizeMatchStatRow(row, summaryOnly);
+    if (norm) map[norm.match_id] = norm;
   });
   return map;
 }
@@ -242,6 +327,31 @@ function normalizeMatchStatsFromRows(rows = []) {
 export const dataService = {
   isCloudMode() {
     return isSupabaseConfigured;
+  },
+
+  readCachedBootstrap() {
+    const currentSeat = this.getSavedSeat();
+    if (!isSupabaseConfigured) {
+      const local = readLocalStore();
+      return {
+        currentSeat,
+        profiles: local.profiles,
+        predictions: local.predictions,
+        theme: local.theme,
+        savedMultis: local.savedMultis,
+        ineligible: local.ineligible,
+        officialVotes: local.officialVotes,
+        marketOdds: local.marketOdds,
+        matchStats: readLocalMatchStats(),
+        phase2CloudReady: false,
+      };
+    }
+    const cached = readCloudCache();
+    if (!cached) return null;
+    return {
+      ...cached,
+      currentSeat: currentSeat || cached.currentSeat,
+    };
   },
 
   getSavedSeat() {
@@ -286,6 +396,25 @@ export const dataService = {
     } catch {
       // Ignore storage errors
     }
+  },
+
+  async fetchMatchStatDetail(matchId) {
+    if (!matchId) return null;
+    const localAll = readLocalMatchStats();
+    if (!isSupabaseConfigured) {
+      return localAll[matchId] || null;
+    }
+    const { data, error } = await supabase
+      .from("match_stats")
+      .select("*")
+      .eq("match_id", matchId)
+      .maybeSingle();
+    if (error) {
+      if (isMissingTableError(error)) return localAll[matchId] || null;
+      throw new Error(error.message);
+    }
+    if (!data) return localAll[matchId] || null;
+    return normalizeMatchStatRow(data, false);
   },
 
   async bootstrap() {
@@ -348,7 +477,8 @@ export const dataService = {
       supabase.from("ineligible_players").select("*"),
       supabase.from("official_votes").select("*"),
       supabase.from("market_odds").select("*"),
-      supabase.from("match_stats").select("*"),
+      // Lightweight summary headers on boot; full 46-player JSON box scores load on demand
+      supabase.from("match_stats").select(MATCH_STATS_SUMMARY_COLS),
     ]);
 
     const multisMissing = isMissingTableError(multisRes.error);
@@ -357,7 +487,27 @@ export const dataService = {
     const oddsMissing = isMissingTableError(oddsRes.error);
     const matchStatsMissing = isMissingTableError(matchStatsRes.error);
 
-    return {
+    const cloudSummaries = matchStatsMissing
+      ? {}
+      : normalizeMatchStatsFromRows(matchStatsRes.data || [], true);
+
+    // Preserve any locally cached full box scores whose synced_at matches
+    const mergedMatchStats = { ...localMatchStats };
+    Object.entries(cloudSummaries).forEach(([id, sum]) => {
+      const existing = mergedMatchStats[id];
+      if (
+        existing &&
+        Array.isArray(existing.players) &&
+        existing.players.length > 0 &&
+        existing.synced_at === sum.synced_at
+      ) {
+        mergedMatchStats[id] = { ...sum, players: existing.players, _summaryOnly: false };
+      } else {
+        mergedMatchStats[id] = sum;
+      }
+    });
+
+    const result = {
       currentSeat,
       profiles: normalizeProfilesFromRows(profileRows || []),
       predictions: normalizePredictionsFromRows(predRows || []),
@@ -374,15 +524,13 @@ export const dataService = {
       marketOdds: oddsMissing
         ? local.marketOdds
         : normalizeMarketOddsFromRows(oddsRes.data || []),
-      matchStats: matchStatsMissing
-        ? localMatchStats
-        : {
-            ...localMatchStats,
-            ...normalizeMatchStatsFromRows(matchStatsRes.data || []),
-          },
+      matchStats: matchStatsMissing ? localMatchStats : mergedMatchStats,
       phase2CloudReady:
         !multisMissing && !ineligMissing && !officialMissing && !oddsMissing,
     };
+
+    writeCloudCache(result);
+    return result;
   },
 
   async setDarkMode(seat, dark) {

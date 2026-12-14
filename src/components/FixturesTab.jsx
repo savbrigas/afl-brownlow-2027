@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import { FIXTURES, ROUNDS } from "../data/fixtures";
 import { PLAYER_TO_CLUB } from "../data/players";
@@ -14,6 +14,8 @@ import { ClubBadge } from "./ClubBadge";
 import { PlayerPicker } from "./PlayerPicker";
 
 const DENSITY_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_density`;
+const ALL_PRED_SOURCES = [...CONFIG.USERS, CONFIG.AFL];
+const EMPTY_ENTRY = Object.freeze({ v3: "", v2: "", v1: "", ok: false });
 
 function readDensity() {
   try {
@@ -25,7 +27,7 @@ function readDensity() {
   }
 }
 
-function MatchRevealPanel({
+const MatchRevealPanel = memo(function MatchRevealPanel({
   predictions,
   matchId,
   activeMode,
@@ -111,7 +113,402 @@ function MatchRevealPanel({
       )}
     </div>
   );
-}
+});
+
+const FixtureMatchCard = memo(
+  function FixtureMatchCard({
+    match,
+    entry,
+    ms,
+    predictions,
+    activeMode,
+    blindTipping,
+    isClubMode,
+    focusMode,
+    isEditing,
+    isJumpMatch,
+    hotPlayersByClub,
+    hotFormByPlayer,
+    ineligible,
+    injuries,
+    onSaveVote,
+    onDeleteVote,
+    onOpenMatchStats,
+    onOpenPlayer,
+    onOpenClub,
+    onSetMatchEditing,
+    onAfterConfirm,
+  }) {
+    const any = Boolean(entry.v3 || entry.v2 || entry.v1);
+    const all = Boolean(entry.v3 && entry.v2 && entry.v1);
+    const dup =
+      all &&
+      (entry.v3 === entry.v2 ||
+        entry.v3 === entry.v1 ||
+        entry.v2 === entry.v1);
+    const isConfirmed = Boolean(entry.ok && all && !dup);
+    const collapsedOnMobile = isConfirmed && !isEditing && !focusMode;
+
+    const updateField = (field, val) => {
+      onSaveVote(activeMode, match.id, {
+        ...entry,
+        [field]: val,
+        ok: false,
+      });
+    };
+
+    const swapFields = (fA, fB) => {
+      if (!entry[fA] && !entry[fB]) return;
+      hapticTap(8);
+      onSaveVote(activeMode, match.id, {
+        ...entry,
+        [fA]: entry[fB],
+        [fB]: entry[fA],
+        ok: false,
+      });
+    };
+
+    const otherMatesConfirmed = CONFIG.USERS.filter(
+      (u) => u !== activeMode && predictions[u]?.[match.id]?.ok
+    ).length;
+
+    const flaggedInPicks = [entry.v3, entry.v2, entry.v1].filter(
+      (p) => p && ineligible?.[p]
+    );
+
+    const hP = Number(ms?.home_pts) || 0;
+    const aP = Number(ms?.away_pts) || 0;
+    const winC = hP > aP ? match.h : aP > hP ? match.a : null;
+    const margin = Math.abs(hP - aP);
+
+    return (
+      <article
+        id={`match-${match.id}`}
+        className={`card match-card ${isConfirmed ? "match-ok" : ""} ${
+          collapsedOnMobile ? "match-collapsed-mobile" : ""
+        } ${isJumpMatch ? "match-flash" : ""}`.trim()}
+      >
+        <div
+          className="match-accent"
+          style={{
+            background: `linear-gradient(90deg, ${clubColor(
+              match.h
+            )} 0%, ${clubColor(match.h)} 48%, ${clubColor(
+              match.a
+            )} 52%, ${clubColor(match.a)} 100%)`,
+          }}
+        />
+        <div className="mh">
+          <div>
+            <div className="match-title">
+              {isClubMode && (
+                <span
+                  className="pill p-info"
+                  style={{ fontSize: 10.5, padding: "1px 6px" }}
+                >
+                  R{match.r}
+                </span>
+              )}
+              <button
+                type="button"
+                className="club-link-btn"
+                onClick={() => onOpenClub?.(match.h)}
+                title={`Open ${clubName(match.h)} Club Deep-Dive`}
+              >
+                <ClubBadge code={match.h} /> {clubName(match.h)}
+              </button>
+              <span
+                style={{
+                  color: "var(--mut)",
+                  fontWeight: 600,
+                  fontSize: 12,
+                }}
+              >
+                vs
+              </span>
+              <button
+                type="button"
+                className="club-link-btn"
+                onClick={() => onOpenClub?.(match.a)}
+                title={`Open ${clubName(match.a)} Club Deep-Dive`}
+              >
+                <ClubBadge code={match.a} /> {clubName(match.a)}
+              </button>
+            </div>
+            <div className="match-meta">
+              {match.id}
+              {match.v ? ` · ${match.v}` : ""} ·{" "}
+              <strong style={{ color: "var(--ink)" }}>
+                {matchConfirmationSummary(predictions, match.id)}
+              </strong>
+            </div>
+          </div>
+          {isConfirmed ? (
+            <span className="pill p-ok">&#10003; Confirmed</span>
+          ) : (
+            <span className={`pill ${any ? "p-warn" : "p-no"}`}>
+              {any ? "Draft" : "Pending"}
+            </span>
+          )}
+        </div>
+
+        {/* Match Stats Score Pill & Quick Open Button */}
+        {onOpenMatchStats && (
+          <div className="ms-card-strip">
+            <div className="ms-card-score">
+              {ms ? (
+                <>
+                  <strong>
+                    {match.h} {hP} &ndash; {aP} {match.a}
+                  </strong>
+                  {winC && (
+                    <span className="sub" style={{ fontSize: 11 }}>
+                      ({winC} +{margin})
+                    </span>
+                  )}
+                  {ms.is_preview && (
+                    <span
+                      className="pill p-warn"
+                      style={{ fontSize: 9.5, padding: "1px 5px" }}
+                    >
+                      2026 Preview
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="sub" style={{ fontSize: 11.5 }}>
+                  Box score not synced yet
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              className={`btn btn-sm ${ms ? "btn-p" : ""}`}
+              onClick={() => {
+                hapticTap(8);
+                onOpenMatchStats(match, activeMode);
+              }}
+            >
+              &#128202; {ms ? "Match Stats & Toss-Up" : "Match Stats"}
+            </button>
+          </div>
+        )}
+
+        {/* Compact confirmed 1-row summary on mobile */}
+        {collapsedOnMobile && (
+          <div className="match-summary-strip">
+            <div className="match-sum-picks">
+              {[
+                { pts: 3, name: entry.v3, cls: "rv-3" },
+                { pts: 2, name: entry.v2, cls: "rv-2" },
+                { pts: 1, name: entry.v1, cls: "rv-1" },
+              ].map((pk) => (
+                <button
+                  key={pk.pts}
+                  type="button"
+                  className={`rv-chip ${pk.cls}`}
+                  onClick={() => onOpenPlayer?.(pk.name)}
+                  title={`${pk.pts} votes: ${pk.name}`}
+                >
+                  <span className="rv-pts">{pk.pts}</span>
+                  <span>{shortPlayerName(pk.name)}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm match-sum-edit"
+              onClick={() => onSetMatchEditing(match.id, true)}
+            >
+              Edit
+            </button>
+          </div>
+        )}
+
+        <div className="match-vote-editors">
+          <div className="vr vr-swap">
+            <span className="vl vl-3">3 Votes</span>
+            <PlayerPicker
+              match={match}
+              value={entry.v3}
+              other1={entry.v2}
+              other2={entry.v1}
+              label={`3 votes for ${match.id}`}
+              hotPlayersByClub={hotPlayersByClub}
+              hotFormByPlayer={hotFormByPlayer}
+              ineligible={ineligible}
+              injuries={injuries}
+              onChange={(v) => updateField("v3", v)}
+            />
+            <button
+              type="button"
+              className="swap-btn"
+              title="Swap 3-vote and 2-vote players"
+              aria-label="Swap 3-vote and 2-vote players"
+              disabled={!entry.v3 && !entry.v2}
+              onClick={() => swapFields("v3", "v2")}
+            >
+              &#8645;
+            </button>
+          </div>
+
+          <div className="vr vr-swap">
+            <span className="vl vl-2">2 Votes</span>
+            <PlayerPicker
+              match={match}
+              value={entry.v2}
+              other1={entry.v3}
+              other2={entry.v1}
+              label={`2 votes for ${match.id}`}
+              hotPlayersByClub={hotPlayersByClub}
+              hotFormByPlayer={hotFormByPlayer}
+              ineligible={ineligible}
+              injuries={injuries}
+              onChange={(v) => updateField("v2", v)}
+            />
+            <button
+              type="button"
+              className="swap-btn"
+              title="Swap 2-vote and 1-vote players"
+              aria-label="Swap 2-vote and 1-vote players"
+              disabled={!entry.v2 && !entry.v1}
+              onClick={() => swapFields("v2", "v1")}
+            >
+              &#8645;
+            </button>
+          </div>
+
+          <div className="vr vr-swap">
+            <span className="vl vl-1">1 Vote</span>
+            <PlayerPicker
+              match={match}
+              value={entry.v1}
+              other1={entry.v3}
+              other2={entry.v2}
+              label={`1 vote for ${match.id}`}
+              hotPlayersByClub={hotPlayersByClub}
+              hotFormByPlayer={hotFormByPlayer}
+              ineligible={ineligible}
+              injuries={injuries}
+              onChange={(v) => updateField("v1", v)}
+            />
+            <span className="swap-spacer" aria-hidden="true" />
+          </div>
+
+          {dup && (
+            <div className="err">
+              Pick 3 different players before confirming.
+            </div>
+          )}
+
+          {flaggedInPicks.length > 0 && (
+            <div className="bb-warn-box" style={{ marginTop: 6 }}>
+              Heads up: {flaggedInPicks.join(" & ")} flagged INELIGIBLE (still
+              eligible to poll votes, cannot win medal).
+            </div>
+          )}
+
+          <div className="card-actions">
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!any}
+              onClick={() => onDeleteVote(activeMode, match.id)}
+            >
+              Clear
+            </button>
+            <div className="bar-group">
+              {isConfirmed && isEditing && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onSetMatchEditing(match.id, false)}
+                >
+                  Done
+                </button>
+              )}
+              <button
+                type="button"
+                className={`btn btn-sm ${isConfirmed ? "btn-ok" : "btn-p"}`}
+                disabled={!all || dup}
+                onClick={() => {
+                  const wasConfirmed = isConfirmed;
+                  hapticTap([12, 24, 14]);
+                  onSetMatchEditing(match.id, false);
+                  onSaveVote(
+                    activeMode,
+                    match.id,
+                    { ...entry, ok: true },
+                    `${match.id} tips confirmed`
+                  );
+                  if (!wasConfirmed) {
+                    onAfterConfirm(match.id);
+                  }
+                }}
+              >
+                {isConfirmed ? "✓ Confirmed" : "Confirm Tips"}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {isConfirmed || !blindTipping ? (
+          <MatchRevealPanel
+            predictions={predictions}
+            matchId={match.id}
+            activeMode={activeMode}
+            userEntry={entry}
+            onOpenPlayer={onOpenPlayer}
+          />
+        ) : (
+          <div className="reveal-locked">
+            <span aria-hidden="true">&#128274;</span>{" "}
+            <strong>Blind Mode:</strong>{" "}
+            {otherMatesConfirmed > 0
+              ? `${otherMatesConfirmed} mate${
+                  otherMatesConfirmed === 1 ? "" : "s"
+                } locked in — confirm your 3-2-1 to reveal their picks`
+              : "Confirm your 3-2-1 to unlock mates' picks for this game"}
+          </div>
+        )}
+      </article>
+    );
+  },
+  (prev, next) => {
+    if (
+      prev.match !== next.match ||
+      prev.entry !== next.entry ||
+      prev.ms !== next.ms ||
+      prev.activeMode !== next.activeMode ||
+      prev.blindTipping !== next.blindTipping ||
+      prev.isClubMode !== next.isClubMode ||
+      prev.focusMode !== next.focusMode ||
+      prev.isEditing !== next.isEditing ||
+      prev.isJumpMatch !== next.isJumpMatch ||
+      prev.hotPlayersByClub !== next.hotPlayersByClub ||
+      prev.hotFormByPlayer !== next.hotFormByPlayer ||
+      prev.ineligible !== next.ineligible ||
+      prev.injuries !== next.injuries ||
+      prev.onSaveVote !== next.onSaveVote ||
+      prev.onDeleteVote !== next.onDeleteVote ||
+      prev.onOpenMatchStats !== next.onOpenMatchStats ||
+      prev.onOpenPlayer !== next.onOpenPlayer ||
+      prev.onOpenClub !== next.onOpenClub ||
+      prev.onSetMatchEditing !== next.onSetMatchEditing ||
+      prev.onAfterConfirm !== next.onAfterConfirm
+    ) {
+      return false;
+    }
+    const id = prev.match.id;
+    for (let i = 0; i < ALL_PRED_SOURCES.length; i += 1) {
+      const src = ALL_PRED_SOURCES[i];
+      if (prev.predictions?.[src]?.[id] !== next.predictions?.[src]?.[id]) {
+        return false;
+      }
+    }
+    return true;
+  }
+);
 
 const GLANCE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_glance_open`;
 
@@ -177,7 +574,7 @@ export function FixturesTab({
     });
   };
 
-  const jumpToMatch = (matchId) => {
+  const jumpToMatch = useCallback((matchId) => {
     const el = document.getElementById(`match-${matchId}`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -185,7 +582,20 @@ export function FixturesTab({
     window.setTimeout(() => {
       setJumpMatchId((cur) => (cur === matchId ? null : cur));
     }, 950);
-  };
+  }, []);
+
+  const handleSetMatchEditing = useCallback((matchId, editing) => {
+    setEditingMatches((prev) => {
+      if (editing) {
+        if (prev[matchId]) return prev;
+        return { ...prev, [matchId]: true };
+      }
+      if (!prev[matchId]) return prev;
+      const next = { ...prev };
+      delete next[matchId];
+      return next;
+    });
+  }, []);
 
   const toggleDensity = (next) => {
     setDensity(next);
@@ -197,7 +607,10 @@ export function FixturesTab({
   };
 
   const activeMode = mode === CONFIG.AFL ? CONFIG.AFL : userSeat;
-  const predMap = predictions[activeMode] || {};
+  const predMap = useMemo(
+    () => predictions[activeMode] || {},
+    [predictions, activeMode]
+  );
   const isClubMode = clubFilter !== "ALL";
   const games = isClubMode
     ? FIXTURES.filter((m) => m.h === clubFilter || m.a === clubFilter)
@@ -340,6 +753,52 @@ export function FixturesTab({
   const visibleGames = focusMode
     ? filteredGames.slice(safeFocusIdx, safeFocusIdx + 1)
     : filteredGames;
+
+  const confirmNavRef = useRef({
+    focusMode: false,
+    filteredGames: [],
+    safeFocusIdx: 0,
+    predMap: {},
+  });
+
+  useEffect(() => {
+    confirmNavRef.current = {
+      focusMode,
+      filteredGames,
+      safeFocusIdx,
+      predMap,
+    };
+  }, [focusMode, filteredGames, safeFocusIdx, predMap]);
+
+  const handleAfterConfirm = useCallback(
+    (confirmedMatchId) => {
+      const {
+        focusMode: isFocus,
+        filteredGames: fGames,
+        safeFocusIdx: fIdx,
+        predMap: pMap,
+      } = confirmNavRef.current;
+      if (isFocus) {
+        const nextIdx = fGames.findIndex(
+          (g, idx) =>
+            idx > fIdx && g.id !== confirmedMatchId && !pMap[g.id]?.ok
+        );
+        if (nextIdx >= 0) {
+          window.setTimeout(() => setFocusIdx(nextIdx), 220);
+        } else if (fIdx < fGames.length - 1) {
+          window.setTimeout(() => setFocusIdx(fIdx + 1), 220);
+        }
+      } else {
+        const nextPending = fGames.find(
+          (g) => g.id !== confirmedMatchId && !pMap[g.id]?.ok
+        );
+        if (nextPending) {
+          window.setTimeout(() => jumpToMatch(nextPending.id), 200);
+        }
+      }
+    },
+    [jumpToMatch]
+  );
 
   const roundIndex = ROUNDS.indexOf(round);
 
@@ -978,395 +1437,32 @@ export function FixturesTab({
             focusMode ? "grid-focus" : ""
           }`.trim()}
         >
-          {visibleGames.map((match) => {
-            const entry = predMap[match.id] || {
-              v3: "",
-              v2: "",
-              v1: "",
-              ok: false,
-            };
-            const any = Boolean(entry.v3 || entry.v2 || entry.v1);
-            const all = Boolean(entry.v3 && entry.v2 && entry.v1);
-            const dup =
-              all &&
-              (entry.v3 === entry.v2 ||
-                entry.v3 === entry.v1 ||
-                entry.v2 === entry.v1);
-            const isConfirmed = Boolean(entry.ok && all && !dup);
-            const isEditing = Boolean(editingMatches[match.id]);
-            const collapsedOnMobile = isConfirmed && !isEditing && !focusMode;
-
-            const updateField = (field, val) => {
-              onSaveVote(activeMode, match.id, {
-                ...entry,
-                [field]: val,
-                ok: false,
-              });
-            };
-
-            const swapFields = (fA, fB) => {
-              if (!entry[fA] && !entry[fB]) return;
-              hapticTap(8);
-              onSaveVote(activeMode, match.id, {
-                ...entry,
-                [fA]: entry[fB],
-                [fB]: entry[fA],
-                ok: false,
-              });
-            };
-
-            const otherMatesConfirmed = CONFIG.USERS.filter(
-              (u) => u !== activeMode && predictions[u]?.[match.id]?.ok
-            ).length;
-
-            const flaggedInPicks = [entry.v3, entry.v2, entry.v1].filter(
-              (p) => p && ineligible?.[p]
-            );
-
-            return (
-              <article
-                id={`match-${match.id}`}
-                key={match.id}
-                className={`card match-card ${isConfirmed ? "match-ok" : ""} ${
-                  collapsedOnMobile ? "match-collapsed-mobile" : ""
-                } ${jumpMatchId === match.id ? "match-flash" : ""}`.trim()}
-              >
-                <div
-                  className="match-accent"
-                  style={{
-                    background: `linear-gradient(90deg, ${clubColor(
-                      match.h
-                    )} 0%, ${clubColor(match.h)} 48%, ${clubColor(
-                      match.a
-                    )} 52%, ${clubColor(match.a)} 100%)`,
-                  }}
-                />
-                <div className="mh">
-                  <div>
-                    <div className="match-title">
-                      {isClubMode && (
-                        <span
-                          className="pill p-info"
-                          style={{ fontSize: 10.5, padding: "1px 6px" }}
-                        >
-                          R{match.r}
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        className="club-link-btn"
-                        onClick={() => onOpenClub?.(match.h)}
-                        title={`Open ${clubName(match.h)} Club Deep-Dive`}
-                      >
-                        <ClubBadge code={match.h} /> {clubName(match.h)}
-                      </button>
-                      <span
-                        style={{
-                          color: "var(--mut)",
-                          fontWeight: 600,
-                          fontSize: 12,
-                        }}
-                      >
-                        vs
-                      </span>
-                      <button
-                        type="button"
-                        className="club-link-btn"
-                        onClick={() => onOpenClub?.(match.a)}
-                        title={`Open ${clubName(match.a)} Club Deep-Dive`}
-                      >
-                        <ClubBadge code={match.a} /> {clubName(match.a)}
-                      </button>
-                    </div>
-                    <div className="match-meta">
-                      {match.id}
-                      {match.v ? ` · ${match.v}` : ""} ·{" "}
-                      <strong style={{ color: "var(--ink)" }}>
-                        {matchConfirmationSummary(predictions, match.id)}
-                      </strong>
-                    </div>
-                  </div>
-                  {isConfirmed ? (
-                    <span className="pill p-ok">&#10003; Confirmed</span>
-                  ) : (
-                    <span className={`pill ${any ? "p-warn" : "p-no"}`}>
-                      {any ? "Draft" : "Pending"}
-                    </span>
-                  )}
-                </div>
-
-                {/* Match Stats Score Pill & Quick Open Button */}
-                {onOpenMatchStats && (() => {
-                  const ms = matchStats?.[match.id] || null;
-                  const hP = Number(ms?.home_pts) || 0;
-                  const aP = Number(ms?.away_pts) || 0;
-                  const winC = hP > aP ? match.h : aP > hP ? match.a : null;
-                  const margin = Math.abs(hP - aP);
-                  return (
-                    <div className="ms-card-strip">
-                      <div className="ms-card-score">
-                        {ms ? (
-                          <>
-                            <strong>
-                              {match.h} {hP} &ndash; {aP} {match.a}
-                            </strong>
-                            {winC && (
-                              <span className="sub" style={{ fontSize: 11 }}>
-                                ({winC} +{margin})
-                              </span>
-                            )}
-                            {ms.is_preview && (
-                              <span
-                                className="pill p-warn"
-                                style={{ fontSize: 9.5, padding: "1px 5px" }}
-                              >
-                                2026 Preview
-                              </span>
-                            )}
-                          </>
-                        ) : (
-                          <span className="sub" style={{ fontSize: 11.5 }}>
-                            Box score not synced yet
-                          </span>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        className={`btn btn-sm ${ms ? "btn-p" : ""}`}
-                        onClick={() => {
-                          hapticTap(8);
-                          onOpenMatchStats(match, activeMode);
-                        }}
-                      >
-                        &#128202; {ms ? "Match Stats & Toss-Up" : "Match Stats"}
-                      </button>
-                    </div>
-                  );
-                })()}
-
-                {/* Compact confirmed 1-row summary on mobile */}
-                {collapsedOnMobile && (
-                  <div className="match-summary-strip">
-                    <div className="match-sum-picks">
-                      {[
-                        { pts: 3, name: entry.v3, cls: "rv-3" },
-                        { pts: 2, name: entry.v2, cls: "rv-2" },
-                        { pts: 1, name: entry.v1, cls: "rv-1" },
-                      ].map((pk) => (
-                        <button
-                          key={pk.pts}
-                          type="button"
-                          className={`rv-chip ${pk.cls}`}
-                          onClick={() => onOpenPlayer?.(pk.name)}
-                          title={`${pk.pts} votes: ${pk.name}`}
-                        >
-                          <span className="rv-pts">{pk.pts}</span>
-                          <span>{shortPlayerName(pk.name)}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-sm match-sum-edit"
-                      onClick={() =>
-                        setEditingMatches((prev) => ({
-                          ...prev,
-                          [match.id]: true,
-                        }))
-                      }
-                    >
-                      Edit
-                    </button>
-                  </div>
-                )}
-
-                <div className="match-vote-editors">
-                  <div className="vr vr-swap">
-                    <span className="vl vl-3">3 Votes</span>
-                    <PlayerPicker
-                      match={match}
-                      value={entry.v3}
-                      other1={entry.v2}
-                      other2={entry.v1}
-                      label={`3 votes for ${match.id}`}
-                      hotPlayersByClub={hotPlayersByClub}
-                      hotFormByPlayer={hotFormByPlayer}
-                      ineligible={ineligible}
-                      injuries={injuries}
-                      onChange={(v) => updateField("v3", v)}
-                    />
-                    <button
-                      type="button"
-                      className="swap-btn"
-                      title="Swap 3-vote and 2-vote players"
-                      aria-label="Swap 3-vote and 2-vote players"
-                      disabled={!entry.v3 && !entry.v2}
-                      onClick={() => swapFields("v3", "v2")}
-                    >
-                      &#8645;
-                    </button>
-                  </div>
-
-                  <div className="vr vr-swap">
-                    <span className="vl vl-2">2 Votes</span>
-                    <PlayerPicker
-                      match={match}
-                      value={entry.v2}
-                      other1={entry.v3}
-                      other2={entry.v1}
-                      label={`2 votes for ${match.id}`}
-                      hotPlayersByClub={hotPlayersByClub}
-                      hotFormByPlayer={hotFormByPlayer}
-                      ineligible={ineligible}
-                      injuries={injuries}
-                      onChange={(v) => updateField("v2", v)}
-                    />
-                    <button
-                      type="button"
-                      className="swap-btn"
-                      title="Swap 2-vote and 1-vote players"
-                      aria-label="Swap 2-vote and 1-vote players"
-                      disabled={!entry.v2 && !entry.v1}
-                      onClick={() => swapFields("v2", "v1")}
-                    >
-                      &#8645;
-                    </button>
-                  </div>
-
-                  <div className="vr vr-swap">
-                    <span className="vl vl-1">1 Vote</span>
-                    <PlayerPicker
-                      match={match}
-                      value={entry.v1}
-                      other1={entry.v3}
-                      other2={entry.v2}
-                      label={`1 vote for ${match.id}`}
-                      hotPlayersByClub={hotPlayersByClub}
-                      hotFormByPlayer={hotFormByPlayer}
-                      ineligible={ineligible}
-                      injuries={injuries}
-                      onChange={(v) => updateField("v1", v)}
-                    />
-                    <span className="swap-spacer" aria-hidden="true" />
-                  </div>
-
-                  {dup && (
-                    <div className="err">
-                      Pick 3 different players before confirming.
-                    </div>
-                  )}
-
-                  {flaggedInPicks.length > 0 && (
-                    <div className="bb-warn-box" style={{ marginTop: 6 }}>
-                      Heads up: {flaggedInPicks.join(" & ")} flagged INELIGIBLE
-                      (still eligible to poll votes, cannot win medal).
-                    </div>
-                  )}
-
-                  <div className="card-actions">
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={!any}
-                      onClick={() => onDeleteVote(activeMode, match.id)}
-                    >
-                      Clear
-                    </button>
-                    <div className="bar-group">
-                      {isConfirmed && isEditing && (
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() =>
-                            setEditingMatches((prev) => {
-                              const next = { ...prev };
-                              delete next[match.id];
-                              return next;
-                            })
-                          }
-                        >
-                          Done
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className={`btn btn-sm ${
-                          isConfirmed ? "btn-ok" : "btn-p"
-                        }`}
-                        disabled={!all || dup}
-                        onClick={() => {
-                          const wasConfirmed = isConfirmed;
-                          hapticTap([12, 24, 14]);
-                          setEditingMatches((prev) => {
-                            if (!prev[match.id]) return prev;
-                            const next = { ...prev };
-                            delete next[match.id];
-                            return next;
-                          });
-                          onSaveVote(
-                            activeMode,
-                            match.id,
-                            { ...entry, ok: true },
-                            `${match.id} tips confirmed`
-                          );
-                          if (!wasConfirmed) {
-                            if (focusMode) {
-                              const nextIdx = filteredGames.findIndex(
-                                (g, idx) =>
-                                  idx > safeFocusIdx &&
-                                  g.id !== match.id &&
-                                  !predMap[g.id]?.ok
-                              );
-                              if (nextIdx >= 0) {
-                                window.setTimeout(() => setFocusIdx(nextIdx), 220);
-                              } else if (safeFocusIdx < filteredGames.length - 1) {
-                                window.setTimeout(
-                                  () => setFocusIdx(safeFocusIdx + 1),
-                                  220
-                                );
-                              }
-                            } else {
-                              const nextPending = filteredGames.find(
-                                (g) => g.id !== match.id && !predMap[g.id]?.ok
-                              );
-                              if (nextPending) {
-                                window.setTimeout(
-                                  () => jumpToMatch(nextPending.id),
-                                  200
-                                );
-                              }
-                            }
-                          }
-                        }}
-                      >
-                        {isConfirmed ? "✓ Confirmed" : "Confirm Tips"}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {isConfirmed || !blindTipping ? (
-                  <MatchRevealPanel
-                    predictions={predictions}
-                    matchId={match.id}
-                    activeMode={activeMode}
-                    userEntry={entry}
-                    onOpenPlayer={onOpenPlayer}
-                  />
-                ) : (
-                  <div className="reveal-locked">
-                    <span aria-hidden="true">&#128274;</span>{" "}
-                    <strong>Blind Mode:</strong>{" "}
-                    {otherMatesConfirmed > 0
-                      ? `${otherMatesConfirmed} mate${
-                          otherMatesConfirmed === 1 ? "" : "s"
-                        } locked in — confirm your 3-2-1 to reveal their picks`
-                      : "Confirm your 3-2-1 to unlock mates' picks for this game"}
-                  </div>
-                )}
-              </article>
-            );
-          })}
+          {visibleGames.map((match) => (
+            <FixtureMatchCard
+              key={match.id}
+              match={match}
+              entry={predMap[match.id] || EMPTY_ENTRY}
+              ms={matchStats?.[match.id] || null}
+              predictions={predictions}
+              activeMode={activeMode}
+              blindTipping={blindTipping}
+              isClubMode={isClubMode}
+              focusMode={focusMode}
+              isEditing={Boolean(editingMatches[match.id])}
+              isJumpMatch={jumpMatchId === match.id}
+              hotPlayersByClub={hotPlayersByClub}
+              hotFormByPlayer={hotFormByPlayer}
+              ineligible={ineligible}
+              injuries={injuries}
+              onSaveVote={onSaveVote}
+              onDeleteVote={onDeleteVote}
+              onOpenMatchStats={onOpenMatchStats}
+              onOpenPlayer={onOpenPlayer}
+              onOpenClub={onOpenClub}
+              onSetMatchEditing={handleSetMatchEditing}
+              onAfterConfirm={handleAfterConfirm}
+            />
+          ))}
         </div>
       )}
 

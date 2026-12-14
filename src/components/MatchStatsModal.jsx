@@ -17,6 +17,7 @@ export function MatchStatsModal({
   currentVoteEntry,
   ineligible = {},
   syncing = false,
+  loadingDetail = false,
   onSyncMatch,
   onSaveVote,
   onOpenPlayer,
@@ -373,8 +374,16 @@ export function MatchStatsModal({
             </div>
           )}
 
-          {/* No Match Stats Empty State */}
-          {!matchStat || rankedPlayers.length === 0 ? (
+          {/* On-demand box score loading shimmer */}
+          {loadingDetail && rankedPlayers.length === 0 ? (
+            <div className="skel-wrap" style={{ padding: "12px 4px" }} aria-busy="true">
+              <div className="skel-bar" style={{ height: 32 }} />
+              <div className="skel-line" style={{ height: 18, width: "86%" }} />
+              <div className="skel-line" style={{ height: 18, width: "92%" }} />
+              <div className="skel-line" style={{ height: 18, width: "78%" }} />
+              <div className="skel-line" style={{ height: 18, width: "88%" }} />
+            </div>
+          ) : !matchStat || rankedPlayers.length === 0 ? (
             <div className="pm-section" style={{ textAlign: "center", padding: 24 }}>
               <h4 style={{ marginBottom: 6 }}>No box score synced for this match yet</h4>
               <p className="sub" style={{ marginBottom: 14 }}>

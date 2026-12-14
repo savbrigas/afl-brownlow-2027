@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import { ROUNDS } from "../data/fixtures";
 import {
@@ -24,6 +24,255 @@ function readBoardDensity() {
     return "comfort";
   }
 }
+
+const LeaderboardMobileRow = memo(function LeaderboardMobileRow({
+  p,
+  idx,
+  mv,
+  isSusp,
+  isStar,
+  showMedals,
+  barPct,
+  density,
+  dec,
+  lastR,
+  view,
+  onOpenPlayer,
+  onToggleWatchlist,
+}) {
+  const medalCls =
+    showMedals && idx === 0
+      ? "row-medal-1"
+      : showMedals && idx === 1
+      ? "row-medal-2"
+      : showMedals && idx === 2
+      ? "row-medal-3"
+      : "";
+  const rankCls =
+    showMedals && idx === 0
+      ? "rank-1"
+      : showMedals && idx === 1
+      ? "rank-2"
+      : showMedals && idx === 2
+      ? "rank-3"
+      : "";
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={`lb-mob-row ${medalCls} ${isSusp ? "row-inelig" : ""} ${
+        density === "compact" ? "is-compact" : ""
+      }`.trim()}
+      onClick={() => onOpenPlayer(p.p)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpenPlayer(p.p);
+        }
+      }}
+    >
+      <div className="lb-mob-top">
+        <div className="lb-mob-who">
+          <span className={`rank-badge ${rankCls}`}>{idx + 1}</span>
+          <ClubBadge code={p.c} showCode={false} />
+          <div className="lb-mob-name-wrap">
+            <div className="lb-mob-name-line">
+              <strong className="lb-mob-name" title={p.p}>
+                {shortPlayerName(p.p)}
+              </strong>
+              {isSusp && <span className="inelig-pill">OUT</span>}
+              {mv && (mv.delta !== 0 || mv.isNewTop10) && (
+                <MovementBadge
+                  movement={mv}
+                  showNewTop10={view === "Consensus"}
+                  compact
+                />
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="lb-mob-right">
+          {onToggleWatchlist && (
+            <button
+              type="button"
+              className={`star-btn ${isStar ? "is-on" : ""}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleWatchlist(p.p);
+              }}
+              aria-label={
+                isStar
+                  ? `Remove ${p.p} from Watchlist`
+                  : `Add ${p.p} to Watchlist`
+              }
+            >
+              {isStar ? "★" : "☆"}
+            </button>
+          )}
+          <div className="lb-mob-votes">
+            <strong>{formatVotes(p.tot, dec)}</strong>
+            <span>v</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="lb-mob-bar-track" aria-hidden="true">
+        <div
+          className="lb-mob-bar-fill"
+          style={{
+            width: `${barPct}%`,
+            background: showMedals && idx === 0 ? "var(--acc)" : clubColor(p.c),
+          }}
+        />
+      </div>
+
+      <div className="lb-mob-meta">
+        <span className="lb-mob-stat">
+          Pace{" "}
+          <strong>{formatVotes(calcProjectedPace(p.tot, lastR), true)}</strong>
+        </span>
+        <span className="lb-mob-stat">
+          3-2-1:{" "}
+          <strong>
+            {formatCount(p.c3, dec)}/{formatCount(p.c2, dec)}/
+            {formatCount(p.c1, dec)}
+          </strong>
+        </span>
+        {lastR >= 2 && (
+          <div className="lb-mob-form">
+            <RecentForm rnd={p.rnd} lastR={lastR} dec={dec} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
+const LeaderboardTableRow = memo(function LeaderboardTableRow({
+  p,
+  idx,
+  mv,
+  suspReason,
+  isStar,
+  showMedals,
+  barPct,
+  dec,
+  lastR,
+  view,
+  onOpenPlayer,
+  onToggleWatchlist,
+}) {
+  const isSusp = Boolean(suspReason);
+  const hasSubBadge = Boolean(
+    isSusp || (mv && (mv.delta !== 0 || mv.isNewTop10))
+  );
+  const medalCls =
+    showMedals && idx === 0
+      ? "row-medal-1"
+      : showMedals && idx === 1
+      ? "row-medal-2"
+      : showMedals && idx === 2
+      ? "row-medal-3"
+      : "";
+
+  return (
+    <tr
+      className={`${medalCls} ${isSusp ? "row-inelig" : ""}`.trim()}
+      onClick={() => onOpenPlayer(p.p)}
+    >
+      <td className="sc1">
+        <div className="lb-player-cell">
+          <span className="lb-rank-num">{idx + 1}</span>
+          <ClubBadge code={p.c} />
+          <div className="lb-name-stack">
+            <strong className="lb-player-name" title={p.p}>
+              <span className="name-full">{p.p}</span>
+              <span className="name-short">{shortPlayerName(p.p)}</span>
+            </strong>
+            {hasSubBadge && (
+              <div className="lb-meta-badges">
+                {isSusp && (
+                  <span className="inelig-pill" title={suspReason}>
+                    OUT
+                  </span>
+                )}
+                <MovementBadge
+                  movement={mv}
+                  showNewTop10={view === "Consensus"}
+                  compact
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </td>
+      <td className="sc2">
+        <div className="lb-tot-wrap">
+          <span>{formatVotes(p.tot, dec)}</span>
+          <div className="lb-tot-track" aria-hidden="true">
+            <div
+              className="lb-tot-fill"
+              style={{
+                width: `${barPct}%`,
+                background:
+                  showMedals && idx === 0 ? "var(--acc)" : clubColor(p.c),
+              }}
+            />
+          </div>
+        </div>
+      </td>
+      {onToggleWatchlist && (
+        <td className="watch-col">
+          <button
+            type="button"
+            className={`star-btn ${isStar ? "is-on" : ""}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleWatchlist(p.p);
+            }}
+            aria-label={
+              isStar
+                ? `Remove ${p.p} from Watchlist`
+                : `Add ${p.p} to Watchlist`
+            }
+            title={isStar ? "Remove from Watchlist" : "Add to ★ Watchlist"}
+          >
+            {isStar ? "★" : "☆"}
+          </button>
+        </td>
+      )}
+      <td style={{ color: "var(--mut)" }}>
+        {formatVotes(calcProjectedPace(p.tot, lastR), true)}
+      </td>
+      {lastR >= 2 && (
+        <td>
+          <RecentForm rnd={p.rnd} lastR={lastR} dec={dec} />
+        </td>
+      )}
+      <td>{formatCount(p.c3, dec)}</td>
+      <td>{formatCount(p.c2, dec)}</td>
+      <td>{formatCount(p.c1, dec)}</td>
+      {ROUNDS.map((r) => {
+        const v = p.rnd[r] || 0;
+        if (!v) {
+          return (
+            <td key={r} style={{ color: "var(--bd)" }}>
+              &ndash;
+            </td>
+          );
+        }
+        const cls = v >= 2.5 ? "v-hi" : v >= 1.5 ? "v-md" : "v-lo";
+        return (
+          <td key={r}>
+            <span className={`vc ${cls}`}>{formatVotes(v, dec)}</span>
+          </td>
+        );
+      })}
+    </tr>
+  );
+});
 
 export function LeaderboardTab({
   predictions,
@@ -377,130 +626,24 @@ export function LeaderboardTab({
                   !search.trim() &&
                   clubFilter === "ALL" &&
                   !watchlistOnly;
-                return rows.map((p, idx) => {
-                  const mv = movementMap[p.p];
-                  const isSusp = Boolean(ineligible?.[p.p]);
-                  const isStar = watchSet.has(p.p);
-                  const medalCls =
-                    showMedals && idx === 0
-                      ? "row-medal-1"
-                      : showMedals && idx === 1
-                      ? "row-medal-2"
-                      : showMedals && idx === 2
-                      ? "row-medal-3"
-                      : "";
-                  const rankCls =
-                    showMedals && idx === 0
-                      ? "rank-1"
-                      : showMedals && idx === 1
-                      ? "rank-2"
-                      : showMedals && idx === 2
-                      ? "rank-3"
-                      : "";
-                  const barPct = Math.max(
-                    5,
-                    Math.round((p.tot / maxTot) * 100)
-                  );
-                  return (
-                    <div
-                      key={`mob-${p.p}`}
-                      role="button"
-                      tabIndex={0}
-                      className={`lb-mob-row ${medalCls} ${
-                        isSusp ? "row-inelig" : ""
-                      } ${density === "compact" ? "is-compact" : ""}`.trim()}
-                      onClick={() => onOpenPlayer(p.p)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          onOpenPlayer(p.p);
-                        }
-                      }}
-                    >
-                      <div className="lb-mob-top">
-                        <div className="lb-mob-who">
-                          <span className={`rank-badge ${rankCls}`}>
-                            {idx + 1}
-                          </span>
-                          <ClubBadge code={p.c} showCode={false} />
-                          <div className="lb-mob-name-wrap">
-                            <div className="lb-mob-name-line">
-                              <strong className="lb-mob-name" title={p.p}>
-                                {shortPlayerName(p.p)}
-                              </strong>
-                              {isSusp && <span className="inelig-pill">OUT</span>}
-                              {mv && (mv.delta !== 0 || mv.isNewTop10) && (
-                                <MovementBadge
-                                  movement={mv}
-                                  showNewTop10={view === "Consensus"}
-                                  compact
-                                />
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="lb-mob-right">
-                          {onToggleWatchlist && (
-                            <button
-                              type="button"
-                              className={`star-btn ${isStar ? "is-on" : ""}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onToggleWatchlist(p.p);
-                              }}
-                              aria-label={
-                                isStar
-                                  ? `Remove ${p.p} from Watchlist`
-                                  : `Add ${p.p} to Watchlist`
-                              }
-                            >
-                              {isStar ? "★" : "☆"}
-                            </button>
-                          )}
-                          <div className="lb-mob-votes">
-                            <strong>{formatVotes(p.tot, dec)}</strong>
-                            <span>v</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="lb-mob-bar-track" aria-hidden="true">
-                        <div
-                          className="lb-mob-bar-fill"
-                          style={{
-                            width: `${barPct}%`,
-                            background:
-                              showMedals && idx === 0
-                                ? "var(--acc)"
-                                : clubColor(p.c),
-                          }}
-                        />
-                      </div>
-
-                      <div className="lb-mob-meta">
-                        <span className="lb-mob-stat">
-                          Pace{" "}
-                          <strong>
-                            {formatVotes(calcProjectedPace(p.tot, lastR), true)}
-                          </strong>
-                        </span>
-                        <span className="lb-mob-stat">
-                          3-2-1:{" "}
-                          <strong>
-                            {formatCount(p.c3, dec)}/{formatCount(p.c2, dec)}/
-                            {formatCount(p.c1, dec)}
-                          </strong>
-                        </span>
-                        {lastR >= 2 && (
-                          <div className="lb-mob-form">
-                            <RecentForm rnd={p.rnd} lastR={lastR} dec={dec} />
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                });
+                return rows.map((p, idx) => (
+                  <LeaderboardMobileRow
+                    key={`mob-${p.p}`}
+                    p={p}
+                    idx={idx}
+                    mv={movementMap[p.p]}
+                    isSusp={Boolean(ineligible?.[p.p])}
+                    isStar={watchSet.has(p.p)}
+                    showMedals={showMedals}
+                    barPct={Math.max(5, Math.round((p.tot / maxTot) * 100))}
+                    density={density}
+                    dec={dec}
+                    lastR={lastR}
+                    view={view}
+                    onOpenPlayer={onOpenPlayer}
+                    onToggleWatchlist={onToggleWatchlist}
+                  />
+                ));
               })()}
             </div>
           )}
@@ -557,147 +700,27 @@ export function LeaderboardTab({
                       !search.trim() &&
                       clubFilter === "ALL" &&
                       !watchlistOnly;
-                    return rows.map((p, idx) => {
-                      const mv = movementMap[p.p];
-                      const isSusp = Boolean(ineligible?.[p.p]);
-                      const isStar = watchSet.has(p.p);
-                      const hasSubBadge = Boolean(
-                        isSusp || (mv && (mv.delta !== 0 || mv.isNewTop10))
-                      );
-                      const medalCls =
-                        showMedals && idx === 0
-                          ? "row-medal-1"
-                          : showMedals && idx === 1
-                          ? "row-medal-2"
-                          : showMedals && idx === 2
-                          ? "row-medal-3"
-                          : "";
-                      const barPct = Math.max(
-                        5,
-                        Math.round((p.tot / maxTot) * 100)
-                      );
-                      return (
-                        <tr
-                          key={p.p}
-                          className={`${medalCls} ${
-                            isSusp ? "row-inelig" : ""
-                          }`.trim()}
-                          onClick={() => onOpenPlayer(p.p)}
-                        >
-                          <td className="sc1">
-                            <div className="lb-player-cell">
-                              <span className="lb-rank-num">{idx + 1}</span>
-                              <ClubBadge code={p.c} />
-                              <div className="lb-name-stack">
-                                <strong className="lb-player-name" title={p.p}>
-                                  <span className="name-full">{p.p}</span>
-                                  <span className="name-short">
-                                    {shortPlayerName(p.p)}
-                                  </span>
-                                </strong>
-                                {hasSubBadge && (
-                                  <div className="lb-meta-badges">
-                                    {isSusp && (
-                                      <span
-                                        className="inelig-pill"
-                                        title={
-                                          ineligible[p.p].reason || "Suspended"
-                                        }
-                                      >
-                                        OUT
-                                      </span>
-                                    )}
-                                    <MovementBadge
-                                      movement={mv}
-                                      showNewTop10={view === "Consensus"}
-                                      compact
-                                    />
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="sc2">
-                            <div className="lb-tot-wrap">
-                              <span>{formatVotes(p.tot, dec)}</span>
-                              <div className="lb-tot-track" aria-hidden="true">
-                                <div
-                                  className="lb-tot-fill"
-                                  style={{
-                                    width: `${barPct}%`,
-                                    background:
-                                      showMedals && idx === 0
-                                        ? "var(--acc)"
-                                        : clubColor(p.c),
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          </td>
-                          {onToggleWatchlist && (
-                            <td className="watch-col">
-                              <button
-                                type="button"
-                                className={`star-btn ${isStar ? "is-on" : ""}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onToggleWatchlist(p.p);
-                                }}
-                                aria-label={
-                                  isStar
-                                    ? `Remove ${p.p} from Watchlist`
-                                    : `Add ${p.p} to Watchlist`
-                                }
-                                title={
-                                  isStar
-                                    ? "Remove from Watchlist"
-                                    : "Add to ★ Watchlist"
-                                }
-                              >
-                                {isStar ? "★" : "☆"}
-                              </button>
-                            </td>
-                          )}
-                          <td style={{ color: "var(--mut)" }}>
-                            {formatVotes(
-                              calcProjectedPace(p.tot, lastR),
-                              true
-                            )}
-                          </td>
-                          {lastR >= 2 && (
-                            <td>
-                              <RecentForm
-                                rnd={p.rnd}
-                                lastR={lastR}
-                                dec={dec}
-                              />
-                            </td>
-                          )}
-                          <td>{formatCount(p.c3, dec)}</td>
-                          <td>{formatCount(p.c2, dec)}</td>
-                          <td>{formatCount(p.c1, dec)}</td>
-                          {ROUNDS.map((r) => {
-                            const v = p.rnd[r] || 0;
-                            if (!v) {
-                              return (
-                                <td key={r} style={{ color: "var(--bd)" }}>
-                                  &ndash;
-                                </td>
-                              );
-                            }
-                            const cls =
-                              v >= 2.5 ? "v-hi" : v >= 1.5 ? "v-md" : "v-lo";
-                            return (
-                              <td key={r}>
-                                <span className={`vc ${cls}`}>
-                                  {formatVotes(v, dec)}
-                                </span>
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      );
-                    });
+                    return rows.map((p, idx) => (
+                      <LeaderboardTableRow
+                        key={p.p}
+                        p={p}
+                        idx={idx}
+                        mv={movementMap[p.p]}
+                        suspReason={
+                          ineligible?.[p.p]
+                            ? ineligible[p.p].reason || "Suspended"
+                            : ""
+                        }
+                        isStar={watchSet.has(p.p)}
+                        showMedals={showMedals}
+                        barPct={Math.max(5, Math.round((p.tot / maxTot) * 100))}
+                        dec={dec}
+                        lastR={lastR}
+                        view={view}
+                        onOpenPlayer={onOpenPlayer}
+                        onToggleWatchlist={onToggleWatchlist}
+                      />
+                    ));
                   })()}
                 </tbody>
               </table>

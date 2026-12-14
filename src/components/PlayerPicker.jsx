@@ -1,21 +1,36 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { clubName } from "../data/config";
-import { PLAYER_HISTORY } from "../data/playerHistory";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
 import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
 
-function getBunnyVotes(player, playerClub, match) {
-  if (!player || !match) return 0;
+let cachedPlayerHistory = null;
+let playerHistoryPromise = null;
+
+function loadPlayerHistory() {
+  if (cachedPlayerHistory) return Promise.resolve(cachedPlayerHistory);
+  if (!playerHistoryPromise) {
+    playerHistoryPromise = import("../data/playerHistory")
+      .then((m) => {
+        cachedPlayerHistory = m.PLAYER_HISTORY || {};
+        return cachedPlayerHistory;
+      })
+      .catch(() => ({}));
+  }
+  return playerHistoryPromise;
+}
+
+function getBunnyVotes(player, playerClub, match, historyMap) {
+  if (!player || !match || !historyMap) return 0;
   const opp = playerClub === match.h ? match.a : match.h;
-  const fav = PLAYER_HISTORY?.[player]?.fav;
+  const fav = historyMap?.[player]?.fav;
   if (!Array.isArray(fav)) return 0;
   const hit = fav.find((f) => f[0] === opp);
   return hit && hit[1] >= 4 ? hit[1] : 0;
 }
 
-export function PlayerPicker({
+export const PlayerPicker = memo(function PlayerPicker({
   match,
   value,
   other1,
@@ -31,12 +46,19 @@ export function PlayerPicker({
   const [isMobileSheet, setIsMobileSheet] = useState(false);
   const [query, setQuery] = useState("");
   const [clubTab, setClubTab] = useState("ALL");
+  const [historyMap, setHistoryMap] = useState(() => cachedPlayerHistory);
   const rootRef = useRef(null);
   const inputRef = useRef(null);
 
   const openPicker = () => {
     setIsMobileSheet(typeof window !== "undefined" && window.innerWidth < 768);
-    setOpen((o) => !o);
+    setOpen((o) => {
+      const next = !o;
+      if (next && !cachedPlayerHistory) {
+        loadPlayerHistory().then((map) => setHistoryMap(map));
+      }
+      return next;
+    });
   };
 
   useEffect(() => {
@@ -165,7 +187,7 @@ export function PlayerPicker({
                 const susp = ineligible?.[star.p];
                 const inj = injuries?.[star.p];
                 const hotV = hotFormByPlayer?.[star.p] || 0;
-                const bunnyV = getBunnyVotes(star.p, star.c, match);
+                const bunnyV = getBunnyVotes(star.p, star.c, match, historyMap);
                 return (
                   <button
                     key={`hot-${star.p}`}
@@ -221,7 +243,7 @@ export function PlayerPicker({
                 const susp = ineligible?.[player];
                 const inj = injuries?.[player];
                 const hotV = hotFormByPlayer?.[player] || 0;
-                const bunnyV = getBunnyVotes(player, g.club, match);
+                const bunnyV = getBunnyVotes(player, g.club, match, historyMap);
                 return (
                   <button
                     key={`${g.club}-${player}`}
@@ -360,4 +382,4 @@ export function PlayerPicker({
         )}
     </div>
   );
-}
+});
