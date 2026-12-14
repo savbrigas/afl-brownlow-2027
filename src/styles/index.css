@@ -145,7 +145,7 @@ html, body {
   }
 }
 .app-header-in {
-  max-width: 1240px;
+  max-width: 1320px;
   margin: 0 auto;
   padding: 10px 16px;
   display: flex;
@@ -155,14 +155,23 @@ html, body {
 }
 @media (min-width: 768px) {
   .app-header-in {
-    padding: 10px 28px;
+    max-width: 100%;
+    padding: 10px 32px;
     gap: 12px;
   }
 }
-@media (min-width: 1120px) {
+@media (min-width: 1024px) {
   .app-header-in {
-    padding: 10px 48px;
-    gap: 18px;
+    max-width: 1220px;
+    padding: 10px 64px;
+    gap: 14px;
+  }
+}
+@media (min-width: 1280px) {
+  .app-header-in {
+    max-width: 1320px;
+    padding: 10px 128px;
+    gap: 16px;
   }
 }
 .brand {
@@ -393,27 +402,27 @@ html, body {
 
 /* Main Layout */
 .app-main {
-  max-width: 1240px;
+  max-width: 1320px;
   margin: 0 auto;
   padding: 20px max(16px, env(safe-area-inset-right, 0px)) 20px
     max(16px, env(safe-area-inset-left, 0px));
 }
 @media (min-width: 768px) {
   .app-main {
-    max-width: 1080px;
-    padding: 24px 64px 32px;
+    max-width: 100%;
+    padding: 24px 32px 32px;
   }
 }
 @media (min-width: 1024px) {
   .app-main {
-    max-width: 1160px;
-    padding: 28px 128px 36px;
+    max-width: 1220px;
+    padding: 28px 64px 36px;
   }
 }
 @media (min-width: 1280px) {
   .app-main {
-    max-width: 1240px;
-    padding: 28px 160px 40px;
+    max-width: 1320px;
+    padding: 28px 128px 40px;
   }
 }
 .head {
