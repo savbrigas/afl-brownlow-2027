@@ -9287,6 +9287,90 @@ button, a, .clickable, .clickable-row, .podium-card, .pp-trigger, .pp-opt, .pp-q
   }
 }
 
+/* Desktop Full-Width Breakout for Leaderboard R1-R24 Grid (fits all 24 rounds) */
+@media (min-width: 768px) {
+  .lb-table-shell {
+    width: min(1920px, calc(100vw - 44px));
+    max-width: calc(100vw - 44px);
+    margin-left: 50%;
+    transform: translateX(-50%);
+  }
+  .lb-table-shell .tw {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+@media (min-width: 1024px) {
+  .lb-table-shell .tk {
+    font-size: 11.5px;
+  }
+  .lb-table-shell .tk th,
+  .lb-table-shell .tk td {
+    padding: 7px 3px;
+  }
+  .lb-table-shell .tk thead th {
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+  }
+  .lb-table-shell .tk .sc1 {
+    width: 186px;
+    min-width: 186px;
+    max-width: 186px;
+    padding-left: 10px;
+    padding-right: 6px;
+  }
+  .lb-table-shell .tk .sc2 {
+    left: 186px;
+    min-width: 48px;
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+  .lb-table-shell .tk .club {
+    min-width: 22px;
+    width: 22px;
+    height: 22px;
+    padding: 2px;
+    gap: 0;
+    justify-content: center;
+  }
+  .lb-table-shell .tk .club span {
+    display: none;
+  }
+  .lb-table-shell .tk .vc {
+    min-width: 24px;
+    padding: 2px 3px;
+    font-size: 11px;
+  }
+  .lb-table-shell .tk .rf-pip {
+    width: 15px;
+    height: 15px;
+    font-size: 9.5px;
+  }
+}
+@media (min-width: 1520px) {
+  .lb-table-shell .tk {
+    font-size: 12px;
+  }
+  .lb-table-shell .tk th,
+  .lb-table-shell .tk td {
+    padding: 8px 5px;
+  }
+  .lb-table-shell .tk .sc1 {
+    width: 214px;
+    min-width: 214px;
+    max-width: 214px;
+  }
+  .lb-table-shell .tk .sc2 {
+    left: 214px;
+    min-width: 54px;
+  }
+  .lb-table-shell .tk .vc {
+    min-width: 26px;
+    padding: 2px 4px;
+    font-size: 11.5px;
+  }
+}
+
 /* Prevent iOS Safari auto-zoom on search/text inputs (keeps viewport locked to 100%) */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 767px) {
