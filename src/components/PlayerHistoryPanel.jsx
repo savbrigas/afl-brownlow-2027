@@ -16,6 +16,7 @@ export function PlayerHistoryPanel({ hist, club }) {
   const cHex = clubColor(club);
   const {
     career,
+    careerBL,
     seasons,
     maxSeasonVotes,
     favOpps,
@@ -31,6 +32,63 @@ export function PlayerHistoryPanel({ hist, club }) {
 
   return (
     <div className="ph-wrap">
+      {/* #1 2016–2026 CAREER BROWNLOW MATCH RATING (0–100) SNAPSHOT */}
+      {careerBL && (
+        <div className="pm-section bl-summary-card">
+          <div className="pm-sec-head">
+            <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+              <strong>2016–2026 Career Brownlow Rating (0–100)</strong>
+              <span className="bl-role-tag">{careerBL.roleLabel}</span>
+            </div>
+            <span className={`bl-score-pill tier-${careerBL.avgTier}`}>
+              Avg {careerBL.avgBL}
+            </span>
+          </div>
+
+          <div className="bl-mini-kpis">
+            <div className="bl-mini-kpi">
+              <span className="bl-mini-lbl">Career Avg BL</span>
+              <strong className="bl-mini-val">{careerBL.avgBL}</strong>
+            </div>
+            <div className="bl-mini-kpi">
+              <span className="bl-mini-lbl">All-Time Peak</span>
+              <strong className="bl-mini-val">{careerBL.peakBL}</strong>
+            </div>
+            <div className="bl-mini-kpi">
+              <span className="bl-mini-lbl">Elite (85+)</span>
+              <strong className="bl-mini-val">{careerBL.eliteCount}</strong>
+            </div>
+            <div className="bl-mini-kpi">
+              <span className="bl-mini-lbl">H&amp;A Games</span>
+              <strong className="bl-mini-val">{careerBL.games}</strong>
+            </div>
+          </div>
+
+          <div className="bl-best-strip bl-best-static" style={{ cursor: "default" }}>
+            <span className={`bl-score-pill tier-${careerBL.peakTier}`}>
+              {careerBL.peakBL}
+            </span>
+            <span className="bl-best-txt">
+              <strong>Career Best:</strong> {careerBL.peakSeason} R
+              {careerBL.peakRound} vs {careerBL.peakOpp} &middot;{" "}
+              {careerBL.peakStats}
+            </span>
+            <span
+              className={`pill ${
+                careerBL.peakVotes === 3
+                  ? "p-warn"
+                  : careerBL.peakVotes > 0
+                  ? "p-ok"
+                  : "p-no"
+              }`}
+              style={{ fontSize: 10.5, padding: "2px 7px" }}
+            >
+              {careerBL.peakVotes}v
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* #1 CAREER BROWNLOW RESUME & SEASON-BY-SEASON SPARK BARS */}
       {hist.hasHistory && (
         <div className="pm-section">

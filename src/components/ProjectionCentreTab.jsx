@@ -21,6 +21,7 @@ export function ProjectionCentreTab({
   predictions,
   ineligible = {},
   injuries = {},
+  watchlist = [],
   isAdmin = false,
   isCloudMode = false,
   onGoFixtures,
@@ -37,8 +38,11 @@ export function ProjectionCentreTab({
   // Live 2027 model state
   const [cutoffChoice, setCutoffChoice] = useState(null);
   const [eligibleOnly, setEligibleOnly] = useState(false);
+  const [watchlistOnly, setWatchlistOnly] = useState(false);
   const [search, setSearch] = useState("");
   const [expandedPlayer, setExpandedPlayer] = useState(null);
+
+  const watchSet = useMemo(() => new Set(watchlist || []), [watchlist]);
 
   // 2026 -> 2027 Simulator state
   const [simRoll, setSimRoll] = useState(0);
@@ -92,9 +96,13 @@ export function ProjectionCentreTab({
     const allRows = sim2026.buildComparisonRows(simView);
     const sq = simSearch.trim().toLowerCase();
     return allRows
-      .filter((r) => !sq || r.p.toLowerCase().includes(sq))
+      .filter((r) => {
+        if (watchlistOnly && !watchSet.has(r.p)) return false;
+        if (sq && !r.p.toLowerCase().includes(sq)) return false;
+        return true;
+      })
       .slice(0, 30);
-  }, [sim2026, simView, simSearch]);
+  }, [sim2026, simView, simSearch, watchlistOnly, watchSet]);
 
   const q = search.trim().toLowerCase();
   const visiblePlayers = useMemo(() => {
@@ -102,11 +110,12 @@ export function ProjectionCentreTab({
     return model.players
       .filter((pl) => {
         if (eligibleOnly && pl.ineligible) return false;
+        if (watchlistOnly && !watchSet.has(pl.p)) return false;
         if (q && !pl.p.toLowerCase().includes(q)) return false;
         return true;
       })
       .slice(0, 25);
-  }, [model.ready, model.players, eligibleOnly, q]);
+  }, [model.ready, model.players, eligibleOnly, watchlistOnly, watchSet, q]);
 
   const winner = model.projectedWinner;
   const topUpgrade = model.topUpgrades[0] || null;
@@ -1093,6 +1102,20 @@ export function ProjectionCentreTab({
               />
               <span>Eligible</span>
             </label>
+            {watchSet.size > 0 && (
+              <button
+                type="button"
+                className={`btn btn-sm watch-pill-btn ${
+                  watchlistOnly ? "active" : ""
+                }`}
+                onClick={() => {
+                  hapticTap(6);
+                  setWatchlistOnly((w) => !w);
+                }}
+              >
+                ★ Watchlist ({watchSet.size})
+              </button>
+            )}
           </div>
         </div>
 

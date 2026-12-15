@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import { FIXTURES } from "../data/fixtures";
 import { PLAYER_TO_CLUB } from "../data/players";
+import { buildSeasonBrownlowRatings } from "../lib/brownlowRatingCore";
 import { calcStandings, formatCount, formatVotes } from "../lib/consensus";
 import {
   buildRoundRecapText,
@@ -203,7 +204,10 @@ const DEFAULT_WEIGHTS = {
 
 export function RundownTab({
   predictions,
+  matchStats = {},
   ineligible = {},
+  injuries = {},
+  watchlist = [],
   onGoFixtures,
   onSeedDemo,
   onOpenPlayer,
@@ -217,6 +221,7 @@ export function RundownTab({
   const [lastW, setLastW] = useState(5);
   const [openClubs, setOpenClubs] = useState({});
   const [eligibleOnly, setEligibleOnly] = useState(false);
+  const [watchlistOpen, setWatchlistOpen] = useState(true);
   const [weightsOpen, setWeightsOpen] = useState(false);
   const [weights, setWeights] = useState(() => ({ ...DEFAULT_WEIGHTS }));
   const [stealerFilter, setStealerFilter] = useState("all");
@@ -240,7 +245,47 @@ export function RundownTab({
     [predictions, activeWeights]
   );
 
+  const seasonBL = useMemo(
+    () => buildSeasonBrownlowRatings(matchStats, predictions),
+    [matchStats, predictions]
+  );
+
   const lastR = all.lastR || 1;
+
+  const watchlistCards = useMemo(() => {
+    if (!watchlist?.length) return [];
+    const byPlayer = {};
+    all.list.forEach((r, idx) => {
+      byPlayer[r.p] = { ...r, rank: idx + 1 };
+    });
+    return watchlist
+      .map((p) => {
+        const rec = byPlayer[p] || null;
+        const club = rec?.c || PLAYER_TO_CLUB[p] || "";
+        const bl = seasonBL.byPlayer[p] || null;
+        const nextMatch = club
+          ? FIXTURES.find((m) => m.r > (all.lastR || 0) && (m.h === club || m.a === club))
+          : null;
+        const nextOpp = nextMatch
+          ? nextMatch.h === club
+            ? `vs ${nextMatch.a}`
+            : `@ ${nextMatch.a === club ? nextMatch.h : nextMatch.h}`
+          : null;
+        return {
+          p,
+          club,
+          tot: rec?.tot || 0,
+          rank: rec?.rank || null,
+          pace: rec ? calcProjectedPace(rec.tot, lastR) : 0,
+          avgBL: bl?.avgRating ?? null,
+          avgBLTier: bl?.avgTier || "quiet",
+          nextText: nextMatch ? `R${nextMatch.r} ${nextOpp}` : null,
+          isSusp: Boolean(ineligible?.[p]),
+          injOut: Number(injuries?.[p]?.gamesOut) || 0,
+        };
+      })
+      .sort((a, b) => b.tot - a.tot || (b.avgBL || 0) - (a.avgBL || 0));
+  }, [watchlist, all.list, all.lastR, lastR, seasonBL.byPlayer, ineligible, injuries]);
   const displayRound =
     replayRound != null ? Math.min(Math.max(1, replayRound), lastR) : lastR;
   const isTimeMachine = displayRound < lastR;
@@ -621,6 +666,18 @@ export function RundownTab({
           >
             {isCustomWeights ? "What-If Active" : "What-If Weights"}
           </button>
+          {watchlistCards.length > 0 && (
+            <button
+              type="button"
+              className={`btn btn-sm watch-pill-btn ${
+                watchlistOpen ? "active" : ""
+              }`}
+              onClick={() => setWatchlistOpen((o) => !o)}
+              title="Toggle your ★ Watchlist shortlist"
+            >
+              ★ Watchlist ({watchlistCards.length})
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-sm"
@@ -646,6 +703,69 @@ export function RundownTab({
             : "Standings blend 90% Gunners, Rags, Niko & Jarrod with 10% AFL.com.au Control. As each 2027 round is tipped, projected pace, club vote edges, and form movers update automatically."
         }
       />
+
+      {/* #19 My ★ Watchlist Mini-Dashboard Strip */}
+      {watchlistOpen && watchlistCards.length > 0 && (
+        <div className="card wl-strip-card">
+          <div className="ch" style={{ marginBottom: 8 }}>
+            <div>
+              <div className="bc-kicker" style={{ marginBottom: 2 }}>
+                PERSONAL SHORTLIST
+              </div>
+              <h3 style={{ fontSize: 15 }}>★ My Watchlist ({watchlistCards.length})</h3>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setWatchlistOpen(false)}
+            >
+              Hide
+            </button>
+          </div>
+          <div className="wl-strip-grid" role="list">
+            {watchlistCards.map((w) => (
+              <button
+                key={w.p}
+                type="button"
+                role="listitem"
+                className="wl-mini-card"
+                onClick={() => onOpenPlayer?.(w.p)}
+              >
+                <div className="wl-mini-top">
+                  <span className="wl-mini-who">
+                    <ClubBadge code={w.club} showCode={false} />
+                    <strong>{shortPlayerName(w.p)}</strong>
+                  </span>
+                  {w.avgBL != null ? (
+                    <span className={`bl-score-pill tier-${w.avgBLTier}`}>
+                      {w.avgBL}
+                    </span>
+                  ) : (
+                    w.rank && (
+                      <span className="sub" style={{ fontSize: 11, fontWeight: 800 }}>
+                        #{w.rank}
+                      </span>
+                    )
+                  )}
+                </div>
+                <div className="wl-mini-nums">
+                  <span>
+                    <strong>{formatVotes(w.tot, true)}v</strong> (Pace{" "}
+                    {formatVotes(w.pace, true)})
+                  </span>
+                  {w.isSusp ? (
+                    <span className="inelig-pill">OUT</span>
+                  ) : w.injOut > 0 ? (
+                    <span className="pp-hint-pill pp-hint-inj">-{w.injOut}g</span>
+                  ) : w.nextText ? (
+                    <span style={{ fontSize: 10.5 }}>{w.nextText}</span>
+                  ) : null}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {weightsOpen && (
         <div className="card wi-card">

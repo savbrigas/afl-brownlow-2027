@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { clubColor, clubName } from "../data/config";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
 import { calcPlayerDeepStats, calcVoteStealers } from "../lib/analytics";
 import { LEG_TYPES, formatOdds, makeLegId } from "../lib/betBuilder";
+import { buildSeasonBrownlowRatings } from "../lib/brownlowRatingCore";
 import { calcStandings, formatCount, formatVotes } from "../lib/consensus";
 import { shortPlayerName } from "../lib/format";
 import { buildOddsModel, calcLegModelOdds } from "../lib/oddsModel";
+import { buildClubRunHomeMatrix } from "../lib/scheduleAndBleedEngine";
 import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 import { ClubBadge } from "./ClubBadge";
 
@@ -152,6 +154,7 @@ function CompareChart({ statsA, statsB, colorA, colorB }) {
 export function CompareModal({
   initialPlayerA = "",
   predictions,
+  matchStats = {},
   ineligible = {},
   onAddH2HLeg,
   onClose,
@@ -185,6 +188,19 @@ export function CompareModal({
 
   const [playerA, setPlayerA] = useState(defaultA);
   const [playerB, setPlayerB] = useState(defaultB);
+  const [histEngine, setHistEngine] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    import("../lib/playerHistoryEngine")
+      .then((mod) => {
+        if (active) setHistEngine(() => mod.getPlayerHistoricalProfile);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const statsA = useMemo(
     () => (playerA ? calcPlayerDeepStats(predictions, playerA) : null),
@@ -194,6 +210,29 @@ export function CompareModal({
     () => (playerB ? calcPlayerDeepStats(predictions, playerB) : null),
     [predictions, playerB]
   );
+
+  const seasonBL = useMemo(
+    () => buildSeasonBrownlowRatings(matchStats, predictions),
+    [matchStats, predictions]
+  );
+  const blA = playerA ? seasonBL.byPlayer[playerA] || null : null;
+  const blB = playerB ? seasonBL.byPlayer[playerB] || null : null;
+
+  const histA = useMemo(
+    () => (histEngine && playerA ? histEngine(playerA, statsA?.lastR || 0) : null),
+    [histEngine, playerA, statsA?.lastR]
+  );
+  const histB = useMemo(
+    () => (histEngine && playerB ? histEngine(playerB, statsB?.lastR || 0) : null),
+    [histEngine, playerB, statsB?.lastR]
+  );
+
+  const runHome = useMemo(
+    () => buildClubRunHomeMatrix(predictions, matchStats, 5),
+    [predictions, matchStats]
+  );
+  const runA = statsA?.club ? runHome.byClub[statsA.club] || null : null;
+  const runB = statsB?.club ? runHome.byClub[statsB.club] || null : null;
 
   const stealersByClub = useMemo(() => {
     const map = {};
@@ -265,27 +304,105 @@ export function CompareModal({
     statsA && statsB
       ? [
           {
-            label: "Consensus Total",
+            label: "2027 Consensus Total",
             aVal: formatVotes(statsA.tot, true),
             bVal: formatVotes(statsB.tot, true),
+            aNum: statsA.tot,
+            bNum: statsB.tot,
             win: statsA.tot > statsB.tot ? "A" : statsB.tot > statsA.tot ? "B" : null,
           },
           {
             label: "24-Round Pace",
             aVal: formatVotes(statsA.pace, true),
             bVal: formatVotes(statsB.pace, true),
+            aNum: statsA.pace,
+            bNum: statsB.pace,
             win: statsA.pace > statsB.pace ? "A" : statsB.pace > statsA.pace ? "B" : null,
           },
+          ...(blA || blB
+            ? [
+                {
+                  label: "2027 Avg / Peak BL",
+                  aVal: blA ? `${blA.avgRating} (Peak ${blA.peakRating})` : "—",
+                  bVal: blB ? `${blB.avgRating} (Peak ${blB.peakRating})` : "—",
+                  aNum: blA?.avgExact || 0,
+                  bNum: blB?.avgExact || 0,
+                  win:
+                    (blA?.avgExact || 0) > (blB?.avgExact || 0)
+                      ? "A"
+                      : (blB?.avgExact || 0) > (blA?.avgExact || 0)
+                      ? "B"
+                      : null,
+                },
+              ]
+            : []),
+          ...(histA?.careerBL || histB?.careerBL
+            ? [
+                {
+                  label: "2016–26 Career Avg BL",
+                  aVal: histA?.careerBL
+                    ? `${histA.careerBL.avgBL} (Peak ${histA.careerBL.peakBL})`
+                    : "—",
+                  bVal: histB?.careerBL
+                    ? `${histB.careerBL.avgBL} (Peak ${histB.careerBL.peakBL})`
+                    : "—",
+                  aNum: histA?.careerBL?.avgBL || 0,
+                  bNum: histB?.careerBL?.avgBL || 0,
+                  win:
+                    (histA?.careerBL?.avgBL || 0) > (histB?.careerBL?.avgBL || 0)
+                      ? "A"
+                      : (histB?.careerBL?.avgBL || 0) > (histA?.careerBL?.avgBL || 0)
+                      ? "B"
+                      : null,
+                },
+                {
+                  label: "2016–26 Elite (85+) Games",
+                  aVal: histA?.careerBL ? `${histA.careerBL.eliteCount}` : "—",
+                  bVal: histB?.careerBL ? `${histB.careerBL.eliteCount}` : "—",
+                  aNum: histA?.careerBL?.eliteCount || 0,
+                  bNum: histB?.careerBL?.eliteCount || 0,
+                  win:
+                    (histA?.careerBL?.eliteCount || 0) >
+                    (histB?.careerBL?.eliteCount || 0)
+                      ? "A"
+                      : (histB?.careerBL?.eliteCount || 0) >
+                        (histA?.careerBL?.eliteCount || 0)
+                      ? "B"
+                      : null,
+                },
+              ]
+            : []),
+          ...(histA?.hasHistory || histB?.hasHistory
+            ? [
+                {
+                  label: "Career AFL Brownlow Votes",
+                  aVal: histA?.hasHistory ? `${histA.career.votes}v` : "—",
+                  bVal: histB?.hasHistory ? `${histB.career.votes}v` : "—",
+                  aNum: histA?.career?.votes || 0,
+                  bNum: histB?.career?.votes || 0,
+                  win:
+                    (histA?.career?.votes || 0) > (histB?.career?.votes || 0)
+                      ? "A"
+                      : (histB?.career?.votes || 0) > (histA?.career?.votes || 0)
+                      ? "B"
+                      : null,
+                },
+              ]
+            : []),
           {
-            label: "3-Vote Games",
+            label: "3-Vote Games (2027)",
             aVal: formatCount(statsA.c3, true),
             bVal: formatCount(statsB.c3, true),
+            aNum: statsA.c3,
+            bNum: statsB.c3,
             win: statsA.c3 > statsB.c3 ? "A" : statsB.c3 > statsA.c3 ? "B" : null,
           },
           {
             label: "Poll Consistency",
             aVal: `${statsA.pollRatePct}% (${statsA.polledRounds}/${statsA.playedRounds})`,
             bVal: `${statsB.pollRatePct}% (${statsB.polledRounds}/${statsB.playedRounds})`,
+            aNum: statsA.pollRatePct,
+            bNum: statsB.pollRatePct,
             win:
               statsA.pollRatePct > statsB.pollRatePct
                 ? "A"
@@ -293,17 +410,23 @@ export function CompareModal({
                 ? "B"
                 : null,
           },
-          {
-            label: "Best Poll Streak",
-            aVal: `${statsA.longestStreak} rds`,
-            bVal: `${statsB.longestStreak} rds`,
-            win:
-              statsA.longestStreak > statsB.longestStreak
-                ? "A"
-                : statsB.longestStreak > statsA.longestStreak
-                ? "B"
-                : null,
-          },
+          ...(runA && runB
+            ? [
+                {
+                  label: "Next-5 Schedule Softness",
+                  aVal: `${runA.verdict} (${runA.avgEase}/100)`,
+                  bVal: `${runB.verdict} (${runB.avgEase}/100)`,
+                  aNum: runA.avgEase,
+                  bNum: runB.avgEase,
+                  win:
+                    runA.avgEase > runB.avgEase
+                      ? "A"
+                      : runB.avgEase > runA.avgEase
+                      ? "B"
+                      : null,
+                },
+              ]
+            : []),
           {
             label: "Club Vote-Steal Risk",
             aVal: stealerA ? stealerA.tag : "—",
@@ -535,26 +658,90 @@ export function CompareModal({
                 </div>
               )}
 
-              {/* Side-by-Side Stat Strip */}
+              {/* Side-by-Side Stat Strip with Visual Comparison Bars */}
               <div className="cmp-stats-list">
-                {rows.map((r) => (
-                  <div key={r.label} className="cmp-stat-row">
-                    <span
-                      className={`cmp-val ${r.win === "A" ? "cmp-win" : ""}`}
-                    >
-                      {r.aVal}
-                    </span>
-                    <span className="cmp-lbl">{r.label}</span>
-                    <span
-                      className={`cmp-val cmp-val-r ${
-                        r.win === "B" ? "cmp-win" : ""
-                      }`}
-                    >
-                      {r.bVal}
+                {rows.map((r) => {
+                  const hasBar =
+                    typeof r.aNum === "number" &&
+                    typeof r.bNum === "number" &&
+                    r.aNum + r.bNum > 0;
+                  const pctA = hasBar
+                    ? Math.round((r.aNum / (r.aNum + r.bNum)) * 100)
+                    : 50;
+                  return (
+                    <div key={r.label} className="cmp-stat-block">
+                      <div className="cmp-stat-row">
+                        <span
+                          className={`cmp-val ${r.win === "A" ? "cmp-win" : ""}`}
+                        >
+                          {r.aVal}
+                        </span>
+                        <span className="cmp-lbl">{r.label}</span>
+                        <span
+                          className={`cmp-val cmp-val-r ${
+                            r.win === "B" ? "cmp-win" : ""
+                          }`}
+                        >
+                          {r.bVal}
+                        </span>
+                      </div>
+                      {hasBar && (
+                        <div className="cmp-dual-bar" aria-hidden="true">
+                          <div
+                            className="cmp-dual-a"
+                            style={{ width: `${pctA}%`, background: colorA }}
+                          />
+                          <div
+                            className="cmp-dual-b"
+                            style={{
+                              width: `${100 - pctA}%`,
+                              background: colorB,
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Next-5 Run Home Fixture Preview */}
+              {runA && runB && (
+                <div className="pm-section" style={{ marginTop: 10 }}>
+                  <div className="pm-sec-head">
+                    <strong>Next-5 Schedule Difficulty</strong>
+                    <span className="sub" style={{ fontSize: 11 }}>
+                      Green = soft vote-bleed matchup
                     </span>
                   </div>
-                ))}
-              </div>
+                  <div className="cmp-run-grid">
+                    {[
+                      { name: shortPlayerName(playerA), run: runA },
+                      { name: shortPlayerName(playerB), run: runB },
+                    ].map((side) => (
+                      <div key={side.name} className="cmp-run-col">
+                        <div className="cmp-run-head">
+                          <strong>{side.name}</strong>
+                          <span className={`pill p-${side.run.tone}`} style={{ fontSize: 10 }}>
+                            {side.run.verdict}
+                          </span>
+                        </div>
+                        <div className="rh-chips">
+                          {side.run.games.map((g) => (
+                            <span
+                              key={g.matchId}
+                              className={`rh-chip is-${g.diff}`}
+                              title={`R${g.round} ${g.isHome ? "vs" : "@"} ${g.oppName} · Opp concedes ${g.oppVotesPg}v/g (${g.diffLabel})`}
+                            >
+                              R{g.round} {g.isHome ? "v" : "@"} {g.opp}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Per-Mate Breakdown */}
               <div className="pm-section" style={{ marginBottom: 0 }}>

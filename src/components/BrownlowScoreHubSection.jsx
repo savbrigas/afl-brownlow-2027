@@ -20,6 +20,7 @@ const SORTED_CLUBS = Object.keys(CONFIG.CLUBS).sort((a, b) =>
 export function BrownlowScoreHubSection({
   matchStats = {},
   predictions = {},
+  watchlist = [],
   syncingMatchStats = false,
   loadingAllMatchStats = false,
   onEnsureAllMatchStats,
@@ -30,9 +31,12 @@ export function BrownlowScoreHubSection({
   onGoFixtures,
 }) {
   const [eraOverride, setEraOverride] = useState(null); // null -> auto ("2027" if synced else "alltime")
-  const [hubView, setHubView] = useState("performances"); // "performances" | "players" | "clubs"
+  const [hubView, setHubView] = useState("performances"); // "performances" | "players" | "clubs" | "radar"
   const [clubFilter, setClubFilter] = useState("ALL");
   const [roundFilter, setRoundFilter] = useState("ALL");
+  const [roleFilter, setRoleFilter] = useState("ALL"); // "ALL" | "M" | "K" | "S" | "R" | "D"
+  const [watchlistOnly, setWatchlistOnly] = useState(false);
+  const [radarSource, setRadarSource] = useState("Consensus");
   const [votesFilter, setVotesFilter] = useState("all"); // "all" | "polled" | "bog" | "snubs"
   const [contextFilter, setContextFilter] = useState("all"); // "all" | "wins" | "losses" | "close" | "lowscore" | "bags" | "30d"
   const [tierFilter, setTierFilter] = useState("all"); // "all" | "elite" | "strong"
@@ -40,6 +44,8 @@ export function BrownlowScoreHubSection({
   const [search, setSearch] = useState("");
   const [minGames, setMinGames] = useState(1);
   const [limit, setLimit] = useState(40);
+
+  const watchSet = useMemo(() => new Set(watchlist || []), [watchlist]);
 
   const seasonBL = useMemo(
     () => buildSeasonBrownlowRatings(matchStats, predictions),
@@ -65,6 +71,8 @@ export function BrownlowScoreHubSection({
     const list = seasonBL.performances.filter((p) => {
       if (clubFilter !== "ALL" && p.club !== clubFilter) return false;
       if (roundFilter !== "ALL" && p.round !== Number(roundFilter)) return false;
+      if (roleFilter !== "ALL" && p.role !== roleFilter) return false;
+      if (watchlistOnly && !watchSet.has(p.player)) return false;
       if (votesFilter === "polled" && p.consensusVotes < 0.5) return false;
       if (votesFilter === "bog" && p.consensusVotes < 2.5) return false;
       if (votesFilter === "snubs" && !p.isSnub) return false;
@@ -108,6 +116,9 @@ export function BrownlowScoreHubSection({
     seasonBL.performances,
     clubFilter,
     roundFilter,
+    roleFilter,
+    watchlistOnly,
+    watchSet,
     votesFilter,
     contextFilter,
     tierFilter,
@@ -119,11 +130,13 @@ export function BrownlowScoreHubSection({
     const q = search.trim().toLowerCase();
     return seasonBL.playerLeaderboard.filter((pl) => {
       if (clubFilter !== "ALL" && pl.club !== clubFilter) return false;
+      if (roleFilter !== "ALL" && pl.role !== roleFilter) return false;
+      if (watchlistOnly && !watchSet.has(pl.player)) return false;
       if (pl.games < minGames) return false;
       if (q && !pl.player.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [seasonBL.playerLeaderboard, clubFilter, minGames, search]);
+  }, [seasonBL.playerLeaderboard, clubFilter, roleFilter, watchlistOnly, watchSet, minGames, search]);
 
   const topSingleGame = seasonBL.performances[0] || null;
   const multiGameMin = syncedRounds.length >= 2 ? 2 : 1;
@@ -158,6 +171,8 @@ export function BrownlowScoreHubSection({
   const hasFiltersActive =
     clubFilter !== "ALL" ||
     roundFilter !== "ALL" ||
+    roleFilter !== "ALL" ||
+    watchlistOnly ||
     votesFilter !== "all" ||
     contextFilter !== "all" ||
     tierFilter !== "all" ||
@@ -167,6 +182,8 @@ export function BrownlowScoreHubSection({
     hapticTap(6);
     setClubFilter("ALL");
     setRoundFilter("ALL");
+    setRoleFilter("ALL");
+    setWatchlistOnly(false);
     setVotesFilter("all");
     setContextFilter("all");
     setTierFilter("all");
@@ -466,6 +483,16 @@ export function BrownlowScoreHubSection({
             Club BL Ratings{" "}
             <span className="pill-cnt">{seasonBL.clubLeaderboard.length}</span>
           </button>
+          <button
+            type="button"
+            className={hubView === "radar" ? "active" : ""}
+            onClick={() => {
+              hapticTap(5);
+              setHubView("radar");
+            }}
+          >
+            Snub &amp; Overrated
+          </button>
         </div>
 
         <span className="sub" style={{ fontSize: 11.5 }}>
@@ -513,7 +540,7 @@ export function BrownlowScoreHubSection({
               <input
                 type="search"
                 className="inp"
-                style={{ width: 165, fontSize: 12.5 }}
+                style={{ width: 155, fontSize: 12.5 }}
                 placeholder="Search player..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -522,7 +549,7 @@ export function BrownlowScoreHubSection({
 
               <select
                 className="sel"
-                style={{ width: "auto", minWidth: 130, fontSize: 12.5 }}
+                style={{ width: "auto", minWidth: 125, fontSize: 12.5 }}
                 value={clubFilter}
                 onChange={(e) => setClubFilter(e.target.value)}
                 aria-label="Filter by club"
@@ -537,7 +564,7 @@ export function BrownlowScoreHubSection({
 
               <select
                 className="sel"
-                style={{ width: "auto", minWidth: 108, fontSize: 12.5 }}
+                style={{ width: "auto", minWidth: 105, fontSize: 12.5 }}
                 value={roundFilter}
                 onChange={(e) => setRoundFilter(e.target.value)}
                 aria-label="Filter by round"
@@ -552,7 +579,22 @@ export function BrownlowScoreHubSection({
 
               <select
                 className="sel"
-                style={{ width: "auto", minWidth: 125, fontSize: 12.5 }}
+                style={{ width: "auto", minWidth: 115, fontSize: 12.5 }}
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                aria-label="Filter by position role"
+              >
+                <option value="ALL">All Roles</option>
+                <option value="M">Midfielders</option>
+                <option value="K">Key Forwards</option>
+                <option value="S">Small/Med Fwds</option>
+                <option value="R">Rucks</option>
+                <option value="D">Defenders</option>
+              </select>
+
+              <select
+                className="sel"
+                style={{ width: "auto", minWidth: 120, fontSize: 12.5 }}
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 aria-label="Sort performances"
@@ -639,6 +681,21 @@ export function BrownlowScoreHubSection({
                 >
                   ★ Elite 85+
                 </button>
+
+                {watchSet.size > 0 && (
+                  <button
+                    type="button"
+                    className={`lb-mob-sort-btn watch-pill-btn ${
+                      watchlistOnly ? "active" : ""
+                    }`}
+                    onClick={() => {
+                      hapticTap(5);
+                      setWatchlistOnly((w) => !w);
+                    }}
+                  >
+                    ★ Watchlist ({watchSet.size})
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -698,6 +755,8 @@ export function BrownlowScoreHubSection({
                               </span>
                             </strong>
                           </button>
+
+                          <span className="bl-role-tag">{perf.roleLabel}</span>
 
                           <button
                             type="button"
@@ -1017,6 +1076,140 @@ export function BrownlowScoreHubSection({
           </div>
         </div>
       )}
+
+      {/* ============================================================
+          VIEW 4: #2 CREW VS BL MODEL "SNUB & OVERRATED" RADAR
+          ============================================================ */}
+      {hubView === "radar" && (() => {
+        const activeRadar = seasonBL.snubRadar?.[radarSource] || {
+          underVoted: [],
+          overVoted: [],
+          hasData: false,
+        };
+        return (
+          <div className="card">
+            <div className="ch">
+              <div>
+                <div className="bc-kicker" style={{ marginBottom: 2 }}>
+                  CREW VS 0–100 BL MODEL DELTA
+                </div>
+                <h3>Snub &amp; Overrated Radar</h3>
+                <p className="sub">
+                  Compares actual votes given against BL-model expected votes
+                  (#1=3v, #2=2v, #3=1v) across all synced &amp; tipped 2027 games.
+                </p>
+              </div>
+              <div className="seg" aria-label="Choose tipster for radar">
+                {["Consensus", ...CONFIG.USERS].map((src) => (
+                  <button
+                    key={src}
+                    type="button"
+                    className={radarSource === src ? "active" : ""}
+                    onClick={() => {
+                      hapticTap(5);
+                      setRadarSource(src);
+                    }}
+                  >
+                    {src}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {!activeRadar.hasData ? (
+              <p className="sub" style={{ padding: "18px 0", textAlign: "center" }}>
+                No tipped &amp; synced matches for <strong>{radarSource}</strong> yet.
+              </p>
+            ) : (
+              <div className="radar-split-grid">
+                <div className="radar-col">
+                  <div className="radar-col-head is-snub">
+                    <strong>Most Snubbed (Under-Voted vs BL)</strong>
+                    <span className="sub" style={{ fontSize: 11 }}>
+                      Stats say more votes
+                    </span>
+                  </div>
+                  {activeRadar.underVoted.length === 0 ? (
+                    <p className="sub" style={{ fontSize: 12 }}>
+                      No notable snubs recorded yet.
+                    </p>
+                  ) : (
+                    <div className="bl-perf-list">
+                      {activeRadar.underVoted.map((r) => (
+                        <button
+                          key={`snub-${r.player}`}
+                          type="button"
+                          className="radar-row"
+                          onClick={() => onOpenPlayer?.(r.player)}
+                        >
+                          <span className="radar-who">
+                            <ClubBadge code={r.club} showCode={false} />
+                            <strong>{shortPlayerName(r.player)}</strong>
+                            {r.snubs78 > 0 && (
+                              <span className="pill p-err" style={{ fontSize: 10, padding: "1px 5px" }}>
+                                {r.snubs78}× 78+ 0v
+                              </span>
+                            )}
+                          </span>
+                          <span className="radar-nums">
+                            <span className="sub" style={{ fontSize: 11 }}>
+                              {r.actualVotes}v vs {r.modelVotes}v BL
+                            </span>
+                            <span className="pill p-err" style={{ fontSize: 11, padding: "2px 6px" }}>
+                              {r.diff}v
+                            </span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="radar-col">
+                  <div className="radar-col-head is-over">
+                    <strong>Most Backed (Over-Voted vs BL)</strong>
+                    <span className="sub" style={{ fontSize: 11 }}>
+                      Eye test beats stats
+                    </span>
+                  </div>
+                  {activeRadar.overVoted.length === 0 ? (
+                    <p className="sub" style={{ fontSize: 12 }}>
+                      No notable over-votes recorded yet.
+                    </p>
+                  ) : (
+                    <div className="bl-perf-list">
+                      {activeRadar.overVoted.map((r) => (
+                        <button
+                          key={`over-${r.player}`}
+                          type="button"
+                          className="radar-row"
+                          onClick={() => onOpenPlayer?.(r.player)}
+                        >
+                          <span className="radar-who">
+                            <ClubBadge code={r.club} showCode={false} />
+                            <strong>{shortPlayerName(r.player)}</strong>
+                            <span className="sub" style={{ fontSize: 11 }}>
+                              Avg BL {r.avgBL}
+                            </span>
+                          </span>
+                          <span className="radar-nums">
+                            <span className="sub" style={{ fontSize: 11 }}>
+                              {r.actualVotes}v vs {r.modelVotes}v BL
+                            </span>
+                            <span className="pill p-ok" style={{ fontSize: 11, padding: "2px 6px" }}>
+                              +{r.diff}v
+                            </span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

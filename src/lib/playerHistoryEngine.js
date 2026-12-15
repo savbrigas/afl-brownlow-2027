@@ -1,8 +1,18 @@
 import { CONFIG, clubName } from "../data/config";
 import { FIXTURES } from "../data/fixtures";
 import { MATCHES_2026, PLAYERS_2026 } from "../data/history2026";
+import { PLAYER_CAREER_BL } from "../data/playerCareerBL";
 import { PLAYER_HISTORY } from "../data/playerHistory";
 import { PLAYER_TO_CLUB } from "../data/players";
+import { getBrownlowRatingTier } from "./brownlowRatingCore";
+
+export const ROLE_LABELS = {
+  M: "Midfielder",
+  K: "Key Forward",
+  S: "Small/Med Fwd",
+  R: "Ruck",
+  D: "Defender",
+};
 
 function round1(n) {
   return Math.round(n * 10) / 10;
@@ -162,8 +172,28 @@ export function getPlayerHistoricalProfile(playerName, currentLastR = 0) {
   if (!playerName) return null;
   const raw = PLAYER_HISTORY[playerName] || null;
   const cal2026 = get2026UmpireCalibration()[playerName] || null;
+  const rawBL = PLAYER_CAREER_BL[playerName] || null;
 
-  if (!raw && !cal2026) return null;
+  if (!raw && !cal2026 && !rawBL) return null;
+
+  const careerBL = rawBL
+    ? {
+        games: rawBL[0],
+        avgBL: rawBL[1],
+        avgTier: getBrownlowRatingTier(Math.round(rawBL[1])),
+        peakBL: rawBL[2],
+        peakTier: getBrownlowRatingTier(rawBL[2]),
+        eliteCount: rawBL[3],
+        strongCount: rawBL[4],
+        peakSeason: rawBL[5],
+        peakRound: rawBL[6],
+        peakOpp: rawBL[7],
+        peakStats: rawBL[8],
+        peakVotes: rawBL[9],
+        role: rawBL[10] || "M",
+        roleLabel: ROLE_LABELS[rawBL[10]] || "Midfielder",
+      }
+    : null;
 
   const club27 = PLAYER_TO_CLUB[playerName] || "";
 
@@ -351,6 +381,7 @@ export function getPlayerHistoricalProfile(playerName, currentLastR = 0) {
 
   return {
     hasHistory: Boolean(raw),
+    careerBL,
     career: {
       votes: careerVotes,
       c3,

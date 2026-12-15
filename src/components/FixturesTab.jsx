@@ -982,6 +982,67 @@ export function FixturesTab({
     }
   };
 
+  const [kbMatchIdx, setKbMatchIdx] = useState(-1);
+
+  // #20 Desktop keyboard navigation: J/K step matches, S/Enter open Match Stats, [/] switch rounds
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button") {
+        return;
+      }
+      if (document.querySelector(".bd")) return; // Ignore while any modal is open
+
+      const k = e.key.toLowerCase();
+      if (k === "[" && !isClubMode && roundIndex > 0) {
+        e.preventDefault();
+        setRound(ROUNDS[roundIndex - 1]);
+        setFocusIdx(0);
+        setKbMatchIdx(-1);
+        return;
+      }
+      if (k === "]" && !isClubMode && roundIndex < ROUNDS.length - 1) {
+        e.preventDefault();
+        setRound(ROUNDS[roundIndex + 1]);
+        setFocusIdx(0);
+        setKbMatchIdx(-1);
+        return;
+      }
+      if (!visibleGames.length) return;
+      if (k === "j") {
+        e.preventDefault();
+        setKbMatchIdx((prev) => {
+          const next = Math.min(visibleGames.length - 1, prev + 1);
+          const m = visibleGames[next];
+          if (m) {
+            document
+              .getElementById(`match-card-${m.id}`)
+              ?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+          return next;
+        });
+      } else if (k === "k") {
+        e.preventDefault();
+        setKbMatchIdx((prev) => {
+          const next = Math.max(0, prev <= 0 ? 0 : prev - 1);
+          const m = visibleGames[next];
+          if (m) {
+            document
+              .getElementById(`match-card-${m.id}`)
+              ?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+          return next;
+        });
+      } else if (k === "s" && kbMatchIdx >= 0 && visibleGames[kbMatchIdx]) {
+        e.preventDefault();
+        onOpenMatchStats?.(visibleGames[kbMatchIdx], activeMode);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isClubMode, roundIndex, visibleGames, kbMatchIdx, onOpenMatchStats, activeMode]);
+
   return (
     <section
       className="tab-pane"
@@ -1684,7 +1745,7 @@ export function FixturesTab({
             focusMode ? "grid-focus" : ""
           }`.trim()}
         >
-          {visibleGames.map((match) => (
+          {visibleGames.map((match, idx) => (
             <FixtureMatchCard
               key={match.id}
               match={match}
@@ -1696,7 +1757,7 @@ export function FixturesTab({
               isClubMode={isClubMode}
               focusMode={focusMode}
               isEditing={Boolean(editingMatches[match.id])}
-              isJumpMatch={jumpMatchId === match.id}
+              isJumpMatch={jumpMatchId === match.id || idx === kbMatchIdx}
               hotPlayersByClub={hotPlayersByClub}
               hotFormByPlayer={hotFormByPlayer}
               ineligible={ineligible}

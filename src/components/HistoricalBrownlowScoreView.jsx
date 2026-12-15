@@ -6,10 +6,11 @@ import {
   HISTORICAL_BL_GAMES,
   HISTORICAL_BL_META,
   HISTORICAL_BL_SEASONS,
+  HISTORICAL_BL_UMPIRE_RADAR,
   HISTORICAL_BL_YEAR_RECORDS,
 } from "../data/historicalBrownlowScores";
 import { PLAYER_TO_CLUB } from "../data/players";
-import { getBrownlowRatingTier } from "../lib/brownlowRatingCore";
+import { ROLE_LABELS, getBrownlowRatingTier } from "../lib/brownlowRatingCore";
 import { shortPlayerName } from "../lib/format";
 import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
@@ -48,8 +49,32 @@ const ALL_GAMES = HISTORICAL_BL_GAMES.map((g, idx) => ({
   mk: g[18],
   votes: g[19],
   scoreText: g[20],
+  role: g[21] || "M",
+  roleLabel: ROLE_LABELS[g[21]] || "Midfielder",
   isSnub: g[19] === 0 && g[1] >= 78,
   isActive2027: Boolean(PLAYER_TO_CLUB[g[4]]),
+}));
+
+const UMPIRE_SNUBS = (HISTORICAL_BL_UMPIRE_RADAR?.snubs || []).map((r) => ({
+  player: r[0],
+  club: r[1],
+  games: r[2],
+  officialVotes: r[3],
+  modelVotes: r[4],
+  diff: r[5],
+  snubs78: r[6],
+  isActive2027: Boolean(PLAYER_TO_CLUB[r[0]]),
+}));
+
+const UMPIRE_FAVS = (HISTORICAL_BL_UMPIRE_RADAR?.favs || []).map((r) => ({
+  player: r[0],
+  club: r[1],
+  games: r[2],
+  officialVotes: r[3],
+  modelVotes: r[4],
+  diff: r[5],
+  snubs78: r[6],
+  isActive2027: Boolean(PLAYER_TO_CLUB[r[0]]),
 }));
 
 const ALL_SEASONS = HISTORICAL_BL_SEASONS.map((s) => ({
@@ -122,9 +147,10 @@ const ALL_YEAR_RECORDS = HISTORICAL_BL_YEAR_RECORDS.map((y) => ({
 }));
 
 export function HistoricalBrownlowScoreView({ onOpenPlayer, onOpenClub }) {
-  const [subView, setSubView] = useState("games"); // "games" | "seasons" | "careers" | "records"
+  const [subView, setSubView] = useState("games"); // "games" | "seasons" | "careers" | "radar" | "records"
   const [yearFilter, setYearFilter] = useState("ALL");
   const [clubFilter, setClubFilter] = useState("ALL");
+  const [roleFilter, setRoleFilter] = useState("ALL"); // "ALL" | "M" | "K" | "S" | "R" | "D"
   const [votesFilter, setVotesFilter] = useState("all"); // "all" | "bog" | "minor" | "snubs"
   const [contextFilter, setContextFilter] = useState("all"); // "all" | "wins" | "losses" | "close" | "lowscore" | "bags" | "40d" | "90plus"
   const [sortBy, setSortBy] = useState("rating"); // "rating" | "di" | "gl" | "tk" | "cl" | "recent"
@@ -163,6 +189,7 @@ export function HistoricalBrownlowScoreView({ onOpenPlayer, onOpenClub }) {
     const list = ALL_GAMES.filter((g) => {
       if (yearFilter !== "ALL" && g.season !== Number(yearFilter)) return false;
       if (clubFilter !== "ALL" && g.club !== clubFilter) return false;
+      if (roleFilter !== "ALL" && g.role !== roleFilter) return false;
       if (votesFilter === "bog" && g.votes !== 3) return false;
       if (votesFilter === "minor" && g.votes !== 2 && g.votes !== 1) return false;
       if (votesFilter === "snubs" && g.votes !== 0) return false;
@@ -197,7 +224,7 @@ export function HistoricalBrownlowScoreView({ onOpenPlayer, onOpenClub }) {
       );
     }
     return list;
-  }, [yearFilter, clubFilter, votesFilter, contextFilter, sortBy, search]);
+  }, [yearFilter, clubFilter, roleFilter, votesFilter, contextFilter, sortBy, search]);
 
   const filteredSeasons = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -392,6 +419,16 @@ export function HistoricalBrownlowScoreView({ onOpenPlayer, onOpenClub }) {
           </button>
           <button
             type="button"
+            className={subView === "radar" ? "active" : ""}
+            onClick={() => {
+              hapticTap(5);
+              setSubView("radar");
+            }}
+          >
+            Umpire Radar
+          </button>
+          <button
+            type="button"
             className={subView === "records" ? "active" : ""}
             onClick={() => {
               hapticTap(5);
@@ -421,14 +458,17 @@ export function HistoricalBrownlowScoreView({ onOpenPlayer, onOpenClub }) {
               <h3>Best Brownlow Score Games (2016–2026)</h3>
               <p className="sub">
                 Highest-rated individual AFL games since 2016 &middot; includes
-                all 90+ legends, club records, losing gems &amp; 0-vote snubs.
+                all 90+ legends, role leaders, losing gems &amp; 0-vote snubs.
               </p>
             </div>
-            {hasFiltersActive && (
+            {(hasFiltersActive || roleFilter !== "ALL") && (
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={resetFilters}
+                onClick={() => {
+                  setRoleFilter("ALL");
+                  resetFilters();
+                }}
               >
                 Reset Filters
               </button>
@@ -440,7 +480,7 @@ export function HistoricalBrownlowScoreView({ onOpenPlayer, onOpenClub }) {
               <input
                 type="search"
                 className="inp"
-                style={{ width: 160, fontSize: 12.5 }}
+                style={{ width: 150, fontSize: 12.5 }}
                 placeholder="Search player..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -449,7 +489,7 @@ export function HistoricalBrownlowScoreView({ onOpenPlayer, onOpenClub }) {
 
               <select
                 className="sel"
-                style={{ width: "auto", minWidth: 115, fontSize: 12.5 }}
+                style={{ width: "auto", minWidth: 110, fontSize: 12.5 }}
                 value={yearFilter}
                 onChange={(e) => setYearFilter(e.target.value)}
                 aria-label="Filter by season year"
@@ -464,7 +504,7 @@ export function HistoricalBrownlowScoreView({ onOpenPlayer, onOpenClub }) {
 
               <select
                 className="sel"
-                style={{ width: "auto", minWidth: 130, fontSize: 12.5 }}
+                style={{ width: "auto", minWidth: 120, fontSize: 12.5 }}
                 value={clubFilter}
                 onChange={(e) => setClubFilter(e.target.value)}
                 aria-label="Filter by club"
@@ -479,7 +519,22 @@ export function HistoricalBrownlowScoreView({ onOpenPlayer, onOpenClub }) {
 
               <select
                 className="sel"
-                style={{ width: "auto", minWidth: 125, fontSize: 12.5 }}
+                style={{ width: "auto", minWidth: 115, fontSize: 12.5 }}
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                aria-label="Filter by position role"
+              >
+                <option value="ALL">All Roles</option>
+                <option value="M">Midfielders</option>
+                <option value="K">Key Forwards</option>
+                <option value="S">Small/Med Fwds</option>
+                <option value="R">Rucks</option>
+                <option value="D">Defenders</option>
+              </select>
+
+              <select
+                className="sel"
+                style={{ width: "auto", minWidth: 120, fontSize: 12.5 }}
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 aria-label="Sort historical performances"
@@ -620,6 +675,8 @@ export function HistoricalBrownlowScoreView({ onOpenPlayer, onOpenClub }) {
                               </span>
                             </strong>
                           </button>
+
+                          <span className="bl-role-tag">{perf.roleLabel}</span>
 
                           <span
                             className="bl-year-badge"
@@ -1122,6 +1179,117 @@ export function HistoricalBrownlowScoreView({ onOpenPlayer, onOpenClub }) {
             </div>
           </div>
         </>
+      )}
+
+      {/* ============================================================
+          SUB-VIEW 4: #2 ALL-TIME (2016-2026) UMPIRE SNUBS VS FAVOURITES
+          ============================================================ */}
+      {subView === "radar" && (
+        <div className="card">
+          <div className="ch">
+            <div>
+              <div className="bc-kicker" style={{ marginBottom: 2 }}>
+                OFFICIAL BROWNLOW VOTES VS 0–100 MODEL (2016–2026)
+              </div>
+              <h3>All-Time Umpire Snubs vs Umpire Favourites</h3>
+              <p className="sub">
+                Who AFL umpires systematically under-polled vs rewarded above
+                their 0–100 BL match impact across 2,169 Home &amp; Away games
+                (min 40 games).
+              </p>
+            </div>
+          </div>
+
+          <div className="radar-split-grid">
+            <div className="radar-col">
+              <div className="radar-col-head is-snub">
+                <strong>Biggest Umpire Snubs (2016–26)</strong>
+                <span className="sub" style={{ fontSize: 11 }}>
+                  Official votes &lt; Model BL votes
+                </span>
+              </div>
+              <div className="bl-perf-list">
+                {UMPIRE_SNUBS.map((r, idx) => (
+                  <button
+                    key={`us-${r.player}`}
+                    type="button"
+                    className="radar-row"
+                    onClick={() => handlePlayerClick(r.player)}
+                  >
+                    <span className="radar-who">
+                      <span className="st-rank" style={{ minWidth: 18 }}>
+                        {idx + 1}
+                      </span>
+                      <ClubBadge code={r.club} showCode={false} />
+                      <strong>{shortPlayerName(r.player)}</strong>
+                      {r.snubs78 > 0 && (
+                        <span
+                          className="pill p-err"
+                          style={{ fontSize: 10, padding: "1px 5px" }}
+                          title="Games rated 78+ out of 100 with 0 official Brownlow votes"
+                        >
+                          {r.snubs78}× 0v
+                        </span>
+                      )}
+                    </span>
+                    <span className="radar-nums">
+                      <span className="sub" style={{ fontSize: 11 }}>
+                        {r.officialVotes}v vs {r.modelVotes}v BL
+                      </span>
+                      <span
+                        className="pill p-err"
+                        style={{ fontSize: 11, padding: "2px 6px" }}
+                      >
+                        {r.diff}v
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="radar-col">
+              <div className="radar-col-head is-over">
+                <strong>Biggest Umpire Favourites (2016–26)</strong>
+                <span className="sub" style={{ fontSize: 11 }}>
+                  Official votes &gt; Model BL votes
+                </span>
+              </div>
+              <div className="bl-perf-list">
+                {UMPIRE_FAVS.map((r, idx) => (
+                  <button
+                    key={`uf-${r.player}`}
+                    type="button"
+                    className="radar-row"
+                    onClick={() => handlePlayerClick(r.player)}
+                  >
+                    <span className="radar-who">
+                      <span className="st-rank" style={{ minWidth: 18 }}>
+                        {idx + 1}
+                      </span>
+                      <ClubBadge code={r.club} showCode={false} />
+                      <strong>{shortPlayerName(r.player)}</strong>
+                      <span className="sub" style={{ fontSize: 11 }}>
+                        {r.games}g
+                      </span>
+                    </span>
+                    <span className="radar-nums">
+                      <span className="sub" style={{ fontSize: 11 }}>
+                        {r.officialVotes}v vs {r.modelVotes}v BL
+                      </span>
+                      <span
+                        className="pill p-ok"
+                        style={{ fontSize: 11, padding: "2px 6px" }}
+                      >
+                        +{r.diff}v
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

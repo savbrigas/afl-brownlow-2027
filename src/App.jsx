@@ -1781,7 +1781,10 @@ export default function App() {
                 {activeTab === "rundown" && (
                   <RundownTab
                     predictions={predictions}
+                    matchStats={matchStats}
                     ineligible={ineligible}
+                    injuries={injuries}
+                    watchlist={watchlist}
                     onGoFixtures={() => handleSelectTab("fixtures")}
                     onSeedDemo={handleSeedDemo}
                     onOpenPlayer={handleOpenPlayer}
@@ -1820,6 +1823,7 @@ export default function App() {
                     matchStats={matchStats}
                     syncingMatchStats={syncingMatchStats}
                     loadingAllMatchStats={loadingAllMatchStats}
+                    watchlist={watchlist}
                     savedMultis={savedMultis}
                     ineligible={ineligible}
                     injuries={injuries}
@@ -2021,6 +2025,7 @@ export default function App() {
             <CompareModal
               initialPlayerA={compareState.playerA}
               predictions={predictions}
+              matchStats={matchStats}
               ineligible={ineligible}
               onAddH2HLeg={handleAddH2HLeg}
               onClose={() => setCompareState(null)}

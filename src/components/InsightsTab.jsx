@@ -27,6 +27,7 @@ import {
   formatOdds,
 } from "../lib/betBuilder";
 import { shortPlayerName } from "../lib/format";
+import { buildClubRunHomeMatrix } from "../lib/scheduleAndBleedEngine";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
 import { PlayerPicker } from "./PlayerPicker";
@@ -105,6 +106,7 @@ export function InsightsTab({
   predictions,
   matchStats = {},
   officialVotes = {},
+  watchlist = [],
   savedMultis = [],
   ineligible = {},
   injuries = {},
@@ -129,15 +131,21 @@ export function InsightsTab({
     : CONFIG.USERS[0];
   const [subTab, setSubTab] = useState(initialSubTab || "profiles");
   const [selectedMate, setSelectedMate] = useState(defaultSeat);
+  const [runHomeWindow, setRunHomeWindow] = useState(5); // 5 | 8 | "all"
 
   const seasonBL = useMemo(
     () => buildSeasonBrownlowRatings(matchStats, predictions),
     [matchStats, predictions]
   );
 
+  const runHomeMatrix = useMemo(
+    () => buildClubRunHomeMatrix(predictions, matchStats, runHomeWindow),
+    [predictions, matchStats, runHomeWindow]
+  );
+
   useEffect(() => {
     if (
-      (subTab === "lab" || subTab === "scores") &&
+      (subTab === "lab" || subTab === "scores" || subTab === "profiles") &&
       seasonBL.summaryOnlyCount > 0 &&
       onEnsureAllMatchStats
     ) {
@@ -157,6 +165,61 @@ export function InsightsTab({
     () => calcTipsterProfile(predictions, selectedMate),
     [predictions, selectedMate]
   );
+
+  // #12 Tipster Bias & Blindspot Fingerprint (Win Bias, Goal-Kicker Bias, Avg BL of 3v, Club Loyalty, Contrarian Index)
+  const tipsterFingerprint = useMemo(() => {
+    const perfByMatchPlayer = {};
+    seasonBL.performances.forEach((p) => {
+      perfByMatchPlayer[`${p.matchId}|${p.player}`] = p;
+    });
+
+    let v3Synced = 0;
+    let v3Win = 0;
+    let v3Goals = 0;
+    let v3BLSum = 0;
+    let crewV3Goals = 0;
+    let crewV3Count = 0;
+
+    const mateEntries = predictions?.[selectedMate] || {};
+    Object.entries(mateEntries).forEach(([matchId, entry]) => {
+      if (!entry?.ok || !entry.v3) return;
+      const perf = perfByMatchPlayer[`${matchId}|${entry.v3}`];
+      if (!perf) return;
+      v3Synced += 1;
+      if (perf.isWinner) v3Win += 1;
+      v3Goals += perf.gl;
+      v3BLSum += perf.ratingExact;
+    });
+
+    CONFIG.USERS.forEach((u) => {
+      Object.entries(predictions?.[u] || {}).forEach(([matchId, entry]) => {
+        if (!entry?.ok || !entry.v3) return;
+        const perf = perfByMatchPlayer[`${matchId}|${entry.v3}`];
+        if (!perf) return;
+        crewV3Count += 1;
+        crewV3Goals += perf.gl;
+      });
+    });
+
+    const winBiasPct = v3Synced > 0 ? Math.round((v3Win / v3Synced) * 100) : null;
+    const avgGoals3v = v3Synced > 0 ? Number((v3Goals / v3Synced).toFixed(2)) : null;
+    const crewAvgGoals3v =
+      crewV3Count > 0 ? Number((crewV3Goals / crewV3Count).toFixed(2)) : null;
+    const avgBL3v = v3Synced > 0 ? Math.round(v3BLSum / v3Synced) : null;
+    const contrarianPct =
+      profile.sharedGames > 0 ? Math.max(0, 100 - profile.v3AgreementPct) : 0;
+    const loyalClub = profile.clubLove?.[0] || null;
+
+    return {
+      v3Synced,
+      winBiasPct,
+      avgGoals3v,
+      crewAvgGoals3v,
+      avgBL3v,
+      contrarianPct,
+      loyalClub,
+    };
+  }, [predictions, selectedMate, seasonBL.performances, profile]);
 
   const matrix = useMemo(() => calcAgreementMatrix(predictions), [predictions]);
 
@@ -369,6 +432,7 @@ export function InsightsTab({
           <BrownlowScoreHubSection
             matchStats={matchStats}
             predictions={predictions}
+            watchlist={watchlist}
             syncingMatchStats={syncingMatchStats}
             loadingAllMatchStats={loadingAllMatchStats}
             onEnsureAllMatchStats={onEnsureAllMatchStats}
@@ -1175,6 +1239,158 @@ export function InsightsTab({
               </div>
             </CollapsibleCard>
           )}
+
+          {/* #7 Club "Run Home" Schedule Difficulty Matrix */}
+          <CollapsibleCard
+            title="Club Run Home Schedule Difficulty Matrix"
+            subtitle={`From Round ${runHomeMatrix.startR} onwards — Green = soft vote-bleed matchup, Red = lockdown opponent`}
+            badge={
+              runHomeWindow === "all"
+                ? `R${runHomeMatrix.startR}–R24`
+                : `Next ${runHomeWindow} Rds`
+            }
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+            style={{ marginTop: 14 }}
+          >
+            <div className="bar" style={{ marginBottom: 10 }}>
+              <div className="seg" aria-label="Schedule difficulty window">
+                {[
+                  { id: 5, label: "Next 5" },
+                  { id: 8, label: "Next 8" },
+                  { id: "all", label: "Full Run Home" },
+                ].map((opt) => (
+                  <button
+                    key={String(opt.id)}
+                    type="button"
+                    className={runHomeWindow === opt.id ? "active" : ""}
+                    onClick={() => setRunHomeWindow(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <div className="rh-legend">
+                <span className="rh-chip is-easy">Soft</span>
+                <span className="rh-chip is-med">Medium</span>
+                <span className="rh-chip is-hard">Tough</span>
+              </div>
+            </div>
+
+            <div className="rh-matrix">
+              {runHomeMatrix.list.map((c, idx) => (
+                <div key={c.club} className="rh-row">
+                  <button
+                    type="button"
+                    className="rh-club-btn"
+                    onClick={() => onOpenClub?.(c.club)}
+                    title={`Open ${c.name} Club Deep-Dive`}
+                  >
+                    <span className="st-rank" style={{ minWidth: 18 }}>
+                      {idx + 1}
+                    </span>
+                    <ClubBadge code={c.club} />
+                  </button>
+
+                  <div className="rh-chips rh-chips-scroll">
+                    {c.games.map((g) => (
+                      <span
+                        key={g.matchId}
+                        className={`rh-chip is-${g.diff}`}
+                        title={`R${g.round} ${g.isHome ? "vs" : "@"} ${g.oppName} (${g.venue || "TBA"}) · Opp concedes ${g.oppVotesPg}v/g (${g.diffLabel})`}
+                      >
+                        R{g.round} {g.isHome ? "v" : "@"} {g.opp}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="rh-score-col">
+                    <span className={`pill p-${c.tone}`} style={{ fontSize: 10.5, padding: "2px 7px" }}>
+                      {c.avgEase}/100
+                    </span>
+                    <span className="sub" style={{ fontSize: 10.5 }}>
+                      {c.voteBoost >= 0 ? `+${c.voteBoost}` : c.voteBoost}v est
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CollapsibleCard>
+
+          {/* #8 "Vote Bleed" — Clubs That Concede the Most Brownlow Votes */}
+          <CollapsibleCard
+            title="Vote Bleed — Clubs That Concede the Most Votes"
+            subtitle={
+              runHomeMatrix.bleed.liveScoredMatches > 0
+                ? `Blends live 2027 consensus (${runHomeMatrix.bleed.liveScoredMatches} games) with 2023–2026 official AFL baseline`
+                : "2023–2026 official AFL baseline — which opponents surrender the most Brownlow votes & highest rival BL scores"
+            }
+            badge="18 Clubs"
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+            style={{ marginTop: 14 }}
+          >
+            <div className="tbl-wrap">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th style={{ width: 28 }}>#</th>
+                    <th>Opponent</th>
+                    <th className="r">Opp v/g</th>
+                    <th className="r">Opp 3v%</th>
+                    <th className="r">Rival #1 BL</th>
+                    <th className="r proj-hide-xs">Mid / Fwd</th>
+                    <th className="r">Target</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {runHomeMatrix.bleed.list.map((b, idx) => (
+                    <tr
+                      key={b.club}
+                      className="clickable-row"
+                      onClick={() => onOpenClub?.(b.club)}
+                    >
+                      <td className="num">{idx + 1}</td>
+                      <td>
+                        <div className="player-cell">
+                          <ClubBadge code={b.club} />
+                          <strong style={{ fontSize: 12.5 }}>{b.name}</strong>
+                        </div>
+                      </td>
+                      <td className="r">
+                        <strong>{b.blendedVotesPg.toFixed(2)}</strong>
+                      </td>
+                      <td className="r num">{b.blended3vPct}%</td>
+                      <td className="r">
+                        <span
+                          className={`bl-score-pill tier-${
+                            b.oppTop1BL >= 82
+                              ? "strong"
+                              : b.oppTop1BL >= 76
+                              ? "solid"
+                              : "quiet"
+                          }`}
+                        >
+                          {b.oppTop1BL}
+                        </span>
+                      </td>
+                      <td className="r proj-hide-xs" style={{ fontSize: 11.5, color: "var(--mut)" }}>
+                        {b.midBleedPct}% / {b.fwdBleedPct}%
+                      </td>
+                      <td className="r">
+                        <span
+                          className={`pill p-${b.tone}`}
+                          style={{ fontSize: 10.5, padding: "2px 7px" }}
+                        >
+                          {b.tier}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CollapsibleCard>
         </>
       )}
 
@@ -1319,6 +1535,104 @@ export function InsightsTab({
                         ? `${profile.mateSimilarity[0].top3Pct}% top-3 overlap · ${profile.mateSimilarity[0].exactV3Pct}% exact 3v`
                         : "Waiting on mates' tips"}
                     </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* #12 Tipster Bias & Blindspot Fingerprint */}
+              <div className="card fp-card" style={{ marginBottom: 14 }}>
+                <div className="ch" style={{ marginBottom: 8 }}>
+                  <div>
+                    <div className="bc-kicker" style={{ marginBottom: 2 }}>
+                      VOTING HABITS &amp; BLINDSPOTS
+                    </div>
+                    <h3>{profile.seat}&apos;s Bias &amp; Blindspot Fingerprint</h3>
+                    <p className="sub">
+                      Hidden tipping patterns measured across confirmed picks
+                      {tipsterFingerprint.v3Synced > 0
+                        ? ` and ${tipsterFingerprint.v3Synced} synced match box scores`
+                        : " (sync match stats to unlock Winning-Team, Goal-Kicker & 3v BL metrics)"}
+                      .
+                    </p>
+                  </div>
+                </div>
+
+                <div className="fp-grid">
+                  <div className="fp-tile">
+                    <span className="fp-lbl">Contrarian Index</span>
+                    <strong className="fp-val">
+                      {tipsterFingerprint.contrarianPct}%
+                    </strong>
+                    <span className="sub" style={{ fontSize: 11 }}>
+                      Disagrees with crew 3v BOG
+                    </span>
+                  </div>
+
+                  <div className="fp-tile">
+                    <span className="fp-lbl">Club Loyalty Bias</span>
+                    <strong className="fp-val">
+                      {tipsterFingerprint.loyalClub ? (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                          <ClubBadge code={tipsterFingerprint.loyalClub.c} />
+                          <span>+{formatVotes(tipsterFingerprint.loyalClub.delta, true)}v</span>
+                        </span>
+                      ) : (
+                        "Neutral"
+                      )}
+                    </strong>
+                    <span className="sub" style={{ fontSize: 11 }}>
+                      Biggest club tilt vs crew
+                    </span>
+                  </div>
+
+                  <div className="fp-tile">
+                    <span className="fp-lbl">Winning-Team Bias</span>
+                    <strong className="fp-val">
+                      {tipsterFingerprint.winBiasPct != null
+                        ? `${tipsterFingerprint.winBiasPct}%`
+                        : "—"}
+                    </strong>
+                    <span className="sub" style={{ fontSize: 11 }}>
+                      3v picks on winning side
+                    </span>
+                  </div>
+
+                  <div className="fp-tile">
+                    <span className="fp-lbl">Goal-Kicker Bias</span>
+                    <strong className="fp-val">
+                      {tipsterFingerprint.avgGoals3v != null
+                        ? `${tipsterFingerprint.avgGoals3v} G`
+                        : "—"}
+                    </strong>
+                    <span className="sub" style={{ fontSize: 11 }}>
+                      {tipsterFingerprint.crewAvgGoals3v != null
+                        ? `Crew avg ${tipsterFingerprint.crewAvgGoals3v} G per 3v`
+                        : "Avg goals of your 3v picks"}
+                    </span>
+                  </div>
+
+                  <div className="fp-tile">
+                    <span className="fp-lbl">Avg BL of 3v Picks</span>
+                    <strong className="fp-val">
+                      {tipsterFingerprint.avgBL3v != null ? (
+                        <span
+                          className={`bl-score-pill tier-${
+                            tipsterFingerprint.avgBL3v >= 85
+                              ? "elite"
+                              : tipsterFingerprint.avgBL3v >= 74
+                              ? "strong"
+                              : "solid"
+                          }`}
+                        >
+                          {tipsterFingerprint.avgBL3v}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </strong>
+                    <span className="sub" style={{ fontSize: 11 }}>
+                      Eye test vs 0–100 BL model
+                    </span>
                   </div>
                 </div>
               </div>

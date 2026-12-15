@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CONFIG, clubColor, clubName } from "../data/config";
+import { calcMatchTeamDominance } from "../lib/brownlowRatingCore";
 import { shortPlayerName } from "../lib/format";
 import { hapticTap } from "../lib/haptics";
 import {
@@ -30,6 +31,8 @@ export function MatchStatsModal({
   const [sortBy, setSortBy] = useState("brownlow"); // "brownlow" | "di" | "ki" | "hb" | "tk" | "gl" | "cl" | "mk"
   const [sortDir, setSortDir] = useState("desc"); // "desc" | "asc"
   const [search, setSearch] = useState("");
+  const [hoveredPlayer, setHoveredPlayer] = useState(null);
+  const [modelDrafted, setModelDrafted] = useState(false);
   const sheetRef = useSheetDragDismiss(onClose);
 
   const handleColumnSort = (colKey) => {
@@ -51,6 +54,10 @@ export function MatchStatsModal({
   const [saving, setSaving] = useState(false);
 
   const rankedPlayers = useMemo(() => rankMatchPlayers(matchStat), [matchStat]);
+  const dominance = useMemo(
+    () => calcMatchTeamDominance(matchStat),
+    [matchStat]
+  );
 
   // Toss-up Decider state (2-way or 3-way order shuffle)
   const [tossMode, setTossMode] = useState("2way"); // "2way" | "3way"
@@ -141,17 +148,10 @@ export function MatchStatsModal({
     match?.r,
   ]);
 
-  if (!match) return null;
-
-  const hClub = match.h;
-  const aClub = match.a;
-  const hPts = Number(matchStat?.home_pts) || 0;
-  const aPts = Number(matchStat?.away_pts) || 0;
-  const winnerClub = hPts > aPts ? hClub : aPts > hPts ? aClub : null;
-  const margin = Math.abs(hPts - aPts);
-  const heroColor = clubColor(winnerClub || hClub);
-
-  const canVote = Boolean(currentSeat && onSaveVote);
+  const matchId = match?.id || "";
+  const matchRound = match?.r || 0;
+  const voteNote = currentVoteEntry?.note || "";
+  const canVote = Boolean(match && currentSeat && onSaveVote);
   const hasAll3 = Boolean(draft.v3 && draft.v2 && draft.v1);
   const isAlreadySaved =
     Boolean(currentVoteEntry?.ok) &&
@@ -159,28 +159,43 @@ export function MatchStatsModal({
     currentVoteEntry.v2 === draft.v2 &&
     currentVoteEntry.v1 === draft.v1;
 
-  const assignSlot = (slotNum, playerName) => {
-    if (!canVote) return;
-    hapticTap(10);
-    const key = slotNum === 3 ? "v3" : slotNum === 2 ? "v2" : "v1";
-    setDraft((prev) => {
-      // Toggle off if already in that slot
-      if (prev[key] === playerName) {
-        return { ...prev, [key]: "" };
-      }
-      const next = { ...prev };
-      // Clear player from any other slot to avoid duplicates
-      if (next.v3 === playerName) next.v3 = "";
-      if (next.v2 === playerName) next.v2 = "";
-      if (next.v1 === playerName) next.v1 = "";
-      next[key] = playerName;
-      return next;
-    });
-  };
+  const assignSlot = useCallback(
+    (slotNum, playerName) => {
+      if (!canVote) return;
+      hapticTap(10);
+      setModelDrafted(false);
+      const key = slotNum === 3 ? "v3" : slotNum === 2 ? "v2" : "v1";
+      setDraft((prev) => {
+        if (prev[key] === playerName) {
+          return { ...prev, [key]: "" };
+        }
+        const next = { ...prev };
+        if (next.v3 === playerName) next.v3 = "";
+        if (next.v2 === playerName) next.v2 = "";
+        if (next.v1 === playerName) next.v1 = "";
+        next[key] = playerName;
+        return next;
+      });
+    },
+    [canVote]
+  );
+
+  const handleDraftModel = useCallback(() => {
+    if (!canVote || rankedPlayers.length < 3) return;
+    const sug = suggestTop3ForMatch(matchStat, matchRound);
+    const v3 = sug?.v3 || rankedPlayers[0]?.p || "";
+    const v2 = sug?.v2 || rankedPlayers[1]?.p || "";
+    const v1 = sug?.v1 || rankedPlayers[2]?.p || "";
+    if (!v3 || !v2 || !v1) return;
+    hapticTap([8, 16, 10]);
+    setDraft({ v3, v2, v1 });
+    setModelDrafted(true);
+  }, [canVote, rankedPlayers, matchStat, matchRound]);
 
   const assignPair = (firstSlot, firstName, secondName) => {
     if (!canVote) return;
     hapticTap([10, 20, 12]);
+    setModelDrafted(false);
     const k1 = firstSlot === 3 ? "v3" : "v2";
     const k2 = firstSlot === 3 ? "v2" : "v1";
     setDraft((prev) => {
@@ -210,33 +225,87 @@ export function MatchStatsModal({
     } else if (!tossBName) {
       setTossBName(playerName);
     } else {
-      // Shift B -> A, new -> B
       setTossAName(tossBName);
       setTossBName(playerName);
     }
   };
 
-  const handleConfirmVotes = async () => {
-    if (!canVote || !hasAll3) return;
+  const handleConfirmVotes = useCallback(async () => {
+    if (!canVote || !hasAll3 || !matchId) return;
     setSaving(true);
     try {
       hapticTap([12, 24, 14]);
+      setModelDrafted(false);
       await onSaveVote(
         currentSeat,
-        match.id,
+        matchId,
         {
           v3: draft.v3,
           v2: draft.v2,
           v1: draft.v1,
           ok: true,
-          note: currentVoteEntry?.note || "",
+          note: voteNote,
         },
-        `${match.id} 3-2-1 votes confirmed`
+        `${matchId} 3-2-1 votes confirmed`
       );
     } finally {
       setSaving(false);
     }
-  };
+  }, [canVote, hasAll3, onSaveVote, currentSeat, matchId, draft, voteNote]);
+
+  // #20 Desktop keyboard shortcuts: 3/2/1 on hovered player, D to draft model 3-2-1, Cmd/Ctrl+Enter to confirm
+  useEffect(() => {
+    if (!canVote) return undefined;
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && hasAll3 && !saving) {
+        e.preventDefault();
+        handleConfirmVotes();
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key.toLowerCase() === "d" && rankedPlayers.length >= 3) {
+        e.preventDefault();
+        handleDraftModel();
+        return;
+      }
+      if (activeView === "box" && hoveredPlayer) {
+        if (e.key === "3") {
+          e.preventDefault();
+          assignSlot(3, hoveredPlayer);
+        } else if (e.key === "2") {
+          e.preventDefault();
+          assignSlot(2, hoveredPlayer);
+        } else if (e.key === "1") {
+          e.preventDefault();
+          assignSlot(1, hoveredPlayer);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    canVote,
+    hasAll3,
+    saving,
+    activeView,
+    hoveredPlayer,
+    rankedPlayers.length,
+    assignSlot,
+    handleDraftModel,
+    handleConfirmVotes,
+  ]);
+
+  if (!match) return null;
+
+  const hClub = match.h;
+  const aClub = match.a;
+  const hPts = Number(matchStat?.home_pts) || 0;
+  const aPts = Number(matchStat?.away_pts) || 0;
+  const winnerClub = hPts > aPts ? hClub : aPts > hPts ? aClub : null;
+  const margin = Math.abs(hPts - aPts);
+  const heroColor = clubColor(winnerClub || hClub);
 
   const seatLabel = currentSeat === CONFIG.AFL ? "AFL.com.au" : currentSeat;
 
@@ -394,16 +463,11 @@ export function MatchStatsModal({
                 {rankedPlayers.length >= 3 && (
                   <button
                     type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      const sug = suggestTop3ForMatch(matchStat, match?.r || 0);
-                      if (!sug) return;
-                      hapticTap([8, 16, 10]);
-                      setDraft({ v3: sug.v3, v2: sug.v2, v1: sug.v1 });
-                    }}
-                    title="Auto-draft 3-2-1 using match box score + historical umpire DNA (unconfirmed so you can tweak)"
+                    className={`btn btn-sm ${modelDrafted ? "btn-ok" : ""}`}
+                    onClick={handleDraftModel}
+                    title="Auto-draft 3-2-1 from 0–100 Brownlow Match Ratings (shortcut: D)"
                   >
-                    &#9889; Auto-Draft
+                    &#9889; Draft Model 3-2-1
                   </button>
                 )}
                 <button
@@ -419,6 +483,11 @@ export function MatchStatsModal({
                     : `Confirm ${seatLabel} 3-2-1`}
                 </button>
               </div>
+              {modelDrafted && (
+                <div className="ms-draft-note">
+                  Drafted from 0–100 BL ratings &amp; win bias — tweak any slot or hit Confirm (⌘/Ctrl+Enter).
+                </div>
+              )}
             </div>
           )}
 
@@ -462,6 +531,72 @@ export function MatchStatsModal({
             </div>
           ) : (
             <>
+              {/* #4 Match Team BL Dominance & #1 vs #2 Separation Strip */}
+              {dominance && (
+                <div className="ms-dom-card">
+                  <div className="ms-dom-top">
+                    <div className="ms-dom-side">
+                      <ClubBadge code={hClub} showCode={false} />
+                      <span className={`bl-score-pill tier-${dominance.home.tier}`}>
+                        {dominance.home.agg}
+                      </span>
+                      <span className="ms-dom-meta">
+                        Top-5: <strong>{dominance.home.top5}</strong>
+                      </span>
+                    </div>
+
+                    <div className="ms-dom-mid">
+                      <span className={`pill p-${dominance.sepTone}`} style={{ fontSize: 10.5 }}>
+                        {dominance.sepLabel} (+{dominance.gap12} BL)
+                      </span>
+                      {dominance.top1 && dominance.top2 && (
+                        <span className="sub" style={{ fontSize: 10.5 }}>
+                          #1 {shortPlayerName(dominance.top1.p)} ({dominance.top1.bl.rating}) vs #2{" "}
+                          {shortPlayerName(dominance.top2.p)} ({dominance.top2.bl.rating})
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="ms-dom-side ms-dom-side-r">
+                      <span className="ms-dom-meta">
+                        Top-5: <strong>{dominance.away.top5}</strong>
+                      </span>
+                      <span className={`bl-score-pill tier-${dominance.away.tier}`}>
+                        {dominance.away.agg}
+                      </span>
+                      <ClubBadge code={aClub} showCode={false} />
+                    </div>
+                  </div>
+                  <div className="ms-dom-bar" aria-hidden="true">
+                    <div
+                      className="ms-dom-fill-h"
+                      style={{
+                        width: `${Math.round(
+                          (dominance.home.agg /
+                            Math.max(1, dominance.home.agg + dominance.away.agg)) *
+                            100
+                        )}%`,
+                        background: clubColor(hClub),
+                      }}
+                    />
+                    <div
+                      className="ms-dom-fill-a"
+                      style={{
+                        width: `${
+                          100 -
+                          Math.round(
+                            (dominance.home.agg /
+                              Math.max(1, dominance.home.agg + dominance.away.agg)) *
+                              100
+                          )
+                        }%`,
+                        background: clubColor(aClub),
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
               {/* Sub-tab Switcher: Box Score vs Toss-Up Decider */}
               <div className="seg pm-view-seg" aria-label="Match stats view">
                 <button
@@ -646,6 +781,12 @@ export function MatchStatsModal({
                           return (
                             <tr
                               key={`${pl.c}-${pl.p}`}
+                              onMouseEnter={() => setHoveredPlayer(pl.p)}
+                              onMouseLeave={() =>
+                                setHoveredPlayer((cur) =>
+                                  cur === pl.p ? null : cur
+                                )
+                              }
                               className={
                                 isV3
                                   ? "row-medal-1"

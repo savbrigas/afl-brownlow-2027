@@ -4,6 +4,7 @@ import {
   buildDemoPredictions,
   createEmptyPredictions,
 } from "./consensus";
+import { putIdbMatchStats, readAllIdbMatchStats } from "./idbCache";
 import { isSupabaseConfigured, supabase } from "./supabaseClient";
 
 const SEAT_STORAGE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_seat`;
@@ -400,43 +401,67 @@ export const dataService = {
 
   async fetchMatchStatDetail(matchId) {
     if (!matchId) return null;
-    const localAll = readLocalMatchStats();
+    const [idbAll, localAll] = await Promise.all([
+      readAllIdbMatchStats(),
+      Promise.resolve(readLocalMatchStats()),
+    ]);
+    const cachedFull = idbAll[matchId] || localAll[matchId] || null;
     if (!isSupabaseConfigured) {
-      return localAll[matchId] || null;
+      return cachedFull;
     }
-    const { data, error } = await supabase
-      .from("match_stats")
-      .select("*")
-      .eq("match_id", matchId)
-      .maybeSingle();
-    if (error) {
-      if (isMissingTableError(error)) return localAll[matchId] || null;
-      throw new Error(error.message);
+    try {
+      const { data, error } = await supabase
+        .from("match_stats")
+        .select("*")
+        .eq("match_id", matchId)
+        .maybeSingle();
+      if (error) {
+        if (isMissingTableError(error)) return cachedFull;
+        if (cachedFull) return cachedFull;
+        throw new Error(error.message);
+      }
+      if (!data) return cachedFull;
+      const norm = normalizeMatchStatRow(data, false);
+      if (norm) putIdbMatchStats([norm]).catch(() => {});
+      return norm;
+    } catch (err) {
+      if (cachedFull) return cachedFull;
+      throw err;
     }
-    if (!data) return localAll[matchId] || null;
-    return normalizeMatchStatRow(data, false);
   },
 
   async fetchAllMatchStatDetails() {
-    const localAll = readLocalMatchStats();
+    const [idbAll, localAll] = await Promise.all([
+      readAllIdbMatchStats(),
+      Promise.resolve(readLocalMatchStats()),
+    ]);
+    const offlineMerged = { ...localAll, ...idbAll };
     if (!isSupabaseConfigured) {
-      return localAll;
+      return offlineMerged;
     }
-    const { data, error } = await supabase.from("match_stats").select("*");
-    if (error) {
-      if (isMissingTableError(error)) return localAll;
-      throw new Error(error.message);
+    try {
+      const { data, error } = await supabase.from("match_stats").select("*");
+      if (error) {
+        if (isMissingTableError(error)) return offlineMerged;
+        if (Object.keys(offlineMerged).length > 0) return offlineMerged;
+        throw new Error(error.message);
+      }
+      const cloudFull = normalizeMatchStatsFromRows(data || [], false);
+      const merged = { ...offlineMerged, ...cloudFull };
+      putIdbMatchStats(merged).catch(() => {});
+      writeLocalMatchStats(merged);
+      return merged;
+    } catch (err) {
+      if (Object.keys(offlineMerged).length > 0) return offlineMerged;
+      throw err;
     }
-    const cloudFull = normalizeMatchStatsFromRows(data || [], false);
-    const merged = { ...localAll, ...cloudFull };
-    writeLocalMatchStats(merged);
-    return merged;
   },
 
   async bootstrap() {
     const currentSeat = this.getSavedSeat();
     const local = readLocalStore();
-    const localMatchStats = readLocalMatchStats();
+    const idbMatchStats = await readAllIdbMatchStats();
+    const localMatchStats = { ...readLocalMatchStats(), ...idbMatchStats };
 
     if (!isSupabaseConfigured) {
       return {
@@ -1132,6 +1157,7 @@ export const dataService = {
     const data = await res.json();
     const fetched = data?.stats || {};
     if (Object.keys(fetched).length > 0) {
+      putIdbMatchStats(fetched).catch(() => {});
       const merged = { ...readLocalMatchStats(), ...fetched };
       writeLocalMatchStats(merged);
 

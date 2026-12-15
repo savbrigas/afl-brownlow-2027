@@ -35,6 +35,7 @@ export function InsightsCentreTab({
   matchStats = {},
   syncingMatchStats = false,
   loadingAllMatchStats = false,
+  watchlist = [],
   savedMultis = [],
   ineligible = {},
   injuries = {},
@@ -326,6 +327,7 @@ export function InsightsCentreTab({
               predictions={predictions}
               ineligible={ineligible}
               injuries={injuries}
+              watchlist={watchlist}
               isAdmin={isAdmin}
               isCloudMode={isCloudMode}
               onGoFixtures={onGoFixtures}
@@ -366,6 +368,7 @@ export function InsightsCentreTab({
               predictions={predictions}
               officialVotes={officialVotes}
               matchStats={matchStats}
+              watchlist={watchlist}
               syncingMatchStats={syncingMatchStats}
               loadingAllMatchStats={loadingAllMatchStats}
               savedMultis={savedMultis}

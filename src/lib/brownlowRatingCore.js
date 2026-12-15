@@ -103,6 +103,109 @@ export function getBrownlowRatingTier(rating) {
   return "low";
 }
 
+export const ROLE_LABELS = {
+  M: "Midfielder",
+  K: "Key Forward",
+  S: "Small/Med Fwd",
+  R: "Ruck",
+  D: "Defender",
+};
+
+/**
+ * Lightweight single-game AFL role inference for 2027 synced box scores.
+ */
+export function inferSingleGameRole(pl) {
+  if (!pl) return "M";
+  const ho = Number(pl.ho) || 0;
+  const cl = Number(pl.cl) || 0;
+  const gl = Number(pl.gl) || 0;
+  const di = Number(pl.di) || (Number(pl.ki) || 0) + (Number(pl.hb) || 0);
+  const mk = Number(pl.mk) || 0;
+  const if50 = Number(pl.if50) || 0;
+  const reb = Number(pl.rb) || Number(pl.reb) || 0;
+
+  if (ho >= 12) return "R";
+  if (reb >= 4 && gl === 0 && cl <= 2) return "D";
+  if (gl >= 3 && cl <= 2 && di < 22) return mk >= 5 ? "K" : "S";
+  if (cl >= 3 || di >= 23) return "M";
+  if (gl >= 2 && cl <= 1) return mk >= 5 ? "K" : "S";
+  if (if50 <= 1 && gl === 0 && cl <= 1 && mk >= 4) return "D";
+  if (gl >= 1 && if50 >= 2 && cl <= 1) return "S";
+  return cl >= 2 ? "M" : "D";
+}
+
+/**
+ * #4 Match Team BL Dominance & #1 vs #2 Separation calculator for MatchStatsModal.
+ */
+export function calcMatchTeamDominance(matchStat) {
+  if (!matchStat || !Array.isArray(matchStat.players) || !matchStat.players.length) {
+    return null;
+  }
+  const ctx = buildMatchRatingContext(matchStat);
+  const hClub = matchStat.home_club || "";
+  const aClub = matchStat.away_club || "";
+  const scored = matchStat.players
+    .filter((pl) => pl?.p)
+    .map((pl) => ({
+      p: pl.p,
+      c: pl.c || hClub,
+      bl: calcBrownlowRating100(pl, ctx),
+    }))
+    .sort((a, b) => b.bl.exact - a.bl.exact);
+
+  if (!scored.length) return null;
+
+  const teamAgg = (club) => {
+    const vals = scored
+      .filter((x) => x.c === club)
+      .map((x) => x.bl.exact)
+      .sort((a, b) => b - a);
+    if (!vals.length) return { agg: 0, top5: 0, squad: 0, elite: 0, tier: "low" };
+    const top5 = vals.slice(0, 5).reduce((s, v) => s + v, 0) / Math.min(5, vals.length);
+    const top8 = vals.slice(0, 8).reduce((s, v) => s + v, 0) / Math.min(8, vals.length);
+    const squad = vals.reduce((s, v) => s + v, 0) / vals.length;
+    const agg = Math.round(top5 * 0.55 + top8 * 0.25 + squad * 0.2);
+    const elite = vals.filter((v) => Math.round(v) >= 85).length;
+    return {
+      agg,
+      top5: round1(top5),
+      squad: round1(squad),
+      elite,
+      tier: getBrownlowRatingTier(agg),
+    };
+  };
+
+  const home = teamAgg(hClub);
+  const away = teamAgg(aClub);
+  const top1 = scored[0] || null;
+  const top2 = scored[1] || null;
+  const top3 = scored[2] || null;
+  const gap12 = top1 && top2 ? round1(top1.bl.exact - top2.bl.exact) : 0;
+
+  let sepLabel = "Tight Toss-Up";
+  let sepTone = "warn";
+  if (gap12 >= 5.5) {
+    sepLabel = "Runaway 3v BOG";
+    sepTone = "ok";
+  } else if (gap12 >= 2.5) {
+    sepLabel = "Clear #1 Edge";
+    sepTone = "info";
+  }
+
+  return {
+    homeClub: hClub,
+    awayClub: aClub,
+    home,
+    away,
+    top1,
+    top2,
+    top3,
+    gap12,
+    sepLabel,
+    sepTone,
+  };
+}
+
 /**
  * FotMob-style 0–100 Brownlow Match Rating for a single player in a specific match.
  * 100 = near-perfect historic performance; typical 3-vote BOG lands around 85–91;
@@ -303,6 +406,11 @@ export function buildSeasonBrownlowRatings(matchStats = {}, predictions = {}) {
   const performances = [];
   const playerBuckets = {};
   const clubGameBuckets = {};
+  const radarSources = ["Consensus", ...CONFIG.USERS];
+  const radarBuckets = {};
+  radarSources.forEach((src) => {
+    radarBuckets[src] = {};
+  });
 
   let syncedMatchesCount = 0;
   let summaryOnlyCount = 0;
@@ -330,6 +438,7 @@ export function buildSeasonBrownlowRatings(matchStats = {}, predictions = {}) {
       calcMatchConsensusVotesForPlayer(predictions, matchId);
 
     const perClubThisGame = {};
+    const gamePerfs = [];
 
     players.forEach((pl) => {
       if (!pl?.p) return;
@@ -348,6 +457,7 @@ export function buildSeasonBrownlowRatings(matchStats = {}, predictions = {}) {
       const cl = Number(pl.cl) || 0;
       const mk = Number(pl.mk) || 0;
       const cp = Number(pl.cp) || 0;
+      const role = inferSingleGameRole(pl);
 
       const consensusVotes = round1(voteMap[pl.p] || 0);
       const isSnub = matchHasVotes && bl.rating >= 78 && consensusVotes === 0;
@@ -375,6 +485,8 @@ export function buildSeasonBrownlowRatings(matchStats = {}, predictions = {}) {
         ratingExact: bl.exact,
         tier: bl.tier,
         breakdown: bl.breakdown,
+        role,
+        roleLabel: ROLE_LABELS[role] || "Midfielder",
         di,
         ki,
         hb,
@@ -390,6 +502,7 @@ export function buildSeasonBrownlowRatings(matchStats = {}, predictions = {}) {
       };
 
       performances.push(perf);
+      gamePerfs.push(perf);
 
       if (!playerBuckets[pl.p]) {
         playerBuckets[pl.p] = {
@@ -403,6 +516,51 @@ export function buildSeasonBrownlowRatings(matchStats = {}, predictions = {}) {
 
       if (!perClubThisGame[club]) perClubThisGame[club] = [];
       perClubThisGame[club].push(perf);
+    });
+
+    // Feed #2 Crew vs BL Model "Snub & Overrated" Radar for this match
+    const sortedGame = [...gamePerfs].sort(
+      (a, b) => b.ratingExact - a.ratingExact || b.di - a.di
+    );
+    const modelVoteMap = {};
+    sortedGame.slice(0, 3).forEach((gp, idx) => {
+      modelVoteMap[gp.player] = 3 - idx;
+    });
+
+    const recordRadar = (source, sourceVoteMap) => {
+      sortedGame.forEach((gp) => {
+        const modV = modelVoteMap[gp.player] || 0;
+        const actV = sourceVoteMap[gp.player] || 0;
+        const isSnubGame = gp.rating >= 78 && actV === 0;
+        if (modV === 0 && actV === 0 && !isSnubGame) return;
+        const b = radarBuckets[source];
+        if (!b[gp.player]) {
+          b[gp.player] = {
+            player: gp.player,
+            club: gp.club,
+            games: 0,
+            modelVotes: 0,
+            actualVotes: 0,
+            snubs78: 0,
+            ratingSum: 0,
+          };
+        }
+        b[gp.player].club = gp.club;
+        b[gp.player].games += 1;
+        b[gp.player].modelVotes += modV;
+        b[gp.player].actualVotes += actV;
+        b[gp.player].ratingSum += gp.ratingExact;
+        if (isSnubGame) b[gp.player].snubs78 += 1;
+      });
+    };
+
+    if (matchHasVotes) {
+      recordRadar("Consensus", voteMap);
+    }
+    CONFIG.USERS.forEach((u) => {
+      const e = predictions?.[u]?.[matchId];
+      if (!e || !e.ok || !e.v3 || !e.v2 || !e.v1) return;
+      recordRadar(u, { [e.v3]: 3, [e.v2]: 2, [e.v1]: 1 });
     });
 
     // Aggregate each club's match-level Brownlow performance
@@ -488,10 +646,19 @@ export function buildSeasonBrownlowRatings(matchStats = {}, predictions = {}) {
         perfsByRound.reduce((s, x) => s + x.di, 0) / Math.max(1, games)
       );
       const totalGoals = perfsByRound.reduce((s, x) => s + x.gl, 0);
+      // Most common role across synced games
+      const roleCounts = {};
+      perfsByRound.forEach((x) => {
+        roleCounts[x.role] = (roleCounts[x.role] || 0) + 1;
+      });
+      const role =
+        Object.entries(roleCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "M";
 
       const rec = {
         player: bucket.player,
         club: bucket.club,
+        role,
+        roleLabel: ROLE_LABELS[role] || "Midfielder",
         games,
         avgRating,
         avgExact: round1(avgExact),
@@ -570,6 +737,35 @@ export function buildSeasonBrownlowRatings(matchStats = {}, predictions = {}) {
         b.avgPlayerExact - a.avgPlayerExact
     );
 
+  // Build #2 Snub & Overrated Radar by source
+  const snubRadar = {};
+  radarSources.forEach((src) => {
+    const rows = Object.values(radarBuckets[src]).map((r) => {
+      const modelVotes = round1(r.modelVotes);
+      const actualVotes = round1(r.actualVotes);
+      const diff = round1(actualVotes - modelVotes); // negative = snubbed, positive = over-voted
+      return {
+        player: r.player,
+        club: r.club,
+        games: r.games,
+        modelVotes,
+        actualVotes,
+        diff,
+        snubs78: r.snubs78,
+        avgBL: Math.round(r.ratingSum / Math.max(1, r.games)),
+      };
+    });
+    const underVoted = rows
+      .filter((r) => r.diff <= -0.5 || r.snubs78 > 0)
+      .sort((a, b) => a.diff - b.diff || b.snubs78 - a.snubs78)
+      .slice(0, 15);
+    const overVoted = rows
+      .filter((r) => r.diff >= 0.5)
+      .sort((a, b) => b.diff - a.diff || b.actualVotes - a.actualVotes)
+      .slice(0, 15);
+    snubRadar[src] = { underVoted, overVoted, hasData: rows.length > 0 };
+  });
+
   return {
     hasData: syncedMatchesCount > 0,
     syncedMatchesCount,
@@ -579,5 +775,6 @@ export function buildSeasonBrownlowRatings(matchStats = {}, predictions = {}) {
     playerLeaderboard,
     byClub,
     clubLeaderboard,
+    snubRadar,
   };
 }
