@@ -33,6 +33,10 @@ import { readWatchlist, saveWatchlist } from "./lib/watchlist";
 
 const loadAdminTab = () =>
   import("./components/AdminTab").then((m) => ({ default: m.AdminTab }));
+const loadDailyArcadeTab = () =>
+  import("./components/DailyArcadeTab").then((m) => ({
+    default: m.DailyArcadeTab,
+  }));
 const loadInsightsCentreTab = () =>
   import("./components/InsightsCentreTab").then((m) => ({
     default: m.InsightsCentreTab,
@@ -45,6 +49,7 @@ const loadRundownTab = () =>
   import("./components/RundownTab").then((m) => ({ default: m.RundownTab }));
 
 const AdminTab = lazy(loadAdminTab);
+const DailyArcadeTab = lazy(loadDailyArcadeTab);
 const InsightsCentreTab = lazy(loadInsightsCentreTab);
 const LeaderboardTab = lazy(loadLeaderboardTab);
 const RundownTab = lazy(loadRundownTab);
@@ -116,7 +121,7 @@ function readInitialShortcut() {
   try {
     const params = new URLSearchParams(window.location.search);
     const rawTab = params.get("tab") || "";
-    const validTabs = ["fixtures", "rundown", "leaderboard", "insights", "admin"];
+    const validTabs = ["fixtures", "rundown", "leaderboard", "insights", "arcade", "admin"];
     const tab = validTabs.includes(rawTab) ? rawTab : "fixtures";
     const section = params.get("section") || (params.get("sub") ? "insights" : "hub");
     const subTab = params.get("sub") || "profiles";
@@ -2012,8 +2017,6 @@ export default function App() {
                     marketOdds={marketOdds}
                     slipLegs={slipLegs}
                     onChangeSlipLegs={setSlipLegs}
-                    arcadeScores={theme?.arcadeScores || {}}
-                    onSaveArcadeResult={handleSaveArcadeResult}
                     isAdmin={isAdmin}
                     isCloudMode={isCloudMode}
                     phase2CloudReady={phase2CloudReady}
@@ -2032,6 +2035,16 @@ export default function App() {
                     onOpenPlayer={handleOpenPlayer}
                     onOpenClub={handleOpenClub}
                     onOpenCompare={(p) => setCompareState({ playerA: p || "" })}
+                    onToast={addToast}
+                  />
+                )}
+
+                {activeTab === "arcade" && (
+                  <DailyArcadeTab
+                    currentSeat={currentSeat}
+                    arcadeScores={theme?.arcadeScores || {}}
+                    onSaveArcadeResult={handleSaveArcadeResult}
+                    onOpenPlayer={handleOpenPlayer}
                     onToast={addToast}
                   />
                 )}

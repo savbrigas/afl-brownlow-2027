@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 
 const INSIGHTS_DROPDOWN_ITEMS = [
   { section: "hub", subTab: "profiles", label: "Insights Hub Menu", tag: "Overview" },
-  { section: "arcade", subTab: "profiles", label: "Daily AFL Arcade", tag: "Games" },
   { section: "insights", subTab: "scores", label: "Brownlow Score Hub", tag: "0–100" },
   { section: "projections", subTab: "profiles", label: "Projection Centre", tag: "Model" },
   { section: "insights", subTab: "profiles", label: "Tipster Profiles", tag: "Crew" },
@@ -269,6 +268,17 @@ export function Header({
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            className={`nb ${activeTab === "arcade" ? "active" : ""}`}
+            onClick={() => {
+              setInsightsMenuOpen(false);
+              onSelectTab("arcade");
+            }}
+          >
+            Arcade
+          </button>
 
           {isAdmin && (
             <button
