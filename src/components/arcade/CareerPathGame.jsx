@@ -1,0 +1,380 @@
+import { useEffect, useMemo, useState } from "react";
+import { clubName } from "../../data/config";
+import {
+  getPuzzleNumber,
+  readArcadeDraft,
+  saveArcadeDraft,
+  seededIndex,
+} from "../../lib/arcadeEngine";
+import { hapticTap } from "../../lib/haptics";
+import { ClubBadge } from "../ClubBadge";
+
+const MAX_CLUES = 5;
+const SCORE_BY_CLUE = [100, 80, 60, 40, 20];
+
+let cachedData = null;
+let dataPromise = null;
+function loadCareerData() {
+  if (cachedData) return Promise.resolve(cachedData);
+  if (!dataPromise) {
+    dataPromise = import("../../data/arcadeCareerPathData").then((m) => {
+      cachedData = {
+        puzzles: m.CAREER_PATH_PUZZLES || [],
+        pool: m.CAREER_PATH_POOL || [],
+      };
+      return cachedData;
+    });
+  }
+  return dataPromise;
+}
+
+export function CareerPathGame({
+  currentSeat,
+  dateKey,
+  todayResult,
+  crewTodayMap = {},
+  onCompleteDaily,
+  onOpenPlayer,
+  onToast,
+}) {
+  const [data, setData] = useState(() => cachedData);
+  const [mode, setMode] = useState("daily");
+  const [practiceIdx, setPracticeIdx] = useState(0);
+  const [query, setQuery] = useState("");
+
+  const [dailyGuesses, setDailyGuesses] = useState(() => {
+    if (Array.isArray(todayResult?.guesses)) return todayResult.guesses;
+    const draft = readArcadeDraft(currentSeat, "careerpath", dateKey);
+    return Array.isArray(draft?.guesses) ? draft.guesses : [];
+  });
+  const [practiceGuesses, setPracticeGuesses] = useState([]);
+
+  useEffect(() => {
+    if (cachedData) return;
+    let active = true;
+    loadCareerData().then((d) => {
+      if (active) setData(d);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const puzzle = useMemo(() => {
+    if (!data?.puzzles?.length) return null;
+    if (mode === "practice") {
+      return data.puzzles[practiceIdx % data.puzzles.length];
+    }
+    const idx = seededIndex(dateKey, "careerpath_v1", data.puzzles.length);
+    return data.puzzles[idx];
+  }, [data, mode, practiceIdx, dateKey]);
+
+  const activeGuesses = mode === "daily" ? dailyGuesses : practiceGuesses;
+  const answerName = puzzle?.[0] || "";
+  const isWon = Boolean(answerName && activeGuesses.includes(answerName));
+  const isLost = Boolean(answerName && !isWon && activeGuesses.length >= MAX_CLUES);
+  const isDone = isWon || isLost || (mode === "daily" && Boolean(todayResult));
+  const cluesUnlocked = isDone ? MAX_CLUES : Math.min(MAX_CLUES, activeGuesses.length + 1);
+
+  const suggestions = useMemo(() => {
+    if (!data?.pool?.length || !query.trim() || isDone) return [];
+    const q = query.trim().toLowerCase();
+    const used = new Set(activeGuesses);
+    return data.pool
+      .filter((n) => !used.has(n) && n.toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [data, query, activeGuesses, isDone]);
+
+  const commitGuess = (guessVal) => {
+    if (!puzzle || isDone) return;
+    hapticTap(guessVal === answerName ? [10, 20, 12] : 8);
+    const next = [...activeGuesses, guessVal];
+    setQuery("");
+
+    if (mode === "practice") {
+      setPracticeGuesses(next);
+      return;
+    }
+
+    setDailyGuesses(next);
+    saveArcadeDraft(currentSeat, "careerpath", dateKey, { guesses: next });
+
+    const solvedNow = guessVal === answerName;
+    const failedNow = !solvedNow && next.length >= MAX_CLUES;
+    if (solvedNow || failedNow) {
+      const score = solvedNow ? SCORE_BY_CLUE[next.length - 1] || 20 : 0;
+      onCompleteDaily?.("careerpath", {
+        won: solvedNow,
+        score,
+        tries: next.length,
+        summary: solvedNow ? `Clue ${next.length}/${MAX_CLUES}` : `X/${MAX_CLUES}`,
+        guesses: next,
+      });
+    }
+  };
+
+  const handleShare = async () => {
+    const num = getPuzzleNumber(dateKey);
+    const bar = Array.from({ length: MAX_CLUES }, (_, i) => {
+      if (isWon && i === activeGuesses.length - 1) return "🟩";
+      if (i < activeGuesses.length) return "⬛";
+      return "⬜";
+    }).join("");
+    const text = `🧭 Career Path #${num} (${currentSeat}) — ${
+      isWon ? `Clue ${activeGuesses.length}/${MAX_CLUES}` : `X/${MAX_CLUES}`
+    }\n${bar}\n2027 AFL Predictor Arcade`;
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast?.("Copied Career Path result for WhatsApp!");
+    } catch {
+      onToast?.("Could not access clipboard");
+    }
+  };
+
+  const startPractice = () => {
+    if (!data?.puzzles?.length) return;
+    hapticTap(6);
+    setPracticeIdx(Math.floor(Math.random() * data.puzzles.length));
+    setPracticeGuesses([]);
+    setQuery("");
+    setMode("practice");
+  };
+
+  if (!data || !puzzle) {
+    return (
+      <div className="card" style={{ padding: 18 }}>
+        <span className="sub">Loading Career Path database...</span>
+      </div>
+    );
+  }
+
+  const [, stints, totals, jumpers, highs, coaches, initials] = puzzle;
+
+  return (
+    <div className="arc-game-wrap">
+      <div className="arc-game-head card">
+        <div>
+          <div className="arc-kicker">
+            GAME 5 · 5-CLUE MYSTERY CAREER ·{" "}
+            {mode === "daily" ? `DAILY #${getPuzzleNumber(dateKey)}` : "PRACTICE"}
+          </div>
+          <h3 style={{ margin: "2px 0 4px" }}>🧭 Career Path</h3>
+          <p className="sub" style={{ margin: 0, fontSize: 12.5 }}>
+            Identify the AFL player from progressive career clues. Fewer clues = bigger score (100 → 20 pts).
+          </p>
+        </div>
+        <div className="bar-group">
+          <div className="seg">
+            <button
+              type="button"
+              className={mode === "daily" ? "active" : ""}
+              onClick={() => setMode("daily")}
+            >
+              Daily
+            </button>
+            <button
+              type="button"
+              className={mode === "practice" ? "active" : ""}
+              onClick={startPractice}
+            >
+              Practice
+            </button>
+          </div>
+          <span className="pill p-info">
+            Clue {cluesUnlocked}/{MAX_CLUES}
+          </span>
+        </div>
+      </div>
+
+      {/* Progressive Clues Stack */}
+      <div className="card arc-board-card cp-clues-stack">
+        {/* Clue 1: Club Stints */}
+        <div className="cp-clue is-open">
+          <div className="cp-clue-lbl">Clue 1 · Club Career Path (100 pts)</div>
+          <div className="cp-stints-row">
+            {stints.map((st, idx) => (
+              <div key={`${st[0]}-${idx}`} className="cp-stint-chip">
+                {idx > 0 && <span className="cp-arrow">&rarr;</span>}
+                <ClubBadge code={st[0]} />
+                <span>
+                  <strong>{clubName(st[0])}</strong>{" "}
+                  <span className="sub">
+                    ({st[1]}–{st[2]} · {st[3]}g)
+                  </span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Clue 2: Career Games & Goals */}
+        <div className={`cp-clue ${cluesUnlocked >= 2 ? "is-open" : "is-locked"}`}>
+          <div className="cp-clue-lbl">Clue 2 · Career Games &amp; Goals (80 pts)</div>
+          {cluesUnlocked >= 2 ? (
+            <div className="cp-clue-val">
+              <strong>{totals[0]}</strong> AFL Games ·{" "}
+              <strong>{totals[1]}</strong> Career Goals
+            </div>
+          ) : (
+            <span className="sub">Unlocks after 1st guess or Skip</span>
+          )}
+        </div>
+
+        {/* Clue 3: Jumper Numbers */}
+        <div className={`cp-clue ${cluesUnlocked >= 3 ? "is-open" : "is-locked"}`}>
+          <div className="cp-clue-lbl">Clue 3 · Jumper Number(s) Worn (60 pts)</div>
+          {cluesUnlocked >= 3 ? (
+            <div className="cp-clue-val">
+              {jumpers.length
+                ? jumpers.map((j) => `#${j}`).join(" → ")
+                : "No jumper record"}
+            </div>
+          ) : (
+            <span className="sub">Unlocks after 2nd guess</span>
+          )}
+        </div>
+
+        {/* Clue 4: Single-Game Career Highs */}
+        <div className={`cp-clue ${cluesUnlocked >= 4 ? "is-open" : "is-locked"}`}>
+          <div className="cp-clue-lbl">Clue 4 · Single-Game Career Highs (40 pts)</div>
+          {cluesUnlocked >= 4 ? (
+            <div className="cp-clue-val">
+              Best: <strong>{highs[1]}</strong> Disposals ·{" "}
+              <strong>{highs[0]}</strong> Goals ·{" "}
+              <strong>{highs[2]}</strong> Marks ·{" "}
+              <strong>{highs[3]}</strong> Tackles
+            </div>
+          ) : (
+            <span className="sub">Unlocks after 3rd guess</span>
+          )}
+        </div>
+
+        {/* Clue 5: Coaches & Initials */}
+        <div className={`cp-clue ${cluesUnlocked >= 5 ? "is-open" : "is-locked"}`}>
+          <div className="cp-clue-lbl">Clue 5 · Coaches &amp; Initials (20 pts)</div>
+          {cluesUnlocked >= 5 ? (
+            <div className="cp-clue-val">
+              Initials: <strong>{initials}</strong>
+              {coaches.length > 0 ? ` · Coached by: ${coaches.join(", ")}` : ""}
+            </div>
+          ) : (
+            <span className="sub">Final lifeline — unlocks after 4th guess</span>
+          )}
+        </div>
+      </div>
+
+      {/* Guess Input */}
+      {!isDone && (
+        <div className="arc-search-box card">
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              type="search"
+              className="inp"
+              placeholder="Guess the AFL player..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && suggestions.length > 0) {
+                  e.preventDefault();
+                  commitGuess(suggestions[0]);
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => commitGuess(`(Skipped Clue ${cluesUnlocked})`)}
+            >
+              {cluesUnlocked < MAX_CLUES ? "Next Clue →" : "Give Up"}
+            </button>
+          </div>
+          {suggestions.length > 0 && (
+            <div className="arc-sugg-list" role="listbox">
+              {suggestions.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="arc-sugg-item"
+                  onClick={() => commitGuess(name)}
+                >
+                  <strong>{name}</strong>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Previous Misses */}
+      {activeGuesses.filter((g) => g !== answerName).length > 0 && (
+        <div className="arc-miss-strip">
+          <span className="sub" style={{ fontSize: 11.5, fontWeight: 700 }}>
+            Previous guesses:
+          </span>
+          {activeGuesses
+            .filter((g) => g !== answerName)
+            .map((g, idx) => (
+              <span key={`${g}-${idx}`} className="pill p-err" style={{ fontSize: 11 }}>
+                &times; {g}
+              </span>
+            ))}
+        </div>
+      )}
+
+      {/* Result Banner */}
+      {isDone && (
+        <div className={`card arc-result-card ${isWon ? "is-won" : "is-lost"}`}>
+          <div className="arc-res-top">
+            <div>
+              <div className="arc-kicker">
+                {isWon
+                  ? `SOLVED ON CLUE ${activeGuesses.length}! (${SCORE_BY_CLUE[activeGuesses.length - 1] || 20} PTS)`
+                  : "ANSWER REVEALED"}
+              </div>
+              <div className="arc-answer-row">
+                {stints[stints.length - 1]?.[0] && (
+                  <ClubBadge code={stints[stints.length - 1][0]} />
+                )}
+                <button
+                  type="button"
+                  className="club-link-btn"
+                  style={{ fontSize: 18, fontWeight: 900 }}
+                  onClick={() => onOpenPlayer?.(answerName)}
+                >
+                  {answerName}
+                </button>
+              </div>
+            </div>
+            <div className="bar-group">
+              {mode === "daily" && (
+                <button type="button" className="btn btn-p btn-sm" onClick={handleShare}>
+                  &#128203; Share Result
+                </button>
+              )}
+              <button type="button" className="btn btn-sm" onClick={startPractice}>
+                Next Random Player &rarr;
+              </button>
+            </div>
+          </div>
+
+          {mode === "daily" && Object.keys(crewTodayMap).length > 0 && (
+            <div className="arc-crew-strip">
+              <span className="sub" style={{ fontSize: 11.5, fontWeight: 700 }}>
+                Today&apos;s Crew:
+              </span>
+              {Object.entries(crewTodayMap).map(([seat, r]) => (
+                <span
+                  key={seat}
+                  className={`pill ${r.won ? "p-ok" : "p-err"}`}
+                  style={{ fontSize: 11 }}
+                >
+                  {seat}: {r.summary} ({r.score}pts)
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

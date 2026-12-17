@@ -13234,6 +13234,239 @@ button.active .pill-cnt {
   }
 }
 
+/* ============================================================================
+   DAILY ARCADE WAVE 2: Higher/Lower, Career Path, Blind Box Score
+   ============================================================================ */
+.hl-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.hl-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--mut);
+}
+.hl-dot.is-cur {
+  border-color: var(--acc);
+  color: var(--acc);
+  background: var(--acc-soft);
+}
+.hl-dot.is-ok {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
+.hl-dot.is-bad {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+.hl-stage {
+  padding: 16px;
+}
+.hl-prompt-bar {
+  text-align: center;
+  margin-bottom: 14px;
+}
+.hl-prompt-title {
+  margin: 4px 0 0;
+  font-size: 19px;
+  font-weight: 900;
+}
+.hl-vs-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 640px) {
+  .hl-vs-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.hl-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 20px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--bd);
+  background: var(--sub);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease, transform 0.12s ease, background-color 0.15s ease;
+}
+.hl-choice-btn:hover:not(:disabled) {
+  border-color: var(--acc);
+  background: var(--sf);
+}
+.hl-choice-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.hl-choice-btn.is-win {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.14);
+}
+.hl-choice-btn.is-lose {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.14);
+}
+.hl-choice-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.hl-choice-club {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mut);
+}
+.hl-choice-name {
+  font-size: 18px;
+  font-weight: 900;
+}
+.hl-tap-hint {
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--acc);
+}
+.hl-reveal-val {
+  margin-top: 6px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.hl-reveal-val span {
+  font-size: 12.5px;
+  color: var(--mut);
+}
+.hl-recap-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.hl-recap-row.is-found {
+  border-color: rgba(22, 163, 74, 0.4);
+}
+.hl-recap-row.is-missed {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+.hl-recap-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 13px;
+}
+.hl-recap-pair .is-hi {
+  color: #16a34a;
+}
+[data-theme="dark"] .hl-recap-pair .is-hi {
+  color: #86efac;
+}
+
+/* Career Path & Blind Box Score Progressive Clues */
+.cp-clues-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cp-clue {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.cp-clue.is-open {
+  border-color: var(--bd-strong);
+  background: var(--sf);
+}
+.cp-clue.is-locked {
+  opacity: 0.6;
+  border-style: dashed;
+}
+.cp-clue-lbl {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mut);
+  margin-bottom: 4px;
+}
+.cp-clue-val {
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.cp-stints-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cp-stint-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  font-size: 12.5px;
+}
+.cp-arrow {
+  font-weight: 900;
+  color: var(--acc);
+}
+
+.bb-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 8px;
+}
+.bb-stat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.bb-stat-tile span {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--mut);
+  text-transform: uppercase;
+}
+.bb-stat-tile strong {
+  font-size: 20px;
+  font-weight: 900;
+  margin-top: 2px;
+}
+.bb-stat-tile.is-hero {
+  border-color: rgba(212, 175, 55, 0.55);
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.12), var(--sub));
+}
+
+
 
 
 

@@ -17,6 +17,17 @@ const Top10BlitzGame = lazy(() =>
 const FootyGridGame = lazy(() =>
   import("./arcade/FootyGridGame").then((m) => ({ default: m.FootyGridGame }))
 );
+const HigherLowerGame = lazy(() =>
+  import("./arcade/HigherLowerGame").then((m) => ({ default: m.HigherLowerGame }))
+);
+const CareerPathGame = lazy(() =>
+  import("./arcade/CareerPathGame").then((m) => ({ default: m.CareerPathGame }))
+);
+const BlindBoxScoreGame = lazy(() =>
+  import("./arcade/BlindBoxScoreGame").then((m) => ({
+    default: m.BlindBoxScoreGame,
+  }))
+);
 
 export function DailyArcadeTab({
   currentSeat,
@@ -134,6 +145,38 @@ export function DailyArcadeTab({
               todayResult={todayResult}
               crewTodayMap={crewTodayMap}
               onCompleteDaily={handleCompleteDaily}
+              onToast={onToast}
+            />
+          )}
+          {activeGameId === "higherlower" && (
+            <HigherLowerGame
+              currentSeat={currentSeat}
+              dateKey={todayKey}
+              todayResult={todayResult}
+              crewTodayMap={crewTodayMap}
+              onCompleteDaily={handleCompleteDaily}
+              onToast={onToast}
+            />
+          )}
+          {activeGameId === "careerpath" && (
+            <CareerPathGame
+              currentSeat={currentSeat}
+              dateKey={todayKey}
+              todayResult={todayResult}
+              crewTodayMap={crewTodayMap}
+              onCompleteDaily={handleCompleteDaily}
+              onOpenPlayer={onOpenPlayer}
+              onToast={onToast}
+            />
+          )}
+          {activeGameId === "blindbox" && (
+            <BlindBoxScoreGame
+              currentSeat={currentSeat}
+              dateKey={todayKey}
+              todayResult={todayResult}
+              crewTodayMap={crewTodayMap}
+              onCompleteDaily={handleCompleteDaily}
+              onOpenPlayer={onOpenPlayer}
               onToast={onToast}
             />
           )}
