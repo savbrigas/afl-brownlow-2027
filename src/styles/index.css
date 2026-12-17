@@ -12739,5 +12739,501 @@ button.active .pill-cnt {
   color: var(--brand);
 }
 
+/* ============================================================================
+   DAILY AFL ARCADE (Hub + Games 1–3: Footydle, Top-10 Blitz, Footy Grid 3×3)
+   ============================================================================ */
+.ic-card-arcade {
+  border-top: 2px solid #8b5cf6 !important;
+}
+.ic-ico-purple {
+  background: rgba(139, 92, 246, 0.14);
+  color: #7c3aed;
+}
+[data-theme="dark"] .ic-ico-purple {
+  background: rgba(139, 92, 246, 0.22);
+  color: #c4b5fd;
+}
+.ic-hub-kicker.is-purple {
+  color: #7c3aed;
+}
+[data-theme="dark"] .ic-hub-kicker.is-purple {
+  color: #c4b5fd;
+}
+.ic-hub-cta.is-purple {
+  color: #7c3aed;
+}
+[data-theme="dark"] .ic-hub-cta.is-purple {
+  color: #c4b5fd;
+}
+
+.arc-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 10px;
+}
+.arc-section-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+.arc-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.arc-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.arc-game-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px;
+  border-top: 2px solid var(--acc);
+}
+.arc-game-card.is-done {
+  border-top-color: #16a34a;
+}
+.arc-game-card.is-soon {
+  opacity: 0.72;
+  border-top-color: var(--bd-strong);
+}
+.arc-gc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.arc-gc-ico {
+  font-size: 22px;
+  line-height: 1;
+}
+.arc-gc-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+.arc-gc-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.arc-gc-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  font-size: 11.5px;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.arc-gc-stats strong {
+  color: var(--ink);
+}
+
+.arc-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.arc-quick-pills {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.arc-game-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.arc-game-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+}
+.arc-search-box {
+  padding: 12px;
+  position: relative;
+}
+.arc-sugg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.arc-sugg-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+.arc-sugg-item:hover {
+  border-color: var(--acc);
+  background: var(--sf);
+}
+.arc-sugg-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.arc-board-card {
+  padding: 12px;
+}
+.arc-result-card {
+  padding: 14px;
+  border-left: 4px solid var(--acc);
+}
+.arc-result-card.is-won {
+  border-left-color: #16a34a;
+}
+.arc-result-card.is-lost {
+  border-left-color: #ef4444;
+}
+.arc-res-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.arc-answer-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+}
+.arc-crew-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--bd);
+}
+.arc-miss-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.arc-legend-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+}
+.arc-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.arc-dot.is-exact {
+  background: #16a34a;
+}
+.arc-dot.is-close {
+  background: #d97706;
+}
+
+/* Crew Leaderboard Today Pills */
+.arc-lb-today {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.arc-lb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  white-space: nowrap;
+}
+.arc-lb-pill.is-won {
+  background: rgba(22, 163, 74, 0.14);
+  border-color: rgba(22, 163, 74, 0.35);
+  color: #15803d;
+}
+[data-theme="dark"] .arc-lb-pill.is-won {
+  color: #86efac;
+}
+.arc-lb-pill.is-lost {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #dc2626;
+}
+[data-theme="dark"] .arc-lb-pill.is-lost {
+  color: #fca5a5;
+}
+.arc-lb-pill.is-locked {
+  color: var(--acc);
+}
+.arc-lb-pill.is-pending {
+  color: var(--mut);
+}
+.is-me-row {
+  background: rgba(212, 175, 55, 0.08);
+}
+
+/* Game 1: Footydle Grid */
+.fd-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.fd-grid {
+  display: grid;
+  grid-template-columns: minmax(125px, 1.4fr) repeat(7, minmax(60px, 1fr));
+  gap: 6px;
+  align-items: center;
+  min-width: 560px;
+}
+.fd-head {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mut);
+  padding: 0 2px 6px;
+  border-bottom: 1px solid var(--bd);
+  text-align: center;
+}
+.fd-head > span:first-child {
+  text-align: left;
+}
+.fd-row {
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--bd);
+}
+.fd-row:last-child {
+  border-bottom: none;
+}
+.fd-row.is-hit {
+  background: rgba(22, 163, 74, 0.08);
+  border-radius: 8px;
+}
+.fd-player {
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fd-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 34px;
+  padding: 4px 5px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.fd-cell.is-exact {
+  background: #16a34a;
+  color: #ffffff;
+}
+.fd-cell.is-close {
+  background: #d97706;
+  color: #ffffff;
+}
+.fd-cell.is-miss {
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  color: var(--ink);
+}
+
+/* Game 2: AFL Top-10 Blitz */
+.t10-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.t10-row {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.t10-row.is-found {
+  border-color: rgba(22, 163, 74, 0.48);
+  background: rgba(22, 163, 74, 0.1);
+}
+.t10-row.is-missed {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.06);
+}
+.t10-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13.5px;
+}
+.t10-blank {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+}
+.t10-hint-club {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--sf);
+  border: 1px solid var(--bd);
+  color: var(--mut);
+}
+.t10-val {
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Game 3: Footy Grid 3x3 */
+.fg-matrix {
+  display: grid;
+  grid-template-columns: minmax(76px, 0.85fr) repeat(3, 1fr);
+  gap: 7px;
+  align-items: stretch;
+}
+.fg-corner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fg-col-head,
+.fg-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  text-align: center;
+}
+.fg-crit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.fg-crit-lbl {
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.fg-crit-sub {
+  font-size: 10px;
+  color: var(--mut);
+}
+.fg-cell {
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 11px;
+  border: 1.5px dashed var(--bd-strong);
+  background: var(--sf);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+}
+.fg-cell:hover {
+  border-color: var(--acc);
+}
+.fg-cell.is-selected {
+  border-style: solid;
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px var(--acc-soft);
+}
+.fg-cell.is-filled {
+  border-style: solid;
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.12);
+}
+.fg-cell-plus {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--mut);
+}
+.fg-cell-name {
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.2;
+}
+.fg-pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.fg-sample-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 639px) {
+  .fg-matrix {
+    grid-template-columns: 64px repeat(3, 1fr);
+    gap: 5px;
+  }
+  .fg-cell {
+    min-height: 66px;
+    padding: 4px;
+  }
+  .fg-crit-lbl {
+    font-size: 10.5px;
+  }
+  .fg-crit-sub {
+    display: none;
+  }
+}
+
+
 
 

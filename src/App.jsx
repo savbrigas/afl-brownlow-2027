@@ -1170,6 +1170,39 @@ export default function App() {
     }
   };
 
+  const handleSaveArcadeResult = async (seat, gameId, dateKey, result) => {
+    // Optimistically update local theme.arcadeScores right away
+    setTheme((prev) => {
+      const prevArcade = prev?.arcadeScores || {};
+      return {
+        ...prev,
+        arcadeScores: {
+          ...prevArcade,
+          [gameId]: {
+            ...(prevArcade[gameId] || {}),
+            [dateKey]: {
+              ...(prevArcade[gameId]?.[dateKey] || {}),
+              [seat]: { ...result, seat, gameId, dateKey },
+            },
+          },
+        },
+      };
+    });
+    try {
+      const mergedTheme = await dataService.saveArcadeResult(
+        seat,
+        gameId,
+        dateKey,
+        result
+      );
+      if (mergedTheme) setTheme(mergedTheme);
+      if (result.won) fireConfetti();
+      addToast(`Saved daily score (${result.summary} · ${result.score} pts)`);
+    } catch (err) {
+      addToast(err.message || "Saved locally (cloud sync pending)");
+    }
+  };
+
   const createSafetySnapshotIfNeeded = async (label, reason) => {
     const { total } = countVoteEntries(predictions);
     const offTotal = countOfficialEntries(officialVotes);
@@ -1838,7 +1871,6 @@ export default function App() {
         onOpenSettings={handleOpenSettings}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenActivity={handleOpenActivity}
-        onOpenTour={() => setTourOpen(true)}
         unreadActivityCount={unreadActivityCount}
         onRefreshSync={handleManualRefresh}
         syncing={syncing}
@@ -1980,6 +2012,8 @@ export default function App() {
                     marketOdds={marketOdds}
                     slipLegs={slipLegs}
                     onChangeSlipLegs={setSlipLegs}
+                    arcadeScores={theme?.arcadeScores || {}}
+                    onSaveArcadeResult={handleSaveArcadeResult}
                     isAdmin={isAdmin}
                     isCloudMode={isCloudMode}
                     phase2CloudReady={phase2CloudReady}

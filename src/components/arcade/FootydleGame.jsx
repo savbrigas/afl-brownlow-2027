@@ -1,0 +1,400 @@
+import { useEffect, useMemo, useState } from "react";
+import { clubName } from "../../data/config";
+import {
+  getPuzzleNumber,
+  readArcadeDraft,
+  saveArcadeDraft,
+  seededIndex,
+} from "../../lib/arcadeEngine";
+import { hapticTap } from "../../lib/haptics";
+import { ClubBadge } from "../ClubBadge";
+
+const MAX_GUESSES = 6;
+const SCORE_BY_TRY = [100, 90, 80, 70, 60, 50];
+
+let cachedData = null;
+let dataPromise = null;
+function loadFootydleData() {
+  if (cachedData) return Promise.resolve(cachedData);
+  if (!dataPromise) {
+    dataPromise = import("../../data/arcadeFootydleData").then((m) => {
+      cachedData = m.FOOTYDLE_PLAYERS || [];
+      return cachedData;
+    });
+  }
+  return dataPromise;
+}
+
+function compareGuess(guess, target) {
+  const [, gClub, gPrev, gNum, gAge, gGames, gGoals, gDebut, gRole] = guess;
+  const [, tClub, tPrev, tNum, tAge, tGames, tGoals, tDebut, tRole] = target;
+
+  // Club: green if exact, yellow if either played for the other's current club or shared former club
+  let clubTone = "miss";
+  if (gClub === tClub) {
+    clubTone = "exact";
+  } else if (
+    (gPrev || []).includes(tClub) ||
+    (tPrev || []).includes(gClub)
+  ) {
+    clubTone = "close";
+  }
+
+  const cmpNum = (val, tgt, closeTol) => {
+    if (val === tgt) return { tone: "exact", dir: "" };
+    const diff = tgt - val;
+    return {
+      tone: Math.abs(diff) <= closeTol ? "close" : "miss",
+      dir: diff > 0 ? "↑" : "↓",
+    };
+  };
+
+  return {
+    club: { val: gClub, tone: clubTone },
+    role: { val: gRole, tone: gRole === tRole ? "exact" : "miss" },
+    num: { val: gNum ? `#${gNum}` : "—", ...cmpNum(gNum, tNum, 3) },
+    age: { val: gAge, ...cmpNum(gAge, tAge, 2) },
+    games: { val: gGames, ...cmpNum(gGames, tGames, 25) },
+    goals: { val: gGoals, ...cmpNum(gGoals, tGoals, 25) },
+    debut: { val: gDebut, ...cmpNum(gDebut, tDebut, 2) },
+  };
+}
+
+function emojiForTone(t) {
+  if (t === "exact") return "🟩";
+  if (t === "close") return "🟨";
+  return "⬛";
+}
+
+export function FootydleGame({
+  currentSeat,
+  dateKey,
+  todayResult,
+  crewTodayMap = {},
+  onCompleteDaily,
+  onOpenPlayer,
+  onToast,
+}) {
+  const [players, setPlayers] = useState(() => cachedData);
+  const [mode, setMode] = useState("daily"); // "daily" | "practice"
+  const [practiceIdx, setPracticeIdx] = useState(0);
+  const [query, setQuery] = useState("");
+
+  const [dailyGuesses, setDailyGuesses] = useState(() => {
+    if (todayResult?.guesses?.length) return todayResult.guesses;
+    const draft = readArcadeDraft(currentSeat, "footydle", dateKey);
+    return Array.isArray(draft?.guesses) ? draft.guesses : [];
+  });
+  const [practiceGuesses, setPracticeGuesses] = useState([]);
+
+  useEffect(() => {
+    if (cachedData) return;
+    let active = true;
+    loadFootydleData().then((list) => {
+      if (active) setPlayers(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const { byName, mysteryPool } = useMemo(() => {
+    if (!players) return { byName: {}, mysteryPool: [] };
+    const map = {};
+    const pool = [];
+    players.forEach((p) => {
+      map[p[0]] = p;
+      if (p[9] === 1) pool.push(p);
+    });
+    return { byName: map, mysteryPool: pool };
+  }, [players]);
+
+  const target = useMemo(() => {
+    if (!mysteryPool.length) return null;
+    if (mode === "practice") {
+      return mysteryPool[practiceIdx % mysteryPool.length];
+    }
+    const idx = seededIndex(dateKey, "footydle_v1", mysteryPool.length);
+    return mysteryPool[idx];
+  }, [mysteryPool, mode, practiceIdx, dateKey]);
+
+  const activeGuesses = mode === "daily" ? dailyGuesses : practiceGuesses;
+  const guessObjs = activeGuesses.map((n) => byName[n]).filter(Boolean);
+  const isWon = Boolean(target && activeGuesses.includes(target[0]));
+  const isLost = Boolean(target && !isWon && activeGuesses.length >= MAX_GUESSES);
+  const isDone = isWon || isLost || (mode === "daily" && Boolean(todayResult));
+
+  const suggestions = useMemo(() => {
+    if (!players || !query.trim() || isDone) return [];
+    const q = query.trim().toLowerCase();
+    const used = new Set(activeGuesses);
+    return players
+      .filter((p) => !used.has(p[0]) && p[0].toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [players, query, activeGuesses, isDone]);
+
+  const submitGuess = (playerName) => {
+    if (!target || isDone || !byName[playerName]) return;
+    if (activeGuesses.includes(playerName)) return;
+    hapticTap(8);
+    const next = [...activeGuesses, playerName];
+    setQuery("");
+
+    if (mode === "practice") {
+      setPracticeGuesses(next);
+      return;
+    }
+
+    setDailyGuesses(next);
+    saveArcadeDraft(currentSeat, "footydle", dateKey, { guesses: next });
+
+    const solvedNow = playerName === target[0];
+    const failedNow = !solvedNow && next.length >= MAX_GUESSES;
+    if (solvedNow || failedNow) {
+      const score = solvedNow ? SCORE_BY_TRY[next.length - 1] || 50 : 0;
+      const rows = next
+        .map((n) => byName[n])
+        .filter(Boolean)
+        .map((g) => {
+          const c = compareGuess(g, target);
+          return [c.club.tone, c.role.tone, c.num.tone, c.age.tone, c.games.tone, c.goals.tone, c.debut.tone]
+            .map(emojiForTone)
+            .join("");
+        });
+      onCompleteDaily?.("footydle", {
+        won: solvedNow,
+        score,
+        tries: next.length,
+        summary: solvedNow ? `${next.length}/${MAX_GUESSES}` : `X/${MAX_GUESSES}`,
+        guesses: next,
+        grid: rows,
+      });
+    }
+  };
+
+  const handleShare = async () => {
+    if (!target) return;
+    const num = getPuzzleNumber(dateKey);
+    const rows = guessObjs.map((g) => {
+      const c = compareGuess(g, target);
+      return [c.club.tone, c.role.tone, c.num.tone, c.age.tone, c.games.tone, c.goals.tone, c.debut.tone]
+        .map(emojiForTone)
+        .join("");
+    });
+    const scoreStr = isWon ? `${activeGuesses.length}/${MAX_GUESSES}` : `X/${MAX_GUESSES}`;
+    const text = `🎯 Footydle #${num} (${currentSeat}) — ${scoreStr}\n${rows.join("\n")}\n2027 AFL Predictor Arcade`;
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast?.("Copied Footydle result for WhatsApp!");
+    } catch {
+      onToast?.("Could not access clipboard");
+    }
+  };
+
+  const startPractice = () => {
+    hapticTap(6);
+    const nextIdx = Math.floor(Math.random() * Math.max(1, mysteryPool.length));
+    setPracticeIdx(nextIdx);
+    setPracticeGuesses([]);
+    setQuery("");
+    setMode("practice");
+  };
+
+  if (!players || !target) {
+    return (
+      <div className="card" style={{ padding: 18 }}>
+        <span className="sub">Loading Footydle player database...</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="arc-game-wrap">
+      <div className="arc-game-head card">
+        <div>
+          <div className="arc-kicker">
+            GAME 1 · {mode === "daily" ? `DAILY #${getPuzzleNumber(dateKey)}` : "PRACTICE MODE"}
+          </div>
+          <h3 style={{ margin: "2px 0 4px" }}>🎯 Footydle</h3>
+          <p className="sub" style={{ margin: 0, fontSize: 12.5 }}>
+            Guess the mystery active AFL player in {MAX_GUESSES} tries.{" "}
+            <span className="arc-legend-inline">
+              <i className="arc-dot is-exact" /> Exact
+              <i className="arc-dot is-close" /> Close / Former Club
+            </span>
+          </p>
+        </div>
+        <div className="bar-group">
+          <div className="seg">
+            <button
+              type="button"
+              className={mode === "daily" ? "active" : ""}
+              onClick={() => setMode("daily")}
+            >
+              Daily
+            </button>
+            <button
+              type="button"
+              className={mode === "practice" ? "active" : ""}
+              onClick={startPractice}
+            >
+              Practice
+            </button>
+          </div>
+          <span className="pill p-info">
+            {activeGuesses.length}/{MAX_GUESSES}
+          </span>
+        </div>
+      </div>
+
+      {/* Search Input */}
+      {!isDone && (
+        <div className="arc-search-box card">
+          <input
+            type="search"
+            className="inp"
+            placeholder={`Guess ${activeGuesses.length + 1} of ${MAX_GUESSES} — type an active AFL player...`}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && suggestions.length > 0) {
+                e.preventDefault();
+                submitGuess(suggestions[0][0]);
+              }
+            }}
+          />
+          {suggestions.length > 0 && (
+            <div className="arc-sugg-list" role="listbox">
+              {suggestions.map((pl) => (
+                <button
+                  key={pl[0]}
+                  type="button"
+                  className="arc-sugg-item"
+                  onClick={() => submitGuess(pl[0])}
+                >
+                  <span className="arc-sugg-who">
+                    <ClubBadge code={pl[1]} showCode={false} />
+                    <strong>{pl[0]}</strong>
+                  </span>
+                  <span className="sub" style={{ fontSize: 11.5 }}>
+                    {pl[1]} · {pl[8]} · #{pl[3] || "—"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Clue Grid */}
+      <div className="card arc-board-card">
+        <div className="fd-scroll">
+          <div className="fd-grid fd-head">
+            <span>Player</span>
+            <span>Club</span>
+            <span>Role</span>
+            <span>#</span>
+            <span>Age</span>
+            <span>Games</span>
+            <span>Goals</span>
+            <span>Debut</span>
+          </div>
+
+          {guessObjs.map((g) => {
+            const cmp = compareGuess(g, target);
+            const isHit = g[0] === target[0];
+            return (
+              <div key={g[0]} className={`fd-grid fd-row ${isHit ? "is-hit" : ""}`}>
+                <span className="fd-player" title={g[0]}>
+                  <strong>{g[0]}</strong>
+                </span>
+                <span className={`fd-cell is-${cmp.club.tone}`} title={clubName(cmp.club.val)}>
+                  <ClubBadge code={cmp.club.val} showCode={false} />
+                  <span>{cmp.club.val}</span>
+                </span>
+                <span className={`fd-cell is-${cmp.role.tone}`}>{cmp.role.val}</span>
+                <span className={`fd-cell is-${cmp.num.tone}`}>
+                  {cmp.num.val} {cmp.num.dir}
+                </span>
+                <span className={`fd-cell is-${cmp.age.tone}`}>
+                  {cmp.age.val} {cmp.age.dir}
+                </span>
+                <span className={`fd-cell is-${cmp.games.tone}`}>
+                  {cmp.games.val} {cmp.games.dir}
+                </span>
+                <span className={`fd-cell is-${cmp.goals.tone}`}>
+                  {cmp.goals.val} {cmp.goals.dir}
+                </span>
+                <span className={`fd-cell is-${cmp.debut.tone}`}>
+                  {cmp.debut.val} {cmp.debut.dir}
+                </span>
+              </div>
+            );
+          })}
+
+          {guessObjs.length === 0 && (
+            <div className="sub" style={{ textAlign: "center", padding: "18px 8px" }}>
+              Make your first guess above to unlock club, jumper #, age, games, goals &amp; debut clues.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* End-of-Game Banner */}
+      {isDone && (
+        <div className={`card arc-result-card ${isWon ? "is-won" : "is-lost"}`}>
+          <div className="arc-res-top">
+            <div>
+              <div className="arc-kicker">
+                {isWon ? "NAILED IT!" : "BETTER LUCK TOMORROW"}
+              </div>
+              <div className="arc-answer-row">
+                <ClubBadge code={target[1]} />
+                <button
+                  type="button"
+                  className="club-link-btn"
+                  style={{ fontSize: 18, fontWeight: 900 }}
+                  onClick={() => onOpenPlayer?.(target[0])}
+                >
+                  {target[0]}
+                </button>
+              </div>
+              <div className="sub" style={{ fontSize: 12, marginTop: 3 }}>
+                {clubName(target[1])} · #{target[3]} · {target[8]} · Age {target[4]} ·{" "}
+                {target[5]} games · {target[6]} goals · Debut {target[7]}
+                {target[2]?.length ? ` · Former: ${target[2].join(", ")}` : ""}
+              </div>
+            </div>
+            <div className="bar-group">
+              {mode === "daily" && (
+                <button type="button" className="btn btn-p btn-sm" onClick={handleShare}>
+                  &#128203; Share Result
+                </button>
+              )}
+              <button type="button" className="btn btn-sm" onClick={startPractice}>
+                Play Practice &rarr;
+              </button>
+            </div>
+          </div>
+
+          {mode === "daily" && Object.keys(crewTodayMap).length > 0 && (
+            <div className="arc-crew-strip">
+              <span className="sub" style={{ fontSize: 11.5, fontWeight: 700 }}>
+                Today&apos;s Crew:
+              </span>
+              {Object.entries(crewTodayMap).map(([seat, r]) => (
+                <span
+                  key={seat}
+                  className={`pill ${r.won ? "p-ok" : "p-err"}`}
+                  style={{ fontSize: 11 }}
+                >
+                  {seat}: {r.summary} ({r.score}pts)
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

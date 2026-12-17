@@ -1,0 +1,527 @@
+import { useEffect, useMemo, useState } from "react";
+import { clubName } from "../../data/config";
+import {
+  getPuzzleNumber,
+  readArcadeDraft,
+  saveArcadeDraft,
+  seededIndex,
+} from "../../lib/arcadeEngine";
+import { shortPlayerName } from "../../lib/format";
+import { hapticTap } from "../../lib/haptics";
+import { ClubBadge } from "../ClubBadge";
+
+const MAX_GUESSES = 9;
+
+let cachedData = null;
+let dataPromise = null;
+function loadGridData() {
+  if (cachedData) return Promise.resolve(cachedData);
+  if (!dataPromise) {
+    dataPromise = import("../../data/arcadeGridData").then((m) => {
+      cachedData = {
+        milestones: m.GRID_MILESTONES || {},
+        players: m.GRID_PLAYERS || [],
+        puzzles: m.GRID_PUZZLES || [],
+      };
+      return cachedData;
+    });
+  }
+  return dataPromise;
+}
+
+function playerMatchesCrit(pl, critId, milestones) {
+  if (!pl || !critId) return false;
+  if (critId.startsWith("c:")) {
+    return pl[1].includes(critId.slice(2));
+  }
+  const meta = milestones[critId];
+  if (!meta) return false;
+  return (pl[2] & meta.bit) !== 0;
+}
+
+function CritHeader({ critId, milestones }) {
+  if (critId.startsWith("c:")) {
+    const code = critId.slice(2);
+    return (
+      <div className="fg-crit">
+        <ClubBadge code={code} showCode={false} />
+        <span className="fg-crit-lbl">{code}</span>
+        <span className="fg-crit-sub">{clubName(code).split(" ")[0]}</span>
+      </div>
+    );
+  }
+  const meta = milestones[critId];
+  return (
+    <div className="fg-crit is-mile">
+      <span className="fg-crit-lbl">{meta?.label || critId}</span>
+    </div>
+  );
+}
+
+export function FootyGridGame({
+  currentSeat,
+  dateKey,
+  todayResult,
+  crewTodayMap = {},
+  onCompleteDaily,
+  onToast,
+}) {
+  const [data, setData] = useState(() => cachedData);
+  const [mode, setMode] = useState("daily");
+  const [practiceIdx, setPracticeIdx] = useState(0);
+  const [activeCell, setActiveCell] = useState(null); // 0..8
+  const [inspectCell, setInspectCell] = useState(null); // 0..8 when done
+  const [query, setQuery] = useState("");
+  const [wrongMsg, setWrongMsg] = useState("");
+
+  const [dailyState, setDailyState] = useState(() => {
+    if (todayResult?.cells) {
+      return {
+        cells: todayResult.cells,
+        guessesUsed: todayResult.guessesUsed ?? MAX_GUESSES,
+        gaveUp: Boolean(todayResult.gaveUp),
+      };
+    }
+    const draft = readArcadeDraft(currentSeat, "grid", dateKey);
+    return {
+      cells: Array.isArray(draft?.cells) ? draft.cells : Array(9).fill(null),
+      guessesUsed: Number(draft?.guessesUsed) || 0,
+      gaveUp: Boolean(draft?.gaveUp),
+    };
+  });
+
+  const [practiceState, setPracticeState] = useState({
+    cells: Array(9).fill(null),
+    guessesUsed: 0,
+    gaveUp: false,
+  });
+
+  useEffect(() => {
+    if (cachedData) return;
+    let active = true;
+    loadGridData().then((d) => {
+      if (active) setData(d);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const puzzle = useMemo(() => {
+    if (!data?.puzzles?.length) return null;
+    if (mode === "practice") {
+      return data.puzzles[practiceIdx % data.puzzles.length];
+    }
+    const idx = seededIndex(dateKey, "grid_v1", data.puzzles.length);
+    return data.puzzles[idx];
+  }, [data, mode, practiceIdx, dateKey]);
+
+  const active = mode === "daily" ? dailyState : practiceState;
+  const filledCount = active.cells.filter(Boolean).length;
+  const isDone =
+    filledCount >= 9 ||
+    active.guessesUsed >= MAX_GUESSES ||
+    active.gaveUp ||
+    (mode === "daily" && Boolean(todayResult));
+
+  const usedPlayers = useMemo(
+    () => new Set(active.cells.filter(Boolean).map((c) => c.p)),
+    [active.cells]
+  );
+
+  const suggestions = useMemo(() => {
+    if (!data?.players?.length || !query.trim() || activeCell == null || isDone) {
+      return [];
+    }
+    const q = query.trim().toLowerCase();
+    return data.players
+      .filter((pl) => !usedPlayers.has(pl[0]) && pl[0].toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [data, query, activeCell, isDone, usedPlayers]);
+
+  const finalizeDaily = (cells, guessesUsed, gaveUp) => {
+    const correct = cells.filter(Boolean).length;
+    const score = correct * 10 + (correct === 9 ? 10 : 0);
+    onCompleteDaily?.("grid", {
+      won: correct >= 5,
+      score,
+      correct,
+      summary: `${correct}/9`,
+      cells,
+      guessesUsed,
+      gaveUp,
+    });
+  };
+
+  const handlePickPlayer = (pl) => {
+    if (!puzzle || activeCell == null || isDone) return;
+    const r = Math.floor(activeCell / 3);
+    const c = activeCell % 3;
+    const rCrit = puzzle[0][r];
+    const cCrit = puzzle[1][c];
+    const ok =
+      playerMatchesCrit(pl, rCrit, data.milestones) &&
+      playerMatchesCrit(pl, cCrit, data.milestones);
+
+    const nextUsed = active.guessesUsed + 1;
+    const nextCells = [...active.cells];
+
+    if (ok) {
+      hapticTap([8, 18, 10]);
+      nextCells[activeCell] = { p: pl[0], c: pl[1][pl[1].length - 1] || "" };
+      setWrongMsg("");
+      setActiveCell(null);
+      setQuery("");
+    } else {
+      hapticTap(14);
+      setWrongMsg(`${pl[0]} doesn't match both criteria! (-1 guess)`);
+      setQuery("");
+    }
+
+    const nextState = { cells: nextCells, guessesUsed: nextUsed, gaveUp: false };
+    if (mode === "practice") {
+      setPracticeState(nextState);
+      return;
+    }
+
+    setDailyState(nextState);
+    saveArcadeDraft(currentSeat, "grid", dateKey, nextState);
+
+    const filledNow = nextCells.filter(Boolean).length;
+    if (filledNow >= 9 || nextUsed >= MAX_GUESSES) {
+      setActiveCell(null);
+      finalizeDaily(nextCells, nextUsed, false);
+    }
+  };
+
+  const handleGiveUp = () => {
+    if (isDone) return;
+    hapticTap(8);
+    setActiveCell(null);
+    if (mode === "practice") {
+      setPracticeState((prev) => ({ ...prev, gaveUp: true }));
+      return;
+    }
+    const nextState = { ...dailyState, gaveUp: true };
+    setDailyState(nextState);
+    saveArcadeDraft(currentSeat, "grid", dateKey, nextState);
+    finalizeDaily(nextState.cells, nextState.guessesUsed, true);
+  };
+
+  const inspectAnswers = useMemo(() => {
+    if (!isDone || inspectCell == null || !puzzle || !data) return [];
+    const r = Math.floor(inspectCell / 3);
+    const c = inspectCell % 3;
+    return data.players
+      .filter(
+        (pl) =>
+          playerMatchesCrit(pl, puzzle[0][r], data.milestones) &&
+          playerMatchesCrit(pl, puzzle[1][c], data.milestones)
+      )
+      .slice(0, 12);
+  }, [isDone, inspectCell, puzzle, data]);
+
+  // Count crew uniqueness (did anyone else pick the exact same player in a square?)
+  const uniqueCrewSquares = useMemo(() => {
+    if (!isDone || mode !== "daily") return 0;
+    const otherMates = Object.entries(crewTodayMap).filter(
+      ([seat, r]) => seat !== currentSeat && Array.isArray(r?.cells)
+    );
+    if (!otherMates.length) return 0;
+    let unique = 0;
+    active.cells.forEach((cell, idx) => {
+      if (!cell?.p) return;
+      const dup = otherMates.some(([, r]) => r.cells[idx]?.p === cell.p);
+      if (!dup) unique += 1;
+    });
+    return unique;
+  }, [isDone, mode, crewTodayMap, currentSeat, active.cells]);
+
+  const handleShare = async () => {
+    const num = getPuzzleNumber(dateKey);
+    const rows = [0, 1, 2].map((r) =>
+      [0, 1, 2]
+        .map((c) => (active.cells[r * 3 + c] ? "🟩" : "⬛"))
+        .join("")
+    );
+    const text = `🧩 Footy Grid #${num} (${currentSeat}) — ${filledCount}/9\n${rows.join("\n")}\n2027 AFL Predictor Arcade`;
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast?.("Copied Footy Grid result for WhatsApp!");
+    } catch {
+      onToast?.("Could not access clipboard");
+    }
+  };
+
+  const startPractice = () => {
+    if (!data?.puzzles?.length) return;
+    hapticTap(6);
+    setPracticeIdx(Math.floor(Math.random() * data.puzzles.length));
+    setPracticeState({ cells: Array(9).fill(null), guessesUsed: 0, gaveUp: false });
+    setActiveCell(null);
+    setInspectCell(null);
+    setQuery("");
+    setWrongMsg("");
+    setMode("practice");
+  };
+
+  if (!data || !puzzle) {
+    return (
+      <div className="card" style={{ padding: 18 }}>
+        <span className="sub">Loading Footy Grid database...</span>
+      </div>
+    );
+  }
+
+  const [rowCrits, colCrits] = puzzle;
+
+  return (
+    <div className="arc-game-wrap">
+      <div className="arc-game-head card">
+        <div>
+          <div className="arc-kicker">
+            GAME 3 · AFL IMMACULATE GRID ·{" "}
+            {mode === "daily" ? `DAILY #${getPuzzleNumber(dateKey)}` : "PRACTICE"}
+          </div>
+          <h3 style={{ margin: "2px 0 4px" }}>🧩 Footy Grid 3×3</h3>
+          <p className="sub" style={{ margin: 0, fontSize: 12.5 }}>
+            Modern AFL players (2010–2026). Tap a square to pick a unique player matching both row &amp; column.
+          </p>
+        </div>
+        <div className="bar-group">
+          <div className="seg">
+            <button
+              type="button"
+              className={mode === "daily" ? "active" : ""}
+              onClick={() => {
+                setActiveCell(null);
+                setInspectCell(null);
+                setMode("daily");
+              }}
+            >
+              Daily
+            </button>
+            <button
+              type="button"
+              className={mode === "practice" ? "active" : ""}
+              onClick={startPractice}
+            >
+              Practice
+            </button>
+          </div>
+          <span className="pill p-ok">{filledCount}/9</span>
+          <span className="pill p-info">
+            {MAX_GUESSES - active.guessesUsed} left
+          </span>
+        </div>
+      </div>
+
+      {/* 3x3 Board */}
+      <div className="card arc-board-card">
+        <div className="fg-matrix">
+          <div className="fg-corner">
+            {!isDone && active.guessesUsed > 0 && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ fontSize: 10.5, padding: "4px 7px" }}
+                onClick={handleGiveUp}
+              >
+                Give Up
+              </button>
+            )}
+          </div>
+          {colCrits.map((cid) => (
+            <div key={`col-${cid}`} className="fg-col-head">
+              <CritHeader critId={cid} milestones={data.milestones} />
+            </div>
+          ))}
+
+          {rowCrits.map((rid, rIdx) => (
+            <div key={`row-${rid}`} className="fg-row-wrap" style={{ display: "contents" }}>
+              <div className="fg-row-head">
+                <CritHeader critId={rid} milestones={data.milestones} />
+              </div>
+              {colCrits.map((cid, cIdx) => {
+                const idx = rIdx * 3 + cIdx;
+                const filled = active.cells[idx];
+                const isSel = activeCell === idx || inspectCell === idx;
+                return (
+                  <button
+                    key={`${rid}-${cid}`}
+                    type="button"
+                    className={`fg-cell ${filled ? "is-filled" : ""} ${
+                      isSel ? "is-selected" : ""
+                    }`}
+                    onClick={() => {
+                      hapticTap(6);
+                      if (isDone) {
+                        setInspectCell((cur) => (cur === idx ? null : idx));
+                      } else if (!filled) {
+                        setActiveCell(idx);
+                        setWrongMsg("");
+                        setQuery("");
+                      }
+                    }}
+                  >
+                    {filled ? (
+                      <>
+                        {filled.c && <ClubBadge code={filled.c} showCode={false} />}
+                        <strong className="fg-cell-name">
+                          {shortPlayerName(filled.p)}
+                        </strong>
+                      </>
+                    ) : (
+                      <span className="fg-cell-plus">{isDone ? "?" : "+"}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Active Cell Picker */}
+      {!isDone && activeCell != null && (
+        <div className="arc-search-box card">
+          <div className="fg-pick-head">
+            <span style={{ fontSize: 12.5, fontWeight: 700 }}>
+              Square #{activeCell + 1}:{" "}
+              <span style={{ color: "var(--acc)" }}>
+                {rowCrits[Math.floor(activeCell / 3)].startsWith("c:")
+                  ? clubName(rowCrits[Math.floor(activeCell / 3)].slice(2))
+                  : data.milestones[rowCrits[Math.floor(activeCell / 3)]]?.label}
+              </span>{" "}
+              &times;{" "}
+              <span style={{ color: "var(--acc)" }}>
+                {colCrits[activeCell % 3].startsWith("c:")
+                  ? clubName(colCrits[activeCell % 3].slice(2))
+                  : data.milestones[colCrits[activeCell % 3]]?.label}
+              </span>
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setActiveCell(null)}
+            >
+              &times;
+            </button>
+          </div>
+          <input
+            type="search"
+            className="inp"
+            autoFocus
+            placeholder="Search AFL player (2010–2026)..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && suggestions.length > 0) {
+                e.preventDefault();
+                handlePickPlayer(suggestions[0]);
+              }
+            }}
+          />
+          {wrongMsg && (
+            <div className="err" style={{ marginTop: 6 }}>
+              {wrongMsg}
+            </div>
+          )}
+          {suggestions.length > 0 && (
+            <div className="arc-sugg-list" role="listbox">
+              {suggestions.map((pl) => (
+                <button
+                  key={pl[0]}
+                  type="button"
+                  className="arc-sugg-item"
+                  onClick={() => handlePickPlayer(pl)}
+                >
+                  <strong>{pl[0]}</strong>
+                  <span className="sub" style={{ fontSize: 11 }}>
+                    {pl[1].join(" / ")}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Inspect Valid Answers After Completion */}
+      {isDone && inspectCell != null && (
+        <div className="card" style={{ padding: 12 }}>
+          <div className="fg-pick-head" style={{ marginBottom: 6 }}>
+            <strong>Sample Valid Players for Square #{inspectCell + 1}</strong>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setInspectCell(null)}
+            >
+              &times;
+            </button>
+          </div>
+          <div className="fg-sample-chips">
+            {inspectAnswers.map((pl) => (
+              <span key={pl[0]} className="pill p-info" style={{ fontSize: 11.5 }}>
+                {pl[0]}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Result Banner */}
+      {isDone && (
+        <div className={`card arc-result-card ${filledCount >= 5 ? "is-won" : "is-lost"}`}>
+          <div className="arc-res-top">
+            <div>
+              <div className="arc-kicker">
+                {filledCount === 9
+                  ? "IMMACULATE 9/9!"
+                  : filledCount >= 5
+                  ? "GRID COMPLETE"
+                  : "TOUGH GRID TODAY"}
+              </div>
+              <strong style={{ fontSize: 17 }}>
+                {filledCount}/9 Squares · {filledCount * 10 + (filledCount === 9 ? 10 : 0)}/100 pts
+              </strong>
+              <div className="sub" style={{ fontSize: 12, marginTop: 2 }}>
+                Tap any square on the grid above to see sample valid AFL answers.
+                {uniqueCrewSquares > 0
+                  ? ` ★ ${uniqueCrewSquares} unique crew pick${uniqueCrewSquares === 1 ? "" : "s"}!`
+                  : ""}
+              </div>
+            </div>
+            <div className="bar-group">
+              {mode === "daily" && (
+                <button type="button" className="btn btn-p btn-sm" onClick={handleShare}>
+                  &#128203; Share 3×3
+                </button>
+              )}
+              <button type="button" className="btn btn-sm" onClick={startPractice}>
+                New Random Grid &rarr;
+              </button>
+            </div>
+          </div>
+
+          {mode === "daily" && Object.keys(crewTodayMap).length > 0 && (
+            <div className="arc-crew-strip">
+              <span className="sub" style={{ fontSize: 11.5, fontWeight: 700 }}>
+                Today&apos;s Crew:
+              </span>
+              {Object.entries(crewTodayMap).map(([seat, r]) => (
+                <span
+                  key={seat}
+                  className={`pill ${r.won ? "p-ok" : "p-warn"}`}
+                  style={{ fontSize: 11 }}
+                >
+                  {seat}: {r.summary} ({r.score}pts)
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

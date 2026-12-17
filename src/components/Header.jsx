@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 const INSIGHTS_DROPDOWN_ITEMS = [
   { section: "hub", subTab: "profiles", label: "Insights Hub Menu", tag: "Overview" },
+  { section: "arcade", subTab: "profiles", label: "Daily AFL Arcade", tag: "Games" },
   { section: "insights", subTab: "scores", label: "Brownlow Score Hub", tag: "0–100" },
   { section: "projections", subTab: "profiles", label: "Projection Centre", tag: "Model" },
   { section: "insights", subTab: "profiles", label: "Tipster Profiles", tag: "Crew" },
@@ -21,7 +22,6 @@ export function Header({
   onOpenSettings,
   onOpenSearch,
   onOpenActivity,
-  onOpenTour,
   unreadActivityCount = 0,
   onRefreshSync,
   syncing = false,
@@ -280,19 +280,6 @@ export function Header({
               }}
             >
               Admin
-            </button>
-          )}
-          {onOpenTour && (
-            <button
-              type="button"
-              className="nb nb-tour"
-              onClick={() => {
-                setInsightsMenuOpen(false);
-                onOpenTour();
-              }}
-              title="Quick 4-step walkthrough of the 2027 Brownlow Predictor"
-            >
-              Site tour
             </button>
           )}
         </nav>

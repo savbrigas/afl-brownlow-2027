@@ -629,6 +629,73 @@ export const dataService = {
     if (error) throw new Error(error.message);
   },
 
+  async saveArcadeResult(seat, gameId, dateKey, result) {
+    const clean = {
+      ...result,
+      seat,
+      gameId,
+      dateKey,
+      ts: new Date().toISOString(),
+    };
+    if (!isSupabaseConfigured) {
+      const local = readLocalStore();
+      const prevTheme = { ...DEFAULT_THEME, ...(local.theme || {}) };
+      const prevArcade = prevTheme.arcadeScores || {};
+      const nextTheme = {
+        ...prevTheme,
+        arcadeScores: {
+          ...prevArcade,
+          [gameId]: {
+            ...(prevArcade[gameId] || {}),
+            [dateKey]: {
+              ...(prevArcade[gameId]?.[dateKey] || {}),
+              [seat]: clean,
+            },
+          },
+        },
+      };
+      local.theme = nextTheme;
+      writeLocalStore(local);
+      return nextTheme;
+    }
+
+    // Fetch latest global theme first so concurrent mates never overwrite each other's daily scores
+    const { data: curRow } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const prevArcade = baseTheme.arcadeScores || {};
+    const nextTheme = {
+      ...baseTheme,
+      arcadeScores: {
+        ...prevArcade,
+        [gameId]: {
+          ...(prevArcade[gameId] || {}),
+          [dateKey]: {
+            ...(prevArcade[gameId]?.[dateKey] || {}),
+            [seat]: clean,
+          },
+        },
+      },
+    };
+
+    const { error } = await supabase
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: nextTheme,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    if (error) throw new Error(error.message);
+    return nextTheme;
+  },
+
   async upsertPrediction(predictor, matchId, entry) {
     const cleanNote = String(entry.note || "").slice(0, 160);
     const nowIso = new Date().toISOString();

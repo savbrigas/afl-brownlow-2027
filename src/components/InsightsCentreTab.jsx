@@ -1,4 +1,5 @@
 import { Suspense, lazy, useMemo, useState } from "react";
+import { ARCADE_GAMES, getMelbourneDateKey } from "../lib/arcadeEngine";
 import { calcStandings, formatVotes } from "../lib/consensus";
 import { shortPlayerName } from "../lib/format";
 import { hapticTap } from "../lib/haptics";
@@ -12,10 +13,13 @@ const loadInsightsTab = () =>
   import("./InsightsTab").then((m) => ({ default: m.InsightsTab }));
 const loadBetBuilderTab = () =>
   import("./BetBuilderTab").then((m) => ({ default: m.BetBuilderTab }));
+const loadDailyArcadeTab = () =>
+  import("./DailyArcadeTab").then((m) => ({ default: m.DailyArcadeTab }));
 
 const ProjectionCentreTab = lazy(loadProjectionCentreTab);
 const InsightsTab = lazy(loadInsightsTab);
 const BetBuilderTab = lazy(loadBetBuilderTab);
+const DailyArcadeTab = lazy(loadDailyArcadeTab);
 
 const INSIGHT_QUICK_LINKS = [
   { id: "scores", label: "★ Brownlow Score Hub" },
@@ -42,6 +46,8 @@ export function InsightsCentreTab({
   marketOdds = {},
   slipLegs = [],
   onChangeSlipLegs,
+  arcadeScores = {},
+  onSaveArcadeResult,
   isAdmin = false,
   isCloudMode = false,
   phase2CloudReady = true,
@@ -74,6 +80,11 @@ export function InsightsCentreTab({
     const officialCount = Object.values(officialVotes || {}).filter(
       (v) => v?.ok
     ).length;
+    const todayKey = getMelbourneDateKey();
+    const liveGames = ARCADE_GAMES.filter((g) => g.live);
+    const arcadeDoneToday = liveGames.filter((g) =>
+      Boolean(arcadeScores?.[g.id]?.[todayKey]?.[currentSeat])
+    ).length;
     return {
       leader,
       scoredGames: standings.scoredGames || 0,
@@ -81,8 +92,17 @@ export function InsightsCentreTab({
       officialCount,
       multisCount: savedMultis.length,
       slipCount: slipLegs.length,
+      arcadeDoneToday,
+      arcadeLiveCount: liveGames.length,
     };
-  }, [predictions, officialVotes, savedMultis.length, slipLegs.length]);
+  }, [
+    predictions,
+    officialVotes,
+    savedMultis.length,
+    slipLegs.length,
+    arcadeScores,
+    currentSeat,
+  ]);
 
   const openSection = (nextSection, subTab = null) => {
     hapticTap(8);
@@ -102,13 +122,13 @@ export function InsightsCentreTab({
         {/* #6 Broadcast Hero Strip */}
         <div className="bc-hero">
           <div className="bc-hero-main">
-            <div className="bc-kicker">2027 ANALYTICS &amp; MARKETS</div>
+            <div className="bc-kicker">2027 ANALYTICS, GAMES &amp; MARKETS</div>
             <h2 className="bc-hero-title">
               INSIGHTS <span>CENTRE</span>
             </h2>
             <p className="bc-hero-sub">
-              Season extrapolation models, crew &amp; player analytics, and
-              Brownlow value markets — all in one broadcast hub.
+              Season extrapolation models, crew &amp; player analytics, daily AFL
+              stat games, and Brownlow value markets — all in one hub.
             </p>
             <div className="bc-hero-stats">
               <span className="bc-stat">
@@ -123,11 +143,13 @@ export function InsightsCentreTab({
                   {formatVotes(hubSummary.leader.tot, true)}v)
                 </span>
               )}
-              {hubSummary.multisCount > 0 && (
-                <span className="bc-stat">
-                  <strong>{hubSummary.multisCount}</strong> Saved Multis
-                </span>
-              )}
+              <span className="bc-stat">
+                &#127918;{" "}
+                <strong>
+                  {hubSummary.arcadeDoneToday}/{hubSummary.arcadeLiveCount}
+                </strong>{" "}
+                Daily Games
+              </span>
             </div>
           </div>
         </div>
@@ -190,7 +212,49 @@ export function InsightsCentreTab({
             </button>
           </div>
 
-          {/* 2. Projection Centre (Turf Green) */}
+          {/* 2. Daily AFL Arcade (Purple/Violet) */}
+          <div className="card ic-hub-card ic-card-arcade" role="listitem">
+            <button
+              type="button"
+              className="ic-hub-card-main"
+              onClick={() => openSection("arcade")}
+            >
+              <div className="ic-hub-top">
+                <span
+                  className="ic-hub-icon ic-ico-purple"
+                  aria-hidden="true"
+                >
+                  &#127918;
+                </span>
+                <span
+                  className={`pill ${
+                    hubSummary.arcadeDoneToday >= hubSummary.arcadeLiveCount
+                      ? "p-ok"
+                      : "p-warn"
+                  }`}
+                >
+                  {hubSummary.arcadeDoneToday}/{hubSummary.arcadeLiveCount} Today
+                </span>
+              </div>
+              <div className="ic-hub-kicker is-purple">DAILY STAT GAMES</div>
+              <h3 className="ic-hub-title">Daily AFL Arcade</h3>
+              <p className="sub ic-hub-desc">
+                Wordle-style Footydle, AFL Top-10 Blitz, 3×3 Footy Grid &amp;
+                more — same daily puzzles for all 4 mates with streaks &amp; crew
+                leaderboard.
+              </p>
+            </button>
+            <button
+              type="button"
+              className="ic-hub-cta is-purple"
+              onClick={() => openSection("arcade")}
+            >
+              <span>Play Daily Games</span>
+              <span aria-hidden="true">&rarr;</span>
+            </button>
+          </div>
+
+          {/* 3. Projection Centre (Turf Green) */}
           <div className="card ic-hub-card ic-card-projections" role="listitem">
             <button
               type="button"
@@ -227,7 +291,7 @@ export function InsightsCentreTab({
             </button>
           </div>
 
-          {/* 3. Bet Builder (Brownlow Gold) */}
+          {/* 4. Bet Builder (Brownlow Gold) */}
           <div className="card ic-hub-card ic-card-bets" role="listitem">
             <button
               type="button"
@@ -290,6 +354,13 @@ export function InsightsCentreTab({
           </button>
           <button
             type="button"
+            className={section === "arcade" ? "active" : ""}
+            onClick={() => openSection("arcade")}
+          >
+            Arcade
+          </button>
+          <button
+            type="button"
             className={section === "projections" ? "active" : ""}
             onClick={() => openSection("projections")}
           >
@@ -322,6 +393,16 @@ export function InsightsCentreTab({
             </div>
           }
         >
+          {section === "arcade" && (
+            <DailyArcadeTab
+              currentSeat={currentSeat}
+              arcadeScores={arcadeScores}
+              onSaveArcadeResult={onSaveArcadeResult}
+              onOpenPlayer={onOpenPlayer}
+              onToast={onToast}
+            />
+          )}
+
           {section === "projections" && (
             <ProjectionCentreTab
               predictions={predictions}
