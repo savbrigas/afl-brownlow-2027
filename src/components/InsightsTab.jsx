@@ -30,6 +30,7 @@ import { shortPlayerName } from "../lib/format";
 import { buildClubRunHomeMatrix } from "../lib/scheduleAndBleedEngine";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
+import { CrewRivalrySection } from "./CrewRivalrySection";
 import { PlayerPicker } from "./PlayerPicker";
 
 const PastResults2026Section = lazy(() =>
@@ -41,6 +42,12 @@ const PastResults2026Section = lazy(() =>
 const BrownlowScoreHubSection = lazy(() =>
   import("./BrownlowScoreHubSection").then((m) => ({
     default: m.BrownlowScoreHubSection,
+  }))
+);
+
+const LabBreakoutAndRoleSection = lazy(() =>
+  import("./LabBreakoutAndRoleSection").then((m) => ({
+    default: m.LabBreakoutAndRoleSection,
   }))
 );
 
@@ -283,15 +290,19 @@ export function InsightsTab({
     [predictions]
   );
 
+  const consensusAll = useMemo(
+    () => calcStandings(predictions, "Consensus", 1, 24),
+    [predictions]
+  );
+
   const hotPlayersByClub = useMemo(() => {
-    const standings = calcStandings(predictions, "Consensus", 1, 24).list;
     const byClub = {};
-    standings.forEach((rec) => {
+    consensusAll.list.forEach((rec) => {
       if (!byClub[rec.c]) byClub[rec.c] = [];
       byClub[rec.c].push(rec);
     });
     return byClub;
-  }, [predictions]);
+  }, [consensusAll]);
 
   const filteredDebates = useMemo(() => {
     let list = debates.games;
@@ -1391,6 +1402,23 @@ export function InsightsTab({
               </table>
             </div>
           </CollapsibleCard>
+
+          {/* #7 Breakout Young Gun Surge Radar & #10 Mid-Season Role Shift Detector */}
+          <Suspense
+            fallback={
+              <div className="card" style={{ marginTop: 14, padding: 14 }}>
+                <span className="sub">Loading Breakout &amp; Role Shift Lab...</span>
+              </div>
+            }
+          >
+            <LabBreakoutAndRoleSection
+              consensusList={consensusAll.list}
+              lastR={consensusAll.lastR || 1}
+              seasonBL={seasonBL}
+              matchStats={matchStats}
+              onOpenPlayer={onOpenPlayer}
+            />
+          </Suspense>
         </>
       )}
 
@@ -1770,6 +1798,14 @@ export function InsightsTab({
               </div>
             </>
           )}
+
+          {/* #17 Crew Rivalry Head-to-Head Mode */}
+          <CrewRivalrySection
+            predictions={predictions}
+            defaultMateA={selectedMate}
+            onOpenPlayer={onOpenPlayer}
+            onOpenMatchStats={onOpenMatchStats}
+          />
 
           {/* #9 "Who Would Win Without [Mate]?" Consensus Sensitivity Check */}
           {sensitivity.ready && (

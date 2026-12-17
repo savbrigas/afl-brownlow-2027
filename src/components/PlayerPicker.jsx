@@ -88,17 +88,39 @@ export const PlayerPicker = memo(function PlayerPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [isMobileSheet, setIsMobileSheet] = useState(false);
+  const [showFullSquad, setShowFullSquad] = useState(false);
+  const [popPos, setPopPos] = useState(null);
   const [activeSlot, setActiveSlot] = useState(slotKey || "v3");
   const [sheetDraft, setSheetDraft] = useState(null);
   const [query, setQuery] = useState("");
   const [clubTab, setClubTab] = useState("ALL");
   const [historyMap, setHistoryMap] = useState(() => cachedPlayerHistory);
   const rootRef = useRef(null);
+  const popRef = useRef(null);
   const inputRef = useRef(null);
 
   const isMultiSheet = Boolean(
     isMobileSheet && slotKey && quickEntry && onQuickUpdate
   );
+
+  const computeDesktopPos = () => {
+    if (!rootRef.current || typeof window === "undefined") return null;
+    const rect = rootRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(Math.max(rect.width, 430), vw - 24);
+    let left = rect.left;
+    if (left + width > vw - 12) {
+      left = Math.max(12, vw - width - 12);
+    }
+    const spaceBelow = vh - rect.bottom - 14;
+    const spaceAbove = rect.top - 14;
+    const openUp = spaceBelow < 320 && spaceAbove > spaceBelow;
+    const maxH = Math.min(520, Math.max(260, openUp ? spaceAbove : spaceBelow));
+    return openUp
+      ? { left, width, bottom: vh - rect.top + 6, maxHeight: maxH }
+      : { left, width, top: rect.bottom + 6, maxHeight: maxH };
+  };
 
   const openPicker = () => {
     const mobile = typeof window !== "undefined" && window.innerWidth < 768;
@@ -106,6 +128,10 @@ export const PlayerPicker = memo(function PlayerPicker({
     setOpen((o) => {
       const next = !o;
       if (next) {
+        setShowFullSquad(false);
+        if (!mobile) {
+          setPopPos(computeDesktopPos());
+        }
         if (mobile && slotKey && quickEntry) {
           setActiveSlot(slotKey);
           setSheetDraft({
@@ -153,13 +179,23 @@ export const PlayerPicker = memo(function PlayerPicker({
     }
 
     const handleClickOutside = (e) => {
-      if (rootRef.current && !rootRef.current.contains(e.target)) {
+      const inRoot = rootRef.current && rootRef.current.contains(e.target);
+      const inPop = popRef.current && popRef.current.contains(e.target);
+      if (!inRoot && !inPop) {
         setOpen(false);
       }
     };
+    const handleReposition = () => {
+      const pos = computeDesktopPos();
+      if (pos) setPopPos(pos);
+    };
     document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("resize", handleReposition, { passive: true });
+    window.addEventListener("scroll", handleReposition, { passive: true, capture: true });
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("resize", handleReposition);
+      window.removeEventListener("scroll", handleReposition, { capture: true });
       document.removeEventListener("keydown", handleKey);
     };
   }, [open, isMobileSheet]);
@@ -171,6 +207,49 @@ export const PlayerPicker = memo(function PlayerPicker({
   }, [open, isMobileSheet]);
 
   const clubs = useMemo(() => [match.h, match.a], [match.h, match.a]);
+
+  // Build map of players who actually played in this match (from synced matchStat)
+  const playedRoster = useMemo(() => {
+    const list = Array.isArray(matchStat?.players) ? matchStat.players : [];
+    if (!list.length) return { hasPlayed: false, byClub: {}, statsByPlayer: {}, count: 0 };
+    const byClub = { [match.h]: [], [match.a]: [] };
+    const statsByPlayer = {};
+    list.forEach((pl) => {
+      if (!pl?.p) return;
+      const club = pl.c || PLAYER_TO_CLUB[pl.p] || match.h;
+      const di = Number(pl.di) || (Number(pl.ki) || 0) + (Number(pl.hb) || 0);
+      const gl = Number(pl.gl) || 0;
+      const tk = Number(pl.tk) || 0;
+      const cl = Number(pl.cl) || 0;
+      const impact = di + gl * 4.5 + tk * 1.35 + cl * 1.5;
+      const parts = [];
+      if (di > 0) parts.push(`${di}D`);
+      if (gl > 0) parts.push(`${gl}G`);
+      if (tk >= 5) parts.push(`${tk}T`);
+      statsByPlayer[pl.p] = {
+        di,
+        gl,
+        tk,
+        impact,
+        statText: parts.join(" "),
+      };
+      if (!byClub[club]) byClub[club] = [];
+      byClub[club].push(pl.p);
+    });
+    Object.keys(byClub).forEach((c) => {
+      byClub[c].sort(
+        (a, b) =>
+          (statsByPlayer[b]?.impact || 0) - (statsByPlayer[a]?.impact || 0) ||
+          a.localeCompare(b)
+      );
+    });
+    return {
+      hasPlayed: Object.keys(statsByPlayer).length > 0,
+      byClub,
+      statsByPlayer,
+      count: Object.keys(statsByPlayer).length,
+    };
+  }, [matchStat, match.h, match.a]);
 
   const matchTopPerformers = useMemo(
     () => getTopMatchPerformers(matchStat, clubTab),
@@ -190,18 +269,22 @@ export const PlayerPicker = memo(function PlayerPicker({
   }, [matchTopPerformers.length, hotPlayersByClub, match.h, match.a, clubTab]);
 
   const q = query.trim().toLowerCase();
+  const usingPlayedOnly = playedRoster.hasPlayed && !showFullSquad;
 
   const grouped = useMemo(() => {
     const targetClubs = clubTab === "ALL" ? clubs : [clubTab];
     return targetClubs
       .map((club) => {
-        const players = (PLAYERS_BY_TEAM[club] || []).filter(
+        const baseList = usingPlayedOnly
+          ? playedRoster.byClub[club] || []
+          : PLAYERS_BY_TEAM[club] || [];
+        const players = baseList.filter(
           (p) => !q || p.toLowerCase().includes(q)
         );
         return { club, players };
       })
       .filter((g) => g.players.length > 0);
-  }, [clubs, clubTab, q]);
+  }, [clubs, clubTab, q, usingPlayedOnly, playedRoster.byClub]);
 
   const activeDraft =
     isMultiSheet && sheetDraft
@@ -324,6 +407,25 @@ export const PlayerPicker = memo(function PlayerPicker({
             </button>
           )}
         </div>
+        {playedRoster.hasPlayed && (
+          <div className="pp-played-bar">
+            <span className="pp-played-note">
+              {usingPlayedOnly
+                ? `✓ Match Team Selection (${playedRoster.count} played)`
+                : `Showing Full Squad Lists`}
+            </span>
+            <button
+              type="button"
+              className="pp-played-toggle"
+              onClick={() => {
+                hapticTap(6);
+                setShowFullSquad((v) => !v);
+              }}
+            >
+              {usingPlayedOnly ? "Show Full Squad" : "Played Only"}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="pp-list">
@@ -439,12 +541,27 @@ export const PlayerPicker = memo(function PlayerPicker({
         )}
 
         {grouped.length === 0 ? (
-          <div className="pp-empty">No players match &ldquo;{query}&rdquo;</div>
+          <div className="pp-empty">
+            No {usingPlayedOnly ? "match " : ""}players match &ldquo;{query}&rdquo;
+            {usingPlayedOnly && (
+              <button
+                type="button"
+                className="pp-played-toggle"
+                style={{ marginLeft: 8 }}
+                onClick={() => setShowFullSquad(true)}
+              >
+                Search Full Squad
+              </button>
+            )}
+          </div>
         ) : (
           grouped.map((g) => (
             <div key={g.club} className="pp-group">
               <div className="pp-group-lbl">
                 <ClubBadge code={g.club} /> {clubName(g.club)}
+                <span className="sub" style={{ fontSize: 10.5, marginLeft: "auto" }}>
+                  {g.players.length} {usingPlayedOnly ? "played" : "listed"}
+                </span>
               </div>
               {g.players.map((player) => {
                 const slotTag = getPlayerSlotTag(player);
@@ -456,6 +573,7 @@ export const PlayerPicker = memo(function PlayerPicker({
                 const inj = injuries?.[player];
                 const hotV = hotFormByPlayer?.[player] || 0;
                 const bunnyV = getBunnyVotes(player, g.club, match, historyMap);
+                const liveStat = playedRoster.statsByPlayer[player]?.statText || "";
                 return (
                   <button
                     key={`${g.club}-${player}`}
@@ -467,6 +585,9 @@ export const PlayerPicker = memo(function PlayerPicker({
                   >
                     <span className="pp-opt-who">
                       <span>{player}</span>
+                      {liveStat && (
+                        <span className="pp-ms-stat">{liveStat}</span>
+                      )}
                       {hotV >= 3 && (
                         <span
                           className="pp-hint-pill pp-hint-hot"
@@ -564,11 +685,21 @@ export const PlayerPicker = memo(function PlayerPicker({
         </span>
       </button>
 
-      {open && !isMobileSheet && (
-        <div className="pp-pop" role="listbox" aria-label={label}>
-          {pickerBody}
-        </div>
-      )}
+      {open &&
+        !isMobileSheet &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popRef}
+            className="pp-pop pp-pop-desktop"
+            style={popPos || undefined}
+            role="listbox"
+            aria-label={label}
+          >
+            {pickerBody}
+          </div>,
+          document.body
+        )}
 
       {open &&
         isMobileSheet &&

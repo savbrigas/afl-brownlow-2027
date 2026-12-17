@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CONFIG } from "../data/config";
+import { CONFIG, clubColor, clubName } from "../data/config";
 import { hapticTap, isHapticsEnabled, setHapticsEnabled } from "../lib/haptics";
 import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 import {
@@ -8,6 +8,7 @@ import {
   isVapidConfigured,
   saveLocalPushPrefs,
 } from "../lib/pushService";
+import { ClubBadge } from "./ClubBadge";
 
 const PUSH_PREF_OPTIONS = [
   {
@@ -39,6 +40,8 @@ export function SettingsModal({
   isCloudMode,
   pushStatus,
   theme,
+  favClub = "",
+  onChangeFavClub,
   onSwitchSeat,
   onToggleDark,
   onUpdateTheme,
@@ -252,6 +255,82 @@ export function SettingsModal({
             style={{ width: 19, height: 19, cursor: "pointer" }}
           />
         </div>
+
+        {/* #18 Favourite Club Accent Theme Mode (Preserves Brownlow Gold) */}
+        {onChangeFavClub && (
+          <div
+            style={{
+              padding: "12px 0",
+              borderBottom: "1px solid var(--bd)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+                marginBottom: 8,
+              }}
+            >
+              <div>
+                <strong>Favourite Club Accent</strong>
+                <div className="sub" style={{ fontSize: 11.5 }}>
+                  Tints buttons &amp; highlights for {currentSeat} · keeps Brownlow Gold
+                </div>
+              </div>
+              {favClub && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    hapticTap(6);
+                    onChangeFavClub("");
+                  }}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+            <div className="club-theme-grid">
+              <button
+                type="button"
+                className={`club-theme-btn ${!favClub ? "active" : ""}`}
+                onClick={() => {
+                  hapticTap(6);
+                  onChangeFavClub("");
+                }}
+              >
+                <span
+                  className="club-theme-dot"
+                  style={{ background: "linear-gradient(135deg, #eb5205 50%, #d4af37 50%)" }}
+                />
+                <span>Default</span>
+              </button>
+              {Object.keys(CONFIG.CLUBS)
+                .sort()
+                .map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    className={`club-theme-btn ${favClub === code ? "active" : ""}`}
+                    onClick={() => {
+                      hapticTap(6);
+                      onChangeFavClub(code);
+                    }}
+                    title={clubName(code)}
+                  >
+                    <ClubBadge code={code} showCode={false} />
+                    <span>{code}</span>
+                    <span
+                      className="club-theme-swatch"
+                      style={{ background: clubColor(code) }}
+                    />
+                  </button>
+                ))}
+            </div>
+          </div>
+        )}
 
         {isAdmin && onUpdateTheme && (
           <div

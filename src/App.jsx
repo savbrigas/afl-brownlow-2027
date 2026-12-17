@@ -4,7 +4,7 @@ import { FixturesTab } from "./components/FixturesTab";
 import { Header } from "./components/Header";
 import { MobileNav } from "./components/MobileNav";
 import { SeatPickerModal } from "./components/SeatPickerModal";
-import { CONFIG, DEFAULT_THEME } from "./data/config";
+import { CONFIG, DEFAULT_THEME, clubColor, clubName } from "./data/config";
 import { FIXTURES } from "./data/fixtures";
 import {
   buildCombinedActivityFeed,
@@ -84,6 +84,50 @@ const CrewTourModal = lazy(() =>
 );
 
 const AUTO_SYNC_THROTTLE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_auto_sync_last`;
+const FAV_CLUB_PREFIX = `${CONFIG.LOCAL_STORAGE_KEY}_fav_club_`;
+
+function readFavClubForSeat(seat) {
+  if (!seat) return "";
+  try {
+    const v = localStorage.getItem(`${FAV_CLUB_PREFIX}${seat}`) || "";
+    return CONFIG.CLUBS[v] ? v : "";
+  } catch {
+    return "";
+  }
+}
+
+function saveFavClubForSeat(seat, clubCode) {
+  if (!seat) return;
+  try {
+    if (clubCode && CONFIG.CLUBS[clubCode]) {
+      localStorage.setItem(`${FAV_CLUB_PREFIX}${seat}`, clubCode);
+    } else {
+      localStorage.removeItem(`${FAV_CLUB_PREFIX}${seat}`);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readInitialShortcut() {
+  if (typeof window === "undefined") {
+    return { tab: "fixtures", section: "hub", subTab: "profiles" };
+  }
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawTab = params.get("tab") || "";
+    const validTabs = ["fixtures", "rundown", "leaderboard", "insights", "admin"];
+    const tab = validTabs.includes(rawTab) ? rawTab : "fixtures";
+    const section = params.get("section") || (params.get("sub") ? "insights" : "hub");
+    const subTab = params.get("sub") || "profiles";
+    if (rawTab) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+    return { tab, section, subTab };
+  } catch {
+    return { tab: "fixtures", section: "hub", subTab: "profiles" };
+  }
+}
 
 function mergeMatchStatsPreservingFull(prevMap = {}, nextMap = {}) {
   const merged = { ...nextMap };
@@ -148,7 +192,8 @@ export default function App() {
   });
   const [subCounts, setSubCounts] = useState({});
 
-  const [activeTab, setActiveTab] = useState("fixtures");
+  const [initialShortcut] = useState(readInitialShortcut);
+  const [activeTab, setActiveTab] = useState(initialShortcut.tab);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
@@ -170,10 +215,19 @@ export default function App() {
     nonce: 0,
   });
   const [insightsJump, setInsightsJump] = useState({
-    section: "hub",
-    subTab: "profiles",
+    section: initialShortcut.section,
+    subTab: initialShortcut.subTab,
     nonce: 0,
   });
+  const [favClubMap, setFavClubMap] = useState(() => {
+    const map = {};
+    CONFIG.USERS.forEach((u) => {
+      map[u] = readFavClubForSeat(u);
+    });
+    return map;
+  });
+  const [ptrPull, setPtrPull] = useState(0);
+  const ptrTouchRef = useRef({ active: false, startY: 0, pull: 0 });
   const [toasts, setToasts] = useState([]);
   const [syncing, setSyncing] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -737,18 +791,44 @@ export default function App() {
   );
   const isDark = Boolean(currentProfile?.dark_mode);
 
+  const currentFavClub = currentSeat ? favClubMap[currentSeat] || "" : "";
+
+  const handleChangeFavClub = useCallback(
+    (code) => {
+      if (!currentSeat) return;
+      saveFavClubForSeat(currentSeat, code);
+      setFavClubMap((prev) => ({ ...prev, [currentSeat]: code || "" }));
+      addToast(
+        code
+          ? `${clubName(code)} accent enabled (Brownlow Gold preserved)`
+          : "Reset to default app accent"
+      );
+    },
+    [currentSeat, addToast]
+  );
+
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-theme", isDark ? "dark" : "light");
-    root.style.setProperty("--brand", isDark ? theme.acc : theme.brand);
+    const clubHex = currentFavClub ? clubColor(currentFavClub) : "";
+    // Preserve Brownlow Gold (--acc) always; tint --brand & --club-accent when a favourite club is selected
+    root.style.setProperty(
+      "--brand",
+      clubHex ? clubHex : isDark ? theme.acc : theme.brand
+    );
     root.style.setProperty("--acc", theme.acc);
+    if (clubHex) {
+      root.setAttribute("data-club-accent", currentFavClub);
+    } else {
+      root.removeAttribute("data-club-accent");
+    }
     root.style.setProperty("--bg", isDark ? theme.bgD : theme.bgL);
     root.style.setProperty("--rad", `${theme.rad || 12}px`);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       metaTheme.setAttribute("content", isDark ? "#0f172a" : "#ffffff");
     }
-  }, [isDark, theme]);
+  }, [isDark, theme, currentFavClub]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -769,6 +849,57 @@ export default function App() {
       setSyncing(false);
     }
   }, [syncing, hydrate, refreshPushMeta, addToast]);
+
+  // #20 Mobile Pull-to-Refresh gesture at top of viewport (ignores open modals/sheets)
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onTouchStart = (e) => {
+      if (e.touches.length !== 1 || window.scrollY > 2) return;
+      if (document.querySelector(".bd")) return;
+      ptrTouchRef.current = {
+        active: true,
+        startY: e.touches[0].clientY,
+        pull: 0,
+      };
+    };
+    const onTouchMove = (e) => {
+      if (!ptrTouchRef.current.active) return;
+      if (window.scrollY > 2) {
+        ptrTouchRef.current.active = false;
+        setPtrPull(0);
+        return;
+      }
+      const dy = e.touches[0].clientY - ptrTouchRef.current.startY;
+      if (dy > 12) {
+        const clamped = Math.min(92, Math.round((dy - 12) * 0.55));
+        ptrTouchRef.current.pull = clamped;
+        setPtrPull(clamped);
+      } else {
+        ptrTouchRef.current.pull = 0;
+        setPtrPull(0);
+      }
+    };
+    const onTouchEnd = () => {
+      if (!ptrTouchRef.current.active) return;
+      const pulled = ptrTouchRef.current.pull;
+      ptrTouchRef.current = { active: false, startY: 0, pull: 0 };
+      setPtrPull(0);
+      if (pulled >= 56 && !syncing) {
+        hapticTap(12);
+        handleManualRefresh();
+      }
+    };
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [syncing, handleManualRefresh]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -1679,6 +1810,25 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {(ptrPull > 8 || syncing) && (
+        <div
+          className={`ptr-banner ${ptrPull >= 56 || syncing ? "is-ready" : ""}`}
+          style={
+            ptrPull > 8
+              ? { height: Math.max(32, Math.min(54, ptrPull)), opacity: Math.min(1, ptrPull / 40) }
+              : undefined
+          }
+          aria-live="polite"
+        >
+          <span>
+            {syncing
+              ? "↻ Syncing latest crew tips & stats..."
+              : ptrPull >= 56
+              ? "↑ Release to refresh"
+              : "↓ Pull down to refresh"}
+          </span>
+        </div>
+      )}
       <Header
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
@@ -1918,6 +2068,8 @@ export default function App() {
               isCloudMode={isCloudMode}
               pushStatus={pushStatus}
               theme={theme}
+              favClub={currentFavClub}
+              onChangeFavClub={handleChangeFavClub}
               onSwitchSeat={handleSelectSeat}
               onToggleDark={handleToggleDark}
               onUpdateTheme={handleUpdateTheme}
@@ -1988,6 +2140,7 @@ export default function App() {
                 ] || null
               }
               ineligible={ineligible}
+              injuries={injuries}
               syncing={syncingMatchStats}
               loadingDetail={loadingMatchDetail}
               onSyncMatch={(m, mode = "2027") =>

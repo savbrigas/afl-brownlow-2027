@@ -18,6 +18,7 @@ import {
   calcProjectionMovers,
   getVenueContext,
 } from "../lib/venueIntel";
+import { BarChartRace } from "./BarChartRace";
 import { ClubBadge } from "./ClubBadge";
 import { CollapsibleCard } from "./CollapsibleCard";
 import { ModelExplainerStrip } from "./ModelExplainerStrip";
@@ -286,6 +287,94 @@ export function RundownTab({
       })
       .sort((a, b) => b.tot - a.tot || (b.avgBL || 0) - (a.avgBL || 0));
   }, [watchlist, all.list, all.lastR, lastR, seasonBL.byPlayer, ineligible, injuries]);
+
+  // #5 Live Record & Milestone Watch vs 2016–2026 AFL Benchmarks
+  const recordWatch = useMemo(() => {
+    const items = [];
+    const leader = all.list[0] || null;
+    if (leader && lastR >= 1) {
+      const pace = calcProjectedPace(leader.tot, lastR);
+      const target = 47; // Nick Daicos 2026 record (47v) / Cripps 2024 (45v)
+      const pct = Math.min(100, Math.round((pace / target) * 100));
+      items.push({
+        id: "votes-pace",
+        kicker: "All-Time Votes Pace",
+        player: leader.p,
+        club: leader.c,
+        value: `${formatVotes(pace, true)}v`,
+        sub:
+          pace >= target
+            ? `ON RECORD PACE vs 47v (N. Daicos '26)`
+            : `${formatVotes(target - pace, true)}v off 47v record (Cripps '24: 45v)`,
+        pct,
+        hot: pace >= 42,
+      });
+    }
+
+    const perfs = seasonBL.performances || [];
+    if (perfs.length > 0) {
+      const topGame = perfs[0];
+      const topBL = Number(topGame.rating) || 0;
+      items.push({
+        id: "single-game-bl",
+        kicker: "Single-Game BL Record",
+        player: topGame.p,
+        club: topGame.c,
+        value: `${topBL}/100`,
+        sub:
+          topBL >= 96
+            ? `TIED/BROKE 2016–26 record (96 · Heeney/Rowell/Dusty)`
+            : `R${topGame.r} vs ${topGame.opp} · Chase vs 96 (Heeney '25)`,
+        pct: Math.min(100, Math.round((topBL / 96) * 100)),
+        hot: topBL >= 92,
+      });
+
+      const byPlayerArr = Object.values(seasonBL.byPlayer || {});
+      const mostElite = [...byPlayerArr].sort(
+        (a, b) => b.eliteCount - a.eliteCount || b.avgRating - a.avgRating
+      )[0];
+      if (mostElite && mostElite.eliteCount > 0) {
+        const eliteRec = 12; // Dangerfield '17 / T. Mitchell '18
+        items.push({
+          id: "elite-games",
+          kicker: "Most 85+ BL Games",
+          player: mostElite.p,
+          club: mostElite.c,
+          value: `${mostElite.eliteCount}`,
+          sub: `in ${mostElite.games}g · Chase vs ${eliteRec} (Dangerfield '17)`,
+          pct: Math.min(100, Math.round((mostElite.eliteCount / eliteRec) * 100)),
+          hot: mostElite.eliteCount >= 8,
+        });
+      }
+
+      const minNonMidGames = lastR >= 4 ? 2 : 1;
+      const bestNonMid = [...byPlayerArr]
+        .filter((x) => x.role && x.role !== "M" && x.games >= minNonMidGames)
+        .sort((a, b) => b.avgRating - a.avgRating)[0];
+      if (bestNonMid) {
+        const roleName =
+          bestNonMid.role === "R"
+            ? "Ruck"
+            : bestNonMid.role === "D"
+            ? "Defender"
+            : bestNonMid.role === "K"
+            ? "Key Fwd"
+            : "Small Fwd";
+        items.push({
+          id: "non-mid-bl",
+          kicker: `Top ${roleName} Season BL`,
+          player: bestNonMid.p,
+          club: bestNonMid.c,
+          value: `${bestNonMid.avgRating}`,
+          sub: `${bestNonMid.games}g avg · vs 75+ historic non-mid ceiling`,
+          pct: Math.min(100, Math.round((bestNonMid.avgRating / 78) * 100)),
+          hot: bestNonMid.avgRating >= 75,
+        });
+      }
+    }
+    return items;
+  }, [all.list, lastR, seasonBL]);
+
   const displayRound =
     replayRound != null ? Math.min(Math.max(1, replayRound), lastR) : lastR;
   const isTimeMachine = displayRound < lastR;
@@ -954,6 +1043,50 @@ export function RundownTab({
         </div>
       )}
 
+      {/* #5 Live Record & Milestone Watch Strip vs 2016–2026 AFL Benchmarks */}
+      {recordWatch.length > 0 && (
+        <CollapsibleCard
+          title="Live Record & Milestone Watch"
+          subtitle="Tracking 2027 chases against 2016–2026 AFL Brownlow benchmarks"
+          badge={`${recordWatch.length} live chases`}
+          defaultOpenMobile={false}
+          defaultOpenDesktop
+          style={{ marginBottom: 16 }}
+        >
+          <div className="rec-watch-grid">
+            {recordWatch.map((rc) => (
+              <button
+                key={rc.id}
+                type="button"
+                className={`rec-watch-card ${rc.hot ? "is-hot" : ""}`}
+                onClick={() => onOpenPlayer?.(rc.player)}
+              >
+                <div className="rec-watch-top">
+                  <span className="rec-watch-kicker">{rc.kicker}</span>
+                  <strong className="rec-watch-val">{rc.value}</strong>
+                </div>
+                <div className="rec-watch-who">
+                  <ClubBadge code={rc.club} showCode={false} />
+                  <strong>{shortPlayerName(rc.player)}</strong>
+                </div>
+                <div className="rec-watch-bar">
+                  <div
+                    className="rec-watch-fill"
+                    style={{
+                      width: `${rc.pct}%`,
+                      background: rc.hot
+                        ? "linear-gradient(90deg, #b88917 0%, #f5d36c 100%)"
+                        : clubColor(rc.club),
+                    }}
+                  />
+                </div>
+                <div className="rec-watch-sub">{rc.sub}</div>
+              </button>
+            ))}
+          </div>
+        </CollapsibleCard>
+      )}
+
       {roundRecap?.hasData && (
         <CollapsibleCard
           title={`Round ${roundRecap.round} Recap Card`}
@@ -1571,6 +1704,25 @@ export function RundownTab({
           />
         </CollapsibleCard>
       </div>
+
+      {/* #9 Animated Bar-Chart Race Leaderboard (R1 -> Current Round) */}
+      {lastR >= 2 && all.list.length > 0 && (
+        <CollapsibleCard
+          title="Animated Brownlow Bar-Chart Race"
+          subtitle="Hit Play to watch Top 10 contenders overtake each other round-by-round"
+          badge={`R1→R${lastR}`}
+          defaultOpenMobile={false}
+          defaultOpenDesktop
+          style={{ marginBottom: 16 }}
+        >
+          <BarChartRace
+            list={all.list}
+            lastR={lastR}
+            ineligible={ineligible}
+            onOpenPlayer={onOpenPlayer}
+          />
+        </CollapsibleCard>
+      )}
 
       {/* Unified Leaders per Club, Teammate Gap & Cannibalisation Radar */}
       <CollapsibleCard

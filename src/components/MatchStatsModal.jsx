@@ -11,6 +11,7 @@ import {
 } from "../lib/matchStatsEngine";
 import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
 import { getVenueContext } from "../lib/venueIntel";
+import { getVoteSanityWarnings } from "../lib/voteSanity";
 import { ClubBadge } from "./ClubBadge";
 
 export function MatchStatsModal({
@@ -19,6 +20,7 @@ export function MatchStatsModal({
   currentSeat,
   currentVoteEntry,
   ineligible = {},
+  injuries = {},
   syncing = false,
   loadingDetail = false,
   onSyncMatch,
@@ -431,28 +433,49 @@ export function MatchStatsModal({
             <div className="ms-vote-tray">
               <div className="ms-vote-slots">
                 {[
-                  { pts: 3, key: "v3", cls: "rv-3" },
-                  { pts: 2, key: "v2", cls: "rv-2" },
-                  { pts: 1, key: "v1", cls: "rv-1" },
+                  { pts: 3, key: "v3", cls: "rv-3", swapNext: "v2", swapLbl: "3⇄2" },
+                  { pts: 2, key: "v2", cls: "rv-2", swapNext: "v1", swapLbl: "2⇄1" },
+                  { pts: 1, key: "v1", cls: "rv-1", swapNext: null, swapLbl: "" },
                 ].map((sl) => {
                   const chosen = draft[sl.key];
                   return (
-                    <div
-                      key={sl.key}
-                      className={`ms-slot-pill ${sl.cls} ${chosen ? "has-val" : ""}`}
-                    >
-                      <span className={`rv-pts ${sl.cls}`}>{sl.pts}</span>
-                      <span className="ms-slot-name">
-                        {chosen ? shortPlayerName(chosen) : `Pick ${sl.pts}v`}
-                      </span>
-                      {chosen && (
+                    <div key={sl.key} className="ms-slot-group">
+                      <div
+                        className={`ms-slot-pill ${sl.cls} ${chosen ? "has-val" : ""}`}
+                      >
+                        <span className={`rv-pts ${sl.cls}`}>{sl.pts}</span>
+                        <span className="ms-slot-name">
+                          {chosen ? shortPlayerName(chosen) : `Pick ${sl.pts}v`}
+                        </span>
+                        {chosen && (
+                          <button
+                            type="button"
+                            className="ms-slot-x"
+                            onClick={() => assignSlot(sl.pts, chosen)}
+                            aria-label={`Clear ${sl.pts} vote`}
+                          >
+                            &times;
+                          </button>
+                        )}
+                      </div>
+                      {sl.swapNext && (
                         <button
                           type="button"
-                          className="ms-slot-x"
-                          onClick={() => assignSlot(sl.pts, chosen)}
-                          aria-label={`Clear ${sl.pts} vote`}
+                          className="ms-swap-btn"
+                          disabled={!draft[sl.key] && !draft[sl.swapNext]}
+                          title={`Swap ${sl.swapLbl}`}
+                          aria-label={`Swap ${sl.swapLbl}`}
+                          onClick={() => {
+                            hapticTap(8);
+                            setModelDrafted(false);
+                            setDraft((prev) => ({
+                              ...prev,
+                              [sl.key]: prev[sl.swapNext],
+                              [sl.swapNext]: prev[sl.key],
+                            }));
+                          }}
                         >
-                          &times;
+                          &#8644;
                         </button>
                       )}
                     </div>
@@ -488,6 +511,30 @@ export function MatchStatsModal({
                   Drafted from 0–100 BL ratings &amp; win bias — tweak any slot or hit Confirm (⌘/Ctrl+Enter).
                 </div>
               )}
+              {(() => {
+                const sanityWarnings = getVoteSanityWarnings(
+                  draft,
+                  matchStat,
+                  ineligible,
+                  injuries
+                );
+                if (!sanityWarnings.length) return null;
+                return (
+                  <div className="sanity-warn-box" role="status" style={{ width: "100%", marginTop: 4 }}>
+                    <div className="sanity-warn-title">
+                      &#9888; Sanity Check ({sanityWarnings.length})
+                    </div>
+                    {sanityWarnings.map((w) => (
+                      <div
+                        key={w.key}
+                        className={`sanity-warn-item ${w.tone === "danger" ? "is-danger" : ""}`}
+                      >
+                        {w.text}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           )}
 

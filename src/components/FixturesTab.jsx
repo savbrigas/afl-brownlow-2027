@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CONFIG, clubColor, clubName } from "../data/config";
 import { FIXTURES, ROUNDS } from "../data/fixtures";
@@ -17,8 +17,15 @@ import {
   calcMatchVoteEdge,
   getVenueContext,
 } from "../lib/venueIntel";
+import { getVoteSanityWarnings } from "../lib/voteSanity";
 import { ClubBadge } from "./ClubBadge";
 import { PlayerPicker } from "./PlayerPicker";
+
+const MatchupPreviewModal = lazy(() =>
+  import("./MatchupPreviewModal").then((m) => ({
+    default: m.MatchupPreviewModal,
+  }))
+);
 
 const DENSITY_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_density`;
 const ALL_PRED_SOURCES = [...CONFIG.USERS, CONFIG.AFL];
@@ -142,6 +149,7 @@ const FixtureMatchCard = memo(
     onSaveVote,
     onDeleteVote,
     onOpenMatchStats,
+    onOpenPreview,
     onEnsureMatchStat,
     onOpenPlayer,
     onOpenClub,
@@ -202,9 +210,7 @@ const FixtureMatchCard = memo(
       (u) => u !== activeMode && predictions[u]?.[match.id]?.ok
     ).length;
 
-    const flaggedInPicks = [entry.v3, entry.v2, entry.v1].filter(
-      (p) => p && ineligible?.[p]
-    );
+    const sanityWarnings = getVoteSanityWarnings(entry, ms, ineligible, injuries);
 
     const hP = Number(ms?.home_pts) || 0;
     const aP = Number(ms?.away_pts) || 0;
@@ -316,7 +322,7 @@ const FixtureMatchCard = memo(
           )}
         </div>
 
-        {/* Match Stats Score Pill & Quick Open Button */}
+        {/* Match Stats Score Pill & Quick Open Buttons */}
         {onOpenMatchStats && (
           <div className="ms-card-strip">
             <div className="ms-card-score">
@@ -345,16 +351,31 @@ const FixtureMatchCard = memo(
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              className={`btn btn-sm ${ms ? "btn-p" : ""}`}
-              onClick={() => {
-                hapticTap(8);
-                onOpenMatchStats(match, activeMode);
-              }}
-            >
-              &#128202; {ms ? "Match Stats & Toss-Up" : "Match Stats"}
-            </button>
+            <div className="bar-group" style={{ gap: 6 }}>
+              {onOpenPreview && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    hapticTap(6);
+                    onOpenPreview(match);
+                  }}
+                  title="Pre-game 2016–2026 matchup history & form leaders"
+                >
+                  &#128203; Preview
+                </button>
+              )}
+              <button
+                type="button"
+                className={`btn btn-sm ${ms ? "btn-p" : ""}`}
+                onClick={() => {
+                  hapticTap(8);
+                  onOpenMatchStats(match, activeMode);
+                }}
+              >
+                &#128202; {ms ? "Stats & Toss-Up" : "Match Stats"}
+              </button>
+            </div>
           </div>
         )}
 
@@ -416,12 +437,12 @@ const FixtureMatchCard = memo(
             <button
               type="button"
               className="swap-btn"
-              title="Swap 3-vote and 2-vote players"
+              title="Swap 3-vote and 2-vote players (3⇄2)"
               aria-label="Swap 3-vote and 2-vote players"
               disabled={!entry.v3 && !entry.v2}
               onClick={() => swapFields("v3", "v2")}
             >
-              &#8645;
+              3&#8645;2
             </button>
           </div>
 
@@ -451,12 +472,12 @@ const FixtureMatchCard = memo(
             <button
               type="button"
               className="swap-btn"
-              title="Swap 2-vote and 1-vote players"
+              title="Swap 2-vote and 1-vote players (2⇄1)"
               aria-label="Swap 2-vote and 1-vote players"
               disabled={!entry.v2 && !entry.v1}
               onClick={() => swapFields("v2", "v1")}
             >
-              &#8645;
+              2&#8645;1
             </button>
           </div>
 
@@ -492,10 +513,19 @@ const FixtureMatchCard = memo(
             </div>
           )}
 
-          {flaggedInPicks.length > 0 && (
-            <div className="bb-warn-box" style={{ marginTop: 6 }}>
-              Heads up: {flaggedInPicks.join(" & ")} flagged INELIGIBLE (still
-              eligible to poll votes, cannot win medal).
+          {sanityWarnings.length > 0 && (
+            <div className="sanity-warn-box" role="status">
+              <div className="sanity-warn-title">
+                &#9888; Sanity Check ({sanityWarnings.length})
+              </div>
+              {sanityWarnings.map((w) => (
+                <div
+                  key={w.key}
+                  className={`sanity-warn-item ${w.tone === "danger" ? "is-danger" : ""}`}
+                >
+                  {w.text}
+                </div>
+              ))}
             </div>
           )}
 
@@ -586,6 +616,7 @@ const FixtureMatchCard = memo(
       prev.onSaveVote !== next.onSaveVote ||
       prev.onDeleteVote !== next.onDeleteVote ||
       prev.onOpenMatchStats !== next.onOpenMatchStats ||
+      prev.onOpenPreview !== next.onOpenPreview ||
       prev.onEnsureMatchStat !== next.onEnsureMatchStat ||
       prev.onOpenPlayer !== next.onOpenPlayer ||
       prev.onOpenClub !== next.onOpenClub ||
@@ -660,6 +691,7 @@ export function FixturesTab({
   const [roundGridOpen, setRoundGridOpen] = useState(false);
   const [editingMatches, setEditingMatches] = useState({});
   const [jumpMatchId, setJumpMatchId] = useState(null);
+  const [previewMatch, setPreviewMatch] = useState(null);
   const touchStartRef = useRef(null);
   const roundSheetRef = useSheetDragDismiss(
     () => setRoundGridOpen(false),
@@ -1766,6 +1798,7 @@ export function FixturesTab({
               onSaveVote={onSaveVote}
               onDeleteVote={onDeleteVote}
               onOpenMatchStats={onOpenMatchStats}
+              onOpenPreview={setPreviewMatch}
               onEnsureMatchStat={onEnsureMatchStat}
               onOpenPlayer={onOpenPlayer}
               onOpenClub={onOpenClub}
@@ -1942,6 +1975,18 @@ export function FixturesTab({
           </div>,
           document.body
         )}
+
+      {previewMatch && (
+        <Suspense fallback={null}>
+          <MatchupPreviewModal
+            match={previewMatch}
+            hotPlayersByClub={hotPlayersByClub}
+            onOpenPlayer={onOpenPlayer}
+            onOpenClub={onOpenClub}
+            onClose={() => setPreviewMatch(null)}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

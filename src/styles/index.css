@@ -12153,4 +12153,591 @@ button.active .pill-cnt {
   }
 }
 
+/* ============================================================================
+   Bigger Desktop Portaled PlayerPicker + Match Team-Selection Played-Only Bar
+   ============================================================================ */
+.pp-pop-desktop {
+  position: fixed;
+  top: auto;
+  right: auto;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  box-shadow: 0 22px 54px rgba(15, 23, 42, 0.28), 0 0 0 1px var(--bd-strong);
+}
+[data-theme="dark"] .pp-pop-desktop {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.pp-pop-desktop .pp-top {
+  padding: 10px 12px;
+  gap: 8px;
+}
+.pp-pop-desktop .pp-search {
+  padding: 9px 12px;
+  font-size: 14px;
+}
+.pp-pop-desktop .pp-list {
+  max-height: none;
+  flex: 1 1 auto;
+  padding: 8px 10px;
+}
+.pp-pop-desktop .pp-opt {
+  padding: 8px 10px;
+  font-size: 13.5px;
+  border-radius: 8px;
+}
+.pp-pop-desktop .pp-group-lbl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  padding: 6px 6px 4px;
+}
+
+.pp-played-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  font-size: 11.5px;
+}
+.pp-played-note {
+  font-weight: 700;
+  color: #047857;
+}
+[data-theme="dark"] .pp-played-note {
+  color: #6ee7b7;
+}
+.pp-played-toggle {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--bd-strong);
+  background: var(--sf);
+  color: var(--ink);
+  cursor: pointer;
+}
+.pp-played-toggle:hover {
+  border-color: var(--acc);
+}
+
+/* ============================================================================
+   #15 One-Tap 3⇄2 & 2⇄1 Swap Buttons (Fixtures & MatchStatsModal)
+   ============================================================================ */
+.swap-btn {
+  width: 38px;
+  font-size: 10.5px;
+  letter-spacing: -0.02em;
+}
+.swap-spacer {
+  width: 38px;
+}
+@media (max-width: 767px) {
+  .swap-btn,
+  .swap-spacer {
+    width: 34px;
+    font-size: 10px;
+  }
+}
+.ms-slot-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ms-swap-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  flex-shrink: 0;
+  transition: border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+.ms-swap-btn:hover:not(:disabled) {
+  border-color: var(--acc);
+  color: var(--ink);
+}
+.ms-swap-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.ms-swap-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ============================================================================
+   #14 Smart Sanity Check Guard on Confirm
+   ============================================================================ */
+.sanity-warn-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+[data-theme="dark"] .sanity-warn-box {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.38);
+}
+.sanity-warn-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #b45309;
+}
+[data-theme="dark"] .sanity-warn-title {
+  color: #fcd34d;
+}
+.sanity-warn-item {
+  font-size: 12px;
+  line-height: 1.38;
+  color: var(--ink);
+}
+.sanity-warn-item.is-danger {
+  color: #dc2626;
+  font-weight: 700;
+}
+[data-theme="dark"] .sanity-warn-item.is-danger {
+  color: #fca5a5;
+}
+
+/* ============================================================================
+   #13 Pre-Game Matchup Cheat Sheet Modal
+   ============================================================================ */
+.mp-club-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 10px;
+  transition: background-color 0.14s ease;
+}
+.mp-club-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.mp-last-votes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mp-vote-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+.mp-vote-chip:hover {
+  border-color: var(--acc);
+}
+
+/* ============================================================================
+   #5 Live Record & Milestone Watch Strip
+   ============================================================================ */
+.rec-watch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.rec-watch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+.rec-watch-card:hover {
+  border-color: var(--acc);
+}
+.rec-watch-card.is-hot {
+  border-color: rgba(212, 175, 55, 0.6);
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.1), var(--sub));
+}
+.rec-watch-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rec-watch-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mut);
+}
+.rec-watch-val {
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.rec-watch-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.rec-watch-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bd);
+  overflow: hidden;
+}
+.rec-watch-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+.rec-watch-sub {
+  font-size: 11px;
+  color: var(--mut);
+  line-height: 1.3;
+}
+
+/* ============================================================================
+   #9 Animated Bar-Chart Race Leaderboard
+   ============================================================================ */
+.bcr-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bcr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bcr-ctrl-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bcr-speed-seg button {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+.bcr-round-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.bcr-r-num {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.bcr-r-leader {
+  font-weight: 700;
+  color: var(--acc);
+}
+.bcr-scrubber-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bcr-slider {
+  flex: 1;
+  accent-color: var(--acc);
+  cursor: pointer;
+}
+.bcr-stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+.bcr-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 34px;
+  display: grid;
+  grid-template-columns: 22px minmax(110px, 160px) 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease, background-color 0.15s ease;
+}
+.bcr-row:hover {
+  background: var(--sub);
+}
+.bcr-row.is-leader {
+  background: rgba(212, 175, 55, 0.08);
+}
+.bcr-row.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.bcr-rank {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--mut);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bcr-rank.is-1 {
+  color: #b88917;
+}
+[data-theme="dark"] .bcr-rank.is-1 {
+  color: #f5d36c;
+}
+.bcr-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.bcr-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bcr-track {
+  height: 18px;
+  border-radius: 6px;
+  background: var(--sub);
+  overflow: hidden;
+  display: block;
+}
+.bcr-bar {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bcr-val {
+  font-size: 13px;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 639px) {
+  .bcr-row {
+    grid-template-columns: 18px minmax(92px, 114px) 1fr 38px;
+    gap: 6px;
+    padding: 0 2px;
+  }
+  .bcr-who {
+    font-size: 11.5px;
+  }
+}
+
+/* ============================================================================
+   #17 Crew Rivalry Head-to-Head Mode
+   ============================================================================ */
+.rivalry-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.rivalry-sel-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rivalry-vs-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--acc-soft);
+  color: var(--acc);
+  font-size: 11px;
+  font-weight: 900;
+}
+.rivalry-ladders {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 700px) {
+  .rivalry-ladders {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.rivalry-ladder-col {
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.rivalry-col-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.rivalry-splits-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.rivalry-split-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.rivalry-match-pill {
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--bd-strong);
+  background: var(--sf);
+  color: var(--ink);
+  cursor: pointer;
+}
+.rivalry-match-pill:hover {
+  border-color: var(--acc);
+}
+.rivalry-split-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rivalry-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.rivalry-pick-btn:hover {
+  border-color: var(--acc);
+}
+
+/* ============================================================================
+   #18 Favourite Club Accent Theme Mode
+   ============================================================================ */
+.club-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 6px;
+}
+.club-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+.club-theme-btn:hover {
+  border-color: var(--bd-strong);
+}
+.club-theme-btn.active {
+  border-color: var(--acc);
+  background: var(--sf);
+  box-shadow: 0 0 0 2px var(--acc-soft);
+}
+.club-theme-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.club-theme-swatch {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+}
+
+/* ============================================================================
+   #20 Mobile Pull-to-Refresh Indicator
+   ============================================================================ */
+.ptr-banner {
+  position: sticky;
+  top: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  background: var(--sf);
+  border-bottom: 1px solid var(--bd);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mut);
+  transition: height 0.15s ease, color 0.15s ease;
+}
+.ptr-banner.is-ready {
+  color: var(--brand);
+}
+
+
 
