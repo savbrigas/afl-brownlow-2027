@@ -28,6 +28,27 @@ const BlindBoxScoreGame = lazy(() =>
     default: m.BlindBoxScoreGame,
   }))
 );
+const UmpiresEyeGame = lazy(() =>
+  import("./arcade/UmpiresEyeGame").then((m) => ({
+    default: m.UmpiresEyeGame,
+  }))
+);
+const Blind3vGame = lazy(() =>
+  import("./arcade/Blind3vGame").then((m) => ({ default: m.Blind3vGame }))
+);
+
+let cachedBrownlowHiLo = null;
+let brownlowHiLoPromise = null;
+function loadBrownlowHiLoCards() {
+  if (cachedBrownlowHiLo) return Promise.resolve(cachedBrownlowHiLo);
+  if (!brownlowHiLoPromise) {
+    brownlowHiLoPromise = import("../data/arcadeBrownlowHiLoData").then((m) => {
+      cachedBrownlowHiLo = m.BROWNLOW_HILO_CARDS || [];
+      return cachedBrownlowHiLo;
+    });
+  }
+  return brownlowHiLoPromise;
+}
 
 export function DailyArcadeTab({
   currentSeat,
@@ -150,6 +171,7 @@ export function DailyArcadeTab({
           )}
           {activeGameId === "higherlower" && (
             <HigherLowerGame
+              key="hl-afl"
               currentSeat={currentSeat}
               dateKey={todayKey}
               todayResult={todayResult}
@@ -180,10 +202,119 @@ export function DailyArcadeTab({
               onToast={onToast}
             />
           )}
+          {activeGameId === "umpireseye" && (
+            <UmpiresEyeGame
+              currentSeat={currentSeat}
+              dateKey={todayKey}
+              todayResult={todayResult}
+              crewTodayMap={crewTodayMap}
+              onCompleteDaily={handleCompleteDaily}
+              onOpenPlayer={onOpenPlayer}
+              onToast={onToast}
+            />
+          )}
+          {activeGameId === "blind3v" && (
+            <Blind3vGame
+              currentSeat={currentSeat}
+              dateKey={todayKey}
+              todayResult={todayResult}
+              crewTodayMap={crewTodayMap}
+              onCompleteDaily={handleCompleteDaily}
+              onOpenPlayer={onOpenPlayer}
+              onToast={onToast}
+            />
+          )}
+          {activeGameId === "brownlowhilo" && (
+            <HigherLowerGame
+              key="hl-brownlow"
+              gameId="brownlowhilo"
+              gameNum={9}
+              title="Brownlow Votes Hi/Lo"
+              icon="🥇"
+              subtitle="10 official AFL Brownlow vote head-to-heads (career totals, seasons & 3v BOG games)."
+              seedSalt="bvhilo_v1"
+              loadCards={loadBrownlowHiLoCards}
+              currentSeat={currentSeat}
+              dateKey={todayKey}
+              todayResult={todayResult}
+              crewTodayMap={crewTodayMap}
+              onCompleteDaily={handleCompleteDaily}
+              onToast={onToast}
+            />
+          )}
         </Suspense>
       </section>
     );
   }
+
+  const renderGameCard = (g) => {
+    const st = myStatsByGame[g.id];
+    const doneToday = Boolean(st?.todayResult);
+    return (
+      <div
+        key={g.id}
+        className={`card arc-game-card ${g.live ? "" : "is-soon"} ${
+          doneToday ? "is-done" : ""
+        }`}
+      >
+        <div className="arc-gc-top">
+          <span className="arc-gc-ico" aria-hidden="true">
+            {g.icon}
+          </span>
+          {g.live ? (
+            doneToday ? (
+              <span className="pill p-ok">
+                ✓ {st.todayResult.summary} ({st.todayResult.score}pts)
+              </span>
+            ) : (
+              <span className="pill p-warn">Today&apos;s Puzzle Live</span>
+            )
+          ) : (
+            <span className="pill p-no">Wave {g.wave} Next</span>
+          )}
+        </div>
+        <div className="arc-kicker">
+          GAME #{g.num} · {g.cat.toUpperCase()}
+        </div>
+        <h4 className="arc-gc-title">{g.name}</h4>
+        <p className="sub arc-gc-desc">{g.tagline}</p>
+
+        {g.live && (
+          <div className="arc-gc-stats">
+            <span>
+              Played <strong>{st.played}</strong>
+            </span>
+            <span>
+              Win <strong>{st.winPct}%</strong>
+            </span>
+            <span>
+              Streak <strong>&#128293;{st.curStreak}</strong>
+            </span>
+            <span>
+              Avg <strong>{st.avgScore}</strong>
+            </span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className={`btn btn-sm ${!g.live ? "" : doneToday ? "" : "btn-p"}`}
+          style={{ width: "100%", marginTop: "auto" }}
+          disabled={!g.live}
+          onClick={() => {
+            hapticTap(8);
+            setActiveGameId(g.id);
+          }}
+        >
+          {!g.live
+            ? `Coming in Wave ${g.wave}`
+            : doneToday
+            ? "View Today / Play Practice →"
+            : `Play ${g.short} →`}
+        </button>
+      </div>
+    );
+  };
 
   return (
     <section className="tab-pane arc-hub">
@@ -197,7 +328,7 @@ export function DailyArcadeTab({
             DAILY AFL <span>ARCADE</span>
           </h2>
           <p className="bc-hero-sub">
-            Same daily stat puzzles for Gunners, Rags, Niko &amp; Jarrod. Build
+            Same 9 daily puzzles for Gunners, Rags, Niko &amp; Jarrod. Build
             streaks, track your personal stats, and climb the all-time crew ladder.
           </p>
           <div className="bc-hero-stats">
@@ -222,114 +353,23 @@ export function DailyArcadeTab({
 
       {/* Section 1: General AFL Stat Games */}
       <div className="arc-section-head">
-        <h3>General AFL Stat Games</h3>
+        <h3>General AFL Stat Games (1–6)</h3>
         <span className="sub" style={{ fontSize: 12 }}>
           Pure AFL career, season &amp; match stats (2000–2026)
         </span>
       </div>
 
-      <div className="arc-card-grid">
-        {aflGames.map((g) => {
-          const st = myStatsByGame[g.id];
-          const doneToday = Boolean(st?.todayResult);
-          return (
-            <div
-              key={g.id}
-              className={`card arc-game-card ${g.live ? "" : "is-soon"} ${
-                doneToday ? "is-done" : ""
-              }`}
-            >
-              <div className="arc-gc-top">
-                <span className="arc-gc-ico" aria-hidden="true">
-                  {g.icon}
-                </span>
-                {g.live ? (
-                  doneToday ? (
-                    <span className="pill p-ok">
-                      ✓ {st.todayResult.summary} ({st.todayResult.score}pts)
-                    </span>
-                  ) : (
-                    <span className="pill p-warn">Today&apos;s Puzzle Live</span>
-                  )
-                ) : (
-                  <span className="pill p-no">Wave {g.wave} Next</span>
-                )}
-              </div>
-              <div className="arc-kicker">GAME #{g.num} · {g.cat.toUpperCase()}</div>
-              <h4 className="arc-gc-title">{g.name}</h4>
-              <p className="sub arc-gc-desc">{g.tagline}</p>
-
-              {g.live && (
-                <div className="arc-gc-stats">
-                  <span>
-                    Played <strong>{st.played}</strong>
-                  </span>
-                  <span>
-                    Win <strong>{st.winPct}%</strong>
-                  </span>
-                  <span>
-                    Streak <strong>&#128293;{st.curStreak}</strong>
-                  </span>
-                  <span>
-                    Avg <strong>{st.avgScore}</strong>
-                  </span>
-                </div>
-              )}
-
-              <button
-                type="button"
-                className={`btn btn-sm ${
-                  !g.live ? "" : doneToday ? "" : "btn-p"
-                }`}
-                style={{ width: "100%", marginTop: "auto" }}
-                disabled={!g.live}
-                onClick={() => {
-                  hapticTap(8);
-                  setActiveGameId(g.id);
-                }}
-              >
-                {!g.live
-                  ? `Coming in Wave ${g.wave}`
-                  : doneToday
-                  ? "View Today / Play Practice →"
-                  : `Play ${g.short} →`}
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      <div className="arc-card-grid">{aflGames.map(renderGameCard)}</div>
 
       {/* Section 2: Pure Brownlow Vote Games */}
       <div className="arc-section-head" style={{ marginTop: 18 }}>
-        <h3>Pure Brownlow Vote Games</h3>
+        <h3>Pure Brownlow Vote Games (7–9)</h3>
         <span className="sub" style={{ fontSize: 12 }}>
           Strictly official AFL umpires&apos; 3-2-1 Brownlow votes
         </span>
       </div>
 
-      <div className="arc-card-grid">
-        {brownlowGames.map((g) => (
-          <div key={g.id} className="card arc-game-card is-soon">
-            <div className="arc-gc-top">
-              <span className="arc-gc-ico" aria-hidden="true">
-                {g.icon}
-              </span>
-              <span className="pill p-no">Wave {g.wave} Next</span>
-            </div>
-            <div className="arc-kicker">GAME #{g.num} · BROWNLOW VOTES</div>
-            <h4 className="arc-gc-title">{g.name}</h4>
-            <p className="sub arc-gc-desc">{g.tagline}</p>
-            <button
-              type="button"
-              className="btn btn-sm"
-              style={{ width: "100%", marginTop: "auto" }}
-              disabled
-            >
-              Coming in Wave {g.wave}
-            </button>
-          </div>
-        ))}
-      </div>
+      <div className="arc-card-grid">{brownlowGames.map(renderGameCard)}</div>
 
       {/* Crew Arcade Leaderboard */}
       <div className="card" style={{ marginTop: 18, padding: 14 }}>
