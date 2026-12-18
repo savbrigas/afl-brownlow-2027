@@ -165,7 +165,6 @@ export function StandaloneArcadeApp() {
   const [profileOpen, setProfileOpen] = useState(() => !readPublicArcadeProfile());
   const [arcadeRows, setArcadeRows] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [tableReady, setTableReady] = useState(true);
   const [toasts, setToasts] = useState([]);
 
   const addToast = useCallback((msg) => {
@@ -184,7 +183,6 @@ export function StandaloneArcadeApp() {
         .then((res) => {
           if (!active) return;
           setArcadeRows(res.rows || []);
-          setTableReady(res.tableReady);
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -212,7 +210,7 @@ export function StandaloneArcadeApp() {
     root.style.setProperty("--acc", DEFAULT_THEME.acc);
     root.style.setProperty("--bg", isDark ? DEFAULT_THEME.bgD : DEFAULT_THEME.bgL);
     root.style.setProperty("--rad", `${DEFAULT_THEME.rad || 12}px`);
-    document.title = "Daily AFL Arcade — 9 Footy Stat Games";
+    document.title = "Daily AFL Arcade — 12 Footy Stat Games";
   }, [isDark, favClub]);
 
   const handleSaveProfile = async (nextData) => {
@@ -261,8 +259,7 @@ export function StandaloneArcadeApp() {
     };
     setArcadeRows((prev) => mergeArcadeRows([optimisticRow], prev));
     try {
-      const res = await arcadeService.saveScore(playerProfile, gameId, dateKey, result);
-      setTableReady(res.tableReady);
+      await arcadeService.saveScore(playerProfile, gameId, dateKey, result);
       if (result.won) fireConfetti();
       addToast(`Saved daily score (${result.summary} · ${result.score} pts)`);
     } catch {
@@ -318,7 +315,7 @@ export function StandaloneArcadeApp() {
                 <span className="brand-title-mob">AFL Arcade</span>
               </h1>
               <div className="brand-sub">
-                <span>9 Daily Footy Stat Games</span>
+                <span>12 Daily Footy Stat Games</span>
               </div>
             </div>
           </div>
@@ -391,7 +388,6 @@ export function StandaloneArcadeApp() {
                 }
               }
               arcadeRows={arcadeRows}
-              tableReady={tableReady}
               isPublicMode
               onSaveArcadeResult={handleSaveArcadeResult}
               onToast={addToast}

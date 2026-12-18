@@ -13725,6 +13725,517 @@ button.active .pill-cnt {
   }
 }
 
+/* ============================================================================
+   Daily AFL Arcade Wave 4 — Stat Target, Teammate Chain, Stat Ladder
+   ============================================================================ */
+
+/* --- Stat Target (Hit the Number) --- */
+.st-meter-card {
+  padding: 14px;
+  margin-bottom: 12px;
+  border-width: 1.5px;
+}
+.st-meter-card.is-bullseye {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.08);
+}
+.st-meter-card.is-close {
+  border-color: #d97706;
+  background: rgba(217, 119, 6, 0.08);
+}
+.st-meter-card.is-bust {
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.09);
+}
+.st-meter-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.st-target-line {
+  font-size: 15px;
+  margin-top: 6px;
+}
+.st-target-line strong {
+  font-size: 22px;
+  font-weight: 900;
+}
+.st-current-box {
+  text-align: right;
+}
+.st-current-val {
+  font-size: 20px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.st-current-val span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mut);
+}
+.st-current-sub {
+  font-size: 12px;
+  color: var(--mut);
+}
+.st-bust-txt {
+  color: #dc2626;
+  font-weight: 800;
+}
+.st-bar-track {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  overflow: hidden;
+}
+.st-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+  transition: width 260ms ease, background-color 200ms ease;
+}
+.st-bar-fill.is-close {
+  background: #d97706;
+}
+.st-bar-fill.is-bullseye {
+  background: #16a34a;
+}
+.st-bar-fill.is-bust {
+  background: #dc2626;
+}
+.st-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+@media (min-width: 720px) {
+  .st-slots-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.st-slot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--bd);
+  background: var(--card);
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 120ms ease, background 140ms ease;
+}
+.st-slot-card.is-active {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px rgba(200, 155, 60, 0.22);
+}
+.st-slot-card.is-filled {
+  background: var(--sub);
+  cursor: default;
+}
+.st-slot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.st-slot-num {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--mut);
+  text-transform: uppercase;
+}
+.st-slot-name {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.st-slot-stat {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--acc);
+  margin-top: 2px;
+}
+.st-slot-empty {
+  font-size: 12px;
+  color: var(--mut);
+  padding: 4px 0;
+}
+.st-picker-card {
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.st-picker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.st-cand-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  margin-top: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+@media (min-width: 640px) {
+  .st-cand-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.st-cand-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--fg);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.st-cand-btn:hover {
+  border-color: var(--acc);
+  background: var(--card);
+}
+.st-cand-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+.st-cand-clubs {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mut);
+  white-space: nowrap;
+}
+.st-example-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--bd);
+}
+.st-example-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.st-ex-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--fg);
+  font-size: 12px;
+  cursor: pointer;
+}
+.st-ex-chip:disabled {
+  cursor: default;
+}
+
+/* --- Teammate Chain (6 Degrees of Footy) --- */
+.tm-hero-card {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+  align-items: center;
+}
+@media (min-width: 640px) {
+  .tm-hero-card {
+    grid-template-columns: 1fr auto 1fr;
+  }
+}
+.tm-end-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+}
+.tm-end-box.is-goal {
+  border-color: var(--acc);
+}
+.tm-end-label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--mut);
+}
+.tm-end-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.tm-par-mid {
+  text-align: center;
+}
+.tm-chain-card {
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.tm-chain-list {
+  display: flex;
+  flex-direction: column;
+}
+.tm-step {
+  display: flex;
+  flex-direction: column;
+}
+.tm-connector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.tm-conn-line {
+  flex: 1;
+  height: 1px;
+  background: var(--bd);
+}
+.tm-conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: rgba(200, 155, 60, 0.16);
+  border: 1px solid rgba(200, 155, 60, 0.45);
+  color: var(--fg);
+}
+.tm-conn-pill.is-pending {
+  background: var(--sub);
+  border-style: dashed;
+  border-color: var(--bd);
+  color: var(--mut);
+  font-weight: 600;
+}
+.tm-node {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.tm-node.is-start {
+  border-color: var(--brand);
+}
+.tm-node.is-goal {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.12);
+}
+.tm-node-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.tm-node-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--mut);
+  white-space: nowrap;
+}
+.tm-opt-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tm-opt-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tm-opt-arrow {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mut);
+}
+
+/* --- Stat Ladder (Rank 5) --- */
+.sl-prompt-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.sl-prompt-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.sl-prompt-title {
+  font-size: 14.5px;
+}
+.sl-tries-pill {
+  font-size: 12.5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+}
+.sl-history-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sl-hist-chip {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--bd);
+}
+.sl-ladder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sl-row-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--bd);
+  background: var(--card);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+.sl-row-card.is-selected {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px rgba(200, 155, 60, 0.28);
+  transform: translateY(-1px);
+}
+.sl-row-card.is-exact {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.11);
+  cursor: default;
+}
+.sl-row-card.is-close {
+  border-color: #d97706;
+  background: rgba(217, 119, 6, 0.1);
+}
+.sl-row-card.is-far {
+  border-color: var(--bd);
+  background: var(--sub);
+}
+.sl-rank-num {
+  min-width: 44px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--fg);
+  display: flex;
+  flex-direction: column;
+}
+.sl-rank-sub {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--mut);
+}
+.sl-player-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+}
+.sl-player-name {
+  font-size: 14px;
+  display: block;
+}
+.sl-swap-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--acc);
+}
+.sl-fb-line {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--mut);
+  margin-top: 2px;
+}
+.sl-nudge-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sl-nudge-btn {
+  width: 30px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sl-nudge-btn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+.sl-lock-badge {
+  font-size: 13px;
+  font-weight: 800;
+  color: #16a34a;
+  white-space: nowrap;
+}
+.sl-stat-reveal {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.sl-stat-reveal strong {
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.sl-stat-reveal span {
+  font-size: 10.5px;
+  color: var(--mut);
+}
+
+
 
 
 

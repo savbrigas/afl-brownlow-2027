@@ -616,12 +616,28 @@ export const dataService = {
       writeLocalStore(local);
       return;
     }
+    const { data: curRow } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+
+    const latestArcadeRows =
+      curRow?.theme?.arcadeRows || theme?.arcadeRows || undefined;
+    const latestArcadeScores =
+      curRow?.theme?.arcadeScores || theme?.arcadeScores || undefined;
+    const mergedTheme = {
+      ...theme,
+      ...(latestArcadeRows ? { arcadeRows: latestArcadeRows } : {}),
+      ...(latestArcadeScores ? { arcadeScores: latestArcadeScores } : {}),
+    };
+
     const { error } = await supabase
       .from("app_settings")
       .upsert(
         {
           id: "global",
-          theme,
+          theme: mergedTheme,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "id" }

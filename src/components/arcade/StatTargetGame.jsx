@@ -1,0 +1,523 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { clubName } from "../../data/config";
+import {
+  ST_CLUBS,
+  ST_MODES,
+  ST_PLAYERS,
+  ST_PUZZLES,
+} from "../../data/arcadeStatTargetData";
+import {
+  getPuzzleNumber,
+  readArcadeDraft,
+  saveArcadeDraft,
+  seededIndex,
+} from "../../lib/arcadeEngine";
+import { hapticTap } from "../../lib/haptics";
+import { ClubBadge } from "../ClubBadge";
+
+const MODE_COL_IDX = {
+  gm: 3,
+  gl: 4,
+  ds: 5,
+  mk: 6,
+  tk: 7,
+  bv: 8,
+  d26: 9,
+  gl26: 10,
+};
+
+const PARSED_PLAYERS = ST_PLAYERS.map((row, idx) => {
+  const clubStr = row[2] || "";
+  const clubs = [];
+  for (let i = 0; i < clubStr.length; i += 2) {
+    const ci = Number(clubStr.slice(i, i + 2));
+    if (ST_CLUBS[ci]) clubs.push(ST_CLUBS[ci]);
+  }
+  return {
+    idx,
+    name: row[0],
+    club: row[1],
+    clubs,
+    stats: {
+      gm: row[3],
+      gl: row[4],
+      ds: row[5],
+      mk: row[6],
+      tk: row[7],
+      bv: row[8],
+      d26: row[9],
+      gl26: row[10],
+    },
+  };
+});
+
+function scoreStatTarget(total, target) {
+  if (total <= target) {
+    const pct = (total / target) * 100;
+    if (pct >= 98) return { score: 100, won: true, tag: "BULLSEYE!" };
+    if (pct >= 94) return { score: 90, won: true, tag: "On the Money!" };
+    if (pct >= 88) return { score: 80, won: true, tag: "Clutch Lineup!" };
+    if (pct >= 80) return { score: 70, won: true, tag: "Solid Total" };
+    if (pct >= 70) return { score: 60, won: true, tag: "Safe Play" };
+    return { score: 40, won: false, tag: "Too Conservative" };
+  }
+  const overPct = ((total - target) / target) * 100;
+  if (overPct <= 5) return { score: 45, won: false, tag: "Busted by a Whisker!" };
+  if (overPct <= 15) return { score: 25, won: false, tag: "Busted!" };
+  return { score: 10, won: false, tag: "Way Over!" };
+}
+
+export function StatTargetGame({
+  currentSeat,
+  dateKey,
+  todayResult,
+  crewTodayMap = {},
+  onCompleteDaily,
+  onOpenPlayer,
+  onToast,
+}) {
+  const [practiceOffset, setPracticeOffset] = useState(0);
+  const isPractice = practiceOffset > 0;
+  const puzzleNum = getPuzzleNumber(dateKey);
+
+  const puzzle = useMemo(() => {
+    const baseIdx = seededIndex(dateKey, "stattarget_v1", ST_PUZZLES.length);
+    const idx = (baseIdx + practiceOffset) % ST_PUZZLES.length;
+    return ST_PUZZLES[idx];
+  }, [dateKey, practiceOffset]);
+
+  const modeMeta = useMemo(
+    () => ST_MODES.find((m) => m.id === puzzle.m) || ST_MODES[0],
+    [puzzle.m]
+  );
+
+  // picks: array of 5 player indices (or null)
+  const [picks, setPicks] = useState(() => {
+    const draft = readArcadeDraft(currentSeat, "stattarget", dateKey);
+    if (Array.isArray(draft?.picks) && draft.picks.length === 5) {
+      return draft.picks;
+    }
+    return [null, null, null, null, null];
+  });
+  const [activeSlot, setActiveSlot] = useState(() => {
+    const draft = readArcadeDraft(currentSeat, "stattarget", dateKey);
+    if (Array.isArray(draft?.picks)) {
+      const firstEmpty = draft.picks.findIndex((x) => x === null);
+      return firstEmpty >= 0 ? firstEmpty : 0;
+    }
+    return 0;
+  });
+  const [query, setQuery] = useState("");
+  const [submitted, setSubmitted] = useState(
+    () => Boolean(todayResult) && !isPractice
+  );
+  const inputRef = useRef(null);
+
+  // Sync draft in daily mode
+  useEffect(() => {
+    if (isPractice) return;
+    saveArcadeDraft(currentSeat, "stattarget", dateKey, { picks });
+  }, [picks, currentSeat, dateKey, isPractice]);
+
+  const filledCount = picks.filter((x) => x !== null).length;
+  const runningTotal = useMemo(
+    () =>
+      picks.reduce((sum, pIdx) => {
+        if (pIdx === null) return sum;
+        return sum + (PARSED_PLAYERS[pIdx]?.stats?.[puzzle.m] || 0);
+      }, 0),
+    [picks, puzzle.m]
+  );
+
+  const isBusted = runningTotal > puzzle.t;
+  const isDone = filledCount === 5 || (submitted && !isPractice);
+  const pct = puzzle.t > 0 ? (runningTotal / puzzle.t) * 100 : 0;
+  const outcome = isDone ? scoreStatTarget(runningTotal, puzzle.t) : null;
+
+  const activeClub = puzzle.clubs[activeSlot] || puzzle.clubs[0];
+  const pickedSet = useMemo(() => new Set(picks.filter((x) => x !== null)), [picks]);
+
+  const eligibleForActiveClub = useMemo(() => {
+    const colOk = Boolean(MODE_COL_IDX[puzzle.m]);
+    if (!colOk) return [];
+    return PARSED_PLAYERS.filter(
+      (p) =>
+        p.clubs.includes(activeClub) &&
+        !pickedSet.has(p.idx) &&
+        (p.stats[puzzle.m] > 0 || puzzle.m === "bv" || puzzle.m === "gl26")
+    );
+  }, [activeClub, pickedSet, puzzle.m]);
+
+  const searchResults = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      // Show a mix of popular players at this club (sorted alphabetically so stats aren't spoiled!)
+      return eligibleForActiveClub
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .slice(0, 12);
+    }
+    return eligibleForActiveClub
+      .filter((p) => p.name.toLowerCase().includes(q))
+      .sort((a, b) => {
+        const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1;
+        const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+        return aStarts - bStarts || a.name.localeCompare(b.name);
+      })
+      .slice(0, 12);
+  }, [eligibleForActiveClub, query]);
+
+  const handleSelectPlayer = (playerObj) => {
+    if (isDone) return;
+    hapticTap(10);
+    const next = [...picks];
+    next[activeSlot] = playerObj.idx;
+    setPicks(next);
+    setQuery("");
+
+    const nextEmpty = next.findIndex((x) => x === null);
+    if (nextEmpty >= 0) {
+      setActiveSlot(nextEmpty);
+    } else {
+      // All 5 clubs filled — finish!
+      const finalTotal = next.reduce(
+        (s, pIdx) => s + (PARSED_PLAYERS[pIdx]?.stats?.[puzzle.m] || 0),
+        0
+      );
+      const res = scoreStatTarget(finalTotal, puzzle.t);
+      const pctStr = ((finalTotal / puzzle.t) * 100).toFixed(1);
+      const summary =
+        finalTotal > puzzle.t
+          ? `BUST (${finalTotal.toLocaleString()}/${puzzle.t.toLocaleString()})`
+          : `${pctStr}% (${finalTotal.toLocaleString()}/${puzzle.t.toLocaleString()})`;
+      const bars = next
+        .map((pIdx) => {
+          const v = PARSED_PLAYERS[pIdx]?.stats?.[puzzle.m] || 0;
+          const share = v / puzzle.t;
+          return share >= 0.28 ? "🟧" : share >= 0.16 ? "🟩" : "🟦";
+        })
+        .join("");
+      const shareText = `AFL Stat Target #${puzzleNum}\n${modeMeta.label} — Target ${puzzle.t.toLocaleString()}\n${bars} ${summary}\nScore: ${res.score}/100`;
+
+      if (!isPractice && !todayResult) {
+        setSubmitted(true);
+        onCompleteDaily?.("stattarget", {
+          won: res.won,
+          score: res.score,
+          summary,
+          total: finalTotal,
+          target: puzzle.t,
+          share: shareText,
+        });
+      }
+    }
+  };
+
+  const handleStartPractice = () => {
+    hapticTap(8);
+    setPracticeOffset((n) => n + 1);
+    setPicks([null, null, null, null, null]);
+    setActiveSlot(0);
+    setQuery("");
+    setSubmitted(false);
+  };
+
+  const handleBackToDaily = () => {
+    hapticTap(6);
+    setPracticeOffset(0);
+    const draft = readArcadeDraft(currentSeat, "stattarget", dateKey);
+    const dPicks =
+      Array.isArray(draft?.picks) && draft.picks.length === 5
+        ? draft.picks
+        : [null, null, null, null, null];
+    setPicks(dPicks);
+    const fe = dPicks.findIndex((x) => x === null);
+    setActiveSlot(fe >= 0 ? fe : 0);
+    setQuery("");
+    setSubmitted(Boolean(todayResult));
+  };
+
+  const handleShare = async () => {
+    const pctStr = ((runningTotal / puzzle.t) * 100).toFixed(1);
+    const summary =
+      runningTotal > puzzle.t
+        ? `BUST (${runningTotal.toLocaleString()}/${puzzle.t.toLocaleString()})`
+        : `${pctStr}% (${runningTotal.toLocaleString()}/${puzzle.t.toLocaleString()})`;
+    const txt =
+      todayResult?.share ||
+      `AFL Stat Target #${puzzleNum}\n${modeMeta.label} — Target ${puzzle.t.toLocaleString()}\n${summary} · ${outcome?.score || 0}/100`;
+    try {
+      await navigator.clipboard.writeText(txt);
+      onToast?.("Copied Stat Target result!");
+    } catch {
+      onToast?.("Could not access clipboard");
+    }
+  };
+
+  const remaining = puzzle.t - runningTotal;
+  const slotsLeft = 5 - filledCount;
+  const meterClass = isBusted
+    ? "is-bust"
+    : pct >= 94
+      ? "is-bullseye"
+      : pct >= 80
+        ? "is-close"
+        : "";
+
+  const examplePlayers = useMemo(
+    () => (puzzle.ex || []).map((idx) => PARSED_PLAYERS[idx]).filter(Boolean),
+    [puzzle.ex]
+  );
+  const exampleTotal = useMemo(
+    () =>
+      examplePlayers.reduce(
+        (s, p) => s + (p.stats?.[puzzle.m] || 0),
+        0
+      ),
+    [examplePlayers, puzzle.m]
+  );
+
+  return (
+    <div className="arc-game-wrap">
+      <div className="arc-game-head">
+        <div>
+          <div className="arc-kicker">
+            {isPractice
+              ? `PRACTICE ROLL #${practiceOffset}`
+              : `DAILY PUZZLE #${puzzleNum} · ${dateKey}`}
+          </div>
+          <h2 className="arc-game-title">🎲 Stat Target — Hit the Number</h2>
+          <p className="sub" style={{ fontSize: 12.5, margin: "3px 0 0" }}>
+            Pick 1 player from each of the 5 clubs to land as close to the target
+            as possible <strong>without going over</strong>!
+          </p>
+        </div>
+        <div className="arc-mode-btns">
+          {isPractice ? (
+            <>
+              <button type="button" className="btn btn-sm" onClick={handleBackToDaily}>
+                Today&apos;s Daily
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-p"
+                onClick={handleStartPractice}
+              >
+                New Roll 🎲
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn btn-sm" onClick={handleStartPractice}>
+              Practice Mode
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Hero Target Meter */}
+      <div className={`card st-meter-card ${meterClass}`}>
+        <div className="st-meter-top">
+          <div>
+            <span className="pill p-info">{modeMeta.label}</span>
+            <div className="st-target-line">
+              Target: <strong>{puzzle.t.toLocaleString()}</strong>{" "}
+              <span className="sub">{modeMeta.unit}</span>
+            </div>
+          </div>
+          <div className="st-current-box">
+            <div className="st-current-val">
+              {runningTotal.toLocaleString()}
+              <span> / {puzzle.t.toLocaleString()}</span>
+            </div>
+            <div className="st-current-sub">
+              {isBusted ? (
+                <span className="st-bust-txt">
+                  BUST by +{(runningTotal - puzzle.t).toLocaleString()}
+                </span>
+              ) : slotsLeft > 0 ? (
+                <span>
+                  {remaining.toLocaleString()} left · avg{" "}
+                  <strong>{Math.max(0, Math.round(remaining / slotsLeft)).toLocaleString()}</strong>
+                  /club
+                </span>
+              ) : (
+                <span>{pct.toFixed(1)}% of target</span>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="st-bar-track" aria-hidden="true">
+          <div
+            className={`st-bar-fill ${meterClass}`}
+            style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
+          />
+        </div>
+      </div>
+
+      {/* 5 Club Slots */}
+      <div className="st-slots-grid">
+        {puzzle.clubs.map((clubCode, slotIdx) => {
+          const pIdx = picks[slotIdx];
+          const pl = pIdx !== null ? PARSED_PLAYERS[pIdx] : null;
+          const val = pl ? pl.stats[puzzle.m] : null;
+          const isActive = !isDone && activeSlot === slotIdx;
+          return (
+            <button
+              key={`${clubCode}-${slotIdx}`}
+              type="button"
+              className={`st-slot-card ${isActive ? "is-active" : ""} ${pl ? "is-filled" : ""}`}
+              onClick={() => {
+                if (isDone || pl) return;
+                hapticTap(5);
+                setActiveSlot(slotIdx);
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+              disabled={isDone && !pl}
+            >
+              <div className="st-slot-head">
+                <ClubBadge code={clubCode} />
+                <span className="st-slot-num">Club {slotIdx + 1}</span>
+              </div>
+              {pl ? (
+                <div className="st-slot-picked">
+                  <div className="st-slot-name">{pl.name}</div>
+                  <div className="st-slot-stat">
+                    +{val.toLocaleString()} {modeMeta.unit}
+                  </div>
+                </div>
+              ) : (
+                <div className="st-slot-empty">
+                  {isActive ? "Picking now..." : `Pick ${clubName(clubCode)}`}
+                </div>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Club-Filtered Player Picker */}
+      {!isDone && (
+        <div className="card st-picker-card">
+          <div className="st-picker-head">
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <ClubBadge code={activeClub} />
+              <strong>
+                Pick a {clubName(activeClub)} player (Slot {activeSlot + 1}/5)
+              </strong>
+            </div>
+            <span className="sub" style={{ fontSize: 11.5 }}>
+              {eligibleForActiveClub.length} players eligible
+            </span>
+          </div>
+          <input
+            ref={inputRef}
+            type="text"
+            className="inp"
+            placeholder={`Search ${clubName(activeClub)} players (incl. former players)...`}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            autoComplete="off"
+          />
+          <div className="st-cand-list">
+            {searchResults.length === 0 ? (
+              <div className="sub" style={{ padding: 10, fontSize: 12.5 }}>
+                No matching {clubName(activeClub)} players found.
+              </div>
+            ) : (
+              searchResults.map((pl) => (
+                <button
+                  key={pl.idx}
+                  type="button"
+                  className="st-cand-btn"
+                  onClick={() => handleSelectPlayer(pl)}
+                >
+                  <span className="st-cand-name">{pl.name}</span>
+                  <span className="st-cand-clubs">
+                    {pl.clubs.join(" · ")}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Finished Result Banner */}
+      {isDone && outcome && (
+        <div className={`card arc-result-box ${outcome.won ? "is-win" : "is-loss"}`}>
+          <div className="arc-res-top">
+            <div>
+              <div className="arc-res-title">
+                {outcome.won ? "🎯 " : "💥 "}
+                {outcome.tag} ({outcome.score} pts)
+              </div>
+              <div className="sub" style={{ fontSize: 12.5 }}>
+                Final Total: <strong>{runningTotal.toLocaleString()}</strong> vs{" "}
+                <strong>{puzzle.t.toLocaleString()}</strong> {modeMeta.unit} (
+                {pct.toFixed(1)}%)
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <button type="button" className="btn btn-sm btn-p" onClick={handleShare}>
+                Copy Share
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={handleStartPractice}
+              >
+                Play Another 🎲
+              </button>
+            </div>
+          </div>
+
+          {examplePlayers.length === 5 && (
+            <div className="st-example-box">
+              <div className="sub" style={{ fontSize: 11.5, marginBottom: 6 }}>
+                Example Bullseye Lineup ({exampleTotal.toLocaleString()} /{" "}
+                {puzzle.t.toLocaleString()} ·{" "}
+                {((exampleTotal / puzzle.t) * 100).toFixed(1)}%):
+              </div>
+              <div className="st-example-chips">
+                {examplePlayers.map((pl, idx) => (
+                  <button
+                    key={pl.idx}
+                    type="button"
+                    className="st-ex-chip"
+                    onClick={() => onOpenPlayer?.(pl.name)}
+                    disabled={!onOpenPlayer}
+                  >
+                    <ClubBadge code={puzzle.clubs[idx]} showCode={false} />
+                    <span>{pl.name}</span>
+                    <strong>{pl.stats[puzzle.m].toLocaleString()}</strong>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Today's Crew / Public Scores Strip */}
+      {!isPractice && isDone && Object.keys(crewTodayMap).length > 0 && (
+        <div className="card arc-crew-strip">
+          <strong style={{ fontSize: 12.5 }}>Today&apos;s Scores</strong>
+          <div className="arc-crew-pills">
+            {Object.entries(crewTodayMap)
+              .sort((a, b) => (b[1].score || 0) - (a[1].score || 0))
+              .slice(0, 12)
+              .map(([name, r]) => (
+                <span
+                  key={name}
+                  className={`pill ${r.won ? "p-ok" : "p-warn"}`}
+                >
+                  {name}: {r.score}pts ({r.summary})
+                </span>
+              ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

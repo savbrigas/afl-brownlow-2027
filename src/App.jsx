@@ -192,7 +192,6 @@ function BrownlowApp() {
   const [bootCache] = useState(() => dataService.readCachedBootstrap());
   const [verifiedPin, setVerifiedPin] = useState(readVerifiedCrewPin);
   const [arcadeRows, setArcadeRows] = useState([]);
-  const [arcadeTableReady, setArcadeTableReady] = useState(true);
 
   const [loading, setLoading] = useState(() => !bootCache);
   const [currentSeat, setCurrentSeat] = useState(
@@ -1223,7 +1222,6 @@ function BrownlowApp() {
       arcadeService.fetchScores(legacyArcadeScores).then((res) => {
         if (!active) return;
         setArcadeRows(res.rows || []);
-        setArcadeTableReady(res.tableReady);
       });
     };
     load();
@@ -1235,7 +1233,6 @@ function BrownlowApp() {
   }, [activeTab, legacyArcadeScores]);
 
   const handleSaveArcadeResult = async (playerProfile, gameId, dateKey, result) => {
-    const seat = playerProfile?.nickname || currentSeat;
     if (!playerProfile?.playerId) return;
     const optimisticRow = {
       player_id: playerProfile.playerId,
@@ -1252,23 +1249,12 @@ function BrownlowApp() {
     };
     setArcadeRows((prev) => mergeArcadeRows([optimisticRow], prev));
     try {
-      const saved = await arcadeService.saveScore(
+      await arcadeService.saveScore(
         playerProfile,
         gameId,
         dateKey,
         result
       );
-      setArcadeTableReady(saved.tableReady);
-      // Fallback to theme.arcadeScores if SQL table hasn't been created yet
-      if (!saved.tableReady && seat) {
-        const mergedTheme = await dataService.saveArcadeResult(
-          seat,
-          gameId,
-          dateKey,
-          result
-        );
-        if (mergedTheme) setTheme(mergedTheme);
-      }
       if (result.won) fireConfetti();
       addToast(`Saved daily score (${result.summary} · ${result.score} pts)`);
     } catch (err) {
@@ -2133,7 +2119,6 @@ function BrownlowApp() {
                       currentFavClub
                     )}
                     arcadeRows={arcadeRows}
-                    tableReady={arcadeTableReady}
                     isPublicMode={false}
                     onSaveArcadeResult={handleSaveArcadeResult}
                     onOpenPlayer={handleOpenPlayer}

@@ -39,6 +39,17 @@ const UmpiresEyeGame = lazy(() =>
 const Blind3vGame = lazy(() =>
   import("./arcade/Blind3vGame").then((m) => ({ default: m.Blind3vGame }))
 );
+const StatTargetGame = lazy(() =>
+  import("./arcade/StatTargetGame").then((m) => ({ default: m.StatTargetGame }))
+);
+const TeammateChainGame = lazy(() =>
+  import("./arcade/TeammateChainGame").then((m) => ({
+    default: m.TeammateChainGame,
+  }))
+);
+const StatLadderGame = lazy(() =>
+  import("./arcade/StatLadderGame").then((m) => ({ default: m.StatLadderGame }))
+);
 
 let cachedBrownlowHiLo = null;
 let brownlowHiLoPromise = null;
@@ -56,7 +67,6 @@ function loadBrownlowHiLoCards() {
 export function DailyArcadeTab({
   playerProfile,
   arcadeRows = [],
-  tableReady = true,
   isPublicMode = false,
   onSaveArcadeResult,
   onOpenPlayer,
@@ -271,6 +281,39 @@ export function DailyArcadeTab({
               onToast={onToast}
             />
           )}
+          {activeGameId === "stattarget" && (
+            <StatTargetGame
+              currentSeat={playerName}
+              dateKey={todayKey}
+              todayResult={todayResult}
+              crewTodayMap={crewTodayMap}
+              onCompleteDaily={handleCompleteDaily}
+              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+              onToast={onToast}
+            />
+          )}
+          {activeGameId === "teammatechain" && (
+            <TeammateChainGame
+              currentSeat={playerName}
+              dateKey={todayKey}
+              todayResult={todayResult}
+              crewTodayMap={crewTodayMap}
+              onCompleteDaily={handleCompleteDaily}
+              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+              onToast={onToast}
+            />
+          )}
+          {activeGameId === "statladder" && (
+            <StatLadderGame
+              currentSeat={playerName}
+              dateKey={todayKey}
+              todayResult={todayResult}
+              crewTodayMap={crewTodayMap}
+              onCompleteDaily={handleCompleteDaily}
+              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+              onToast={onToast}
+            />
+          )}
         </Suspense>
       </section>
     );
@@ -345,8 +388,8 @@ export function DailyArcadeTab({
           </h2>
           <p className="bc-hero-sub">
             {isPublicMode
-              ? "9 fresh AFL stat & official Brownlow vote puzzles every day. Build streaks, test your footy brain & climb the live leaderboard."
-              : "Same 9 daily puzzles for the crew and public players on /arcade. Build streaks and climb the live ladder."}
+              ? "12 fresh AFL stat & official Brownlow vote puzzles every day. Build streaks, test your footy brain & climb the live leaderboard."
+              : "Same 12 daily puzzles for the crew and public players on /arcade. Build streaks and climb the live ladder."}
           </p>
           <div className="bc-hero-stats">
             <span className="bc-stat is-gold">
@@ -375,20 +418,6 @@ export function DailyArcadeTab({
           </div>
         </div>
       </div>
-
-      {!tableReady && !isPublicMode && (
-        <div className="sanity-warn-box" style={{ marginBottom: 14 }}>
-          <div className="sanity-warn-title">
-            Supabase Setup Pending for Public Leaderboard
-          </div>
-          <div className="sanity-warn-item">
-            Run <code>supabase/phase5_arcade_scores.sql</code> in your Supabase
-            SQL Editor to unlock live public multi-device Arcade scores across{" "}
-            <code>/arcade</code>. Scores are still saving safely locally &amp;
-            for the crew in the meantime.
-          </div>
-        </div>
-      )}
 
       {/* Section 1: General AFL Stat Games */}
       <div className="arc-section-head">

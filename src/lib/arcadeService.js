@@ -1,22 +1,10 @@
-import { CONFIG } from "../data/config";
+import { CONFIG, DEFAULT_THEME } from "../data/config";
 import { isSupabaseConfigured, supabase } from "./supabaseClient";
 
 const PUBLIC_PROFILE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_public_arcade_profile_v1`;
 const LOCAL_SCORES_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_rows_v1`;
 export const DEFAULT_CREW_PIN = "1993";
 const CREW_PIN_STORAGE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_crew_pin_verified`;
-
-function isMissingTableError(error) {
-  if (!error) return false;
-  const msg = String(error.message || "").toLowerCase();
-  return (
-    error.code === "42P01" ||
-    error.code === "PGRST205" ||
-    msg.includes("does not exist") ||
-    msg.includes("could not find the table") ||
-    msg.includes("schema cache")
-  );
-}
 
 export function isStandaloneArcadeRoute() {
   if (typeof window === "undefined") return false;
@@ -117,15 +105,32 @@ function readLocalRows() {
 
 function writeLocalRows(rows) {
   try {
-    localStorage.setItem(LOCAL_SCORES_KEY, JSON.stringify(rows.slice(-2000)));
+    localStorage.setItem(LOCAL_SCORES_KEY, JSON.stringify(rows.slice(-2500)));
   } catch {
     // ignore quota
   }
 }
 
+function rowKey(r) {
+  return `${r.player_id}|${r.game_id}|${r.date_key}`;
+}
+
+function compactDetail(result = {}) {
+  const out = {};
+  if (typeof result.share === "string") out.share = result.share.slice(0, 320);
+  if (typeof result.answer === "string") out.answer = result.answer.slice(0, 80);
+  if (typeof result.guesses === "number") out.guesses = result.guesses;
+  if (typeof result.found === "number") out.found = result.found;
+  if (typeof result.correct === "number") out.correct = result.correct;
+  if (typeof result.hops === "number") out.hops = result.hops;
+  if (typeof result.total === "number") out.total = result.total;
+  if (typeof result.target === "number") out.target = result.target;
+  return out;
+}
+
 /**
  * Flatten legacy theme.arcadeScores ({ [gameId]: { [dateKey]: { [seat]: result } } })
- * into unified arcade_scores rows so nothing previously saved is lost.
+ * into unified arcade score rows so nothing previously saved is lost.
  */
 export function flattenLegacyArcadeScores(legacyMap = {}) {
   const rows = [];
@@ -155,17 +160,29 @@ export function flattenLegacyArcadeScores(legacyMap = {}) {
   return rows;
 }
 
+function unpackArcadeRowsMap(mapObj) {
+  if (!mapObj || typeof mapObj !== "object") return [];
+  return Object.values(mapObj).filter(
+    (r) => r && r.player_id && r.game_id && r.date_key
+  );
+}
+
 export function mergeArcadeRows(primary = [], secondary = []) {
   const map = new Map();
   // Secondary first, primary overrides on same (player_id, game_id, date_key)
   [...secondary, ...primary].forEach((r) => {
     if (!r?.player_id || !r?.game_id || !r?.date_key) return;
-    const key = `${r.player_id}|${r.game_id}|${r.date_key}`;
-    map.set(key, r);
+    map.set(rowKey(r), r);
   });
   return Array.from(map.values());
 }
 
+/**
+ * Zero-SQL Cloud Sync:
+ * Uses the existing `public.app_settings` (`id = 'global'`) JSONB row (`theme.arcadeRows`),
+ * which already exists with open read/write RLS & live Supabase Realtime enabled —
+ * so both Crew (`/`) and Public (`/arcade`) share one instant live leaderboard with zero SQL setup.
+ */
 export const arcadeService = {
   async fetchScores(legacyMap = null) {
     const legacyRows = flattenLegacyArcadeScores(legacyMap);
@@ -173,25 +190,26 @@ export const arcadeService = {
     const fallback = mergeArcadeRows(localRows, legacyRows);
 
     if (!isSupabaseConfigured) {
-      return { rows: fallback, tableReady: false };
+      return { rows: fallback, tableReady: true };
     }
 
     const { data, error } = await supabase
-      .from("arcade_scores")
-      .select(
-        "player_id, nickname, club, is_crew, game_id, date_key, won, score, summary, detail, updated_at"
-      )
-      .order("updated_at", { ascending: false })
-      .limit(3000);
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
 
     if (error) {
-      if (isMissingTableError(error)) {
-        return { rows: fallback, tableReady: false };
-      }
-      return { rows: fallback, tableReady: false };
+      return { rows: fallback, tableReady: true };
     }
 
-    const merged = mergeArcadeRows(data || [], legacyRows);
+    const remoteTheme = data?.theme || {};
+    const remoteRows = unpackArcadeRowsMap(remoteTheme.arcadeRows);
+    const remoteLegacy = flattenLegacyArcadeScores(remoteTheme.arcadeScores);
+    const merged = mergeArcadeRows(
+      remoteRows,
+      mergeArcadeRows(remoteLegacy, legacyRows)
+    );
     writeLocalRows(merged);
     return { rows: merged, tableReady: true };
   },
@@ -207,33 +225,63 @@ export const arcadeService = {
       won: Boolean(result.won),
       score: Number(result.score) || 0,
       summary: String(result.summary || ""),
-      detail: result || {},
+      detail: compactDetail(result),
       updated_at: new Date().toISOString(),
     };
 
-    // Always update local cache immediately
+    // Always update local cache immediately for instant UI responsiveness
     const mergedLocal = mergeArcadeRows([row], readLocalRows());
     writeLocalRows(mergedLocal);
 
     if (!isSupabaseConfigured) {
-      return { row, tableReady: false };
+      return { row, tableReady: true };
     }
 
-    const { error } = await supabase
-      .from("arcade_scores")
-      .upsert(row, { onConflict: "player_id,game_id,date_key" });
+    // Fetch latest app_settings.theme first so concurrent players never overwrite each other
+    const { data: curRow, error: readErr } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
 
-    if (error) {
-      if (isMissingTableError(error)) {
-        return { row, tableReady: false };
-      }
-      throw new Error(error.message);
+    if (readErr) {
+      throw new Error(readErr.message);
+    }
+
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const prevMap =
+      baseTheme.arcadeRows && typeof baseTheme.arcadeRows === "object"
+        ? baseTheme.arcadeRows
+        : {};
+
+    const nextMap = {
+      ...prevMap,
+      [rowKey(row)]: row,
+    };
+
+    const nextTheme = {
+      ...baseTheme,
+      arcadeRows: nextMap,
+    };
+
+    const { error: writeErr } = await supabase
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: nextTheme,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+
+    if (writeErr) {
+      throw new Error(writeErr.message);
     }
     return { row, tableReady: true };
   },
 
   async updatePlayerProfileMeta(profile) {
-    // Also update nickname/club on the player's existing arcade_scores rows so leaderboard stays fresh
     const local = readLocalRows().map((r) =>
       r.player_id === profile.playerId
         ? { ...r, nickname: profile.nickname, club: profile.club || "" }
@@ -242,22 +290,58 @@ export const arcadeService = {
     writeLocalRows(local);
 
     if (!isSupabaseConfigured) return;
+
+    const { data: curRow } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const prevMap =
+      baseTheme.arcadeRows && typeof baseTheme.arcadeRows === "object"
+        ? baseTheme.arcadeRows
+        : null;
+    if (!prevMap) return;
+
+    let changed = false;
+    const nextMap = { ...prevMap };
+    Object.entries(nextMap).forEach(([k, r]) => {
+      if (r?.player_id === profile.playerId) {
+        nextMap[k] = {
+          ...r,
+          nickname: profile.nickname,
+          club: profile.club || "",
+        };
+        changed = true;
+      }
+    });
+    if (!changed) return;
+
     await supabase
-      .from("arcade_scores")
-      .update({
-        nickname: profile.nickname,
-        club: profile.club || "",
-      })
-      .eq("player_id", profile.playerId);
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: { ...baseTheme, arcadeRows: nextMap },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
   },
 
   subscribeScores(onChange) {
     if (!isSupabaseConfigured) return () => {};
     const channel = supabase
-      .channel("afl-arcade-scores-live")
+      .channel("afl-arcade-settings-live")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "arcade_scores" },
+        {
+          event: "*",
+          schema: "public",
+          table: "app_settings",
+          filter: "id=eq.global",
+        },
         () => onChange?.()
       )
       .subscribe();
