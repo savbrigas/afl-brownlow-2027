@@ -13,6 +13,7 @@ import {
   markSeenHowTo,
   readFavoriteGames,
   saveFavoriteGames,
+  seededIndex,
 } from "../lib/arcadeEngine";
 import {
   BMC_URL,
@@ -24,11 +25,18 @@ import {
 import { hapticTap } from "../lib/haptics";
 import {
   ArcadeArenaStage,
+  ArcadeFeaturedHero,
   ArcadeThemedCard,
 } from "./arcade/ArcadeArenaTheme";
 import { ArcadeCategoryCarousel } from "./arcade/ArcadeCategoryCarousel";
+import {
+  DailyProgressRing,
+  MidnightCountdown,
+} from "./arcade/ArcadeDailyWidgets";
+import { ArcadeGameStatsModal } from "./arcade/ArcadeGameStatsModal";
 import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
 import { ArcadePlayerCardModal } from "./arcade/ArcadePlayerCardModal";
+import { ArcadePostGameModal } from "./arcade/ArcadePostGameModal";
 import { ArcadeSubLeaderboard } from "./arcade/ArcadeSubLeaderboard";
 import { HowToPlayModal } from "./arcade/HowToPlayModal";
 import { VaultUnlockModal } from "./arcade/VaultUnlockModal";
@@ -126,10 +134,13 @@ export function DailyArcadeTab({
   controlledBoardGameFilter,
   onBoardGameFilterChange,
   hideDesktopNav = false,
+  hideInPageNav = false,
 }) {
   const [internalActiveGameId, setInternalActiveGameId] = useState(null);
   const [manualHowToId, setManualHowToId] = useState(null);
   const [dismissedHowTo, setDismissedHowTo] = useState({});
+  const [statsGameId, setStatsGameId] = useState(null);
+  const [postGamePopup, setPostGamePopup] = useState(null);
   const [boardScope, setBoardScope] = useState(isPublicMode ? "public" : "crew");
   const [internalBoardGameFilter, setInternalBoardGameFilter] = useState("all");
   const [todayKey] = useState(() => getMelbourneDateKey());
@@ -276,10 +287,16 @@ export function DailyArcadeTab({
       const next = saveArchiveResult(gameId, effectiveDateKey, result);
       setArchiveMap(next);
       onToast?.(`Archive saved (${result.summary} · ${result.score} pts)`);
+      window.setTimeout(() => {
+        setPostGamePopup({ gameId, result });
+      }, 450);
       return;
     }
     if (!playerProfile?.playerId || !onSaveArcadeResult) return;
     await onSaveArcadeResult(playerProfile, gameId, todayKey, result);
+    window.setTimeout(() => {
+      setPostGamePopup({ gameId, result });
+    }, 450);
   };
 
   const handleCopyPublicUrl = async () => {
@@ -302,16 +319,22 @@ export function DailyArcadeTab({
 
   const openGame = (gid) => {
     hapticTap(7);
+    setPostGamePopup(null);
+    setStatsGameId(null);
     setActiveGameId(gid);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleNavHome = () => {
+    setPostGamePopup(null);
+    setStatsGameId(null);
     setActiveGameId(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleNavLeaderboard = (filterId) => {
+    setPostGamePopup(null);
+    setStatsGameId(null);
     setBoardGameFilter(filterId || "all");
     setActiveGameId(null);
     window.setTimeout(() => {
@@ -342,7 +365,7 @@ export function DailyArcadeTab({
       .map((g) => g.id)
   );
 
-  const arcadeNavBar = (
+  const arcadeNavBar = hideInPageNav ? null : (
     <ArcadeNavBar
       categories={ARCADE_CATEGORIES}
       games={orderedLiveGames}
@@ -368,6 +391,16 @@ export function DailyArcadeTab({
     <HowToPlayModal
       gameMeta={ARCADE_GAMES.find((g) => g.id === effectiveHowToId) || null}
       onClose={closeHowTo}
+    />
+  ) : null;
+
+  const gameStatsModal = statsGameId ? (
+    <ArcadeGameStatsModal
+      gameMeta={ARCADE_GAMES.find((g) => g.id === statsGameId) || null}
+      userStats={myStatsByGame[statsGameId] || null}
+      arcadeRows={arcadeRows}
+      playerId={playerId}
+      onClose={() => setStatsGameId(null)}
     />
   ) : null;
 
@@ -440,68 +473,6 @@ export function DailyArcadeTab({
     return (
       <section className="tab-pane">
         {arcadeNavBar}
-
-        <div className="arc-topbar">
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                hapticTap(6);
-                setActiveGameId(null);
-              }}
-            >
-              &larr; All Games
-            </button>
-            <div className="arc-date-nav">
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={!olderDateKey}
-                onClick={() => olderDateKey && handleSelectDate(olderDateKey)}
-                title={
-                  hasVault
-                    ? "Play previous day's puzzle"
-                    : "Unlock Past Days Archive (☕)"
-                }
-              >
-                ◀ Prev {!hasVault ? "☕" : ""}
-              </button>
-              <span className={`arc-date-pill ${isArchiveDay ? "is-archive" : ""}`}>
-                {isArchiveDay ? "📅 " : ""}
-                {formatShortDate(effectiveDateKey, todayKey, yesterdayKey)}
-              </span>
-              {newerDateKey && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => handleSelectDate(newerDateKey)}
-                >
-                  Next ▶
-                </button>
-              )}
-              {isArchiveDay && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-p"
-                  onClick={() => handleSelectDate(todayKey)}
-                >
-                  Today
-                </button>
-              )}
-            </div>
-          </div>
-
-          {activeDayResult && nextUnplayedGame && (
-            <button
-              type="button"
-              className="btn btn-sm arc-next-top-btn"
-              onClick={() => openGame(nextUnplayedGame.id)}
-            >
-              Next: {nextUnplayedGame.icon} {nextUnplayedGame.short} &rarr;
-            </button>
-          )}
-        </div>
 
         {/* Mobile/Tablet Quick Prev/Next Game Switcher */}
         {prevGame && nextGame && (
@@ -579,7 +550,19 @@ export function DailyArcadeTab({
             <ArcadeArenaStage
               gameMeta={meta}
               puzzleNum={puzzleNum}
-              todayKey={effectiveDateKey}
+              dateLabel={formatShortDate(effectiveDateKey, todayKey, yesterdayKey)}
+              isArchiveDay={isArchiveDay}
+              canPrevDate={Boolean(olderDateKey)}
+              canNextDate={Boolean(newerDateKey)}
+              hasVault={hasVault}
+              onBack={handleNavHome}
+              onPrevDate={() => olderDateKey && handleSelectDate(olderDateKey)}
+              onNextDate={() => newerDateKey && handleSelectDate(newerDateKey)}
+              onTodayDate={() => handleSelectDate(todayKey)}
+              onOpenStats={() => {
+                hapticTap(5);
+                setStatsGameId(activeGameId);
+              }}
               onOpenHelp={() => {
                 hapticTap(5);
                 setManualHowToId(activeGameId);
@@ -884,7 +867,23 @@ export function DailyArcadeTab({
 
         {vaultModal}
         {howToModal}
+        {gameStatsModal}
         {playerCardModal}
+        {postGamePopup && postGamePopup.gameId === activeGameId && meta && (
+          <ArcadePostGameModal
+            gameMeta={meta}
+            result={postGamePopup.result}
+            puzzleNum={puzzleNum}
+            userStats={myStatsByGame[meta.id] || null}
+            completedCount={completedCountForDate}
+            totalGames={liveGames.length}
+            nextGame={nextUnplayedGame}
+            onPlayNext={openGame}
+            onViewLeaderboard={() => handleNavLeaderboard("all")}
+            onToast={onToast}
+            onClose={() => setPostGamePopup(null)}
+          />
+        )}
       </section>
     );
   }
@@ -906,6 +905,29 @@ export function DailyArcadeTab({
     );
   };
 
+  // Pick Featured Hero: unplayed Favourite first, else deterministic daily showcase (or next unplayed)
+  const unplayedFavHero = favoriteGames.find(
+    (g) => !completedIdsForDate.has(g.id)
+  );
+  const dailySpotlight =
+    orderedLiveGames[
+      seededIndex(effectiveDateKey, "featured_daily_v1", orderedLiveGames.length)
+    ] || orderedLiveGames[0];
+  const featuredGame =
+    unplayedFavHero ||
+    (!completedIdsForDate.has(dailySpotlight?.id)
+      ? dailySpotlight
+      : orderedLiveGames.find((g) => !completedIdsForDate.has(g.id)) ||
+        dailySpotlight);
+  const featuredKicker = unplayedFavHero
+    ? "Your Favourite"
+    : completedIdsForDate.size >= liveGames.length
+      ? "All Complete"
+      : "Featured Daily";
+  const featuredResult = featuredGame
+    ? getResultForDate(featuredGame.id, effectiveDateKey)
+    : null;
+
   return (
     <section className="tab-pane arc-hub nyt-hub">
       {arcadeNavBar}
@@ -922,7 +944,7 @@ export function DailyArcadeTab({
                 Unlock the Past Days Archive &amp; Unlimited Practice
               </strong>
               <span className="nyt-promo-sub">
-                Play 45+ past days across all 12 games with a one-off $5 Vault
+                Play 45+ past days across all 12 games with a one-off $5 Archive
                 Pass.
               </span>
             </div>
@@ -935,7 +957,7 @@ export function DailyArcadeTab({
               className="btn btn-sm nyt-promo-btn"
               onClick={() => hapticTap(8)}
             >
-              Get Vault Pass — $5
+              Get Archive Pass — $5
             </a>
             <button
               type="button"
@@ -955,7 +977,7 @@ export function DailyArcadeTab({
               ☕
             </span>
             <span style={{ fontSize: 12.5 }}>
-              <strong>Supporter Vault Active</strong> — 45-Day Past Archive &amp;
+              <strong>Archive Pass Active</strong> — 45-Day Past Archive &amp;
               Unlimited Practice unlocked.
             </span>
           </div>
@@ -970,40 +992,47 @@ export function DailyArcadeTab({
         </div>
       )}
 
-      {/* Clean Editorial NYT-Style Hub Header */}
+      {/* Clean Editorial NYT-Style Hub Masthead */}
       <div className="nyt-hub-header">
         <div className="nyt-hub-title-row">
           <div>
             <div className="nyt-hub-date">
               {formatEditorialDate(effectiveDateKey)} · Puzzle #{puzzleNum}
             </div>
-            <h2 className="nyt-hub-title">Footy Daily Arcade</h2>
+            <h2 className="nyt-hub-title">Footy Daily Games</h2>
           </div>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={handleCopyPublicUrl}
-          >
-            &#128279; Share
-          </button>
+
+          <div className="nyt-hub-right-cluster">
+            <DailyProgressRing
+              done={completedIdsForDate.size}
+              total={liveGames.length}
+              size={48}
+            />
+            <button
+              type="button"
+              className="btn btn-sm nyt-share-pill"
+              onClick={handleCopyPublicUrl}
+            >
+              Share
+            </button>
+          </div>
         </div>
 
         <div className="nyt-hub-metrics">
-          <span className="nyt-metric is-accent">
-            <strong>
-              {completedToday}/{liveGames.length}
-            </strong>{" "}
-            Today
+          <span className="nyt-metric">
+            <strong>{(myRow?.totalPts || 0).toLocaleString()}</strong> All-Time Pts
           </span>
           <span className="nyt-metric">
-            <strong>{myRow?.totalPts || 0}</strong> Pts
-          </span>
-          <span className="nyt-metric">
-            &#128293; <strong>{myRow?.maxStreak || 0}</strong> Streak
+            🔥 <strong>{myRow?.maxStreak || 0}</strong> Streak
           </span>
           <span className="nyt-metric">
             <strong>{myRow?.winPct || 0}%</strong> Win
           </span>
+          {!isArchiveDay && (
+            <span className="nyt-metric nyt-metric-cd">
+              <MidnightCountdown prefix="Next puzzles in" compact />
+            </span>
+          )}
         </div>
 
         {/* Compact Past Days Archive Strip */}
@@ -1095,6 +1124,19 @@ export function DailyArcadeTab({
             Return to Today
           </button>
         </div>
+      )}
+
+      {/* Featured Game of the Day Hero Card */}
+      {featuredGame && (
+        <ArcadeFeaturedHero
+          game={featuredGame}
+          puzzleNum={puzzleNum}
+          doneToday={Boolean(featuredResult)}
+          todayResult={featuredResult}
+          kickerLabel={featuredKicker}
+          isArchiveDay={isArchiveDay}
+          onSelect={openGame}
+        />
       )}
 
       {/* Prioritised Favourites Section (when user has starred games) */}

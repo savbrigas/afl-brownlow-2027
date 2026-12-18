@@ -1,245 +1,190 @@
-const GAME_ARENAS = {
-  footydle: {
-    themeClass: "arena-turf-mcg",
-    venueTag: "MCG MOWED TURF · LOCKER ROOM",
-    shortTag: "MCG Turf",
-  },
-  top10: {
-    themeClass: "arena-scoreboard",
-    venueTag: "HERITAGE SCOREBOARD · MCG",
-    shortTag: "Scoreboard",
-  },
-  grid: {
-    themeClass: "arena-tactics",
-    venueTag: "COACH'S WHITEBOARD · TACTICS",
-    shortTag: "Tactics Board",
-  },
-  higherlower: {
-    themeClass: "arena-floodlights",
-    venueTag: "FRIDAY NIGHT FLOODLIGHTS",
-    shortTag: "Night Lights",
-  },
-  careerpath: {
-    themeClass: "arena-sherrin",
-    venueTag: "DRAFT & TRADE TRACKER · SHERRIN",
-    shortTag: "Sherrin Track",
-  },
-  blindbox: {
-    themeClass: "arena-pressbox",
-    venueTag: "PRESS BOX · MATCH STAT SHEET",
-    shortTag: "Press Box",
-  },
-  stattarget: {
-    themeClass: "arena-bullseye",
-    venueTag: "CENTRE SQUARE · BULLSEYE TURF",
-    shortTag: "Centre Square",
-  },
-  teammatechain: {
-    themeClass: "arena-network",
-    venueTag: "FOOTY NETWORK · TACTICAL PITCH",
-    shortTag: "Pitch Network",
-  },
-  statladder: {
-    themeClass: "arena-ladder",
-    venueTag: "PREMIERSHIP LADDER BOARD",
-    shortTag: "Premiership",
-  },
-  umpireseye: {
-    themeClass: "arena-brownlow-gala",
-    venueTag: "CROWN PALLADIUM · BROWNLOW NIGHT",
-    shortTag: "Brownlow Gala",
-  },
-  blind3v: {
-    themeClass: "arena-brownlow-gala",
-    venueTag: "UMPIRE'S BOX · 3-VOTE CALL",
-    shortTag: "Umpire's Box",
-  },
-  brownlowhilo: {
-    themeClass: "arena-brownlow-gala",
-    venueTag: "BROWNLOW MEDAL COUNT · LIVE",
-    shortTag: "Medal Count",
-  },
+import { MidnightCountdown } from "./ArcadeDailyWidgets";
+
+const GAME_PASTELS = {
+  top10: { bg: "#9ed59c", accent: "#2e7d32", themeClass: "arena-pastel-top10" },
+  grid: { bg: "#c5b4e3", accent: "#5e35b1", themeClass: "arena-pastel-grid" },
+  higherlower: { bg: "#a3d5f0", accent: "#0277bd", themeClass: "arena-pastel-hl" },
+  stattarget: { bg: "#f7da21", accent: "#a16207", themeClass: "arena-pastel-target" },
+  statladder: { bg: "#f6b888", accent: "#c2410c", themeClass: "arena-pastel-ladder" },
+  footydle: { bg: "#8bc98a", accent: "#2e7d32", themeClass: "arena-pastel-footydle" },
+  careerpath: { bg: "#9adbe2", accent: "#0e7490", themeClass: "arena-pastel-career" },
+  blindbox: { bg: "#f7cb7b", accent: "#b45309", themeClass: "arena-pastel-box" },
+  teammatechain: { bg: "#f4aeb6", accent: "#be123c", themeClass: "arena-pastel-chain" },
+  umpireseye: { bg: "#ebd27d", accent: "#92620a", themeClass: "arena-pastel-brownlow" },
+  blind3v: { bg: "#e3c567", accent: "#92620a", themeClass: "arena-pastel-brownlow" },
+  brownlowhilo: { bg: "#f0db93", accent: "#92620a", themeClass: "arena-pastel-brownlow" },
 };
 
-function getGameArena(gameId) {
+function getGamePastel(gameId) {
   return (
-    GAME_ARENAS[gameId] || {
-      themeClass: "arena-turf-mcg",
-      venueTag: "AFL STADIUM ARENA",
-      shortTag: "AFL Arena",
+    GAME_PASTELS[gameId] || {
+      bg: "#d8dee9",
+      accent: "#334155",
+      themeClass: "arena-pastel-default",
     }
   );
 }
 
-export function ArenaWatermark({ gameId, className = "arc-arena-svg" }) {
+export function GameMinimalIcon({ gameId, size = 44 }) {
+  const stroke = "#121212";
+  const common = {
+    width: size,
+    height: size,
+    viewBox: "0 0 48 48",
+    fill: "none",
+    xmlns: "http://www.w3.org/2000/svg",
+    "aria-hidden": true,
+    className: "nyt-min-icon",
+  };
+
   switch (gameId) {
     case "footydle":
-      // AFL Oval 50m arc + centre square + centre bounce circle
       return (
-        <svg className={className} viewBox="0 0 320 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <ellipse cx="160" cy="48" rx="146" ry="42" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <rect x="128" y="22" width="64" height="52" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <circle cx="160" cy="48" r="11" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <circle cx="160" cy="48" r="3" fill="currentColor" />
-          <path d="M58 14 A 46 46 0 0 1 58 82" fill="none" stroke="currentColor" strokeWidth="1.4" strokeDasharray="4 3" />
-          <path d="M262 14 A 46 46 0 0 0 262 82" fill="none" stroke="currentColor" strokeWidth="1.4" strokeDasharray="4 3" />
+        <svg {...common}>
+          <rect x="6" y="6" width="10" height="10" rx="2" stroke={stroke} strokeWidth="2.2" fill="#ffffff" />
+          <rect x="19" y="6" width="10" height="10" rx="2" stroke={stroke} strokeWidth="2.2" fill="#ffffff" />
+          <rect x="32" y="6" width="10" height="10" rx="2" stroke={stroke} strokeWidth="2.2" fill="#121212" />
+          <rect x="6" y="19" width="10" height="10" rx="2" stroke={stroke} strokeWidth="2.2" fill="#ffffff" />
+          <rect x="19" y="19" width="10" height="10" rx="2" stroke={stroke} strokeWidth="2.2" fill="#121212" />
+          <rect x="32" y="19" width="10" height="10" rx="2" stroke={stroke} strokeWidth="2.2" fill="#ffffff" />
+          <rect x="6" y="32" width="10" height="10" rx="2" stroke={stroke} strokeWidth="2.2" fill="#121212" />
+          <rect x="19" y="32" width="10" height="10" rx="2" stroke={stroke} strokeWidth="2.2" fill="#121212" />
+          <rect x="32" y="32" width="10" height="10" rx="2" stroke={stroke} strokeWidth="2.2" fill="#121212" />
         </svg>
       );
 
     case "top10":
-      // Classic MCG Goal Posts + vintage scoreboard matrix lines
       return (
-        <svg className={className} viewBox="0 0 320 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <line x1="234" y1="90" x2="234" y2="28" stroke="currentColor" strokeWidth="2.2" />
-          <line x1="252" y1="90" x2="252" y2="10" stroke="currentColor" strokeWidth="3" />
-          <line x1="274" y1="90" x2="274" y2="10" stroke="currentColor" strokeWidth="3" />
-          <line x1="292" y1="90" x2="292" y2="28" stroke="currentColor" strokeWidth="2.2" />
-          <rect x="18" y="16" width="142" height="62" rx="6" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <line x1="18" y1="36" x2="160" y2="36" stroke="currentColor" strokeWidth="1.2" />
-          <line x1="88" y1="36" x2="88" y2="78" stroke="currentColor" strokeWidth="1.2" />
-          <circle cx="42" cy="56" r="6" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <circle cx="118" cy="56" r="6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <svg {...common}>
+          <rect x="7" y="9" width="34" height="7" rx="2" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <rect x="7" y="20.5" width="27" height="7" rx="2" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <rect x="7" y="32" width="20" height="7" rx="2" fill="#121212" stroke={stroke} strokeWidth="2.2" />
+          <circle cx="37" cy="35.5" r="3.5" stroke={stroke} strokeWidth="2.2" fill="#ffffff" />
         </svg>
       );
 
     case "grid":
-      // Coach's Whiteboard Tactics (oval + X/O markers + play arrows)
       return (
-        <svg className={className} viewBox="0 0 320 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <ellipse cx="160" cy="48" rx="135" ry="38" fill="none" stroke="currentColor" strokeWidth="1.3" strokeDasharray="5 4" />
-          <path d="M90 66 Q 150 20 220 44" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="4 3" />
-          <polygon points="224,45 215,40 217,49" fill="currentColor" />
-          <g stroke="currentColor" strokeWidth="2">
-            <line x1="78" y1="60" x2="88" y2="70" />
-            <line x1="88" y1="60" x2="78" y2="70" />
-            <line x1="242" y1="30" x2="252" y2="40" />
-            <line x1="252" y1="30" x2="242" y2="40" />
-          </g>
-          <circle cx="148" cy="36" r="6" fill="none" stroke="currentColor" strokeWidth="2" />
-          <circle cx="188" cy="64" r="6" fill="none" stroke="currentColor" strokeWidth="2" />
+        <svg {...common}>
+          <rect x="7" y="7" width="34" height="34" rx="4" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <line x1="18.3" y1="7" x2="18.3" y2="41" stroke={stroke} strokeWidth="2.2" />
+          <line x1="29.6" y1="7" x2="29.6" y2="41" stroke={stroke} strokeWidth="2.2" />
+          <line x1="7" y1="18.3" x2="41" y2="18.3" stroke={stroke} strokeWidth="2.2" />
+          <line x1="7" y1="29.6" x2="41" y2="29.6" stroke={stroke} strokeWidth="2.2" />
+          <rect x="18.3" y="18.3" width="11.3" height="11.3" fill="#121212" />
         </svg>
       );
 
     case "higherlower":
-      // Twin Stadium Floodlight Towers & Converging Beams
       return (
-        <svg className={className} viewBox="0 0 320 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <polygon points="26,8 175,96 95,96" fill="currentColor" opacity="0.35" />
-          <polygon points="294,8 225,96 145,96" fill="currentColor" opacity="0.35" />
-          <rect x="16" y="4" width="22" height="10" rx="2" fill="currentColor" />
-          <rect x="282" y="4" width="22" height="10" rx="2" fill="currentColor" />
-          <line x1="160" y1="14" x2="160" y2="82" stroke="currentColor" strokeWidth="1.4" strokeDasharray="3 4" />
-        </svg>
-      );
-
-    case "careerpath":
-      // Sherrin Footy Oval & Stitched Laces
-      return (
-        <svg className={className} viewBox="0 0 320 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <path d="M180 48 Q 235 6 296 48 Q 235 90 180 48 Z" fill="none" stroke="currentColor" strokeWidth="2" />
-          <line x1="214" y1="48" x2="262" y2="48" stroke="currentColor" strokeWidth="1.8" />
-          <line x1="224" y1="41" x2="224" y2="55" stroke="currentColor" strokeWidth="1.8" />
-          <line x1="234" y1="40" x2="234" y2="56" stroke="currentColor" strokeWidth="1.8" />
-          <line x1="244" y1="40" x2="244" y2="56" stroke="currentColor" strokeWidth="1.8" />
-          <line x1="254" y1="41" x2="254" y2="55" stroke="currentColor" strokeWidth="1.8" />
-          <path d="M24 68 L74 42 L124 58 L166 26" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="4 3" />
-          <circle cx="24" cy="68" r="4" fill="currentColor" />
-          <circle cx="74" cy="42" r="4" fill="currentColor" />
-          <circle cx="124" cy="58" r="4" fill="currentColor" />
-          <circle cx="166" cy="26" r="4" fill="currentColor" />
-        </svg>
-      );
-
-    case "blindbox":
-      // Press Box Stat Bars & Broadcast Lower-Third Grid
-      return (
-        <svg className={className} viewBox="0 0 320 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <rect x="202" y="54" width="14" height="30" rx="2" fill="currentColor" />
-          <rect x="224" y="34" width="14" height="50" rx="2" fill="currentColor" />
-          <rect x="246" y="18" width="14" height="66" rx="2" fill="currentColor" />
-          <rect x="268" y="42" width="14" height="42" rx="2" fill="currentColor" />
-          <rect x="290" y="26" width="14" height="58" rx="2" fill="currentColor" />
-          <line x1="16" y1="26" x2="180" y2="26" stroke="currentColor" strokeWidth="1.4" />
-          <line x1="16" y1="48" x2="160" y2="48" stroke="currentColor" strokeWidth="1.4" />
-          <line x1="16" y1="70" x2="140" y2="70" stroke="currentColor" strokeWidth="1.4" />
+        <svg {...common}>
+          <rect x="6" y="10" width="16" height="28" rx="3" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <rect x="26" y="10" width="16" height="28" rx="3" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <path d="M11 26 L14 21 L17 26" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M31 22 L34 27 L37 22" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
 
     case "stattarget":
-      // Centre Square Concentric Bullseye Rings & Crosshair
       return (
-        <svg className={className} viewBox="0 0 320 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <circle cx="248" cy="48" r="42" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <circle cx="248" cy="48" r="28" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <circle cx="248" cy="48" r="14" fill="none" stroke="currentColor" strokeWidth="1.8" />
-          <circle cx="248" cy="48" r="4" fill="currentColor" />
-          <line x1="196" y1="48" x2="300" y2="48" stroke="currentColor" strokeWidth="1.2" strokeDasharray="3 3" />
-          <line x1="248" y1="4" x2="248" y2="92" stroke="currentColor" strokeWidth="1.2" strokeDasharray="3 3" />
-        </svg>
-      );
-
-    case "teammatechain":
-      // Tactical Pitch Passing Network Nodes & Gold Connectors
-      return (
-        <svg className={className} viewBox="0 0 320 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <path d="M40 66 L112 28 L192 60 L276 24" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="M112 28 L196 22 L276 24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeDasharray="4 3" />
-          <path d="M40 66 L124 72 L192 60" fill="none" stroke="currentColor" strokeWidth="1.3" strokeDasharray="4 3" />
-          <circle cx="40" cy="66" r="6" fill="currentColor" />
-          <circle cx="112" cy="28" r="6" fill="currentColor" />
-          <circle cx="192" cy="60" r="6" fill="currentColor" />
-          <circle cx="276" cy="24" r="7" fill="currentColor" />
-          <circle cx="196" cy="22" r="4" fill="none" stroke="currentColor" strokeWidth="1.6" />
-          <circle cx="124" cy="72" r="4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <svg {...common}>
+          <circle cx="24" cy="24" r="17" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <circle cx="24" cy="24" r="10.5" stroke={stroke} strokeWidth="2.2" />
+          <circle cx="24" cy="24" r="4" fill="#121212" />
+          <line x1="24" y1="3" x2="24" y2="9" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="24" y1="39" x2="24" y2="45" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="3" y1="24" x2="9" y2="24" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="39" y1="24" x2="45" y2="24" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
         </svg>
       );
 
     case "statladder":
-      // Premiership Ladder Podium & Ascending Rungs
       return (
-        <svg className={className} viewBox="0 0 320 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <rect x="206" y="46" width="26" height="42" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
-          <rect x="236" y="20" width="28" height="68" rx="3" fill="none" stroke="currentColor" strokeWidth="2.2" />
-          <rect x="268" y="58" width="26" height="30" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
-          <line x1="20" y1="22" x2="165" y2="22" stroke="currentColor" strokeWidth="2.2" />
-          <line x1="20" y1="38" x2="145" y2="38" stroke="currentColor" strokeWidth="1.8" />
-          <line x1="20" y1="54" x2="125" y2="54" stroke="currentColor" strokeWidth="1.6" />
-          <line x1="20" y1="70" x2="105" y2="70" stroke="currentColor" strokeWidth="1.4" />
+        <svg {...common}>
+          <rect x="8" y="29" width="8" height="12" rx="2" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <rect x="20" y="19" width="8" height="22" rx="2" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <rect x="32" y="9" width="8" height="32" rx="2" fill="#121212" stroke={stroke} strokeWidth="2.2" />
+        </svg>
+      );
+
+    case "careerpath":
+      return (
+        <svg {...common}>
+          <path d="M10 36 C10 24 24 30 24 20 C24 12 36 16 38 10" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" strokeDasharray="3 3" />
+          <circle cx="10" cy="36" r="4.5" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <circle cx="24" cy="22" r="4.5" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <circle cx="38" cy="10" r="5" fill="#121212" stroke={stroke} strokeWidth="2.2" />
+        </svg>
+      );
+
+    case "blindbox":
+      return (
+        <svg {...common}>
+          <rect x="9" y="7" width="30" height="34" rx="4" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <line x1="15" y1="16" x2="33" y2="16" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="15" y1="24" x2="28" y2="24" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="15" y1="32" x2="23" y2="32" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="32" cy="31" r="3" fill="#121212" />
+        </svg>
+      );
+
+    case "teammatechain":
+      return (
+        <svg {...common}>
+          <line x1="14" y1="34" x2="24" y2="14" stroke={stroke} strokeWidth="2.4" />
+          <line x1="24" y1="14" x2="36" y2="32" stroke={stroke} strokeWidth="2.4" />
+          <line x1="14" y1="34" x2="36" y2="32" stroke={stroke} strokeWidth="1.8" strokeDasharray="3 3" />
+          <circle cx="14" cy="34" r="5" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <circle cx="24" cy="14" r="5" fill="#121212" stroke={stroke} strokeWidth="2.2" />
+          <circle cx="36" cy="32" r="5" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
         </svg>
       );
 
     case "umpireseye":
+      return (
+        <svg {...common}>
+          <path d="M16 6 L24 19 L32 6" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="24" cy="29" r="12" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <polygon
+            points="24,21.5 26.2,26.3 31.4,26.9 27.5,30.4 28.6,35.5 24,32.9 19.4,35.5 20.5,30.4 16.6,26.9 21.8,26.3"
+            fill="#121212"
+          />
+        </svg>
+      );
+
     case "blind3v":
+      return (
+        <svg {...common}>
+          <rect x="6" y="16" width="10" height="22" rx="2.5" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <rect x="19" y="9" width="10" height="29" rx="2.5" fill="#121212" stroke={stroke} strokeWidth="2.2" />
+          <rect x="32" y="21" width="10" height="17" rx="2.5" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
+          <circle cx="24" cy="15.5" r="2.2" fill="#ffffff" />
+        </svg>
+      );
+
     case "brownlowhilo":
     default:
-      // Crown Palladium Brownlow Night Gala — Medal Ribbon, Starburst & Spotlight Rays
       return (
-        <svg className={className} viewBox="0 0 320 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <polygon points="160,0 70,96 250,96" fill="currentColor" opacity="0.22" />
-          <path d="M236 6 L252 38 L268 6" fill="none" stroke="currentColor" strokeWidth="2.2" />
-          <circle cx="252" cy="56" r="20" fill="none" stroke="currentColor" strokeWidth="2.2" />
-          <circle cx="252" cy="56" r="13" fill="none" stroke="currentColor" strokeWidth="1.3" strokeDasharray="3 2" />
+        <svg {...common}>
+          <circle cx="18" cy="26" r="11" fill="#ffffff" stroke={stroke} strokeWidth="2.2" />
           <polygon
-            points="252,45 255,52 262,53 257,58 258,65 252,61 246,65 247,58 242,53 249,52"
-            fill="currentColor"
+            points="18,19.5 19.8,23.5 24,24 20.9,26.9 21.8,31 18,28.9 14.2,31 15.1,26.9 12,24 16.2,23.5"
+            fill="#121212"
           />
-          <circle cx="52" cy="48" r="16" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.55" />
-          <text x="52" y="53" textAnchor="middle" fill="currentColor" fontSize="13" fontWeight="900" opacity="0.7">
-            3·2·1
-          </text>
+          <path d="M35 12 L35 34 M30 17 L35 12 L40 17 M30 29 L35 34 L40 29" stroke={stroke} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
   }
 }
 
 export function ArcadeCardBanner({ game, doneToday }) {
-  const arena = getGameArena(game.id);
+  const pastel = getGamePastel(game.id);
   return (
-    <div className={`nyt-tile-top ${arena.themeClass}`}>
-      <ArenaWatermark gameId={game.id} className="nyt-tile-svg" />
-      <span className="nyt-tile-ico" aria-hidden="true">
-        {game.icon}
-      </span>
+    <div
+      className={`nyt-tile-top ${pastel.themeClass}`}
+      style={{ "--nyt-pastel": pastel.bg, "--nyt-accent": pastel.accent }}
+    >
+      <GameMinimalIcon gameId={game.id} size={46} />
       {doneToday && (
         <span className="nyt-tile-check" title="Completed">
           ✓
@@ -258,12 +203,13 @@ export function ArcadeThemedCard({
   onToggleFavorite,
   onSelect,
 }) {
-  const arena = getGameArena(game.id);
+  const pastel = getGamePastel(game.id);
   return (
     <div
-      className={`nyt-game-tile ${arena.themeClass} ${doneToday ? "is-done" : ""} ${
+      className={`nyt-game-tile ${pastel.themeClass} ${doneToday ? "is-done" : ""} ${
         isFavorite ? "is-fav" : ""
       }`}
+      style={{ "--nyt-pastel": pastel.bg, "--nyt-accent": pastel.accent }}
     >
       {onToggleFavorite && (
         <button
@@ -291,7 +237,7 @@ export function ArcadeThemedCard({
           <p className="nyt-tile-desc">{game.shortDesc || game.tagline}</p>
           <span className={`nyt-tile-cta ${doneToday ? "is-done" : ""}`}>
             {doneToday
-              ? `✓ ${todayResult?.score ?? 0} pts`
+              ? `Admire · ${todayResult?.score ?? 0} pts`
               : isArchiveDay
                 ? "Play Archive"
                 : "Play"}
@@ -302,42 +248,187 @@ export function ArcadeThemedCard({
   );
 }
 
+export function ArcadeFeaturedHero({
+  game,
+  puzzleNum,
+  doneToday = false,
+  todayResult = null,
+  kickerLabel = "Featured Daily",
+  isArchiveDay = false,
+  onSelect,
+}) {
+  if (!game) return null;
+  const pastel = getGamePastel(game.id);
+
+  return (
+    <div
+      className="nyt-hero-card"
+      style={{ "--nyt-pastel": pastel.bg, "--nyt-accent": pastel.accent }}
+    >
+      <div className="nyt-hero-visual">
+        <span className="nyt-hero-kicker-pill">
+          {kickerLabel} · #{puzzleNum}
+        </span>
+        <GameMinimalIcon gameId={game.id} size={68} />
+      </div>
+
+      <div className="nyt-hero-content">
+        <div className="nyt-hero-meta-row">
+          <span className="nyt-hero-cat">{game.cat}</span>
+          {!isArchiveDay && <MidnightCountdown prefix="Resets in" compact />}
+        </div>
+        <h3 className="nyt-hero-title">{game.name}</h3>
+        <p className="nyt-hero-desc">{game.tagline || game.shortDesc}</p>
+        <div className="nyt-hero-foot">
+          <button
+            type="button"
+            className="btn nyt-pill-dark"
+            onClick={() => onSelect?.(game.id)}
+          >
+            {doneToday
+              ? `Admire Puzzle (${todayResult?.score ?? 0} pts)`
+              : isArchiveDay
+                ? "Play Archive Puzzle"
+                : "Play Now"}
+          </button>
+          {doneToday && (
+            <span className="nyt-hero-done-badge">✓ Completed</span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ArcadeArenaStage({
   gameMeta,
   puzzleNum,
-  todayKey,
+  dateLabel = "",
+  isArchiveDay = false,
+  canPrevDate = false,
+  canNextDate = false,
+  hasVault = true,
+  onBack,
+  onPrevDate,
+  onNextDate,
+  onTodayDate,
+  onOpenStats,
   onOpenHelp,
   children,
 }) {
-  const arena = getGameArena(gameMeta?.id);
+  const pastel = getGamePastel(gameMeta?.id);
   return (
-    <div className={`arc-stage ${arena.themeClass}`}>
-      <div className={`arc-stage-banner ${arena.themeClass}`}>
-        <ArenaWatermark gameId={gameMeta?.id} className="arc-stage-svg" />
-        <div className="arc-stage-banner-in">
-          <div className="arc-stage-tag">
-            <span aria-hidden="true">{gameMeta?.icon}</span>
-            <span>{gameMeta?.name}</span>
-          </div>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <span className="arc-stage-meta">
-              PUZZLE #{puzzleNum} · {todayKey}
-            </span>
-            {onOpenHelp && (
+    <div
+      className={`arc-stage nyt-focus-stage ${pastel.themeClass}`}
+      style={{ "--nyt-pastel": pastel.bg, "--nyt-accent": pastel.accent }}
+    >
+      <div className="nyt-focus-bar">
+        <div className="nyt-focus-left">
+          {onBack && (
+            <button
+              type="button"
+              className="nyt-focus-ico-btn"
+              onClick={onBack}
+              aria-label="Back to all games"
+              title="Back to Hub"
+            >
+              &larr;
+            </button>
+          )}
+          <div className="nyt-focus-date">
+            {onPrevDate && (
               <button
                 type="button"
-                className="nyt-help-btn"
-                onClick={onOpenHelp}
-                aria-label={`How to play ${gameMeta?.name || "this game"}`}
-                title="How to Play"
+                className="nyt-focus-darrow"
+                disabled={!canPrevDate}
+                onClick={onPrevDate}
+                title={
+                  hasVault
+                    ? "Previous day's puzzle"
+                    : "Unlock Archive Pass ($5)"
+                }
+                aria-label="Previous day"
               >
-                ?
+                &#8249;
+              </button>
+            )}
+            <span className={`nyt-focus-dlbl ${isArchiveDay ? "is-archive" : ""}`}>
+              {dateLabel || `#${puzzleNum}`}
+            </span>
+            {canNextDate && onNextDate && (
+              <button
+                type="button"
+                className="nyt-focus-darrow"
+                onClick={onNextDate}
+                aria-label="Next day"
+                title="Next day's puzzle"
+              >
+                &#8250;
+              </button>
+            )}
+            {isArchiveDay && onTodayDate && (
+              <button
+                type="button"
+                className="nyt-focus-today"
+                onClick={onTodayDate}
+              >
+                Today
               </button>
             )}
           </div>
         </div>
+
+        <div className="nyt-focus-center">
+          <span
+            className="nyt-focus-dot"
+            style={{ background: pastel.bg }}
+            aria-hidden="true"
+          />
+          <strong className="nyt-focus-title">{gameMeta?.name}</strong>
+          <span className="nyt-focus-num">#{puzzleNum}</span>
+        </div>
+
+        <div className="nyt-focus-right">
+          {onOpenStats && (
+            <button
+              type="button"
+              className="nyt-focus-ico-btn"
+              onClick={onOpenStats}
+              aria-label={`View your ${gameMeta?.name || "game"} statistics`}
+              title="Your Stats"
+            >
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="12" width="4" height="9" rx="1" />
+                <rect x="10" y="5" width="4" height="16" rx="1" />
+                <rect x="17" y="9" width="4" height="12" rx="1" />
+              </svg>
+            </button>
+          )}
+          {onOpenHelp && (
+            <button
+              type="button"
+              className="nyt-focus-ico-btn"
+              onClick={onOpenHelp}
+              aria-label={`How to play ${gameMeta?.name || "this game"}`}
+              title="How to Play"
+            >
+              ?
+            </button>
+          )}
+        </div>
       </div>
-      <div className="arc-stage-body">{children}</div>
+
+      <div className="arc-stage-body nyt-focus-body">{children}</div>
     </div>
   );
 }

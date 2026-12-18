@@ -18,6 +18,7 @@ import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
 import { DailyArcadeTab } from "./DailyArcadeTab";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { ArcadeMobileDrawer } from "./arcade/ArcadeMobileDrawer";
 import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
 
 function PublicProfileModal({ initialProfile, onSave, onClose, allowClose }) {
@@ -179,6 +180,7 @@ export function StandaloneArcadeApp() {
   const [toasts, setToasts] = useState([]);
   const [activeGameId, setActiveGameId] = useState(null);
   const [boardGameFilter, setBoardGameFilter] = useState("all");
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [todayKey] = useState(() => getMelbourneDateKey());
 
   const orderedLiveGames = useMemo(() => {
@@ -365,39 +367,67 @@ export function StandaloneArcadeApp() {
   };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell nyt-arcade-theme">
       <header className="app-header">
         <div className="app-header-in arc-header-in">
-          <button
-            type="button"
-            className="brand arc-brand-btn"
-            onClick={handleHeaderHome}
-            aria-label="Footy Daily Arcade Home"
-          >
-            <span className="brand-crest" aria-hidden="true">
-              <img
-                src="/arcade-icon-192.png?v=2"
-                alt="Footy Daily Arcade"
-                width="38"
-                height="38"
-                style={{
-                  borderRadius: 10,
-                  border: "1.5px solid #f0b929",
-                  display: "block",
-                  objectFit: "cover",
-                }}
-              />
-            </span>
-            <div style={{ minWidth: 0 }}>
-              <h1 className="brand-title">
-                <span className="brand-title-full">Footy Daily Arcade</span>
-                <span className="brand-title-mob">Footy Arcade</span>
-              </h1>
-              <div className="brand-sub">
-                <span>12 Daily Footy Stat Games</span>
+          <div className="nyt-header-left">
+            <button
+              type="button"
+              className="nyt-burger-btn"
+              onClick={() => {
+                hapticTap(5);
+                setDrawerOpen(true);
+              }}
+              aria-label="Open navigation menu"
+              aria-expanded={drawerOpen}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              className="brand arc-brand-btn"
+              onClick={handleHeaderHome}
+              aria-label="Footy Daily Arcade Home"
+            >
+              <span className="brand-crest" aria-hidden="true">
+                <img
+                  src="/arcade-icon-192.png?v=2"
+                  alt="Footy Daily Arcade"
+                  width="36"
+                  height="36"
+                  style={{
+                    borderRadius: 9,
+                    border: "1px solid var(--bd)",
+                    display: "block",
+                    objectFit: "cover",
+                  }}
+                />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <h1 className="brand-title nyt-brand-serif">
+                  <span className="brand-title-full">Footy Daily</span>
+                  <span className="brand-title-mob">Footy Daily</span>
+                </h1>
+                <div className="brand-sub">
+                  <span>12 Daily Footy Games</span>
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
+          </div>
 
           <ArcadeNavBar
             variant="header"
@@ -494,11 +524,29 @@ export function StandaloneArcadeApp() {
               onActiveGameIdChange={setActiveGameId}
               controlledBoardGameFilter={boardGameFilter}
               onBoardGameFilterChange={setBoardGameFilter}
-              hideDesktopNav
+              hideInPageNav
             />
           </ErrorBoundary>
         )}
       </main>
+
+      <ArcadeMobileDrawer
+        open={drawerOpen}
+        categories={ARCADE_CATEGORIES}
+        games={orderedLiveGames}
+        activeGameId={activeGameId}
+        boardGameFilter={boardGameFilter}
+        completedIds={completedTodaySet}
+        profile={profile}
+        isDark={isDark}
+        vaultUnlocked={vaultUnlocked}
+        onClose={() => setDrawerOpen(false)}
+        onHome={handleHeaderHome}
+        onOpenGame={handleHeaderOpenGame}
+        onOpenLeaderboard={handleHeaderOpenLeaderboard}
+        onToggleDark={handleToggleDark}
+        onEditProfile={() => setProfileOpen(true)}
+      />
 
       {profileOpen && (
         <PublicProfileModal
