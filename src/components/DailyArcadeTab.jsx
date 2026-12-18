@@ -996,8 +996,8 @@ export function DailyArcadeTab({
               <div>
                 <strong>☕ Enjoying Footy Daily Arcade?</strong>
                 <div className="sub" style={{ fontSize: 12 }}>
-                  Shout us a coffee to unlock the 45-Day Past Archive, Unlimited
-                  Practice Mode &amp; a Gold Supporter badge.
+                  Grab the $5 one-off Vault Pass to unlock the 45-Day Past
+                  Archive, Unlimited Practice Mode &amp; a Gold Supporter badge.
                 </div>
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -1006,7 +1006,7 @@ export function DailyArcadeTab({
                   className="btn btn-sm vault-bmc-btn-sm"
                   onClick={() => handleRequireVault("vault")}
                 >
-                  Unlock Vault ☕
+                  Unlock Vault ($5) ☕
                 </button>
               </div>
             </div>

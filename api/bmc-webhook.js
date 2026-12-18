@@ -117,10 +117,30 @@ export default async function handler(req, res) {
     )
       .trim()
       .slice(0, 40);
-    const amount = Number(dataObj.amount || dataObj.total_amount || 0) || 0;
+    const extras = Array.isArray(dataObj.extras) ? dataObj.extras : [];
+    const extrasAmount = extras.reduce(
+      (sum, ex) => sum + (Number(ex?.amount || ex?.price || 0) || 0),
+      0
+    );
+    const amount =
+      Number(dataObj.total_amount || dataObj.amount || extrasAmount || 0) || 0;
     const currency = String(dataObj.currency || "AUD").toUpperCase().slice(0, 6);
     const isRevoke =
       eventType.includes("refund") || eventType.includes("cancel");
+    const isExtraPurchase = eventType.includes("extra_purchase");
+    const matchesVaultItem =
+      String(dataObj.extra_id || dataObj.id || "") === "611744" ||
+      extras.some((ex) => String(ex?.id || ex?.extra_id || "") === "611744");
+
+    // Require either the Vault Pass Shop item, an extra purchase, or >= $5 support
+    if (!isRevoke && !matchesVaultItem && !isExtraPurchase && amount > 0 && amount < 5) {
+      return res.status(200).json({
+        ok: true,
+        ignored: true,
+        reason: `Payment (${amount} ${currency}) below $5 Vault Pass threshold`,
+        eventType,
+      });
+    }
 
     const emailHash = sha256Hex(rawEmail);
     const supabase = getServerSupabase();

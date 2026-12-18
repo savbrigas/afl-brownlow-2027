@@ -7,6 +7,7 @@ const VAULT_ACCESS_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_vault_v1`;
 const ARCHIVE_RESULTS_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_archive_v1`;
 export const DEFAULT_CREW_PIN = "1993";
 export const BMC_URL = "https://buymeacoffee.com/ssavvidis";
+export const BMC_VAULT_ITEM_URL = "https://buymeacoffee.com/ssavvidis/e/611744";
 export const DEFAULT_VIP_CODE = "SHERRIN27";
 const CREW_PIN_STORAGE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_crew_pin_verified`;
 

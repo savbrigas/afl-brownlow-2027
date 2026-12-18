@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BMC_URL, arcadeService } from "../../lib/arcadeService";
+import { BMC_VAULT_ITEM_URL, arcadeService } from "../../lib/arcadeService";
 import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
 
@@ -55,7 +55,7 @@ export function VaultUnlockModal({ reason = "archive", onUnlocked, onClose }) {
         <div className="vault-hero">
           <div className="mod-head" style={{ marginBottom: 4 }}>
             <div>
-              <div className="vault-kicker">☕ SUPPORTER VAULT PASS</div>
+              <div className="vault-kicker">☕ $5 ONE-OFF VAULT PASS</div>
               <h2 className="vault-title">{heading}</h2>
             </div>
             <button
@@ -68,8 +68,9 @@ export function VaultUnlockModal({ reason = "archive", onUnlocked, onClose }) {
             </button>
           </div>
           <p className="vault-sub">
-            Today&apos;s 12 daily puzzles are always 100% free. Shout us a
-            coffee to keep the servers running and unlock the full Vault!
+            Today&apos;s 12 daily puzzles are always 100% free. Grab a one-off{" "}
+            <strong>$5 Vault Pass</strong> to unlock the full Past Days Archive
+            &amp; Unlimited Practice Mode!
           </p>
         </div>
 
@@ -81,7 +82,7 @@ export function VaultUnlockModal({ reason = "archive", onUnlocked, onClose }) {
             <div>
               <strong>Past Days Archive</strong>
               <div className="sub">
-                Play 45+ previous days across all 12 AFL stat &amp; Brownlow
+                Play 45+ previous days across all 12 footy stat &amp; medal-vote
                 games
               </div>
             </div>
@@ -111,13 +112,13 @@ export function VaultUnlockModal({ reason = "archive", onUnlocked, onClose }) {
         </div>
 
         <a
-          href={BMC_URL}
+          href={BMC_VAULT_ITEM_URL}
           target="_blank"
           rel="noopener noreferrer"
           className="btn vault-bmc-btn"
           onClick={() => hapticTap(10)}
         >
-          ☕ Buy Me a Coffee to Unlock →
+          ☕ Get Vault Pass — $5 One-Off →
         </a>
 
         <div className="vault-divider">
