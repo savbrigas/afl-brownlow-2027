@@ -402,12 +402,12 @@ export function DailyArcadeTab({
             DAILY PUZZLE #{puzzleNum} · {todayKey} (MELBOURNE TIME)
           </div>
           <h2 className="bc-hero-title">
-            DAILY AFL <span>ARCADE</span>
+            AFL DAILY <span>ARCADE</span>
           </h2>
           <p className="bc-hero-sub">
             {isPublicMode
               ? "12 fresh AFL stat & official Brownlow vote puzzles every day. Build streaks, test your footy brain & climb the live leaderboard."
-              : "Same 12 daily puzzles for the crew and public players on /arcade. Build streaks and climb the live ladder."}
+              : "Same 12 daily puzzles shared live with AFL Daily Arcade. Build streaks and climb the Crew or Public ladder."}
           </p>
           <div className="bc-hero-stats">
             <span className="bc-stat is-gold">
@@ -431,7 +431,7 @@ export function DailyArcadeTab({
               style={{ marginLeft: "auto" }}
               onClick={handleCopyPublicUrl}
             >
-              &#128279; Invite Mates (/arcade)
+              &#128279; Share AFL Daily Arcade
             </button>
           </div>
         </div>

@@ -48,11 +48,11 @@
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "Daily AFL Arcade",
+      "name": "AFL Daily Arcade",
       "short_name": "Arcade",
-      "description": "Play today's 9 daily AFL stat & Brownlow vote games",
+      "description": "Play today's 12 daily AFL stat & Brownlow vote games",
       "url": "/?tab=arcade",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/arcade-icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

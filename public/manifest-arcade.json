@@ -1,0 +1,28 @@
+{
+  "name": "AFL Daily Arcade",
+  "short_name": "AFL Arcade",
+  "description": "12 fresh AFL stat & official Brownlow vote puzzles every day — Footydle, Top-10 Blitz, 3x3 Grid, Stat Target, Teammate Chain, Stat Ladder & more.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0e1117",
+  "theme_color": "#0e1117",
+  "icons": [
+    {
+      "src": "/arcade-apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/arcade-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/arcade-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

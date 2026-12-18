@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CONFIG, DEFAULT_THEME, clubColor, clubName } from "../data/config";
 import {
   arcadeService,
+  isDedicatedArcadeHost,
   mergeArcadeRows,
   readPublicArcadeProfile,
   savePublicArcadeProfile,
@@ -44,11 +45,11 @@ function PublicProfileModal({ initialProfile, onSave, onClose, allowClose }) {
         className="mod mod-mob-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label="Set your Daily AFL Arcade profile"
+        aria-label="Set your AFL Daily Arcade profile"
       >
         <div className="mod-head">
           <div>
-            <div className="arc-kicker">DAILY AFL ARCADE</div>
+            <div className="arc-kicker">AFL DAILY ARCADE</div>
             <h2 style={{ margin: "2px 0 0", fontSize: 19, fontWeight: 900 }}>
               {initialProfile ? "Edit Player Profile" : "Jump In & Play"}
             </h2>
@@ -210,8 +211,10 @@ export function StandaloneArcadeApp() {
     root.style.setProperty("--acc", DEFAULT_THEME.acc);
     root.style.setProperty("--bg", isDark ? DEFAULT_THEME.bgD : DEFAULT_THEME.bgL);
     root.style.setProperty("--rad", `${DEFAULT_THEME.rad || 12}px`);
-    document.title = "Daily AFL Arcade — 12 Footy Stat Games";
+    document.title = "AFL Daily Arcade — 12 Footy Stat Games";
   }, [isDark, favClub]);
+
+  const showCrewLink = !isDedicatedArcadeHost();
 
   const handleSaveProfile = async (nextData) => {
     const saved = savePublicArcadeProfile(nextData);
@@ -311,7 +314,7 @@ export function StandaloneArcadeApp() {
             </span>
             <div style={{ minWidth: 0 }}>
               <h1 className="brand-title">
-                <span className="brand-title-full">Daily AFL Arcade</span>
+                <span className="brand-title-full">AFL Daily Arcade</span>
                 <span className="brand-title-mob">AFL Arcade</span>
               </h1>
               <div className="brand-sub">
@@ -352,13 +355,15 @@ export function StandaloneArcadeApp() {
               <span>{profile?.nickname || "Set Name"}</span>
             </button>
 
-            <a
-              href="/"
-              className="btn btn-sm pub-crew-link"
-              title="Brownlow Crew Predictor Login"
-            >
-              Crew
-            </a>
+            {showCrewLink && (
+              <a
+                href="/"
+                className="btn btn-sm pub-crew-link"
+                title="Brownlow Crew Predictor Login"
+              >
+                Crew
+              </a>
+            )}
           </div>
         </div>
       </header>

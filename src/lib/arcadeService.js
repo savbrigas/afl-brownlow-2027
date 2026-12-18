@@ -6,25 +6,36 @@ const LOCAL_SCORES_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_rows_v1`;
 export const DEFAULT_CREW_PIN = "1993";
 const CREW_PIN_STORAGE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_crew_pin_verified`;
 
+export const PUBLIC_ARCADE_URL = (
+  import.meta.env.VITE_ARCADE_URL || "https://afl-daily-arcade.vercel.app"
+).replace(/\/+$/, "");
+
+export function isDedicatedArcadeHost() {
+  if (typeof window === "undefined") return false;
+  const host = (window.location.hostname || "").toLowerCase();
+  return host.includes("arcade");
+}
+
 export function isStandaloneArcadeRoute() {
   if (typeof window === "undefined") return false;
   const path = (window.location.pathname || "").toLowerCase();
-  const host = (window.location.hostname || "").toLowerCase();
   return (
+    isDedicatedArcadeHost() ||
     path === "/arcade" ||
-    path.startsWith("/arcade/") ||
-    host.startsWith("arcade.") ||
-    host.includes("footyarcade")
+    path.startsWith("/arcade/")
   );
 }
 
 export function getArcadeShareUrl() {
-  if (typeof window === "undefined") return "";
+  if (typeof window === "undefined") return PUBLIC_ARCADE_URL;
   const host = (window.location.hostname || "").toLowerCase();
-  if (host.startsWith("arcade.") || host.includes("footyarcade")) {
+  if (isDedicatedArcadeHost()) {
     return window.location.origin;
   }
-  return `${window.location.origin}/arcade`;
+  if (host === "localhost" || host === "127.0.0.1") {
+    return `${window.location.origin}/arcade`;
+  }
+  return PUBLIC_ARCADE_URL;
 }
 
 export function readVerifiedCrewPin() {

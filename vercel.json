@@ -1,6 +1,27 @@
 {
   "rewrites": [
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!api/|assets/|.*\\..*).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": ".*arcade.*"
+        }
+      ],
+      "destination": "/arcade.html"
+    },
+    {
+      "source": "/arcade",
+      "destination": "/arcade.html"
+    },
+    {
+      "source": "/arcade/(.*)",
+      "destination": "/arcade.html"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
   ],
   "crons": [
     {
