@@ -242,7 +242,6 @@ export function ArcadeCardBanner({ game, doneToday, todayResult }) {
           <span className="arc-banner-ico" aria-hidden="true">
             {game.icon}
           </span>
-          <span className="arc-banner-venue">{arena.shortTag}</span>
         </div>
         {doneToday ? (
           <span className="arc-banner-pill is-done">
@@ -282,11 +281,11 @@ export function ArcadeArenaStage({ gameMeta, puzzleNum, todayKey, children }) {
         <ArenaWatermark gameId={gameMeta?.id} className="arc-stage-svg" />
         <div className="arc-stage-banner-in">
           <div className="arc-stage-tag">
-            <span className="arc-stage-dot" aria-hidden="true" />
-            <span>{arena.venueTag}</span>
+            <span aria-hidden="true">{gameMeta?.icon}</span>
+            <span>{gameMeta?.name}</span>
           </div>
           <span className="arc-stage-meta">
-            GAME #{gameMeta?.num} · PUZZLE #{puzzleNum} · {todayKey}
+            PUZZLE #{puzzleNum} · {todayKey}
           </span>
         </div>
       </div>
