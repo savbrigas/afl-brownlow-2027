@@ -10,6 +10,7 @@ import {
 import { getArcadeShareUrl } from "../lib/arcadeService";
 import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
+import { ArcadeSubLeaderboard } from "./arcade/ArcadeSubLeaderboard";
 
 const FootydleGame = lazy(() =>
   import("./arcade/FootydleGame").then((m) => ({ default: m.FootydleGame }))
@@ -74,6 +75,7 @@ export function DailyArcadeTab({
 }) {
   const [activeGameId, setActiveGameId] = useState(null);
   const [boardScope, setBoardScope] = useState(isPublicMode ? "public" : "crew");
+  const [boardGameFilter, setBoardGameFilter] = useState("all");
   const [todayKey] = useState(() => getMelbourneDateKey());
   const puzzleNum = getPuzzleNumber(todayKey);
 
@@ -315,6 +317,22 @@ export function DailyArcadeTab({
             />
           )}
         </Suspense>
+
+        {meta && (
+          <ArcadeSubLeaderboard
+            key={meta.id}
+            gameMeta={meta}
+            arcadeRows={arcadeRows}
+            todayKey={todayKey}
+            playerProfile={playerProfile}
+            effectiveScope={effectiveScope}
+            boardScope={boardScope}
+            onChangeScope={setBoardScope}
+            isPublicMode={isPublicMode}
+            iFinishedToday={Boolean(todayResult)}
+            collapsible
+          />
+        )}
       </section>
     );
   }
@@ -439,14 +457,23 @@ export function DailyArcadeTab({
 
       <div className="arc-card-grid">{brownlowGames.map(renderGameCard)}</div>
 
-      {/* Live Arcade Leaderboard */}
+      {/* Live Arcade Leaderboard (Overall + Per-Game Sub-Leaderboards) */}
       <div className="card" style={{ marginTop: 18, padding: 14 }}>
         <div className="pm-sec-head" style={{ marginBottom: 10 }}>
           <div>
             <strong style={{ fontSize: 15 }}>
-              {effectiveScope === "crew"
-                ? "Brownlow Crew Arcade Leaderboard"
-                : "Public AFL Arcade Leaderboard"}
+              {boardGameFilter === "all"
+                ? effectiveScope === "crew"
+                  ? "Brownlow Crew Arcade Leaderboard"
+                  : "Public AFL Arcade Leaderboard"
+                : (() => {
+                    const gm = liveGames.find((g) => g.id === boardGameFilter);
+                    return gm
+                      ? `${gm.icon} ${gm.name} — ${
+                          effectiveScope === "crew" ? "Crew" : "Public"
+                        } Leaderboard`
+                      : "Arcade Leaderboard";
+                  })()}
             </strong>
             <div className="sub" style={{ fontSize: 11.5 }}>
               Today&apos;s scores stay locked (&#128274;) until you finish your own attempt
@@ -476,93 +503,146 @@ export function DailyArcadeTab({
           )}
         </div>
 
-        <div style={{ overflowX: "auto" }}>
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Player</th>
-                <th className="r">All-Time Pts</th>
-                <th className="r">Played</th>
-                <th className="r">Win %</th>
-                <th className="r">Streak</th>
-                <th>Today ({todayKey.slice(5)})</th>
-              </tr>
-            </thead>
-            <tbody>
-              {leaderboard.slice(0, 50).map((row, idx) => {
-                const isMe = row.playerId === playerId;
-                return (
-                  <tr key={row.playerId} className={isMe ? "is-me-row" : ""}>
-                    <td className="num">{idx + 1}</td>
-                    <td>
-                      <div className="player-cell">
-                        {row.club && <ClubBadge code={row.club} showCode={false} />}
-                        <strong>{row.nickname}</strong>
-                        {isMe && (
-                          <span className="reveal-me-tag" style={{ marginLeft: 4 }}>
-                            You
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="r">
-                      <strong>{row.totalPts}</strong>
-                    </td>
-                    <td className="r num">{row.totalPlayed}</td>
-                    <td className="r num">{row.winPct}%</td>
-                    <td className="r num">
-                      {row.maxStreak > 0 ? `🔥${row.maxStreak}` : "—"}
-                    </td>
-                    <td>
-                      <div className="arc-lb-today">
-                        {liveGames.map((g) => {
-                          const res = row.byGame[g.id]?.todayResult;
-                          const iFinished = Boolean(
-                            myStatsByGame[g.id]?.todayResult
-                          );
-                          if (!res) {
-                            return (
-                              <span
-                                key={g.id}
-                                className="arc-lb-pill is-pending"
-                                title={`${row.nickname} hasn't played ${g.name} today`}
-                              >
-                                {g.icon} —
-                              </span>
-                            );
-                          }
-                          if (!iFinished && !isMe) {
-                            return (
-                              <span
-                                key={g.id}
-                                className="arc-lb-pill is-locked"
-                                title={`Play today's ${g.name} to reveal ${row.nickname}'s score`}
-                              >
-                                {g.icon} &#128274;
-                              </span>
-                            );
-                          }
-                          return (
-                            <span
-                              key={g.id}
-                              className={`arc-lb-pill ${
-                                res.won ? "is-won" : "is-lost"
-                              }`}
-                              title={`${row.nickname}: ${res.summary} (${res.score} pts)`}
-                            >
-                              {g.icon} {res.summary}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        {/* Game Filter Pills: Overall (All 12) + Individual Game Sub-Leaderboards */}
+        <div className="arc-lb-filter-bar" role="tablist" aria-label="Filter leaderboard by game">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={boardGameFilter === "all"}
+            className={`arc-lb-filter-pill ${boardGameFilter === "all" ? "active" : ""}`}
+            onClick={() => {
+              hapticTap(5);
+              setBoardGameFilter("all");
+            }}
+          >
+            🏆 Overall (All {liveGames.length})
+          </button>
+          {liveGames.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              role="tab"
+              aria-selected={boardGameFilter === g.id}
+              className={`arc-lb-filter-pill ${boardGameFilter === g.id ? "active" : ""}`}
+              onClick={() => {
+                hapticTap(5);
+                setBoardGameFilter(g.id);
+              }}
+            >
+              {g.icon} {g.short}
+            </button>
+          ))}
         </div>
+
+        {boardGameFilter !== "all" ? (
+          (() => {
+            const gm = liveGames.find((g) => g.id === boardGameFilter);
+            if (!gm) return null;
+            return (
+              <ArcadeSubLeaderboard
+                key={`hub-${gm.id}`}
+                gameMeta={gm}
+                arcadeRows={arcadeRows}
+                todayKey={todayKey}
+                playerProfile={playerProfile}
+                effectiveScope={effectiveScope}
+                boardScope={boardScope}
+                isPublicMode={isPublicMode}
+                iFinishedToday={Boolean(myStatsByGame[gm.id]?.todayResult)}
+                collapsible={false}
+                onPlayGame={(gid) => setActiveGameId(gid)}
+              />
+            );
+          })()
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Player</th>
+                  <th className="r">All-Time Pts</th>
+                  <th className="r">Played</th>
+                  <th className="r">Win %</th>
+                  <th className="r">Streak</th>
+                  <th>Today ({todayKey.slice(5)})</th>
+                </tr>
+              </thead>
+              <tbody>
+                {leaderboard.slice(0, 50).map((row, idx) => {
+                  const isMe = row.playerId === playerId;
+                  return (
+                    <tr key={row.playerId} className={isMe ? "is-me-row" : ""}>
+                      <td className="num">{idx + 1}</td>
+                      <td>
+                        <div className="player-cell">
+                          {row.club && <ClubBadge code={row.club} showCode={false} />}
+                          <strong>{row.nickname}</strong>
+                          {isMe && (
+                            <span className="reveal-me-tag" style={{ marginLeft: 4 }}>
+                              You
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="r">
+                        <strong>{row.totalPts}</strong>
+                      </td>
+                      <td className="r num">{row.totalPlayed}</td>
+                      <td className="r num">{row.winPct}%</td>
+                      <td className="r num">
+                        {row.maxStreak > 0 ? `🔥${row.maxStreak}` : "—"}
+                      </td>
+                      <td>
+                        <div className="arc-lb-today">
+                          {liveGames.map((g) => {
+                            const res = row.byGame[g.id]?.todayResult;
+                            const iFinished = Boolean(
+                              myStatsByGame[g.id]?.todayResult
+                            );
+                            if (!res) {
+                              return (
+                                <span
+                                  key={g.id}
+                                  className="arc-lb-pill is-pending"
+                                  title={`${row.nickname} hasn't played ${g.name} today`}
+                                >
+                                  {g.icon} —
+                                </span>
+                              );
+                            }
+                            if (!iFinished && !isMe) {
+                              return (
+                                <span
+                                  key={g.id}
+                                  className="arc-lb-pill is-locked"
+                                  title={`Play today's ${g.name} to reveal ${row.nickname}'s score`}
+                                >
+                                  {g.icon} &#128274;
+                                </span>
+                              );
+                            }
+                            return (
+                              <span
+                                key={g.id}
+                                className={`arc-lb-pill ${
+                                  res.won ? "is-won" : "is-lost"
+                                }`}
+                                title={`${row.nickname}: ${res.summary} (${res.score} pts)`}
+                              >
+                                {g.icon} {res.summary}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </section>
   );

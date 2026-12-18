@@ -510,3 +510,98 @@ export function buildTodayMapForGame(rows = [], gameId, dateKey, scope = "public
   return map;
 }
 
+export function calcGameLeaderboardFromRows(
+  rows = [],
+  gameId,
+  todayKey,
+  { scope = "public", currentPlayer = null, sortBy = "total" } = {}
+) {
+  const playerMap = new Map();
+
+  if (scope === "crew") {
+    CONFIG.USERS.forEach((seat) => {
+      playerMap.set(`crew:${seat}`, {
+        playerId: `crew:${seat}`,
+        nickname: seat,
+        club: "",
+        isCrew: true,
+      });
+    });
+  }
+
+  if (currentPlayer?.playerId && (scope === "public" || currentPlayer.isCrew)) {
+    playerMap.set(currentPlayer.playerId, {
+      playerId: currentPlayer.playerId,
+      nickname: currentPlayer.nickname,
+      club: currentPlayer.club || "",
+      isCrew: Boolean(currentPlayer.isCrew),
+    });
+  }
+
+  (rows || []).forEach((r) => {
+    if (!r?.player_id) return;
+    if (scope === "crew" && !r.is_crew) return;
+    // In public scope, include anyone who has played THIS game (or current player)
+    if (scope === "public" && r.game_id !== gameId && !playerMap.has(r.player_id)) {
+      return;
+    }
+    const prev = playerMap.get(r.player_id);
+    if (!prev) {
+      playerMap.set(r.player_id, {
+        playerId: r.player_id,
+        nickname: r.nickname || r.player_id.replace(/^crew:/, ""),
+        club: r.club || "",
+        isCrew: Boolean(r.is_crew),
+      });
+    } else {
+      if (r.nickname) prev.nickname = r.nickname;
+      if (r.club) prev.club = r.club;
+    }
+  });
+
+  const board = Array.from(playerMap.values()).map((pl) => {
+    const st = calcUserStatsFromRows(rows, pl.playerId, gameId, todayKey);
+    return {
+      ...pl,
+      totalPts: st.totalScore,
+      avgScore: st.avgScore,
+      bestScore: st.bestScore,
+      played: st.played,
+      wins: st.wins,
+      winPct: st.winPct,
+      curStreak: st.curStreak,
+      bestStreak: st.bestStreak,
+      todayResult: st.todayResult,
+      todayPts: st.todayResult ? Number(st.todayResult.score) || 0 : -1,
+    };
+  });
+
+  board.sort((a, b) => {
+    if (sortBy === "avg") {
+      return (
+        b.avgScore - a.avgScore ||
+        b.played - a.played ||
+        b.totalPts - a.totalPts ||
+        a.nickname.localeCompare(b.nickname)
+      );
+    }
+    if (sortBy === "today") {
+      return (
+        b.todayPts - a.todayPts ||
+        b.totalPts - a.totalPts ||
+        a.nickname.localeCompare(b.nickname)
+      );
+    }
+    return (
+      b.totalPts - a.totalPts ||
+      b.avgScore - a.avgScore ||
+      b.curStreak - a.curStreak ||
+      b.wins - a.wins ||
+      a.nickname.localeCompare(b.nickname)
+    );
+  });
+
+  return board;
+}
+
+

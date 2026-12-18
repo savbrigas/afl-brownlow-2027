@@ -14235,6 +14235,92 @@ button.active .pill-cnt {
   color: var(--mut);
 }
 
+/* --- Per-Game Sub-Leaderboards & Overall Leaderboard Game Filters --- */
+.arc-lb-filter-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--bd);
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.arc-lb-filter-pill {
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.arc-lb-filter-pill:hover {
+  border-color: var(--acc);
+}
+.arc-lb-filter-pill.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+.arc-sublb-card {
+  margin-top: 14px;
+  padding: 0;
+  overflow: hidden;
+}
+.arc-sublb-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: transparent;
+  border: 0;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+.arc-sublb-toggle:hover {
+  background: var(--sub);
+}
+.arc-sublb-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.arc-sublb-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.arc-sublb-chev {
+  font-size: 11px;
+  color: var(--mut);
+}
+.arc-sublb-body {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--bd);
+}
+.arc-sublb-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+}
+.arc-sublb-embed .arc-sublb-controls {
+  padding-top: 2px;
+}
+
+
 
 
 
