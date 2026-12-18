@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { clubName } from "../../data/config";
+import { mergeCrowdRowsWithSelf } from "../../lib/arcadeCrowdStats";
 import {
   getPuzzleNumber,
   readArcadeDraft,
@@ -9,6 +10,7 @@ import {
 import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+import { StageDistributionCard } from "./ArcadeCrowdStats";
 
 const MAX_GUESSES = 7;
 const SCORE_BY_TRY = [100, 90, 80, 70, 60, 50, 40];
@@ -122,9 +124,11 @@ function emojiForTone(t) {
 
 export function FootydleGame({
   currentSeat,
+  currentPlayerId = "",
   dateKey,
   todayResult,
   crewTodayMap = {},
+  todayCrowdRows = [],
   onCompleteDaily,
   onOpenPlayer,
   vaultUnlocked = true,
@@ -495,6 +499,24 @@ export function FootydleGame({
             </div>
           )}
         </div>
+      )}
+
+      {isDone && mode === "daily" && (
+        <StageDistributionCard
+          rows={mergeCrowdRowsWithSelf(todayCrowdRows, currentPlayerId, {
+            won: isWon,
+            tries: activeGuesses.length,
+            summary: isWon
+              ? `${activeGuesses.length}/${MAX_GUESSES}`
+              : `X/${MAX_GUESSES}`,
+          })}
+          maxStages={MAX_GUESSES}
+          mode="tries"
+          labelPrefix="Guess"
+          missLabel="Missed"
+          myStage={isWon ? activeGuesses.length : "miss"}
+          title="Solved by Guess Stage"
+        />
       )}
     </div>
   );

@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { LADDER_PUZZLES } from "../../data/arcadeStatLadderData";
 import {
+  calcHitMaskStats,
+  mergeCrowdRowsWithSelf,
+} from "../../lib/arcadeCrowdStats";
+import {
   getPuzzleNumber,
   readArcadeDraft,
   saveArcadeDraft,
@@ -48,9 +52,11 @@ function emojiForRow(evalRow) {
 
 export function StatLadderGame({
   currentSeat,
+  currentPlayerId = "",
   dateKey,
   todayResult,
   crewTodayMap = {},
+  todayCrowdRows = [],
   onCompleteDaily,
   onOpenPlayer,
   vaultUnlocked = true,
@@ -179,6 +185,9 @@ export function StatLadderGame({
       const shareText = `AFL Stat Ladder #${puzzleNum}\n${puzzle.cat} (${summary})\n${grid}\nScore: ${score}/100`;
 
       if (!isPractice && !todayResult) {
+        const hm = [0, 1, 2, 3, 4].map((rank) =>
+          order[rank] === rank ? 1 : 0
+        );
         setSubmitted(true);
         onCompleteDaily?.("statladder", {
           won: isWin,
@@ -186,10 +195,31 @@ export function StatLadderGame({
           summary,
           guesses: nextAttempts.length,
           share: shareText,
+          hm,
         });
       }
     }
   };
+
+  const crowdHitStats = useMemo(() => {
+    if (!isDone || isPractice) {
+      return { sampleSize: 0, slotCounts: [], slotPcts: [] };
+    }
+    const selfHm =
+      Array.isArray(todayResult?.hm) && todayResult.hm.length >= 5
+        ? todayResult.hm
+        : lastAttempt?.order
+          ? [0, 1, 2, 3, 4].map((rank) =>
+              lastAttempt.order[rank] === rank ? 1 : 0
+            )
+          : solved
+            ? [1, 1, 1, 1, 1]
+            : null;
+    const merged = selfHm
+      ? mergeCrowdRowsWithSelf(todayCrowdRows, currentPlayerId, { hm: selfHm })
+      : todayCrowdRows;
+    return calcHitMaskStats(merged, 5);
+  }, [isDone, isPractice, todayResult, lastAttempt, solved, todayCrowdRows, currentPlayerId]);
 
   const handleStartPractice = () => {
     if (!vaultUnlocked) {
@@ -382,6 +412,16 @@ export function StatLadderGame({
                 <div className="sl-stat-reveal">
                   <strong>{val.toLocaleString()}</strong>
                   <span>{puzzle.u}</span>
+                  {!isPractice &&
+                    crowdHitStats.sampleSize > 0 &&
+                    crowdHitStats.slotPcts[trueRank] !== null && (
+                      <span
+                        className="arc-slot-pct"
+                        title={`${crowdHitStats.slotCounts[trueRank]} of ${crowdHitStats.sampleSize} players placed #${slotIdx + 1} right`}
+                      >
+                        {crowdHitStats.slotPcts[trueRank]}% right
+                      </span>
+                    )}
                 </div>
               ) : isLocked ? (
                 <span className="sl-lock-badge" title="Locked in exact rank">

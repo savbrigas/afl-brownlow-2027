@@ -8,6 +8,7 @@ import {
   getMelbourneDateKey,
   getPuzzleNumber,
   getRecentDateKeys,
+  getTodayRowsForGame,
   hasSeenHowTo,
   markSeenHowTo,
   readFavoriteGames,
@@ -369,6 +370,11 @@ export function DailyArcadeTab({
       effectiveDateKey,
       effectiveScope
     );
+    const todayCrowdRows = getTodayRowsForGame(
+      arcadeRows,
+      activeGameId,
+      effectiveDateKey
+    );
     const gameInstanceKey = `${activeGameId}-${effectiveDateKey}`;
 
     const completedCountForDate = completedIdsForDate.size;
@@ -376,6 +382,16 @@ export function DailyArcadeTab({
       (g) => g.id !== activeGameId && !completedIdsForDate.has(g.id)
     );
     const curOrderIdx = orderedLiveGames.findIndex((g) => g.id === activeGameId);
+    const prevGame =
+      curOrderIdx >= 0
+        ? orderedLiveGames[
+            (curOrderIdx - 1 + orderedLiveGames.length) % orderedLiveGames.length
+          ]
+        : null;
+    const nextGame =
+      curOrderIdx >= 0
+        ? orderedLiveGames[(curOrderIdx + 1) % orderedLiveGames.length]
+        : null;
     const rotatedOrder =
       curOrderIdx >= 0
         ? [
@@ -454,6 +470,39 @@ export function DailyArcadeTab({
           )}
         </div>
 
+        {/* Mobile/Tablet Quick Prev/Next Game Switcher */}
+        {prevGame && nextGame && (
+          <div className="arc-mob-game-nav" aria-label="Switch game">
+            <button
+              type="button"
+              className="arc-mob-gnav-btn"
+              onClick={() => openGame(prevGame.id)}
+            >
+              <span className="arc-mob-gnav-chev" aria-hidden="true">
+                &#8249;
+              </span>
+              <span className="arc-mob-gnav-lbl">
+                {prevGame.icon} {prevGame.short}
+              </span>
+            </button>
+            <span className="arc-mob-gnav-pos">
+              {curOrderIdx + 1} / {orderedLiveGames.length}
+            </span>
+            <button
+              type="button"
+              className="arc-mob-gnav-btn is-right"
+              onClick={() => openGame(nextGame.id)}
+            >
+              <span className="arc-mob-gnav-lbl">
+                {nextGame.icon} {nextGame.short}
+              </span>
+              <span className="arc-mob-gnav-chev" aria-hidden="true">
+                &#8250;
+              </span>
+            </button>
+          </div>
+        )}
+
         {isArchiveDay && (
           <div className="arc-archive-banner">
             <span>
@@ -471,196 +520,264 @@ export function DailyArcadeTab({
           </div>
         )}
 
-        <ArcadeArenaStage
-          gameMeta={meta}
-          puzzleNum={puzzleNum}
-          todayKey={effectiveDateKey}
-          onOpenHelp={() => {
-            hapticTap(5);
-            setHowToGameId(activeGameId);
-          }}
-        >
-          <Suspense
-            fallback={
-              <div className="card" style={{ padding: 20 }}>
-                <span className="sub">Loading {meta?.name || "game"}...</span>
-              </div>
-            }
-          >
-            {activeGameId === "footydle" && (
-              <FootydleGame
-                key={gameInstanceKey}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-            {activeGameId === "top10" && (
-              <Top10BlitzGame
-                key={gameInstanceKey}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-            {activeGameId === "grid" && (
-              <FootyGridGame
-                key={gameInstanceKey}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-            {activeGameId === "higherlower" && (
-              <HigherLowerGame
-                key={`hl-afl-${effectiveDateKey}`}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-            {activeGameId === "careerpath" && (
-              <CareerPathGame
-                key={gameInstanceKey}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-            {activeGameId === "blindbox" && (
-              <BlindBoxScoreGame
-                key={gameInstanceKey}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-            {activeGameId === "umpireseye" && (
-              <UmpiresEyeGame
-                key={gameInstanceKey}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-            {activeGameId === "blind3v" && (
-              <Blind3vGame
-                key={gameInstanceKey}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-            {activeGameId === "brownlowhilo" && (
-              <HigherLowerGame
-                key={`hl-brownlow-${effectiveDateKey}`}
-                gameId="brownlowhilo"
-                gameNum={9}
-                title="Brownlow Votes Hi/Lo"
-                icon="🥇"
-                subtitle="10 official AFL Brownlow vote head-to-heads (career totals, seasons & 3v BOG games)."
-                seedSalt="bvhilo_v1"
-                loadCards={loadBrownlowHiLoCards}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-            {activeGameId === "stattarget" && (
-              <StatTargetGame
-                key={gameInstanceKey}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-            {activeGameId === "teammatechain" && (
-              <TeammateChainGame
-                key={gameInstanceKey}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-            {activeGameId === "statladder" && (
-              <StatLadderGame
-                key={gameInstanceKey}
-                currentSeat={playerName}
-                dateKey={effectiveDateKey}
-                todayResult={activeDayResult}
-                crewTodayMap={crewTodayMap}
-                onCompleteDaily={handleCompleteForSelectedDate}
-                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-                vaultUnlocked={hasVault}
-                onRequireVault={handleRequireVault}
-                onToast={onToast}
-              />
-            )}
-          </Suspense>
-        </ArcadeArenaStage>
+        <div className="arc-stage-shell">
+          {prevGame && (
+            <button
+              type="button"
+              className="arc-side-arrow is-prev"
+              onClick={() => openGame(prevGame.id)}
+              title={`Previous game: ${prevGame.name}`}
+              aria-label={`Previous game: ${prevGame.name}`}
+            >
+              <span className="arc-side-chev" aria-hidden="true">
+                &#8249;
+              </span>
+              <span className="arc-side-meta">
+                <span aria-hidden="true">{prevGame.icon}</span>
+                <span className="arc-side-name">{prevGame.short}</span>
+                {completedIdsForDate.has(prevGame.id) && (
+                  <span className="arc-side-done">✓</span>
+                )}
+              </span>
+            </button>
+          )}
+
+          <div className="arc-stage-center">
+            <ArcadeArenaStage
+              gameMeta={meta}
+              puzzleNum={puzzleNum}
+              todayKey={effectiveDateKey}
+              onOpenHelp={() => {
+                hapticTap(5);
+                setHowToGameId(activeGameId);
+              }}
+            >
+              <Suspense
+                fallback={
+                  <div className="card" style={{ padding: 20 }}>
+                    <span className="sub">Loading {meta?.name || "game"}...</span>
+                  </div>
+                }
+              >
+                {activeGameId === "footydle" && (
+                  <FootydleGame
+                    key={gameInstanceKey}
+                    currentSeat={playerName}
+                    currentPlayerId={playerId}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    todayCrowdRows={todayCrowdRows}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+                {activeGameId === "top10" && (
+                  <Top10BlitzGame
+                    key={gameInstanceKey}
+                    currentSeat={playerName}
+                    currentPlayerId={playerId}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    todayCrowdRows={todayCrowdRows}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+                {activeGameId === "grid" && (
+                  <FootyGridGame
+                    key={gameInstanceKey}
+                    currentSeat={playerName}
+                    currentPlayerId={playerId}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    todayCrowdRows={todayCrowdRows}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+                {activeGameId === "higherlower" && (
+                  <HigherLowerGame
+                    key={`hl-afl-${effectiveDateKey}`}
+                    currentSeat={playerName}
+                    currentPlayerId={playerId}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    todayCrowdRows={todayCrowdRows}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+                {activeGameId === "careerpath" && (
+                  <CareerPathGame
+                    key={gameInstanceKey}
+                    currentSeat={playerName}
+                    currentPlayerId={playerId}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    todayCrowdRows={todayCrowdRows}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+                {activeGameId === "blindbox" && (
+                  <BlindBoxScoreGame
+                    key={gameInstanceKey}
+                    currentSeat={playerName}
+                    currentPlayerId={playerId}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    todayCrowdRows={todayCrowdRows}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+                {activeGameId === "umpireseye" && (
+                  <UmpiresEyeGame
+                    key={gameInstanceKey}
+                    currentSeat={playerName}
+                    currentPlayerId={playerId}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    todayCrowdRows={todayCrowdRows}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+                {activeGameId === "blind3v" && (
+                  <Blind3vGame
+                    key={gameInstanceKey}
+                    currentSeat={playerName}
+                    currentPlayerId={playerId}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    todayCrowdRows={todayCrowdRows}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+                {activeGameId === "brownlowhilo" && (
+                  <HigherLowerGame
+                    key={`hl-brownlow-${effectiveDateKey}`}
+                    gameId="brownlowhilo"
+                    gameNum={9}
+                    title="Brownlow Votes Hi/Lo"
+                    icon="🥇"
+                    subtitle="10 official AFL Brownlow vote head-to-heads (career totals, seasons & 3v BOG games)."
+                    seedSalt="bvhilo_v1"
+                    loadCards={loadBrownlowHiLoCards}
+                    currentSeat={playerName}
+                    currentPlayerId={playerId}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    todayCrowdRows={todayCrowdRows}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+                {activeGameId === "stattarget" && (
+                  <StatTargetGame
+                    key={gameInstanceKey}
+                    currentSeat={playerName}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+                {activeGameId === "teammatechain" && (
+                  <TeammateChainGame
+                    key={gameInstanceKey}
+                    currentSeat={playerName}
+                    currentPlayerId={playerId}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    todayCrowdRows={todayCrowdRows}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+                {activeGameId === "statladder" && (
+                  <StatLadderGame
+                    key={gameInstanceKey}
+                    currentSeat={playerName}
+                    currentPlayerId={playerId}
+                    dateKey={effectiveDateKey}
+                    todayResult={activeDayResult}
+                    crewTodayMap={crewTodayMap}
+                    todayCrowdRows={todayCrowdRows}
+                    onCompleteDaily={handleCompleteForSelectedDate}
+                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    vaultUnlocked={hasVault}
+                    onRequireVault={handleRequireVault}
+                    onToast={onToast}
+                  />
+                )}
+              </Suspense>
+            </ArcadeArenaStage>
+          </div>
+
+          {nextGame && (
+            <button
+              type="button"
+              className="arc-side-arrow is-next"
+              onClick={() => openGame(nextGame.id)}
+              title={`Next game: ${nextGame.name}`}
+              aria-label={`Next game: ${nextGame.name}`}
+            >
+              <span className="arc-side-chev" aria-hidden="true">
+                &#8250;
+              </span>
+              <span className="arc-side-meta">
+                <span aria-hidden="true">{nextGame.icon}</span>
+                <span className="arc-side-name">{nextGame.short}</span>
+                {completedIdsForDate.has(nextGame.id) && (
+                  <span className="arc-side-done">✓</span>
+                )}
+              </span>
+            </button>
+          )}
+        </div>
 
         {activeDayResult && (
           <div className="arc-next-bar">

@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  calcPickOptionStats,
+  mergeCrowdRowsWithSelf,
+} from "../../lib/arcadeCrowdStats";
+import {
   getPuzzleNumber,
   readArcadeDraft,
   saveArcadeDraft,
@@ -33,9 +37,11 @@ export function HigherLowerGame({
   seedSalt = "hl_v1",
   loadCards = loadAflHigherLower,
   currentSeat,
+  currentPlayerId = "",
   dateKey,
   todayResult,
   crewTodayMap = {},
+  todayCrowdRows = [],
   onCompleteDaily,
   vaultUnlocked = true,
   onRequireVault,
@@ -77,13 +83,43 @@ export function HigherLowerGame({
     return picked;
   }, [cards, mode, dateKey, seedSalt, practiceSeed]);
 
-  const activeAnswers = mode === "daily" ? dailyAnswers : practiceAnswers;
+  const activeAnswers = useMemo(() => {
+    if (mode !== "daily") return practiceAnswers;
+    if (dailyAnswers.length > 0) return dailyAnswers;
+    if (Array.isArray(todayResult?.picks) && deck.length > 0) {
+      return deck.map((card, i) => {
+        const side = todayResult.picks[i];
+        const winner = card[2][3] >= card[3][3] ? "A" : "B";
+        return { side, ok: side === winner };
+      });
+    }
+    return dailyAnswers;
+  }, [mode, practiceAnswers, dailyAnswers, todayResult, deck]);
+
   const curIdx = activeAnswers.length;
   const isDone =
     (deck.length > 0 && curIdx >= deck.length) ||
     (mode === "daily" && Boolean(todayResult));
 
   const correctCount = activeAnswers.filter((a) => a.ok).length;
+
+  const crowdPickStats = useMemo(() => {
+    if (mode !== "daily" || !deck.length) {
+      return { sampleSize: 0, byRound: [] };
+    }
+    const selfPicks =
+      Array.isArray(todayResult?.picks) && todayResult.picks.length >= deck.length
+        ? todayResult.picks
+        : activeAnswers.length >= deck.length
+          ? activeAnswers.map((a) => a.side)
+          : null;
+    const merged = selfPicks
+      ? mergeCrowdRowsWithSelf(todayCrowdRows, currentPlayerId, {
+          picks: selfPicks,
+        })
+      : todayCrowdRows;
+    return calcPickOptionStats(merged, deck.length, ["A", "B"]);
+  }, [mode, deck.length, todayResult, activeAnswers, todayCrowdRows, currentPlayerId]);
 
   const handlePick = (side) => {
     if (isDone || revealPause || !deck[curIdx]) return;
@@ -114,6 +150,7 @@ export function HigherLowerGame({
           hits,
           summary: `${hits}/${deck.length}`,
           answers: next,
+          picks: next.map((x) => x.side),
         });
       }
     }, 950);
@@ -258,6 +295,13 @@ export function HigherLowerGame({
                     <div className="hl-reveal-val">
                       <strong>{opt[3].toLocaleString()}</strong>{" "}
                       <span>{activeCard[1]}</span>
+                      {mode === "daily" &&
+                        crowdPickStats.byRound[displayIdx]?.total > 0 && (
+                          <div className="arc-hl-crowd-sub">
+                            {crowdPickStats.byRound[displayIdx].pcts[side]}%
+                            picked this
+                          </div>
+                        )}
                     </div>
                   ) : (
                     <span className="hl-tap-hint">Tap if Higher &uarr;</span>
@@ -320,28 +364,60 @@ export function HigherLowerGame({
           </div>
 
           <div className="card arc-board-card">
-            <strong style={{ display: "block", marginBottom: 8, fontSize: 13.5 }}>
-              Today&apos;s 10 Matchups Recap
-            </strong>
+            <div className="arc-crowd-head" style={{ marginBottom: 8 }}>
+              <strong style={{ fontSize: 13.5 }}>
+                Today&apos;s 10 Matchups Recap
+              </strong>
+              {mode === "daily" && crowdPickStats.sampleSize > 0 && (
+                <span className="sub">
+                  Crowd picks ({crowdPickStats.sampleSize} player
+                  {crowdPickStats.sampleSize === 1 ? "" : "s"})
+                </span>
+              )}
+            </div>
             <div className="t10-list">
               {deck.map((card, i) => {
                 const ans = activeAnswers[i];
                 const [pr, unit, a, b] = card;
+                const rdCrowd =
+                  mode === "daily" ? crowdPickStats.byRound[i] : null;
+                const aWins = a[3] >= b[3];
+                const rightPct =
+                  rdCrowd && rdCrowd.total > 0
+                    ? rdCrowd.pcts[aWins ? "A" : "B"]
+                    : null;
                 return (
                   <div
                     key={i}
                     className={`hl-recap-row ${ans?.ok ? "is-found" : "is-missed"}`}
                   >
-                    <span className="sub" style={{ fontSize: 11, fontWeight: 800 }}>
-                      {ans?.ok ? "✓" : "✕"} {pr}
-                    </span>
+                    <div className="arc-hl-recap-top">
+                      <span className="sub" style={{ fontSize: 11, fontWeight: 800 }}>
+                        {ans?.ok ? "✓" : "✕"} {pr}
+                      </span>
+                      {rightPct !== null && (
+                        <span className="arc-slot-pct">
+                          {rightPct}% right
+                        </span>
+                      )}
+                    </div>
                     <div className="hl-recap-pair">
-                      <span className={a[3] >= b[3] ? "is-hi" : ""}>
+                      <span className={aWins ? "is-hi" : ""}>
                         {a[0]} <strong>{a[3].toLocaleString()}</strong>
+                        {rdCrowd && rdCrowd.total > 0 && (
+                          <span className="arc-opt-pct">
+                            ({rdCrowd.pcts.A}%)
+                          </span>
+                        )}
                       </span>
                       <span className="sub">vs</span>
-                      <span className={b[3] >= a[3] ? "is-hi" : ""}>
+                      <span className={!aWins ? "is-hi" : ""}>
                         {b[0]} <strong>{b[3].toLocaleString()}</strong> {unit}
+                        {rdCrowd && rdCrowd.total > 0 && (
+                          <span className="arc-opt-pct">
+                            ({rdCrowd.pcts.B}%)
+                          </span>
+                        )}
                       </span>
                     </div>
                   </div>

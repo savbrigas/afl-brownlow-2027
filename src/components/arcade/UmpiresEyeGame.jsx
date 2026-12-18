@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { clubName } from "../../data/config";
+import { mergeCrowdRowsWithSelf } from "../../lib/arcadeCrowdStats";
 import {
   getPuzzleNumber,
   readArcadeDraft,
@@ -10,6 +11,7 @@ import { shortPlayerName } from "../../lib/format";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+import { UmpiresConsensusCard } from "./ArcadeCrowdStats";
 
 let cachedData = null;
 let dataPromise = null;
@@ -54,9 +56,11 @@ function scorePicks(picks, players) {
 
 export function UmpiresEyeGame({
   currentSeat,
+  currentPlayerId = "",
   dateKey,
   todayResult,
   crewTodayMap = {},
+  todayCrowdRows = [],
   onCompleteDaily,
   onOpenPlayer,
   vaultUnlocked = true,
@@ -70,6 +74,16 @@ export function UmpiresEyeGame({
   const [dailyState, setDailyState] = useState(() => {
     if (todayResult?.picks) {
       return { picks: todayResult.picks, locked: true };
+    }
+    if (Array.isArray(todayResult?.votes) && todayResult.votes.length === 3) {
+      return {
+        picks: {
+          v3: todayResult.votes[0] || "",
+          v2: todayResult.votes[1] || "",
+          v1: todayResult.votes[2] || "",
+        },
+        locked: true,
+      };
     }
     const draft = readArcadeDraft(currentSeat, "umpireseye", dateKey);
     return {
@@ -147,6 +161,7 @@ export function UmpiresEyeGame({
       onPodium: scored.onPodium,
       summary: `${scored.exact}/3 exact (${scored.pts}pts)`,
       picks,
+      votes: [picks.v3, picks.v2, picks.v1],
     });
   };
 
@@ -442,6 +457,19 @@ export function UmpiresEyeGame({
             </div>
           )}
         </div>
+      )}
+
+      {isDone && mode === "daily" && (
+        <UmpiresConsensusCard
+          rows={mergeCrowdRowsWithSelf(todayCrowdRows, currentPlayerId, {
+            votes: [picks.v3, picks.v2, picks.v1],
+          })}
+          officialByPts={players.reduce((acc, pl) => {
+            if (pl[11] > 0) acc[pl[11]] = pl[0];
+            return acc;
+          }, {})}
+          myPicks={picks}
+        />
       )}
     </div>
   );

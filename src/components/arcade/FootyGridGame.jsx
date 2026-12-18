@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { clubName } from "../../data/config";
 import {
+  calcGridCellStats,
+  mergeCrowdRowsWithSelf,
+} from "../../lib/arcadeCrowdStats";
+import {
   getPuzzleNumber,
   readArcadeDraft,
   saveArcadeDraft,
@@ -61,9 +65,11 @@ function CritHeader({ critId, milestones }) {
 
 export function FootyGridGame({
   currentSeat,
+  currentPlayerId = "",
   dateKey,
   todayResult,
   crewTodayMap = {},
+  todayCrowdRows = [],
   onCompleteDaily,
   vaultUnlocked = true,
   onRequireVault,
@@ -78,9 +84,11 @@ export function FootyGridGame({
   const [wrongMsg, setWrongMsg] = useState("");
 
   const [dailyState, setDailyState] = useState(() => {
-    if (todayResult?.cells) {
+    if (Array.isArray(todayResult?.cells)) {
       return {
-        cells: todayResult.cells,
+        cells: todayResult.cells
+          .slice(0, 9)
+          .map((c) => (!c ? null : typeof c === "string" ? { p: c, c: "" } : c)),
         guessesUsed: todayResult.guessesUsed ?? MAX_GUESSES,
         gaveUp: Boolean(todayResult.gaveUp),
       };
@@ -224,21 +232,24 @@ export function FootyGridGame({
       .slice(0, 12);
   }, [isDone, inspectCell, puzzle, data]);
 
-  // Count crew uniqueness (did anyone else pick the exact same player in a square?)
-  const uniqueCrewSquares = useMemo(() => {
-    if (!isDone || mode !== "daily") return 0;
-    const otherMates = Object.entries(crewTodayMap).filter(
-      ([seat, r]) => seat !== currentSeat && Array.isArray(r?.cells)
-    );
-    if (!otherMates.length) return 0;
-    let unique = 0;
-    active.cells.forEach((cell, idx) => {
-      if (!cell?.p) return;
-      const dup = otherMates.some(([, r]) => r.cells[idx]?.p === cell.p);
-      if (!dup) unique += 1;
+  const gridCrowdStats = useMemo(() => {
+    if (!isDone || mode !== "daily") {
+      return { totalSample: 0, otherPlayersCount: 0, cells: [] };
+    }
+    const merged = mergeCrowdRowsWithSelf(todayCrowdRows, currentPlayerId, {
+      cells: active.cells.map((c) => c?.p || ""),
     });
-    return unique;
-  }, [isDone, mode, crewTodayMap, currentSeat, active.cells]);
+    return calcGridCellStats(merged, active.cells, currentPlayerId);
+  }, [isDone, mode, todayCrowdRows, currentPlayerId, active.cells]);
+
+  const uniqueCrewSquares = useMemo(() => {
+    if (!isDone || mode !== "daily" || gridCrowdStats.otherPlayersCount === 0) {
+      return 0;
+    }
+    return gridCrowdStats.cells.filter(
+      (cs) => cs.myName && cs.myMatchOthers === 0
+    ).length;
+  }, [isDone, mode, gridCrowdStats]);
 
   const handleShare = async () => {
     const num = getPuzzleNumber(dateKey);
@@ -353,6 +364,8 @@ export function FootyGridGame({
                 const idx = rIdx * 3 + cIdx;
                 const filled = active.cells[idx];
                 const isSel = activeCell === idx || inspectCell === idx;
+                const cellStat =
+                  isDone && mode === "daily" ? gridCrowdStats.cells[idx] : null;
                 return (
                   <button
                     key={`${rid}-${cid}`}
@@ -377,6 +390,28 @@ export function FootyGridGame({
                         <strong className="fg-cell-name">
                           {shortPlayerName(filled.p)}
                         </strong>
+                        {cellStat && gridCrowdStats.totalSample > 0 && (
+                          <span
+                            className={`fg-match-tag ${
+                              cellStat.myMatchOthers === 0 ? "is-unique" : ""
+                            }`}
+                            title={
+                              cellStat.myMatchOthers === 0
+                                ? `No other player chose ${filled.p} here yet`
+                                : `${cellStat.myMatchOthers} other player${
+                                    cellStat.myMatchOthers === 1 ? "" : "s"
+                                  } also chose ${filled.p} (${cellStat.myPickPct}%)`
+                            }
+                          >
+                            {cellStat.myMatchOthers === 0
+                              ? gridCrowdStats.otherPlayersCount > 0
+                                ? "Unique!"
+                                : "0 others"
+                              : `${cellStat.myMatchOthers} ${
+                                  cellStat.myMatchOthers === 1 ? "other" : "others"
+                                }`}
+                          </span>
+                        )}
                       </>
                     ) : (
                       <span className="fg-cell-plus">{isDone ? "?" : "+"}</span>
@@ -458,7 +493,7 @@ export function FootyGridGame({
       {isDone && inspectCell != null && (
         <div className="card" style={{ padding: 12 }}>
           <div className="fg-pick-head" style={{ marginBottom: 6 }}>
-            <strong>Sample Valid Players for Square #{inspectCell + 1}</strong>
+            <strong>Square #{inspectCell + 1} Breakdown</strong>
             <button
               type="button"
               className="btn btn-sm"
@@ -466,6 +501,31 @@ export function FootyGridGame({
             >
               &times;
             </button>
+          </div>
+          {mode === "daily" &&
+            gridCrowdStats.cells[inspectCell]?.topPicks?.length > 0 && (
+              <div style={{ marginBottom: 10 }}>
+                <div className="sub" style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 5 }}>
+                  Most Picked Today ({gridCrowdStats.totalSample} player
+                  {gridCrowdStats.totalSample === 1 ? "" : "s"}):
+                </div>
+                <div className="fg-sample-chips">
+                  {gridCrowdStats.cells[inspectCell].topPicks.map((tp) => (
+                    <span
+                      key={tp.name}
+                      className={`pill ${
+                        tp.name === active.cells[inspectCell]?.p ? "p-ok" : "p-warn"
+                      }`}
+                      style={{ fontSize: 11.5 }}
+                    >
+                      {tp.name} · {tp.count} ({tp.pct}%)
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          <div className="sub" style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 5 }}>
+            Sample Valid Players:
           </div>
           <div className="fg-sample-chips">
             {inspectAnswers.map((pl) => (

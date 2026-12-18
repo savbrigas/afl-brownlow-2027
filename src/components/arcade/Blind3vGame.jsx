@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  calcPickOptionStats,
+  mergeCrowdRowsWithSelf,
+} from "../../lib/arcadeCrowdStats";
+import {
   getPuzzleNumber,
   readArcadeDraft,
   saveArcadeDraft,
@@ -28,9 +32,11 @@ function loadBlind3vData() {
 
 export function Blind3vGame({
   currentSeat,
+  currentPlayerId = "",
   dateKey,
   todayResult,
   crewTodayMap = {},
+  todayCrowdRows = [],
   onCompleteDaily,
   onOpenPlayer,
   vaultUnlocked = true,
@@ -74,7 +80,21 @@ export function Blind3vGame({
     return picked;
   }, [roundsPool, mode, dateKey, practiceSeed]);
 
-  const activeAnswers = mode === "daily" ? dailyAnswers : practiceAnswers;
+  const activeAnswers = useMemo(() => {
+    if (mode !== "daily") return practiceAnswers;
+    if (dailyAnswers.length > 0) return dailyAnswers;
+    if (Array.isArray(todayResult?.picks) && deck.length > 0) {
+      return deck.map((rd, i) => {
+        const pickedIdx = Number(todayResult.picks[i]);
+        const chosen = rd[3][pickedIdx];
+        const bv = Number(chosen?.[13]) || 0;
+        const pts = bv === 3 ? 20 : bv === 2 ? 10 : 0;
+        return { pickedIdx, ok: pts === 20, pts, bv };
+      });
+    }
+    return dailyAnswers;
+  }, [mode, practiceAnswers, dailyAnswers, todayResult, deck]);
+
   const curIdx = activeAnswers.length;
   const isDone =
     (deck.length > 0 && curIdx >= deck.length && !stepReveal) ||
@@ -85,6 +105,24 @@ export function Blind3vGame({
     0
   );
   const exactCount = activeAnswers.filter((a) => a.ok || a.pts === 20).length;
+
+  const crowdPickStats = useMemo(() => {
+    if (mode !== "daily" || !deck.length) {
+      return { sampleSize: 0, byRound: [] };
+    }
+    const selfPicks =
+      Array.isArray(todayResult?.picks) && todayResult.picks.length >= deck.length
+        ? todayResult.picks
+        : activeAnswers.length >= deck.length
+          ? activeAnswers.map((a) => a.pickedIdx)
+          : null;
+    const merged = selfPicks
+      ? mergeCrowdRowsWithSelf(todayCrowdRows, currentPlayerId, {
+          picks: selfPicks,
+        })
+      : todayCrowdRows;
+    return calcPickOptionStats(merged, deck.length, [0, 1, 2]);
+  }, [mode, deck.length, todayResult, activeAnswers, todayCrowdRows, currentPlayerId]);
 
   const handleChoose = (optIdx) => {
     if (isDone || stepReveal || !deck[curIdx]) return;
@@ -127,6 +165,7 @@ export function Blind3vGame({
         hits: exact,
         summary: `${score}/100 (${exact}/5 3v)`,
         answers: next,
+        picks: next.map((x) => x.pickedIdx),
       });
     }
   };
@@ -342,6 +381,16 @@ export function Blind3vGame({
                       </span>
                     )}
                   </div>
+                  {isRevealed &&
+                    mode === "daily" &&
+                    crowdPickStats.byRound[displayIdx]?.total > 0 && (
+                      <div className="arc-b3v-pct-bar">
+                        <span>
+                          {crowdPickStats.byRound[displayIdx].pcts[String(idx)]}%
+                          chose this
+                        </span>
+                      </div>
+                    )}
                 </button>
               );
             })}
@@ -397,15 +446,25 @@ export function Blind3vGame({
           </div>
 
           <div className="card arc-board-card">
-            <strong style={{ display: "block", marginBottom: 8, fontSize: 13.5 }}>
-              Today&apos;s 5 Official 3-Vote Winners
-            </strong>
+            <div className="arc-crowd-head" style={{ marginBottom: 8 }}>
+              <strong style={{ fontSize: 13.5 }}>
+                Today&apos;s 5 Official 3-Vote Winners
+              </strong>
+              {mode === "daily" && crowdPickStats.sampleSize > 0 && (
+                <span className="sub">
+                  Crowd picks ({crowdPickStats.sampleSize} player
+                  {crowdPickStats.sampleSize === 1 ? "" : "s"})
+                </span>
+              )}
+            </div>
             <div className="t10-list">
               {deck.map((rd, i) => {
                 const ans = activeAnswers[i];
                 const winner = rd[3].find((o) => o[13] === 3);
                 if (!winner) return null;
                 const badge = ans?.pts === 20 || ans?.ok ? "✓ +20" : ans?.pts === 10 ? "~ +10" : "✕ 0";
+                const rdCrowd =
+                  mode === "daily" ? crowdPickStats.byRound[i] : null;
                 return (
                   <div
                     key={i}
@@ -442,6 +501,28 @@ export function Blind3vGame({
                         ({winner[2]} · {winner[3]}D · {winner[7]}.{winner[8]} · {winner[11]}CP · {winner[10]}CL)
                       </span>
                     </div>
+                    {rdCrowd && rdCrowd.total > 0 && (
+                      <div className="arc-b3v-recap-opts">
+                        {rd[3].map((opt, oIdx) => {
+                          const optPct = rdCrowd.pcts[String(oIdx)] ?? 0;
+                          const isOptWinner = opt[13] === 3;
+                          const isMyOpt = ans?.pickedIdx === oIdx;
+                          return (
+                            <span
+                              key={oIdx}
+                              className={`arc-b3v-opt-chip ${
+                                isOptWinner ? "is-win" : ""
+                              } ${isMyOpt ? "is-mine" : ""}`}
+                            >
+                              <span>
+                                {shortPlayerName(opt[0])} ({opt[13]}v)
+                              </span>
+                              <strong>{optPct}%</strong>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { clubName } from "../../data/config";
+import { mergeCrowdRowsWithSelf } from "../../lib/arcadeCrowdStats";
 import {
   getPuzzleNumber,
   readArcadeDraft,
@@ -9,6 +10,7 @@ import {
 import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+import { StageDistributionCard } from "./ArcadeCrowdStats";
 
 const MAX_CLUES = 6;
 const SCORE_BY_CLUE = [100, 85, 70, 55, 40, 20];
@@ -31,9 +33,11 @@ function loadCareerData() {
 
 export function CareerPathGame({
   currentSeat,
+  currentPlayerId = "",
   dateKey,
   todayResult,
   crewTodayMap = {},
+  todayCrowdRows = [],
   onCompleteDaily,
   onOpenPlayer,
   vaultUnlocked = true,
@@ -405,6 +409,22 @@ export function CareerPathGame({
             </div>
           )}
         </div>
+      )}
+
+      {isDone && mode === "daily" && (
+        <StageDistributionCard
+          rows={mergeCrowdRowsWithSelf(todayCrowdRows, currentPlayerId, {
+            won: isWon,
+            tries: activeGuesses.length,
+            summary: isWon ? `Clue ${activeGuesses.length}/${MAX_CLUES}` : `X/${MAX_CLUES}`,
+          })}
+          maxStages={MAX_CLUES}
+          mode="clues"
+          labelPrefix="Clue"
+          missLabel="Missed"
+          myStage={isWon ? activeGuesses.length : "miss"}
+          title="Solved by Clue Stage"
+        />
       )}
     </div>
   );

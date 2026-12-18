@@ -615,6 +615,23 @@ export function buildTodayMapForGame(rows = [], gameId, dateKey, scope = "public
   return map;
 }
 
+export function getTodayRowsForGame(rows = [], gameId, dateKey) {
+  const byPlayer = new Map();
+  (rows || []).forEach((r) => {
+    if (!r?.player_id || r.game_id !== gameId || r.date_key !== dateKey) return;
+    byPlayer.set(r.player_id, {
+      ...(r.detail || {}),
+      playerId: r.player_id,
+      nickname: r.nickname || r.player_id.replace(/^crew:/, ""),
+      won: Boolean(r.won),
+      score: Number(r.score) || 0,
+      summary: r.summary || "",
+      club: r.club || "",
+    });
+  });
+  return Array.from(byPlayer.values());
+}
+
 export function calcGameLeaderboardFromRows(
   rows = [],
   gameId,

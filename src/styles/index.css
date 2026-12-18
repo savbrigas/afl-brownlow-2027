@@ -16445,3 +16445,393 @@ button.active .pill-cnt {
     font-size: 11px;
   }
 }
+
+/* ============================================================================
+   Flanking Left/Right Game Switcher Arrows (Desktop Side Arrows + Mobile Rail)
+   ============================================================================ */
+.arc-mob-game-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.arc-mob-gnav-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.arc-mob-gnav-btn.is-right {
+  justify-content: flex-end;
+}
+.arc-mob-gnav-btn:hover {
+  background: var(--sub);
+  border-color: var(--brand);
+}
+.arc-mob-gnav-chev {
+  font-size: 17px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.arc-mob-gnav-lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arc-mob-gnav-pos {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+
+.arc-stage-shell {
+  display: block;
+}
+.arc-stage-center {
+  min-width: 0;
+}
+.arc-side-arrow {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .arc-mob-game-nav {
+    display: none;
+  }
+  .arc-stage-shell {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr) 60px;
+    gap: 10px;
+    align-items: start;
+  }
+  .arc-side-arrow {
+    position: sticky;
+    top: 40vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 60px;
+    padding: 14px 4px;
+    border-radius: 16px;
+    border: 1px solid var(--bd);
+    background: var(--card);
+    color: var(--fg);
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+    transition: transform 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+  }
+  .arc-side-arrow:hover {
+    background: var(--sub);
+    border-color: var(--brand);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+  }
+  .arc-side-chev {
+    font-size: 26px;
+    line-height: 0.9;
+    font-weight: 700;
+  }
+  .arc-side-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    font-size: 14px;
+  }
+  .arc-side-name {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--mut);
+    max-width: 52px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .arc-side-done {
+    font-size: 10px;
+    font-weight: 900;
+    color: #059669;
+  }
+  [data-theme="dark"] .arc-side-done {
+    color: #34d399;
+  }
+}
+
+/* ============================================================================
+   Crowd Stats: Stage Distribution, Option %, Grid Matches & Umpire Consensus
+   ============================================================================ */
+.arc-crowd-card {
+  margin-top: 12px;
+  padding: 14px;
+}
+.arc-crowd-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 13.5px;
+}
+.arc-crowd-head .sub {
+  font-size: 11.5px;
+}
+.arc-dist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.arc-dist-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.arc-dist-lbl {
+  font-weight: 700;
+  color: var(--mut);
+  white-space: nowrap;
+}
+.arc-dist-row.is-me .arc-dist-lbl {
+  color: var(--fg);
+  font-weight: 800;
+}
+.arc-dist-track {
+  height: 22px;
+  border-radius: 6px;
+  background: var(--sub);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 2px;
+}
+.arc-dist-bar {
+  height: 18px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--fg) 22%, var(--sub));
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 7px;
+  white-space: nowrap;
+  transition: width 240ms ease;
+}
+.arc-dist-bar.is-me {
+  background: #16a34a;
+  color: #ffffff;
+}
+.arc-dist-bar.is-miss {
+  background: rgba(239, 68, 68, 0.22);
+  color: #dc2626;
+}
+.arc-dist-bar.is-miss.is-me {
+  background: #dc2626;
+  color: #ffffff;
+}
+.arc-dist-zero {
+  font-size: 11px;
+  color: var(--mut);
+  padding-left: 6px;
+}
+.arc-dist-pct {
+  text-align: right;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inline Per-Option / Per-Slot Percentages */
+.arc-slot-pct {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  color: var(--mut);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.arc-opt-pct {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mut);
+}
+.arc-hl-crowd-sub {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+.arc-hl-recap-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Footy Grid Per-Cell Other-Players Match Badge */
+.fg-match-tag {
+  margin-top: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.1);
+  color: var(--fg);
+  white-space: nowrap;
+  line-height: 1.3;
+}
+[data-theme="dark"] .fg-match-tag {
+  background: rgba(255, 255, 255, 0.14);
+}
+.fg-match-tag.is-unique {
+  background: rgba(22, 163, 74, 0.18);
+  color: #15803d;
+}
+[data-theme="dark"] .fg-match-tag.is-unique {
+  background: rgba(52, 211, 153, 0.22);
+  color: #34d399;
+}
+
+/* Who Polled the 3? Option % Chips */
+.arc-b3v-pct-bar {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--bd);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--mut);
+  text-align: center;
+}
+.arc-b3v-recap-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  width: 100%;
+}
+.arc-b3v-opt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  font-size: 11px;
+  color: var(--fg);
+}
+.arc-b3v-opt-chip.is-win {
+  border-color: rgba(22, 163, 74, 0.45);
+  background: rgba(22, 163, 74, 0.1);
+}
+.arc-b3v-opt-chip.is-mine {
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+
+/* Umpire's Eye 3-2-1 Crowd Consensus */
+.arc-ue-cons-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 720px) {
+  .arc-ue-cons-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.arc-ue-cons-col {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+}
+.arc-ue-cons-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.arc-ue-cons-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.arc-ue-cons-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+.arc-ue-cons-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.arc-ue-cons-pct {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.arc-ue-cons-bar-bg {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bd);
+  overflow: hidden;
+}
+.arc-ue-cons-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+}
+.arc-ue-cons-bar-fill.is-ok {
+  background: #16a34a;
+}
+.arc-crowd-tag {
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.arc-crowd-tag.is-ok {
+  background: rgba(22, 163, 74, 0.16);
+  color: #15803d;
+}
+.arc-crowd-tag.is-you {
+  background: color-mix(in srgb, var(--brand) 16%, transparent);
+  color: var(--brand);
+}
+[data-theme="dark"] .arc-crowd-tag.is-ok {
+  color: #34d399;
+}

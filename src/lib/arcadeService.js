@@ -230,12 +230,32 @@ function compactDetail(result = {}) {
   const out = {};
   if (typeof result.share === "string") out.share = result.share.slice(0, 320);
   if (typeof result.answer === "string") out.answer = result.answer.slice(0, 80);
+  if (typeof result.tries === "number") out.tries = result.tries;
   if (typeof result.guesses === "number") out.guesses = result.guesses;
   if (typeof result.found === "number") out.found = result.found;
   if (typeof result.correct === "number") out.correct = result.correct;
   if (typeof result.hops === "number") out.hops = result.hops;
   if (typeof result.total === "number") out.total = result.total;
   if (typeof result.target === "number") out.target = result.target;
+  if (Array.isArray(result.hm)) {
+    out.hm = result.hm.slice(0, 12).map((v) => (v ? 1 : 0));
+  }
+  if (Array.isArray(result.picks)) {
+    out.picks = result.picks.slice(0, 12).map((v) =>
+      typeof v === "number" ? v : String(v || "").slice(0, 6)
+    );
+  }
+  if (Array.isArray(result.cells)) {
+    out.cells = result.cells.slice(0, 9).map((c) => {
+      if (!c) return "";
+      if (typeof c === "string") return c.slice(0, 40);
+      if (typeof c === "object" && typeof c.p === "string") return c.p.slice(0, 40);
+      return "";
+    });
+  }
+  if (Array.isArray(result.votes)) {
+    out.votes = result.votes.slice(0, 3).map((v) => String(v || "").slice(0, 40));
+  }
   return out;
 }
 

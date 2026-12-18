@@ -6,6 +6,7 @@ import {
   TM_PLAYERS,
   TM_PUZZLES,
 } from "../../data/arcadeTeammateData";
+import { mergeCrowdRowsWithSelf } from "../../lib/arcadeCrowdStats";
 import {
   getPuzzleNumber,
   readArcadeDraft,
@@ -14,6 +15,7 @@ import {
 } from "../../lib/arcadeEngine";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+import { StageDistributionCard } from "./ArcadeCrowdStats";
 
 const PARSED_TM = TM_PLAYERS.map((row, idx) => {
   const cStr = row[2] || "";
@@ -68,9 +70,11 @@ const MAX_HOPS = 6;
 
 export function TeammateChainGame({
   currentSeat,
+  currentPlayerId = "",
   dateKey,
   todayResult,
   crewTodayMap = {},
+  todayCrowdRows = [],
   onCompleteDaily,
   onOpenPlayer,
   vaultUnlocked = true,
@@ -545,6 +549,24 @@ export function TeammateChainGame({
             </div>
           )}
         </div>
+      )}
+
+      {/* Hop Stage Distribution */}
+      {!isPractice && isDone && (
+        <StageDistributionCard
+          rows={mergeCrowdRowsWithSelf(todayCrowdRows, currentPlayerId, {
+            won: solved,
+            hops: solved ? hops : 0,
+            summary: solved
+              ? `${hops} hop${hops === 1 ? "" : "s"} (Par ${puzzle.p})`
+              : `DNF (Par ${puzzle.p})`,
+          })}
+          maxStages={MAX_HOPS}
+          mode="hops"
+          missLabel="DNF"
+          myStage={solved ? hops : "miss"}
+          title="Solved by Hop Stage"
+        />
       )}
 
       {/* Today's Scores Strip */}
