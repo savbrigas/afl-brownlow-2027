@@ -9,6 +9,8 @@ import {
   getRecentDateKeys,
   hasSeenHowTo,
   markSeenHowTo,
+  readFavoriteGames,
+  saveFavoriteGames,
 } from "../lib/arcadeEngine";
 import {
   BMC_URL,
@@ -127,6 +129,7 @@ export function DailyArcadeTab({
   const [archiveMap, setArchiveMap] = useState(() => readArchiveResults());
   const [archivePickerOpen, setArchivePickerOpen] = useState(false);
   const [vaultModalReason, setVaultModalReason] = useState(null);
+  const [favoriteIds, setFavoriteIds] = useState(() => readFavoriteGames());
 
   // Crew seats automatically have Vault access; public visitors unlock via Buy Me a Coffee / VIP code
   const hasVault = !isPublicMode || Boolean(vaultUnlocked);
@@ -142,6 +145,11 @@ export function DailyArcadeTab({
   const playerName = playerProfile?.nickname || "Player";
 
   const liveGames = useMemo(() => ARCADE_GAMES.filter((g) => g.live), []);
+  const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const favoriteGames = useMemo(
+    () => liveGames.filter((g) => favoriteSet.has(g.id)),
+    [liveGames, favoriteSet]
+  );
   const aflGames = useMemo(
     () => ARCADE_GAMES.filter((g) => g.cat === "AFL Stats"),
     []
@@ -150,6 +158,24 @@ export function DailyArcadeTab({
     () => ARCADE_GAMES.filter((g) => g.cat === "Brownlow Votes"),
     []
   );
+
+  const handleToggleFavorite = (gameId) => {
+    hapticTap(7);
+    const meta = ARCADE_GAMES.find((g) => g.id === gameId);
+    setFavoriteIds((prev) => {
+      const exists = prev.includes(gameId);
+      const next = exists
+        ? prev.filter((id) => id !== gameId)
+        : [...prev, gameId];
+      saveFavoriteGames(next);
+      onToast?.(
+        exists
+          ? `Removed ${meta?.name || "game"} from Favourites`
+          : `Pinned ${meta?.name || "game"} to Favourites ★`
+      );
+      return next;
+    });
+  };
 
   const myStatsByGame = useMemo(() => {
     const map = {};
@@ -585,16 +611,18 @@ export function DailyArcadeTab({
     );
   }
 
-  const renderGameCard = (g) => {
+  const renderGameCard = (g, keyPrefix = "") => {
     const dayRes = getResultForDate(g.id, effectiveDateKey);
     const doneForDay = Boolean(dayRes);
     return (
       <ArcadeThemedCard
-        key={g.id}
+        key={`${keyPrefix}${g.id}`}
         game={g}
         doneToday={doneForDay}
         todayResult={dayRes}
         isArchiveDay={isArchiveDay}
+        isFavorite={favoriteSet.has(g.id)}
+        onToggleFavorite={handleToggleFavorite}
         onSelect={openGame}
       />
     );
@@ -789,13 +817,30 @@ export function DailyArcadeTab({
         </div>
       )}
 
+      {/* Prioritised Favourites Section (when user has starred games) */}
+      {favoriteGames.length > 0 && (
+        <>
+          <div className="nyt-sec-head">
+            <h3>&#9733; Your Favourites</h3>
+            <span className="sub">
+              {favoriteGames.length} pinned · tap &#9733; on any tile to edit
+            </span>
+          </div>
+          <div className="nyt-tile-grid" style={{ marginBottom: 22 }}>
+            {favoriteGames.map((g) => renderGameCard(g, "fav-"))}
+          </div>
+        </>
+      )}
+
       {/* Section 1: General Footy Stat Games */}
       <div className="nyt-sec-head">
         <h3>Footy Stat Games</h3>
         <span className="sub">Career, season &amp; match puzzles</span>
       </div>
 
-      <div className="nyt-tile-grid">{aflGames.map(renderGameCard)}</div>
+      <div className="nyt-tile-grid">
+        {aflGames.map((g) => renderGameCard(g))}
+      </div>
 
       {/* Section 2: Pure Brownlow Vote Games */}
       <div className="nyt-sec-head" style={{ marginTop: 22 }}>
@@ -803,7 +848,9 @@ export function DailyArcadeTab({
         <span className="sub">Official umpires&apos; 3-2-1 votes</span>
       </div>
 
-      <div className="nyt-tile-grid">{brownlowGames.map(renderGameCard)}</div>
+      <div className="nyt-tile-grid">
+        {brownlowGames.map((g) => renderGameCard(g))}
+      </div>
 
       {/* Live Arcade Leaderboard (Overall + Per-Game Sub-Leaderboards) */}
       <div className="card" style={{ marginTop: 18, padding: 14 }}>

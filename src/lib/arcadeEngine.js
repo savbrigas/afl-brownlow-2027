@@ -183,6 +183,27 @@ export function markSeenHowTo(gameId) {
   }
 }
 
+const FAVORITES_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_favorites_v1`;
+
+export function readFavoriteGames() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveFavoriteGames(ids = []) {
+  const clean = Array.from(new Set((ids || []).filter((id) => typeof id === "string")));
+  try {
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify(clean));
+  } catch {
+    // ignore storage error
+  }
+  return clean;
+}
+
 export function getMelbourneDateKey(date = new Date()) {
   try {
     const fmt = new Intl.DateTimeFormat("en-CA", {

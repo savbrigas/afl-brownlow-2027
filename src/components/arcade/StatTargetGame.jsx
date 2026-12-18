@@ -37,6 +37,7 @@ const PARSED_PLAYERS = ST_PLAYERS.map((row, idx) => {
     idx,
     name: row[0],
     club: row[1],
+    club2026: row[11] || "",
     clubs,
     stats: {
       gm: row[3],
@@ -137,18 +138,24 @@ export function StatTargetGame({
   const outcome = isDone ? scoreStatTarget(runningTotal, puzzle.t) : null;
 
   const activeClub = puzzle.clubs[activeSlot] || puzzle.clubs[0];
+  const isSeason2026 = modeMeta?.season === 2026;
   const pickedSet = useMemo(() => new Set(picks.filter((x) => x !== null)), [picks]);
 
   const eligibleForActiveClub = useMemo(() => {
     const colOk = Boolean(MODE_COL_IDX[puzzle.m]);
     if (!colOk) return [];
-    return PARSED_PLAYERS.filter(
-      (p) =>
-        p.clubs.includes(activeClub) &&
-        !pickedSet.has(p.idx) &&
-        (p.stats[puzzle.m] > 0 || puzzle.m === "bv" || puzzle.m === "gl26")
-    );
-  }, [activeClub, pickedSet, puzzle.m]);
+    return PARSED_PLAYERS.filter((p) => {
+      if (pickedSet.has(p.idx)) return false;
+      const matchesClub = isSeason2026
+        ? p.club2026 === activeClub
+        : p.clubs.includes(activeClub);
+      if (!matchesClub) return false;
+      if (isSeason2026) {
+        return p.stats[puzzle.m] > 0 || puzzle.m === "gl26";
+      }
+      return p.stats[puzzle.m] > 0 || puzzle.m === "bv";
+    });
+  }, [activeClub, isSeason2026, pickedSet, puzzle.m]);
 
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -409,7 +416,8 @@ export function StatTargetGame({
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <ClubBadge code={activeClub} />
               <strong>
-                Pick a {clubName(activeClub)} player (Slot {activeSlot + 1}/5)
+                Pick a {isSeason2026 ? "2026 " : ""}
+                {clubName(activeClub)} player (Slot {activeSlot + 1}/5)
               </strong>
             </div>
             <span className="sub" style={{ fontSize: 11.5 }}>
@@ -420,7 +428,11 @@ export function StatTargetGame({
             ref={inputRef}
             type="text"
             className="inp"
-            placeholder={`Search ${clubName(activeClub)} players (incl. former players)...`}
+            placeholder={
+              isSeason2026
+                ? `Search 2026 ${clubName(activeClub)} players...`
+                : `Search ${clubName(activeClub)} players (incl. former players)...`
+            }
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoComplete="off"
@@ -428,7 +440,8 @@ export function StatTargetGame({
           <div className="st-cand-list">
             {searchResults.length === 0 ? (
               <div className="sub" style={{ padding: 10, fontSize: 12.5 }}>
-                No matching {clubName(activeClub)} players found.
+                No matching {isSeason2026 ? "2026 " : ""}
+                {clubName(activeClub)} players found.
               </div>
             ) : (
               searchResults.map((pl) => (
@@ -440,7 +453,7 @@ export function StatTargetGame({
                 >
                   <span className="st-cand-name">{pl.name}</span>
                   <span className="st-cand-clubs">
-                    {pl.clubs.join(" · ")}
+                    {isSeason2026 ? pl.club2026 : pl.clubs.join(" · ")}
                   </span>
                 </button>
               ))

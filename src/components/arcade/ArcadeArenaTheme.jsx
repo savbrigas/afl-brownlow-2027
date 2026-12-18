@@ -254,28 +254,51 @@ export function ArcadeThemedCard({
   doneToday,
   todayResult,
   isArchiveDay = false,
+  isFavorite = false,
+  onToggleFavorite,
   onSelect,
 }) {
   const arena = getGameArena(game.id);
   return (
-    <button
-      type="button"
-      className={`nyt-game-tile ${arena.themeClass} ${doneToday ? "is-done" : ""}`}
-      onClick={() => onSelect?.(game.id)}
+    <div
+      className={`nyt-game-tile ${arena.themeClass} ${doneToday ? "is-done" : ""} ${
+        isFavorite ? "is-fav" : ""
+      }`}
     >
-      <ArcadeCardBanner game={game} doneToday={doneToday} />
-      <div className="nyt-tile-body">
-        <h4 className="nyt-tile-title">{game.name}</h4>
-        <p className="nyt-tile-desc">{game.shortDesc || game.tagline}</p>
-        <span className={`nyt-tile-cta ${doneToday ? "is-done" : ""}`}>
-          {doneToday
-            ? `✓ ${todayResult?.score ?? 0} pts`
-            : isArchiveDay
-              ? "Play Archive"
-              : "Play"}
-        </span>
-      </div>
-    </button>
+      {onToggleFavorite && (
+        <button
+          type="button"
+          className={`nyt-tile-fav ${isFavorite ? "active" : ""}`}
+          onClick={() => onToggleFavorite(game.id)}
+          aria-label={
+            isFavorite
+              ? `Remove ${game.name} from Favourites`
+              : `Add ${game.name} to Favourites`
+          }
+          title={isFavorite ? "Remove from Favourites" : "Add to Favourites"}
+        >
+          {isFavorite ? "★" : "☆"}
+        </button>
+      )}
+      <button
+        type="button"
+        className="nyt-tile-main"
+        onClick={() => onSelect?.(game.id)}
+      >
+        <ArcadeCardBanner game={game} doneToday={doneToday} />
+        <div className="nyt-tile-body">
+          <h4 className="nyt-tile-title">{game.name}</h4>
+          <p className="nyt-tile-desc">{game.shortDesc || game.tagline}</p>
+          <span className={`nyt-tile-cta ${doneToday ? "is-done" : ""}`}>
+            {doneToday
+              ? `✓ ${todayResult?.score ?? 0} pts`
+              : isArchiveDay
+                ? "Play Archive"
+                : "Play"}
+          </span>
+        </div>
+      </button>
+    </div>
   );
 }
 
