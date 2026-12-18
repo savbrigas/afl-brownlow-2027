@@ -14320,6 +14320,430 @@ button.active .pill-cnt {
   padding-top: 2px;
 }
 
+/* ============================================================================
+   Daily AFL Arcade — 12 Bespoke AFL Stadium, Turf, Broadcast & Gala Arena Skins
+   ============================================================================ */
+
+/* --- Themed Hub Cards --- */
+.arc-themed-card {
+  padding: 0 !important;
+  overflow: hidden;
+  border-top: 0 !important;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+.arc-themed-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+}
+.arc-gc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px 14px;
+  flex: 1;
+}
+.arc-card-banner {
+  position: relative;
+  height: 62px;
+  padding: 0 13px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  color: #ffffff;
+  border-bottom: 2px solid var(--arena-accent, #c89b3c);
+}
+.arc-banner-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--arena-svg, rgba(255, 255, 255, 0.24));
+  pointer-events: none;
+}
+.arc-banner-in {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.arc-banner-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.arc-banner-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(4px);
+  flex-shrink: 0;
+}
+.arc-banner-venue {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.arc-banner-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  backdrop-filter: blur(4px);
+}
+.arc-banner-pill.is-live {
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #fde68a;
+}
+.arc-banner-pill.is-done {
+  background: rgba(22, 163, 74, 0.9);
+  border: 1px solid rgba(187, 247, 208, 0.6);
+  color: #ffffff;
+}
+
+/* --- Active Game Arena Stage Wrapper --- */
+.arc-stage {
+  border-radius: 16px;
+  border: 1.5px solid var(--arena-border, var(--bd));
+  background: var(--card);
+  overflow: hidden;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.08);
+}
+.arc-stage-banner {
+  position: relative;
+  min-height: 54px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  color: #ffffff;
+  border-bottom: 2.5px solid var(--arena-accent, #c89b3c);
+}
+.arc-stage-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--arena-svg, rgba(255, 255, 255, 0.2));
+  pointer-events: none;
+}
+.arc-stage-banner-in {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.arc-stage-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+.arc-stage-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--arena-accent, #f0b929);
+  box-shadow: 0 0 8px var(--arena-accent, #f0b929);
+}
+.arc-stage-meta {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.34);
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.arc-stage-body {
+  padding: 14px;
+  background-image: var(--arena-body-wash, none);
+}
+@media (max-width: 600px) {
+  .arc-stage-body {
+    padding: 10px;
+  }
+}
+.arc-stage .arc-game-head {
+  border-left: 3.5px solid var(--arena-accent, var(--acc));
+  background: var(--arena-head-tint, var(--sub));
+  border-radius: 12px;
+}
+.arc-stage .arc-kicker {
+  color: var(--arena-kicker, var(--acc));
+}
+
+/* ============================================================================
+   Individual Arena Visual Palettes (Turf, Scoreboard, Tactics, Floodlights,
+   Sherrin Leather, Press Box, Bullseye Turf, Network, Ladder, Brownlow Gala)
+   ============================================================================ */
+
+/* 1. Footydle — MCG Mowed Turf & Locker Room */
+.arena-turf-mcg {
+  --arena-accent: #4ade80;
+  --arena-kicker: #15803d;
+  --arena-border: rgba(22, 163, 74, 0.35);
+  --arena-svg: rgba(255, 255, 255, 0.24);
+  --arena-head-tint: rgba(22, 163, 74, 0.08);
+  --arena-body-wash: radial-gradient(ellipse at 50% 0%, rgba(22, 163, 74, 0.11), transparent 55%);
+}
+[data-theme="dark"] .arena-turf-mcg {
+  --arena-kicker: #4ade80;
+  --arena-head-tint: rgba(22, 163, 74, 0.14);
+}
+.arc-card-banner.arena-turf-mcg,
+.arc-stage-banner.arena-turf-mcg {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(74, 222, 128, 0.25), transparent 70%),
+    repeating-linear-gradient(
+      90deg,
+      #14532d 0px,
+      #14532d 24px,
+      #166534 24px,
+      #166534 48px
+    );
+}
+
+/* 2. Top-10 Blitz — Heritage MCG Scoreboard */
+.arena-scoreboard {
+  --arena-accent: #f59e0b;
+  --arena-kicker: #b45309;
+  --arena-border: rgba(245, 158, 11, 0.38);
+  --arena-svg: rgba(251, 191, 36, 0.24);
+  --arena-head-tint: rgba(245, 158, 11, 0.08);
+  --arena-body-wash: radial-gradient(ellipse at 80% 0%, rgba(245, 158, 11, 0.1), transparent 55%);
+}
+[data-theme="dark"] .arena-scoreboard {
+  --arena-kicker: #fbbf24;
+  --arena-head-tint: rgba(245, 158, 11, 0.13);
+}
+.arc-card-banner.arena-scoreboard,
+.arc-stage-banner.arena-scoreboard {
+  background:
+    radial-gradient(circle at 2px 2px, rgba(251, 191, 36, 0.14) 1px, transparent 0) 0 0 / 10px 10px,
+    linear-gradient(135deg, #111827 0%, #1f2937 55%, #272013 100%);
+}
+
+/* 3. Footy Grid 3x3 — Coach's Whiteboard Tactics */
+.arena-tactics {
+  --arena-accent: #38bdf8;
+  --arena-kicker: #0284c7;
+  --arena-border: rgba(56, 189, 248, 0.38);
+  --arena-svg: rgba(224, 242, 254, 0.26);
+  --arena-head-tint: rgba(14, 165, 233, 0.08);
+  --arena-body-wash: radial-gradient(ellipse at 20% 0%, rgba(56, 189, 248, 0.1), transparent 55%);
+}
+[data-theme="dark"] .arena-tactics {
+  --arena-kicker: #38bdf8;
+  --arena-head-tint: rgba(14, 165, 233, 0.14);
+}
+.arc-card-banner.arena-tactics,
+.arc-stage-banner.arena-tactics {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(135deg, #0b2342 0%, #133c6d 60%, #0e2c52 100%);
+}
+
+/* 4. AFL Higher or Lower — Friday Night Floodlights */
+.arena-floodlights {
+  --arena-accent: #818cf8;
+  --arena-kicker: #4f46e5;
+  --arena-border: rgba(129, 140, 248, 0.4);
+  --arena-svg: rgba(224, 231, 255, 0.34);
+  --arena-head-tint: rgba(99, 102, 241, 0.08);
+  --arena-body-wash:
+    radial-gradient(ellipse at 12% 0%, rgba(129, 140, 248, 0.15), transparent 45%),
+    radial-gradient(ellipse at 88% 0%, rgba(56, 189, 248, 0.13), transparent 45%);
+}
+[data-theme="dark"] .arena-floodlights {
+  --arena-kicker: #a5b4fc;
+  --arena-head-tint: rgba(99, 102, 241, 0.15);
+}
+.arc-card-banner.arena-floodlights,
+.arc-stage-banner.arena-floodlights {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(199, 210, 254, 0.45), transparent 46%),
+    radial-gradient(circle at 88% 10%, rgba(186, 230, 253, 0.45), transparent 46%),
+    linear-gradient(180deg, #090d1f 0%, #1e1b4b 100%);
+}
+
+/* 5. Career Path — Sherrin Leather & Trade Tracker */
+.arena-sherrin {
+  --arena-accent: #f43f5e;
+  --arena-kicker: #9f1239;
+  --arena-border: rgba(190, 18, 60, 0.36);
+  --arena-svg: rgba(254, 243, 199, 0.3);
+  --arena-head-tint: rgba(190, 18, 60, 0.08);
+  --arena-body-wash: radial-gradient(ellipse at 70% 0%, rgba(190, 18, 60, 0.1), transparent 55%);
+}
+[data-theme="dark"] .arena-sherrin {
+  --arena-kicker: #fda4af;
+  --arena-head-tint: rgba(190, 18, 60, 0.15);
+}
+.arc-card-banner.arena-sherrin,
+.arc-stage-banner.arena-sherrin {
+  background:
+    radial-gradient(ellipse at 75% 50%, rgba(251, 191, 36, 0.2), transparent 60%),
+    linear-gradient(135deg, #5c0c16 0%, #881326 52%, #450a11 100%);
+}
+
+/* 6. Blind Box Score — Press Box Match Stat Sheet */
+.arena-pressbox {
+  --arena-accent: #2dd4bf;
+  --arena-kicker: #0f766e;
+  --arena-border: rgba(20, 184, 166, 0.38);
+  --arena-svg: rgba(153, 246, 228, 0.24);
+  --arena-head-tint: rgba(20, 184, 166, 0.08);
+  --arena-body-wash: radial-gradient(ellipse at 50% 0%, rgba(20, 184, 166, 0.1), transparent 55%);
+}
+[data-theme="dark"] .arena-pressbox {
+  --arena-kicker: #2dd4bf;
+  --arena-head-tint: rgba(20, 184, 166, 0.14);
+}
+.arc-card-banner.arena-pressbox,
+.arc-stage-banner.arena-pressbox {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 1px,
+      transparent 1px,
+      transparent 6px
+    ),
+    linear-gradient(135deg, #072622 0%, #114b46 58%, #0a2e2a 100%);
+}
+
+/* 7. Stat Target — Centre Square Bullseye Turf */
+.arena-bullseye {
+  --arena-accent: #86efac;
+  --arena-kicker: #15803d;
+  --arena-border: rgba(34, 197, 94, 0.4);
+  --arena-svg: rgba(255, 255, 255, 0.26);
+  --arena-head-tint: rgba(34, 197, 94, 0.09);
+  --arena-body-wash: radial-gradient(circle at 80% 0%, rgba(34, 197, 94, 0.12), transparent 55%);
+}
+[data-theme="dark"] .arena-bullseye {
+  --arena-kicker: #86efac;
+  --arena-head-tint: rgba(34, 197, 94, 0.14);
+}
+.arc-card-banner.arena-bullseye,
+.arc-stage-banner.arena-bullseye {
+  background:
+    repeating-radial-gradient(
+      circle at 78% 50%,
+      #166534 0px,
+      #166534 15px,
+      #15803d 15px,
+      #15803d 30px
+    );
+}
+
+/* 8. Teammate Chain — Tactical Pitch Network */
+.arena-network {
+  --arena-accent: #f0b929;
+  --arena-kicker: #0369a1;
+  --arena-border: rgba(240, 185, 41, 0.4);
+  --arena-svg: rgba(253, 224, 71, 0.28);
+  --arena-head-tint: rgba(240, 185, 41, 0.08);
+  --arena-body-wash: radial-gradient(ellipse at 30% 0%, rgba(14, 116, 144, 0.11), transparent 55%);
+}
+[data-theme="dark"] .arena-network {
+  --arena-kicker: #facc15;
+  --arena-head-tint: rgba(240, 185, 41, 0.13);
+}
+.arc-card-banner.arena-network,
+.arc-stage-banner.arena-network {
+  background:
+    repeating-linear-gradient(
+      -35deg,
+      rgba(255, 255, 255, 0.03) 0px,
+      rgba(255, 255, 255, 0.03) 14px,
+      transparent 14px,
+      transparent 28px
+    ),
+    linear-gradient(135deg, #0b1b2b 0%, #12364d 60%, #1c2c23 100%);
+}
+
+/* 9. Stat Ladder (Rank 5) — Premiership Ladder Board */
+.arena-ladder {
+  --arena-accent: #eab308;
+  --arena-kicker: #1d4ed8;
+  --arena-border: rgba(59, 130, 246, 0.36);
+  --arena-svg: rgba(254, 240, 138, 0.26);
+  --arena-head-tint: rgba(37, 99, 235, 0.08);
+  --arena-body-wash: radial-gradient(ellipse at 50% 0%, rgba(37, 99, 235, 0.1), transparent 55%);
+}
+[data-theme="dark"] .arena-ladder {
+  --arena-kicker: #93c5fd;
+  --arena-head-tint: rgba(37, 99, 235, 0.14);
+}
+.arc-card-banner.arena-ladder,
+.arc-stage-banner.arena-ladder {
+  border-bottom-color: #eab308;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      #102446 0px,
+      #102446 18px,
+      #163261 18px,
+      #163261 36px
+    );
+}
+
+/* 10-12. Official Brownlow Vote Games — Crown Palladium Midnight Velvet & Gold Gala */
+.arena-brownlow-gala {
+  --arena-accent: #f0b929;
+  --arena-kicker: #a16207;
+  --arena-border: rgba(240, 185, 41, 0.52);
+  --arena-svg: rgba(240, 185, 41, 0.32);
+  --arena-head-tint: rgba(240, 185, 41, 0.11);
+  --arena-body-wash: radial-gradient(ellipse at 50% 0%, rgba(240, 185, 41, 0.15), transparent 58%);
+}
+[data-theme="dark"] .arena-brownlow-gala {
+  --arena-kicker: #f0b929;
+  --arena-head-tint: rgba(240, 185, 41, 0.14);
+}
+.arc-card-banner.arena-brownlow-gala,
+.arc-stage-banner.arena-brownlow-gala {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(240, 185, 41, 0.42), transparent 68%),
+    linear-gradient(135deg, #09090b 0%, #1c160a 52%, #0c0a09 100%);
+}
+.arc-themed-card.arena-brownlow-gala {
+  border-color: rgba(240, 185, 41, 0.42);
+}
+.arc-stage.arena-brownlow-gala {
+  box-shadow: 0 10px 30px rgba(240, 185, 41, 0.14);
+}
+
+
 
 
 

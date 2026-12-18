@@ -10,6 +10,10 @@ import {
 import { getArcadeShareUrl } from "../lib/arcadeService";
 import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
+import {
+  ArcadeArenaStage,
+  ArcadeThemedCard,
+} from "./arcade/ArcadeArenaTheme";
 import { ArcadeSubLeaderboard } from "./arcade/ArcadeSubLeaderboard";
 
 const FootydleGame = lazy(() =>
@@ -171,13 +175,18 @@ export function DailyArcadeTab({
           </div>
         </div>
 
-        <Suspense
-          fallback={
-            <div className="card" style={{ padding: 20 }}>
-              <span className="sub">Loading {meta?.name || "game"}...</span>
-            </div>
-          }
+        <ArcadeArenaStage
+          gameMeta={meta}
+          puzzleNum={puzzleNum}
+          todayKey={todayKey}
         >
+          <Suspense
+            fallback={
+              <div className="card" style={{ padding: 20 }}>
+                <span className="sub">Loading {meta?.name || "game"}...</span>
+              </div>
+            }
+          >
           {activeGameId === "footydle" && (
             <FootydleGame
               currentSeat={playerName}
@@ -316,7 +325,8 @@ export function DailyArcadeTab({
               onToast={onToast}
             />
           )}
-        </Suspense>
+          </Suspense>
+        </ArcadeArenaStage>
 
         {meta && (
           <ArcadeSubLeaderboard
@@ -341,22 +351,12 @@ export function DailyArcadeTab({
     const st = myStatsByGame[g.id];
     const doneToday = Boolean(st?.todayResult);
     return (
-      <div
+      <ArcadeThemedCard
         key={g.id}
-        className={`card arc-game-card ${doneToday ? "is-done" : ""}`}
+        game={g}
+        doneToday={doneToday}
+        todayResult={st?.todayResult}
       >
-        <div className="arc-gc-top">
-          <span className="arc-gc-ico" aria-hidden="true">
-            {g.icon}
-          </span>
-          {doneToday ? (
-            <span className="pill p-ok">
-              ✓ {st.todayResult.summary} ({st.todayResult.score}pts)
-            </span>
-          ) : (
-            <span className="pill p-warn">Today&apos;s Puzzle Live</span>
-          )}
-        </div>
         <div className="arc-kicker">
           GAME #{g.num} · {g.cat.toUpperCase()}
         </div>
@@ -389,7 +389,7 @@ export function DailyArcadeTab({
         >
           {doneToday ? "View Today / Play Practice →" : `Play ${g.short} →`}
         </button>
-      </div>
+      </ArcadeThemedCard>
     );
   };
 
