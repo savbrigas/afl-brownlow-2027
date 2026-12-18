@@ -1,5 +1,33 @@
 import { CONFIG, DEFAULT_THEME } from "../data/config";
 import { isSupabaseConfigured, supabase } from "./supabaseClient";
+import { isRowUsernameBlocked, validateUsername } from "./usernameModeration";
+
+function normalizeModerationConfig(raw) {
+  const obj = raw && typeof raw === "object" ? raw : {};
+  const extraBlockedWords = Array.isArray(obj.extraBlockedWords)
+    ? obj.extraBlockedWords
+        .map((w) => String(w || "").trim().toLowerCase())
+        .filter((w) => w.length >= 2)
+    : [];
+  const bannedPlayerIds = Array.isArray(obj.bannedPlayerIds)
+    ? obj.bannedPlayerIds.map((id) => String(id || "").trim()).filter(Boolean)
+    : [];
+  return { extraBlockedWords, bannedPlayerIds };
+}
+
+function isRowModeratedOut(row, modConfig) {
+  if (!row) return true;
+  if (row.is_crew) return false;
+  if (
+    modConfig?.bannedPlayerIds?.length &&
+    modConfig.bannedPlayerIds.includes(row.player_id)
+  ) {
+    return true;
+  }
+  return isRowUsernameBlocked(row, modConfig?.extraBlockedWords || []);
+}
+
+let autoPurgeTriggered = false;
 
 const PUBLIC_PROFILE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_public_arcade_profile_v1`;
 const LOCAL_SCORES_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_rows_v1`;
@@ -178,10 +206,13 @@ export function savePublicArcadeProfile({
   club = "",
   darkMode = false,
   isSupporter = false,
+  extraBlockedWords = [],
 }) {
+  const check = validateUsername(nickname, extraBlockedWords);
+  const safeName = check.ok ? check.cleaned : "Footy Fan";
   const clean = {
     playerId: playerId || generatePublicId(),
-    nickname: String(nickname || "Footy Fan").trim().slice(0, 20) || "Footy Fan",
+    nickname: safeName,
     club: club && CONFIG.CLUBS[club] ? club : "",
     darkMode: Boolean(darkMode),
     isSupporter: Boolean(isSupporter) || readVaultAccess().unlocked,
@@ -314,11 +345,19 @@ export const arcadeService = {
   async fetchScores(legacyMap = null) {
     const legacyRows = flattenLegacyArcadeScores(legacyMap);
     const localRows = readLocalRows();
-    const fallback = mergeArcadeRows(localRows, legacyRows);
+    const defaultMod = normalizeModerationConfig(null);
+    const fallback = mergeArcadeRows(localRows, legacyRows).filter(
+      (r) => !isRowModeratedOut(r, defaultMod)
+    );
     const defaultVault = { supporters: {}, vipCode: DEFAULT_VIP_CODE };
 
     if (!isSupabaseConfigured) {
-      return { rows: fallback, tableReady: true, vaultConfig: defaultVault };
+      return {
+        rows: fallback,
+        tableReady: true,
+        vaultConfig: defaultVault,
+        moderationConfig: defaultMod,
+      };
     }
 
     const { data, error } = await supabase
@@ -328,17 +367,33 @@ export const arcadeService = {
       .maybeSingle();
 
     if (error) {
-      return { rows: fallback, tableReady: true, vaultConfig: defaultVault };
+      return {
+        rows: fallback,
+        tableReady: true,
+        vaultConfig: defaultVault,
+        moderationConfig: defaultMod,
+      };
     }
 
     const remoteTheme = data?.theme || {};
+    const modConfig = normalizeModerationConfig(remoteTheme.arcadeModeration);
     const remoteRows = unpackArcadeRowsMap(remoteTheme.arcadeRows);
     const remoteLegacy = flattenLegacyArcadeScores(remoteTheme.arcadeScores);
-    const merged = mergeArcadeRows(
+    const mergedRaw = mergeArcadeRows(
       remoteRows,
       mergeArcadeRows(remoteLegacy, legacyRows)
     );
+    const merged = mergedRaw.filter((r) => !isRowModeratedOut(r, modConfig));
     writeLocalRows(merged);
+
+    // Auto-clean existing offensive usernames from Supabase once per session
+    const hasOffensiveInCloud = remoteRows.some((r) =>
+      isRowModeratedOut(r, modConfig)
+    );
+    if (hasOffensiveInCloud && !autoPurgeTriggered) {
+      autoPurgeTriggered = true;
+      arcadeService.purgeOffensiveRows().catch(() => {});
+    }
 
     const supporters =
       remoteTheme.arcadeSupporters &&
@@ -353,6 +408,7 @@ export const arcadeService = {
       rows: merged,
       tableReady: true,
       vaultConfig: { supporters, vipCode },
+      moderationConfig: modConfig,
     };
   },
 
@@ -514,6 +570,13 @@ export const arcadeService = {
   },
 
   async saveScore(profile, gameId, dateKey, result) {
+    if (!profile?.isCrew) {
+      const check = validateUsername(profile?.nickname);
+      if (!check.ok) {
+        throw new Error(check.reason || "Nickname is not allowed.");
+      }
+    }
+
     const row = {
       player_id: profile.playerId,
       nickname: profile.nickname,
@@ -547,15 +610,33 @@ export const arcadeService = {
     }
 
     const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const modConfig = normalizeModerationConfig(baseTheme.arcadeModeration);
+    if (!profile?.isCrew) {
+      if (modConfig.bannedPlayerIds.includes(profile.playerId)) {
+        throw new Error("This account has been removed from public leaderboards.");
+      }
+      const cloudCheck = validateUsername(
+        profile.nickname,
+        modConfig.extraBlockedWords
+      );
+      if (!cloudCheck.ok) {
+        throw new Error(cloudCheck.reason || "Nickname is not allowed.");
+      }
+    }
+
     const prevMap =
       baseTheme.arcadeRows && typeof baseTheme.arcadeRows === "object"
         ? baseTheme.arcadeRows
         : {};
 
-    const nextMap = {
-      ...prevMap,
-      [rowKey(row)]: row,
-    };
+    // Self-heal: prune any existing offensive/banned rows while writing
+    const nextMap = {};
+    Object.entries(prevMap).forEach(([k, r]) => {
+      if (!isRowModeratedOut(r, modConfig)) {
+        nextMap[k] = r;
+      }
+    });
+    nextMap[rowKey(row)] = row;
 
     const { error: writeErr } = await supabase
       .from("app_settings")
@@ -578,6 +659,12 @@ export const arcadeService = {
   },
 
   async updatePlayerProfileMeta(profile) {
+    if (!profile?.isCrew) {
+      const check = validateUsername(profile?.nickname);
+      if (!check.ok) {
+        throw new Error(check.reason || "Nickname is not allowed.");
+      }
+    }
     const isSup = Boolean(profile.isSupporter && !profile.isCrew);
     const local = readLocalRows().map((r) =>
       r.player_id === profile.playerId
@@ -600,6 +687,16 @@ export const arcadeService = {
       .maybeSingle();
 
     const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const modConfig = normalizeModerationConfig(baseTheme.arcadeModeration);
+    if (!profile?.isCrew) {
+      const cloudCheck = validateUsername(
+        profile.nickname,
+        modConfig.extraBlockedWords
+      );
+      if (!cloudCheck.ok) {
+        throw new Error(cloudCheck.reason || "Nickname is not allowed.");
+      }
+    }
     const prevMap =
       baseTheme.arcadeRows && typeof baseTheme.arcadeRows === "object"
         ? baseTheme.arcadeRows
@@ -631,6 +728,182 @@ export const arcadeService = {
         },
         { onConflict: "id" }
       );
+  },
+
+  async purgeOffensiveRows() {
+    const defaultMod = normalizeModerationConfig(null);
+    // Clean local cache first
+    const localBefore = readLocalRows();
+    const localClean = localBefore.filter(
+      (r) => !isRowModeratedOut(r, defaultMod)
+    );
+    writeLocalRows(localClean);
+
+    if (!isSupabaseConfigured) {
+      return {
+        removedCount: localBefore.length - localClean.length,
+        removedNames: [],
+      };
+    }
+
+    const { data: curRow, error: readErr } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+
+    if (readErr) throw new Error(readErr.message);
+
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const modConfig = normalizeModerationConfig(baseTheme.arcadeModeration);
+    const prevMap =
+      baseTheme.arcadeRows && typeof baseTheme.arcadeRows === "object"
+        ? baseTheme.arcadeRows
+        : {};
+
+    const nextMap = {};
+    const removedNameSet = new Set();
+    let removedCount = 0;
+
+    Object.entries(prevMap).forEach(([k, r]) => {
+      if (isRowModeratedOut(r, modConfig)) {
+        removedCount += 1;
+        if (r?.nickname) removedNameSet.add(r.nickname);
+      } else {
+        nextMap[k] = r;
+      }
+    });
+
+    if (removedCount > 0) {
+      const { error: writeErr } = await supabase
+        .from("app_settings")
+        .upsert(
+          {
+            id: "global",
+            theme: { ...baseTheme, arcadeRows: nextMap },
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" }
+        );
+      if (writeErr) throw new Error(writeErr.message);
+      writeLocalRows(unpackArcadeRowsMap(nextMap));
+    }
+
+    return {
+      removedCount,
+      removedNames: Array.from(removedNameSet),
+    };
+  },
+
+  async removePlayerFromLeaderboard(playerId, banPlayer = true) {
+    if (!playerId) return { removedCount: 0 };
+    const localClean = readLocalRows().filter((r) => r?.player_id !== playerId);
+    writeLocalRows(localClean);
+
+    if (!isSupabaseConfigured) return { removedCount: 1 };
+
+    const { data: curRow, error: readErr } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+
+    if (readErr) throw new Error(readErr.message);
+
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const modConfig = normalizeModerationConfig(baseTheme.arcadeModeration);
+    const prevMap =
+      baseTheme.arcadeRows && typeof baseTheme.arcadeRows === "object"
+        ? baseTheme.arcadeRows
+        : {};
+
+    const nextMap = {};
+    let removedCount = 0;
+    Object.entries(prevMap).forEach(([k, r]) => {
+      if (r?.player_id === playerId) {
+        removedCount += 1;
+      } else {
+        nextMap[k] = r;
+      }
+    });
+
+    const nextBanned = banPlayer
+      ? Array.from(new Set([...modConfig.bannedPlayerIds, playerId]))
+      : modConfig.bannedPlayerIds;
+
+    const nextMod = {
+      ...modConfig,
+      bannedPlayerIds: nextBanned,
+    };
+
+    const { error: writeErr } = await supabase
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: {
+            ...baseTheme,
+            arcadeRows: nextMap,
+            arcadeModeration: nextMod,
+          },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    if (writeErr) throw new Error(writeErr.message);
+    writeLocalRows(unpackArcadeRowsMap(nextMap));
+    return { removedCount, moderationConfig: nextMod };
+  },
+
+  async saveModerationConfig({ extraBlockedWords, bannedPlayerIds }) {
+    const nextMod = normalizeModerationConfig({
+      extraBlockedWords,
+      bannedPlayerIds,
+    });
+    if (!isSupabaseConfigured) return { moderationConfig: nextMod, removedCount: 0 };
+
+    const { data: curRow, error: readErr } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+
+    if (readErr) throw new Error(readErr.message);
+
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const prevMap =
+      baseTheme.arcadeRows && typeof baseTheme.arcadeRows === "object"
+        ? baseTheme.arcadeRows
+        : {};
+
+    // Prune any rows newly matched by the updated blocklist
+    const nextMap = {};
+    let removedCount = 0;
+    Object.entries(prevMap).forEach(([k, r]) => {
+      if (isRowModeratedOut(r, nextMod)) {
+        removedCount += 1;
+      } else {
+        nextMap[k] = r;
+      }
+    });
+
+    const { error: writeErr } = await supabase
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: {
+            ...baseTheme,
+            arcadeRows: nextMap,
+            arcadeModeration: nextMod,
+          },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    if (writeErr) throw new Error(writeErr.message);
+    writeLocalRows(unpackArcadeRowsMap(nextMap));
+    return { moderationConfig: nextMod, removedCount };
   },
 
   subscribeScores(onChange) {

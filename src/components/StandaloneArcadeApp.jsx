@@ -15,6 +15,10 @@ import {
 } from "../lib/arcadeService";
 import { fireConfetti } from "../lib/confetti";
 import { hapticTap } from "../lib/haptics";
+import {
+  isOffensiveUsername,
+  validateUsername,
+} from "../lib/usernameModeration";
 import { ClubBadge } from "./ClubBadge";
 import { DailyArcadeTab } from "./DailyArcadeTab";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -23,22 +27,31 @@ import { FootyDailyLogo } from "./arcade/ArcadeArenaTheme";
 import { DailyProgressRing } from "./arcade/ArcadeDailyWidgets";
 import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
 
-function PublicProfileModal({ initialProfile, onSave, onClose, allowClose }) {
-  const [nickname, setNickname] = useState(initialProfile?.nickname || "");
+function PublicProfileModal({
+  initialProfile,
+  onSave,
+  onClose,
+  allowClose,
+  extraBlockedWords = [],
+  forcedRenameNotice = "",
+}) {
+  const [nickname, setNickname] = useState(
+    forcedRenameNotice ? "" : initialProfile?.nickname || ""
+  );
   const [club, setClub] = useState(initialProfile?.club || "");
   const [err, setErr] = useState("");
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const cleaned = nickname.trim();
-    if (cleaned.length < 2) {
-      setErr("Pick a nickname (at least 2 characters).");
+    const check = validateUsername(nickname, extraBlockedWords);
+    if (!check.ok) {
+      setErr(check.reason || "Pick a clean, footy-friendly nickname.");
       return;
     }
     hapticTap(10);
     onSave({
       playerId: initialProfile?.playerId || null,
-      nickname: cleaned.slice(0, 20),
+      nickname: check.cleaned,
       club,
       darkMode: Boolean(initialProfile?.darkMode),
     });
@@ -61,7 +74,11 @@ function PublicProfileModal({ initialProfile, onSave, onClose, allowClose }) {
           <div>
             <div className="arc-kicker">FOOTY DAILY ARCADE</div>
             <h2 style={{ margin: "2px 0 0", fontSize: 19, fontWeight: 900 }}>
-              {initialProfile ? "Edit Player Profile" : "Jump In & Play"}
+              {forcedRenameNotice
+                ? "Choose a New Nickname"
+                : initialProfile
+                  ? "Edit Player Profile"
+                  : "Jump In & Play"}
             </h2>
           </div>
           {allowClose && (
@@ -76,10 +93,17 @@ function PublicProfileModal({ initialProfile, onSave, onClose, allowClose }) {
           )}
         </div>
 
-        <p className="sub" style={{ fontSize: 12.5, margin: "0 0 12px" }}>
-          Pick a nickname and optional AFL club badge to track your daily
-          streaks and appear on the live leaderboard — no password needed.
-        </p>
+        {forcedRenameNotice ? (
+          <div className="err" style={{ marginBottom: 12 }}>
+            {forcedRenameNotice}
+          </div>
+        ) : (
+          <p className="sub" style={{ fontSize: 12.5, margin: "0 0 12px" }}>
+            Pick a clean, footy-friendly nickname and optional AFL club badge to
+            track your daily streaks and appear on the live leaderboard — no
+            password needed.
+          </p>
+        )}
 
         <form onSubmit={handleSubmit}>
           <label
@@ -178,6 +202,10 @@ export function StandaloneArcadeApp() {
     () => readVaultAccess().unlocked
   );
   const [arcadeRows, setArcadeRows] = useState([]);
+  const [moderationConfig, setModerationConfig] = useState({
+    extraBlockedWords: [],
+    bannedPlayerIds: [],
+  });
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState([]);
   const [activeGameId, setActiveGameId] = useState(null);
@@ -185,6 +213,11 @@ export function StandaloneArcadeApp() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [archivePickerOpen, setArchivePickerOpen] = useState(false);
   const [todayKey] = useState(() => getMelbourneDateKey());
+
+  const needsCleanRename = Boolean(
+    profile?.nickname &&
+      isOffensiveUsername(profile.nickname, moderationConfig.extraBlockedWords)
+  );
 
   const orderedLiveGames = useMemo(() => {
     const live = ARCADE_GAMES.filter((g) => g.live);
@@ -249,6 +282,9 @@ export function StandaloneArcadeApp() {
         .then((res) => {
           if (!active) return;
           setArcadeRows(res.rows || []);
+          if (res.moderationConfig) {
+            setModerationConfig(res.moderationConfig);
+          }
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -292,9 +328,19 @@ export function StandaloneArcadeApp() {
   const showCrewLink = !isDedicatedArcadeHost();
 
   const handleSaveProfile = async (nextData) => {
+    const check = validateUsername(
+      nextData?.nickname,
+      moderationConfig.extraBlockedWords
+    );
+    if (!check.ok) {
+      addToast(check.reason || "Please pick a clean nickname.");
+      return;
+    }
     const saved = savePublicArcadeProfile({
       ...nextData,
+      nickname: check.cleaned,
       isSupporter: vaultUnlocked,
+      extraBlockedWords: moderationConfig.extraBlockedWords,
     });
     setProfile(saved);
     setProfileOpen(false);
@@ -324,6 +370,7 @@ export function StandaloneArcadeApp() {
       const upgraded = savePublicArcadeProfile({
         ...profile,
         isSupporter: true,
+        extraBlockedWords: moderationConfig.extraBlockedWords,
       });
       setProfile(upgraded);
       try {
@@ -345,14 +392,25 @@ export function StandaloneArcadeApp() {
     const saved = savePublicArcadeProfile({
       ...profile,
       darkMode: !profile.darkMode,
+      extraBlockedWords: moderationConfig.extraBlockedWords,
     });
     setProfile(saved);
   };
 
   const handleSaveArcadeResult = async (playerProfile, gameId, dateKey, result) => {
     if (!playerProfile?.playerId) return;
+    const nameCheck = validateUsername(
+      playerProfile.nickname,
+      moderationConfig.extraBlockedWords
+    );
+    if (!nameCheck.ok) {
+      setProfileOpen(true);
+      addToast("Pick a clean nickname to save scores to the leaderboard.");
+      return;
+    }
     const enrichedProfile = {
       ...playerProfile,
+      nickname: nameCheck.cleaned,
       isSupporter: Boolean(playerProfile.isSupporter || vaultUnlocked),
     };
     const optimisticRow = {
@@ -374,8 +432,8 @@ export function StandaloneArcadeApp() {
       await arcadeService.saveScore(enrichedProfile, gameId, dateKey, result);
       if (result.won) fireConfetti();
       addToast(`Saved daily score (${result.summary} · ${result.score} pts)`);
-    } catch {
-      addToast("Saved locally on this device");
+    } catch (err) {
+      addToast(err?.message || "Saved locally on this device");
     }
   };
 
@@ -566,10 +624,17 @@ export function StandaloneArcadeApp() {
         onEditProfile={() => setProfileOpen(true)}
       />
 
-      {profileOpen && (
+      {(profileOpen || needsCleanRename) && (
         <PublicProfileModal
+          key={needsCleanRename ? "forced-rename" : "edit-profile"}
           initialProfile={profile}
-          allowClose={Boolean(profile)}
+          allowClose={Boolean(profile) && !needsCleanRename}
+          extraBlockedWords={moderationConfig.extraBlockedWords}
+          forcedRenameNotice={
+            needsCleanRename
+              ? "Your previous nickname isn't allowed on the Footy Daily Arcade leaderboard. Please pick a clean, footy-friendly name to continue."
+              : ""
+          }
           onSave={handleSaveProfile}
           onClose={() => setProfileOpen(false)}
         />

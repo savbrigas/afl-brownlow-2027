@@ -116,6 +116,10 @@ export function AdminTab({
   const [supNameDraft, setSupNameDraft] = useState("");
   const [savingVault, setSavingVault] = useState(false);
   const [supportersOverride, setSupportersOverride] = useState(null);
+  const [modWordDraft, setModWordDraft] = useState("");
+  const [modBusy, setModBusy] = useState(false);
+  const [modOverride, setModOverride] = useState(null);
+  const [removedIds, setRemovedIds] = useState([]);
   const [pushTitle, setPushTitle] = useState("2027 AFL Brownlow Update");
   const [pushBody, setPushBody] = useState(
     "Don't forget to lock in your 3-2-1 votes for this round!"
@@ -744,6 +748,285 @@ export function AdminTab({
                               }}
                             >
                               Revoke
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+          </CollapsibleCard>
+
+          <CollapsibleCard
+            title="🛡️ Arcade Username Safety & Moderation"
+            subtitle="Auto-blocks offensive/inappropriate nicknames for new players, auto-hides & purges flagged existing names from leaderboards, and lets you ban players or add custom blocked words."
+            defaultOpenMobile={false}
+            defaultOpenDesktop={false}
+          >
+            {(() => {
+              const curMod = modOverride || theme?.arcadeModeration || {};
+              const extraWords = Array.isArray(curMod.extraBlockedWords)
+                ? curMod.extraBlockedWords
+                : [];
+              const bannedIds = Array.isArray(curMod.bannedPlayerIds)
+                ? curMod.bannedPlayerIds
+                : [];
+              const rawRowsObj =
+                theme?.arcadeRows && typeof theme.arcadeRows === "object"
+                  ? theme.arcadeRows
+                  : {};
+              const publicPlayersMap = new Map();
+              Object.values(rawRowsObj).forEach((r) => {
+                if (!r?.player_id || r.is_crew) return;
+                if (removedIds.includes(r.player_id)) return;
+                if (bannedIds.includes(r.player_id)) return;
+                const prev = publicPlayersMap.get(r.player_id);
+                if (!prev) {
+                  publicPlayersMap.set(r.player_id, {
+                    playerId: r.player_id,
+                    nickname: r.nickname || "Unknown",
+                    club: r.club || "",
+                    games: 1,
+                    pts: Number(r.score) || 0,
+                  });
+                } else {
+                  if (r.nickname) prev.nickname = r.nickname;
+                  if (r.club) prev.club = r.club;
+                  prev.games += 1;
+                  prev.pts += Number(r.score) || 0;
+                }
+              });
+              const publicPlayers = Array.from(publicPlayersMap.values()).sort(
+                (a, b) => b.pts - a.pts || a.nickname.localeCompare(b.nickname)
+              );
+
+              return (
+                <div style={{ display: "grid", gap: 14 }}>
+                  <div className="pin-admin-arcade" style={{ marginTop: 0 }}>
+                    <div>
+                      <strong style={{ fontSize: 13 }}>
+                        Auto-Scan &amp; Purge Existing Leaderboard
+                      </strong>
+                      <p
+                        className="sub"
+                        style={{ fontSize: 11.5, margin: "2px 0 0" }}
+                      >
+                        Scans every stored public arcade row for profanity,
+                        slurs, leetspeak evasions, and custom blocked words, and
+                        permanently deletes flagged accounts from Supabase.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-p"
+                      disabled={modBusy}
+                      onClick={async () => {
+                        setModBusy(true);
+                        try {
+                          const res = await arcadeService.purgeOffensiveRows();
+                          if (res.removedCount > 0) {
+                            onToast?.(
+                              `Purged ${res.removedCount} flagged score row${
+                                res.removedCount === 1 ? "" : "s"
+                              } (${res.removedNames.join(", ") || "offensive"})`
+                            );
+                          } else {
+                            onToast?.(
+                              "Leaderboard is clean — 0 offensive usernames found!"
+                            );
+                          }
+                        } catch (err) {
+                          onToast?.(err.message || "Could not run purge");
+                        } finally {
+                          setModBusy(false);
+                        }
+                      }}
+                    >
+                      {modBusy ? "Scanning..." : "🧹 Scan & Purge Now"}
+                    </button>
+                  </div>
+
+                  <div>
+                    <strong style={{ fontSize: 12.5 }}>
+                      Custom Blocked Words ({extraWords.length})
+                    </strong>
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 8,
+                        flexWrap: "wrap",
+                        marginTop: 6,
+                      }}
+                    >
+                      <input
+                        type="text"
+                        className="inp"
+                        style={{ flex: "1 1 200px" }}
+                        placeholder="Add extra blocked word (e.g. local slang)"
+                        value={modWordDraft}
+                        onChange={(e) => setModWordDraft(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={modBusy || modWordDraft.trim().length < 2}
+                        onClick={async () => {
+                          const w = modWordDraft.trim().toLowerCase();
+                          if (w.length < 2) return;
+                          setModBusy(true);
+                          try {
+                            const nextWords = Array.from(
+                              new Set([...extraWords, w])
+                            );
+                            const { moderationConfig, removedCount } =
+                              await arcadeService.saveModerationConfig({
+                                extraBlockedWords: nextWords,
+                                bannedPlayerIds: bannedIds,
+                              });
+                            setModOverride(moderationConfig);
+                            setModWordDraft("");
+                            onToast?.(
+                              removedCount > 0
+                                ? `Blocked "${w}" and removed ${removedCount} matching row(s)`
+                                : `Added "${w}" to username blocklist`
+                            );
+                          } catch (err) {
+                            onToast?.(err.message || "Could not save word");
+                          } finally {
+                            setModBusy(false);
+                          }
+                        }}
+                      >
+                        + Add Word
+                      </button>
+                    </div>
+                    {extraWords.length > 0 && (
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: 6,
+                          marginTop: 8,
+                        }}
+                      >
+                        {extraWords.map((w) => (
+                          <button
+                            key={w}
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={modBusy}
+                            title={`Remove "${w}" from custom blocklist`}
+                            onClick={async () => {
+                              setModBusy(true);
+                              try {
+                                const nextWords = extraWords.filter(
+                                  (item) => item !== w
+                                );
+                                const { moderationConfig } =
+                                  await arcadeService.saveModerationConfig({
+                                    extraBlockedWords: nextWords,
+                                    bannedPlayerIds: bannedIds,
+                                  });
+                                setModOverride(moderationConfig);
+                                onToast?.(`Removed "${w}" from blocklist`);
+                              } catch (err) {
+                                onToast?.(
+                                  err.message || "Could not update blocklist"
+                                );
+                              } finally {
+                                setModBusy(false);
+                              }
+                            }}
+                          >
+                            {w} &times;
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <strong style={{ fontSize: 12.5 }}>
+                      Public Leaderboard Players ({publicPlayers.length})
+                    </strong>
+                    {publicPlayers.length === 0 ? (
+                      <div
+                        className="sub"
+                        style={{ fontSize: 12, marginTop: 4 }}
+                      >
+                        No public leaderboard players found.
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          display: "grid",
+                          gap: 6,
+                          marginTop: 6,
+                          maxHeight: 240,
+                          overflowY: "auto",
+                        }}
+                      >
+                        {publicPlayers.map((pl) => (
+                          <div
+                            key={pl.playerId}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 8,
+                              padding: "7px 10px",
+                              borderRadius: 9,
+                              background: "var(--sub)",
+                              border: "1px solid var(--bd)",
+                              fontSize: 12,
+                            }}
+                          >
+                            <div>
+                              <strong>{pl.nickname}</strong>{" "}
+                              {pl.club ? (
+                                <span className="sub">({pl.club})</span>
+                              ) : null}
+                              <div className="sub" style={{ fontSize: 11 }}>
+                                {pl.pts.toLocaleString()} pts · {pl.games} game
+                                {pl.games === 1 ? "" : "s"}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={modBusy}
+                              onClick={async () => {
+                                setModBusy(true);
+                                try {
+                                  const res =
+                                    await arcadeService.removePlayerFromLeaderboard(
+                                      pl.playerId,
+                                      true
+                                    );
+                                  setRemovedIds((prev) => [
+                                    ...prev,
+                                    pl.playerId,
+                                  ]);
+                                  if (res.moderationConfig) {
+                                    setModOverride(res.moderationConfig);
+                                  }
+                                  onToast?.(
+                                    `Removed & banned "${pl.nickname}" (${res.removedCount} row${
+                                      res.removedCount === 1 ? "" : "s"
+                                    })`
+                                  );
+                                } catch (err) {
+                                  onToast?.(
+                                    err.message || "Could not remove player"
+                                  );
+                                } finally {
+                                  setModBusy(false);
+                                }
+                              }}
+                            >
+                              Remove &amp; Ban
                             </button>
                           </div>
                         ))}
