@@ -16153,3 +16153,105 @@ button.active .pill-cnt {
     font-size: 11.5px;
   }
 }
+
+/* ============================================================================
+   Play Next Game Completion Bar & Topbar Shortcut
+   ============================================================================ */
+.arc-next-top-btn {
+  border-radius: 999px !important;
+  background: #111827 !important;
+  border-color: #111827 !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+}
+[data-theme="dark"] .arc-next-top-btn {
+  background: #f8fafc !important;
+  border-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+.arc-next-bar {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--bd);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.arc-next-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.arc-next-badge {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+  white-space: nowrap;
+}
+[data-theme="dark"] .arc-next-badge {
+  background: rgba(52, 211, 153, 0.16);
+  color: #34d399;
+}
+.arc-next-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.arc-next-text strong {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--fg);
+}
+.arc-next-text span {
+  font-size: 12px;
+  color: var(--mut);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+.arc-next-cta {
+  flex-shrink: 0;
+  border-radius: 999px !important;
+  padding: 10px 18px !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  background: #111827 !important;
+  border-color: #111827 !important;
+  color: #ffffff !important;
+  white-space: nowrap;
+}
+.arc-next-cta:hover {
+  opacity: 0.92;
+}
+[data-theme="dark"] .arc-next-cta {
+  background: #f8fafc !important;
+  border-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+@media (max-width: 600px) {
+  .arc-next-bar {
+    padding: 12px;
+    gap: 10px;
+  }
+  .arc-next-info {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .arc-next-cta {
+    width: 100%;
+    text-align: center;
+  }
+}
+

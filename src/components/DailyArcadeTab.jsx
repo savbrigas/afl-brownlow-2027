@@ -346,6 +346,23 @@ export function DailyArcadeTab({
     );
     const gameInstanceKey = `${activeGameId}-${effectiveDateKey}`;
 
+    const completedCountForDate = completedIdsForDate.size;
+    const unplayedFav = favoriteGames.find(
+      (g) => g.id !== activeGameId && !completedIdsForDate.has(g.id)
+    );
+    const curOrderIdx = orderedLiveGames.findIndex((g) => g.id === activeGameId);
+    const rotatedOrder =
+      curOrderIdx >= 0
+        ? [
+            ...orderedLiveGames.slice(curOrderIdx + 1),
+            ...orderedLiveGames.slice(0, curOrderIdx),
+          ]
+        : orderedLiveGames;
+    const nextUnplayedGame =
+      unplayedFav ||
+      rotatedOrder.find((g) => !completedIdsForDate.has(g.id)) ||
+      null;
+
     return (
       <section className="tab-pane">
         {arcadeNavBar}
@@ -400,6 +417,16 @@ export function DailyArcadeTab({
               )}
             </div>
           </div>
+
+          {activeDayResult && nextUnplayedGame && (
+            <button
+              type="button"
+              className="btn btn-sm arc-next-top-btn"
+              onClick={() => openGame(nextUnplayedGame.id)}
+            >
+              Next: {nextUnplayedGame.icon} {nextUnplayedGame.short} &rarr;
+            </button>
+          )}
         </div>
 
         {isArchiveDay && (
@@ -609,6 +636,56 @@ export function DailyArcadeTab({
             )}
           </Suspense>
         </ArcadeArenaStage>
+
+        {activeDayResult && (
+          <div className="arc-next-bar">
+            {nextUnplayedGame ? (
+              <>
+                <div className="arc-next-info">
+                  <span className="arc-next-badge">
+                    ✓ {completedCountForDate}/{liveGames.length}{" "}
+                    {isArchiveDay ? "Archive" : "Today"}
+                  </span>
+                  <div className="arc-next-text">
+                    <strong>
+                      Up next: {nextUnplayedGame.icon} {nextUnplayedGame.name}
+                    </strong>
+                    <span>{nextUnplayedGame.shortDesc}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn arc-next-cta"
+                  onClick={() => openGame(nextUnplayedGame.id)}
+                >
+                  Play Next Game &rarr;
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="arc-next-info">
+                  <span className="arc-next-badge">
+                    🏆 {liveGames.length}/{liveGames.length} Complete
+                  </span>
+                  <div className="arc-next-text">
+                    <strong>
+                      You&apos;ve finished all {liveGames.length} games for{" "}
+                      {isArchiveDay ? effectiveDateKey : "today"}!
+                    </strong>
+                    <span>Check where you sit on the live leaderboard.</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn arc-next-cta"
+                  onClick={() => handleNavLeaderboard("all")}
+                >
+                  View Leaderboard &rarr;
+                </button>
+              </>
+            )}
+          </div>
+        )}
 
         {meta && (
           <ArcadeSubLeaderboard
