@@ -5,6 +5,7 @@ import {
   saveArcadeDraft,
   seededIndex,
 } from "../../lib/arcadeEngine";
+import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -177,7 +178,7 @@ export function Top10BlitzGame({
       .slice(0, 10)
       .map((r) => (foundSet.has(r[0]) ? "🟩" : "⬛"))
       .join("");
-    const text = `🔟 AFL Top-10 Blitz #${num} (${currentSeat}) — ${foundCount}/10\n${prompt.title}\n${rowEmojis}\n2027 AFL Predictor Arcade`;
+    const text = `🔟 AFL Top-10 Blitz #${num} (${currentSeat}) — ${foundCount}/10\n${prompt.title}\n${rowEmojis}\nPlay: ${getArcadeShareUrl()}`;
     try {
       await navigator.clipboard.writeText(text);
       onToast?.("Copied Top-10 Blitz result for WhatsApp!");

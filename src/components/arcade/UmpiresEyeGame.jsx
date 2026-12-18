@@ -7,6 +7,7 @@ import {
   seededIndex,
 } from "../../lib/arcadeEngine";
 import { shortPlayerName } from "../../lib/format";
+import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -165,7 +166,7 @@ export function UmpiresEyeGame({
       })
       .join("");
     const scored = scorePicks(picks, match[7]);
-    const text = `🏅 Umpire's Eye #${num} (${currentSeat}) — ${scored.pts}/100\n${match[0]} ${match[1]} ${match[2]} v ${match[3]}\n3v 2v 1v: ${tiles}\n2027 AFL Predictor Arcade`;
+    const text = `🏅 Umpire's Eye #${num} (${currentSeat}) — ${scored.pts}/100\n${match[0]} ${match[1]} ${match[2]} v ${match[3]}\n3v 2v 1v: ${tiles}\nPlay: ${getArcadeShareUrl()}`;
     try {
       await navigator.clipboard.writeText(text);
       onToast?.("Copied Umpire's Eye result for WhatsApp!");

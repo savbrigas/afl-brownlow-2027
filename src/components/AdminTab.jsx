@@ -3,6 +3,11 @@ import { CONFIG, DEFAULT_THEME, clubName } from "../data/config";
 import { ROUNDS } from "../data/fixtures";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
 import {
+  DEFAULT_CREW_PIN,
+  getArcadeShareUrl,
+  saveVerifiedCrewPin,
+} from "../lib/arcadeService";
+import {
   backupService,
   countVoteEntries,
   downloadBackupJson,
@@ -97,6 +102,9 @@ export function AdminTab({
   const [reminding, setReminding] = useState(false);
   const [sendingCustom, setSendingCustom] = useState(false);
   const [checkingAutoSync, setCheckingAutoSync] = useState(false);
+  const [crewPinDraft, setCrewPinDraft] = useState(
+    () => String(theme?.crewPin || DEFAULT_CREW_PIN)
+  );
   const [pushTitle, setPushTitle] = useState("2027 AFL Brownlow Update");
   const [pushBody, setPushBody] = useState(
     "Don't forget to lock in your 3-2-1 votes for this round!"
@@ -410,6 +418,117 @@ export function AdminTab({
                 </div>
               );
             })}
+          </CollapsibleCard>
+
+          <CollapsibleCard
+            title="Crew Access PIN & Public Arcade"
+            subtitle="Protect the private Brownlow Predictor (/) with a numeric PIN while keeping /arcade 100% open to the public."
+            badge={
+              theme?.crewPinEnabled === false
+                ? "PIN Off"
+                : `PIN: ${theme?.crewPin || DEFAULT_CREW_PIN}`
+            }
+            defaultOpenMobile={false}
+            defaultOpenDesktop
+          >
+            <div className="pin-admin-row">
+              <label
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={theme?.crewPinEnabled !== false}
+                  onChange={(e) => {
+                    const enabled = e.target.checked;
+                    onUpdateTheme(
+                      {
+                        ...theme,
+                        crewPinEnabled: enabled,
+                        crewPin: String(theme?.crewPin || DEFAULT_CREW_PIN),
+                      },
+                      enabled
+                        ? "Crew PIN protection enabled on /"
+                        : "Crew PIN protection disabled"
+                    );
+                  }}
+                />
+                Require Crew PIN to open Brownlow Predictor (/)
+              </label>
+            </div>
+
+            <div className="fg" style={{ marginTop: 10 }}>
+              <label htmlFor="crewPinInp">Crew PIN (4–8 digits)</label>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input
+                  id="crewPinInp"
+                  type="text"
+                  inputMode="numeric"
+                  className="inp"
+                  style={{ maxWidth: 160, fontWeight: 800, letterSpacing: "0.14em" }}
+                  value={crewPinDraft}
+                  onChange={(e) =>
+                    setCrewPinDraft(e.target.value.replace(/\D/g, "").slice(0, 8))
+                  }
+                  placeholder={DEFAULT_CREW_PIN}
+                />
+                <button
+                  type="button"
+                  className="btn btn-p btn-sm"
+                  disabled={crewPinDraft.trim().length < 4}
+                  onClick={() => {
+                    const nextPin = crewPinDraft.trim();
+                    if (nextPin.length < 4) return;
+                    saveVerifiedCrewPin(nextPin);
+                    onUpdateTheme(
+                      {
+                        ...theme,
+                        crewPin: nextPin,
+                        crewPinEnabled: theme?.crewPinEnabled !== false,
+                      },
+                      `Crew PIN updated to ${nextPin}`
+                    );
+                  }}
+                >
+                  Save PIN
+                </button>
+              </div>
+              <div className="sub" style={{ fontSize: 11.5, marginTop: 4 }}>
+                Changing the PIN automatically prompts other devices to re-enter
+                the new PIN next time they open the predictor.
+              </div>
+            </div>
+
+            <div className="pin-admin-arcade">
+              <div>
+                <strong style={{ fontSize: 13 }}>Public Standalone Arcade URL</strong>
+                <div className="sub" style={{ fontSize: 11.5 }}>
+                  Share this link with mates outside the Brownlow crew — opens
+                  straight into all 9 daily games with zero Brownlow tips exposed.
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={async () => {
+                  const url = getArcadeShareUrl();
+                  try {
+                    await navigator.clipboard.writeText(url);
+                    onToast?.(`Copied ${url}`);
+                  } catch {
+                    onToast?.("Could not access clipboard");
+                  }
+                }}
+              >
+                &#128279; Copy /arcade Link
+              </button>
+            </div>
           </CollapsibleCard>
 
           <CollapsibleCard

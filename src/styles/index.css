@@ -13611,6 +13611,84 @@ button.active .pill-cnt {
   color: var(--mut) !important;
 }
 
+/* ============================================================================
+   CREW PIN GATE (/) & STANDALONE PUBLIC ARCADE (/arcade)
+   ============================================================================ */
+.pin-gate-bd {
+  background: rgba(9, 13, 24, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 150;
+}
+.pin-gate-mod {
+  max-width: 410px;
+}
+.pin-gate-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pin-inp {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.28em;
+  padding: 12px;
+}
+.pin-gate-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 12px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mut);
+}
+.pin-gate-divider::before,
+.pin-gate-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--bd);
+}
+.pin-arcade-promo {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+}
+.pin-admin-row {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--bd);
+}
+.pin-admin-arcade {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bd);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pub-crew-link {
+  text-decoration: none;
+  font-size: 12px;
+  opacity: 0.82;
+}
+.pub-crew-link:hover {
+  opacity: 1;
+}
+
+
 
 
 

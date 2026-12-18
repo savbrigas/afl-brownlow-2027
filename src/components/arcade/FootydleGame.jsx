@@ -6,6 +6,7 @@ import {
   saveArcadeDraft,
   seededIndex,
 } from "../../lib/arcadeEngine";
+import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -182,7 +183,7 @@ export function FootydleGame({
         .join("");
     });
     const scoreStr = isWon ? `${activeGuesses.length}/${MAX_GUESSES}` : `X/${MAX_GUESSES}`;
-    const text = `🎯 Footydle #${num} (${currentSeat}) — ${scoreStr}\n${rows.join("\n")}\n2027 AFL Predictor Arcade`;
+    const text = `🎯 Footydle #${num} (${currentSeat}) — ${scoreStr}\n${rows.join("\n")}\nPlay: ${getArcadeShareUrl()}`;
     try {
       await navigator.clipboard.writeText(text);
       onToast?.("Copied Footydle result for WhatsApp!");

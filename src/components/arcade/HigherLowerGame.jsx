@@ -5,6 +5,7 @@ import {
   saveArcadeDraft,
   seededRandom,
 } from "../../lib/arcadeEngine";
+import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -119,7 +120,7 @@ export function HigherLowerGame({
   const handleShare = async () => {
     const num = getPuzzleNumber(dateKey);
     const emojis = activeAnswers.map((a) => (a.ok ? "🟩" : "🟥")).join("");
-    const text = `${icon} ${title} #${num} (${currentSeat}) — ${correctCount}/${deck.length}\n${emojis}\n2027 AFL Predictor Arcade`;
+    const text = `${icon} ${title} #${num} (${currentSeat}) — ${correctCount}/${deck.length}\n${emojis}\nPlay: ${getArcadeShareUrl()}`;
     try {
       await navigator.clipboard.writeText(text);
       onToast?.(`Copied ${title} result for WhatsApp!`);

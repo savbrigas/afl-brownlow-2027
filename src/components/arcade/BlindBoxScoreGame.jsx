@@ -6,6 +6,7 @@ import {
   saveArcadeDraft,
   seededIndex,
 } from "../../lib/arcadeEngine";
+import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -126,7 +127,7 @@ export function BlindBoxScoreGame({
     }).join("");
     const text = `📋 Blind Box Score #${num} (${currentSeat}) — ${
       isWon ? `Clue ${activeGuesses.length}/${MAX_CLUES}` : `X/${MAX_CLUES}`
-    }\n${bar}\n2027 AFL Predictor Arcade`;
+    }\n${bar}\nPlay: ${getArcadeShareUrl()}`;
     try {
       await navigator.clipboard.writeText(text);
       onToast?.("Copied Blind Box Score result for WhatsApp!");

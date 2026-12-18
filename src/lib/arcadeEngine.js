@@ -300,3 +300,177 @@ export function calcCrewArcadeBoard(arcadeScores = {}, todayKey) {
   );
   return rows;
 }
+
+export function calcUserStatsFromRows(rows = [], playerId, gameId, todayKey) {
+  const entries = (rows || [])
+    .filter((r) => r.player_id === playerId && r.game_id === gameId)
+    .sort((a, b) => String(a.date_key).localeCompare(String(b.date_key)));
+
+  const played = entries.length;
+  const wins = entries.filter((e) => e.won).length;
+  const totalScore = entries.reduce((s, e) => s + (Number(e.score) || 0), 0);
+  const bestScore = entries.reduce(
+    (m, e) => Math.max(m, Number(e.score) || 0),
+    0
+  );
+
+  const winDates = new Set(entries.filter((e) => e.won).map((e) => e.date_key));
+  let curStreak = 0;
+  let cursor = winDates.has(todayKey) ? todayKey : prevDateKey(todayKey);
+  while (cursor && winDates.has(cursor)) {
+    curStreak += 1;
+    cursor = prevDateKey(cursor);
+  }
+
+  let bestStreak = 0;
+  let run = 0;
+  let lastWinDate = null;
+  entries.forEach((e) => {
+    if (!e.won) {
+      run = 0;
+      lastWinDate = null;
+      return;
+    }
+    if (lastWinDate && prevDateKey(e.date_key) === lastWinDate) {
+      run += 1;
+    } else {
+      run = 1;
+    }
+    lastWinDate = e.date_key;
+    if (run > bestStreak) bestStreak = run;
+  });
+
+  const todayRow = entries.find((e) => e.date_key === todayKey) || null;
+  const todayResult = todayRow
+    ? {
+        ...(todayRow.detail || {}),
+        won: Boolean(todayRow.won),
+        score: Number(todayRow.score) || 0,
+        summary: todayRow.summary || "",
+      }
+    : null;
+
+  return {
+    played,
+    wins,
+    winPct: played > 0 ? Math.round((wins / played) * 100) : 0,
+    avgScore: played > 0 ? Math.round(totalScore / played) : 0,
+    totalScore,
+    bestScore,
+    curStreak,
+    bestStreak,
+    todayResult,
+  };
+}
+
+export function calcLeaderboardFromRows(
+  rows = [],
+  todayKey,
+  { scope = "public", currentPlayer = null } = {}
+) {
+  const liveGames = ARCADE_GAMES.filter((g) => g.live);
+  const playerMap = new Map();
+
+  // Always seed the 4 crew members when scope === "crew"
+  if (scope === "crew") {
+    CONFIG.USERS.forEach((seat) => {
+      playerMap.set(`crew:${seat}`, {
+        playerId: `crew:${seat}`,
+        nickname: seat,
+        club: "",
+        isCrew: true,
+      });
+    });
+  }
+
+  // Always seed current player so they see themselves even before their first game
+  if (currentPlayer?.playerId && (scope === "public" || currentPlayer.isCrew)) {
+    playerMap.set(currentPlayer.playerId, {
+      playerId: currentPlayer.playerId,
+      nickname: currentPlayer.nickname,
+      club: currentPlayer.club || "",
+      isCrew: Boolean(currentPlayer.isCrew),
+    });
+  }
+
+  (rows || []).forEach((r) => {
+    if (!r?.player_id) return;
+    if (scope === "crew" && !r.is_crew) return;
+    const prev = playerMap.get(r.player_id);
+    if (!prev) {
+      playerMap.set(r.player_id, {
+        playerId: r.player_id,
+        nickname: r.nickname || r.player_id.replace(/^crew:/, ""),
+        club: r.club || "",
+        isCrew: Boolean(r.is_crew),
+      });
+    } else {
+      if (r.nickname) prev.nickname = r.nickname;
+      if (r.club) prev.club = r.club;
+    }
+  });
+
+  const board = Array.from(playerMap.values()).map((pl) => {
+    let totalPts = 0;
+    let totalPlayed = 0;
+    let totalWins = 0;
+    let todayPts = 0;
+    let todayDone = 0;
+    let maxStreak = 0;
+    const byGame = {};
+
+    liveGames.forEach((g) => {
+      const st = calcUserStatsFromRows(rows, pl.playerId, g.id, todayKey);
+      byGame[g.id] = st;
+      totalPts += st.totalScore;
+      totalPlayed += st.played;
+      totalWins += st.wins;
+      if (st.curStreak > maxStreak) maxStreak = st.curStreak;
+      if (st.todayResult) {
+        todayDone += 1;
+        todayPts += Number(st.todayResult.score) || 0;
+      }
+    });
+
+    return {
+      ...pl,
+      totalPts,
+      totalPlayed,
+      totalWins,
+      winPct: totalPlayed > 0 ? Math.round((totalWins / totalPlayed) * 100) : 0,
+      avgPts: totalPlayed > 0 ? Math.round(totalPts / totalPlayed) : 0,
+      todayPts,
+      todayDone,
+      maxStreak,
+      byGame,
+    };
+  });
+
+  board.sort(
+    (a, b) =>
+      b.totalPts - a.totalPts ||
+      b.todayPts - a.todayPts ||
+      b.totalWins - a.totalWins ||
+      a.nickname.localeCompare(b.nickname)
+  );
+  return board;
+}
+
+export function buildTodayMapForGame(rows = [], gameId, dateKey, scope = "public") {
+  const map = {};
+  (rows || []).forEach((r) => {
+    if (r.game_id !== gameId || r.date_key !== dateKey) return;
+    if (scope === "crew" && !r.is_crew) return;
+    const label = r.nickname || r.player_id.replace(/^crew:/, "");
+    map[label] = {
+      ...(r.detail || {}),
+      won: Boolean(r.won),
+      score: Number(r.score) || 0,
+      summary: r.summary || "",
+      club: r.club || "",
+      playerId: r.player_id,
+    };
+  });
+  return map;
+}
+

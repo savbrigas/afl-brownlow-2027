@@ -7,6 +7,7 @@ import {
   seededIndex,
 } from "../../lib/arcadeEngine";
 import { shortPlayerName } from "../../lib/format";
+import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -244,7 +245,7 @@ export function FootyGridGame({
         .map((c) => (active.cells[r * 3 + c] ? "🟩" : "⬛"))
         .join("")
     );
-    const text = `🧩 Footy Grid #${num} (${currentSeat}) — ${filledCount}/9\n${rows.join("\n")}\n2027 AFL Predictor Arcade`;
+    const text = `🧩 Footy Grid #${num} (${currentSeat}) — ${filledCount}/9\n${rows.join("\n")}\nPlay: ${getArcadeShareUrl()}`;
     try {
       await navigator.clipboard.writeText(text);
       onToast?.("Copied Footy Grid result for WhatsApp!");

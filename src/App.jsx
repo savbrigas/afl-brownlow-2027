@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CrewPinModal } from "./components/CrewPinModal";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FixturesTab } from "./components/FixturesTab";
 import { Header } from "./components/Header";
@@ -13,6 +14,15 @@ import {
   readActivityLog,
   recordActivity,
 } from "./lib/activityLog";
+import {
+  DEFAULT_CREW_PIN,
+  arcadeService,
+  getCrewArcadeProfile,
+  isStandaloneArcadeRoute,
+  mergeArcadeRows,
+  readVerifiedCrewPin,
+  saveVerifiedCrewPin,
+} from "./lib/arcadeService";
 import {
   backupService,
   buildFullBackupPayload,
@@ -37,6 +47,10 @@ const loadDailyArcadeTab = () =>
   import("./components/DailyArcadeTab").then((m) => ({
     default: m.DailyArcadeTab,
   }));
+const loadStandaloneArcadeApp = () =>
+  import("./components/StandaloneArcadeApp").then((m) => ({
+    default: m.StandaloneArcadeApp,
+  }));
 const loadInsightsCentreTab = () =>
   import("./components/InsightsCentreTab").then((m) => ({
     default: m.InsightsCentreTab,
@@ -50,6 +64,7 @@ const loadRundownTab = () =>
 
 const AdminTab = lazy(loadAdminTab);
 const DailyArcadeTab = lazy(loadDailyArcadeTab);
+const StandaloneArcadeApp = lazy(loadStandaloneArcadeApp);
 const InsightsCentreTab = lazy(loadInsightsCentreTab);
 const LeaderboardTab = lazy(loadLeaderboardTab);
 const RundownTab = lazy(loadRundownTab);
@@ -152,8 +167,32 @@ function mergeMatchStatsPreservingFull(prevMap = {}, nextMap = {}) {
 }
 
 export default function App() {
+  if (isStandaloneArcadeRoute()) {
+    return (
+      <Suspense
+        fallback={
+          <div className="app-shell">
+            <main className="app-main">
+              <div className="skel-wrap">
+                <div className="skel-bar" />
+              </div>
+            </main>
+          </div>
+        }
+      >
+        <StandaloneArcadeApp />
+      </Suspense>
+    );
+  }
+  return <BrownlowApp />;
+}
+
+function BrownlowApp() {
   const isCloudMode = dataService.isCloudMode();
   const [bootCache] = useState(() => dataService.readCachedBootstrap());
+  const [verifiedPin, setVerifiedPin] = useState(readVerifiedCrewPin);
+  const [arcadeRows, setArcadeRows] = useState([]);
+  const [arcadeTableReady, setArcadeTableReady] = useState(true);
 
   const [loading, setLoading] = useState(() => !bootCache);
   const [currentSeat, setCurrentSeat] = useState(
@@ -1175,32 +1214,61 @@ export default function App() {
     }
   };
 
-  const handleSaveArcadeResult = async (seat, gameId, dateKey, result) => {
-    // Optimistically update local theme.arcadeScores right away
-    setTheme((prev) => {
-      const prevArcade = prev?.arcadeScores || {};
-      return {
-        ...prev,
-        arcadeScores: {
-          ...prevArcade,
-          [gameId]: {
-            ...(prevArcade[gameId] || {}),
-            [dateKey]: {
-              ...(prevArcade[gameId]?.[dateKey] || {}),
-              [seat]: { ...result, seat, gameId, dateKey },
-            },
-          },
-        },
-      };
-    });
+  const legacyArcadeScores = theme?.arcadeScores;
+
+  useEffect(() => {
+    if (activeTab !== "arcade") return undefined;
+    let active = true;
+    const load = () => {
+      arcadeService.fetchScores(legacyArcadeScores).then((res) => {
+        if (!active) return;
+        setArcadeRows(res.rows || []);
+        setArcadeTableReady(res.tableReady);
+      });
+    };
+    load();
+    const unsub = arcadeService.subscribeScores(load);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [activeTab, legacyArcadeScores]);
+
+  const handleSaveArcadeResult = async (playerProfile, gameId, dateKey, result) => {
+    const seat = playerProfile?.nickname || currentSeat;
+    if (!playerProfile?.playerId) return;
+    const optimisticRow = {
+      player_id: playerProfile.playerId,
+      nickname: playerProfile.nickname,
+      club: playerProfile.club || "",
+      is_crew: Boolean(playerProfile.isCrew),
+      game_id: gameId,
+      date_key: dateKey,
+      won: Boolean(result.won),
+      score: Number(result.score) || 0,
+      summary: String(result.summary || ""),
+      detail: result,
+      updated_at: new Date().toISOString(),
+    };
+    setArcadeRows((prev) => mergeArcadeRows([optimisticRow], prev));
     try {
-      const mergedTheme = await dataService.saveArcadeResult(
-        seat,
+      const saved = await arcadeService.saveScore(
+        playerProfile,
         gameId,
         dateKey,
         result
       );
-      if (mergedTheme) setTheme(mergedTheme);
+      setArcadeTableReady(saved.tableReady);
+      // Fallback to theme.arcadeScores if SQL table hasn't been created yet
+      if (!saved.tableReady && seat) {
+        const mergedTheme = await dataService.saveArcadeResult(
+          seat,
+          gameId,
+          dateKey,
+          result
+        );
+        if (mergedTheme) setTheme(mergedTheme);
+      }
       if (result.won) fireConfetti();
       addToast(`Saved daily score (${result.summary} · ${result.score} pts)`);
     } catch (err) {
@@ -1846,6 +1914,25 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
+  const requiredPin = String(theme?.crewPin || DEFAULT_CREW_PIN);
+  const pinEnabled = theme?.crewPinEnabled !== false;
+  const needsCrewPin = !loading && pinEnabled && verifiedPin !== requiredPin;
+
+  if (needsCrewPin) {
+    return (
+      <div className="app-shell">
+        <CrewPinModal
+          expectedPin={requiredPin}
+          onUnlock={(entered) => {
+            saveVerifiedCrewPin(entered);
+            setVerifiedPin(entered);
+            addToast("Brownlow Crew unlocked");
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="app-shell">
       {(ptrPull > 8 || syncing) && (
@@ -2041,8 +2128,13 @@ export default function App() {
 
                 {activeTab === "arcade" && (
                   <DailyArcadeTab
-                    currentSeat={currentSeat}
-                    arcadeScores={theme?.arcadeScores || {}}
+                    playerProfile={getCrewArcadeProfile(
+                      currentSeat || CONFIG.USERS[0],
+                      currentFavClub
+                    )}
+                    arcadeRows={arcadeRows}
+                    tableReady={arcadeTableReady}
+                    isPublicMode={false}
                     onSaveArcadeResult={handleSaveArcadeResult}
                     onOpenPlayer={handleOpenPlayer}
                     onToast={addToast}

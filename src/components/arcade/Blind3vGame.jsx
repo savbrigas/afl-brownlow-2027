@@ -6,6 +6,7 @@ import {
   seededRandom,
 } from "../../lib/arcadeEngine";
 import { shortPlayerName } from "../../lib/format";
+import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -118,7 +119,7 @@ export function Blind3vGame({
   const handleShare = async () => {
     const num = getPuzzleNumber(dateKey);
     const emojis = activeAnswers.map((a) => (a.ok ? "🏅" : "⬛")).join("");
-    const text = `⚖️ Who Polled the 3? #${num} (${currentSeat}) — ${correctCount}/${deck.length}\n${emojis}\n2027 AFL Predictor Arcade`;
+    const text = `⚖️ Who Polled the 3? #${num} (${currentSeat}) — ${correctCount}/${deck.length}\n${emojis}\nPlay: ${getArcadeShareUrl()}`;
     try {
       await navigator.clipboard.writeText(text);
       onToast?.("Copied 'Who Polled the 3?' result for WhatsApp!");
