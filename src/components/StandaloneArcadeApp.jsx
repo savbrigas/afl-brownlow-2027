@@ -46,11 +46,11 @@ function PublicProfileModal({ initialProfile, onSave, onClose, allowClose }) {
         className="mod mod-mob-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label="Set your AFL Daily Arcade profile"
+        aria-label="Set your Footy Daily Arcade profile"
       >
         <div className="mod-head">
           <div>
-            <div className="arc-kicker">AFL DAILY ARCADE</div>
+            <div className="arc-kicker">FOOTY DAILY ARCADE</div>
             <h2 style={{ margin: "2px 0 0", fontSize: 19, fontWeight: 900 }}>
               {initialProfile ? "Edit Player Profile" : "Jump In & Play"}
             </h2>
@@ -215,7 +215,7 @@ export function StandaloneArcadeApp() {
     root.style.setProperty("--acc", DEFAULT_THEME.acc);
     root.style.setProperty("--bg", isDark ? DEFAULT_THEME.bgD : DEFAULT_THEME.bgL);
     root.style.setProperty("--rad", `${DEFAULT_THEME.rad || 12}px`);
-    document.title = "AFL Daily Arcade — 12 Footy Stat Games";
+    document.title = "Footy Daily Arcade — 12 Footy Stat Games";
   }, [isDark, favClub]);
 
   const showCrewLink = !isDedicatedArcadeHost();
@@ -327,24 +327,24 @@ export function StandaloneArcadeApp() {
                 />
                 <text
                   x="20"
-                  y="25.5"
+                  y="24.5"
                   textAnchor="middle"
                   fill="#f0b929"
                   fontFamily="Anton, Impact, sans-serif"
-                  fontSize="15.5"
-                  letterSpacing="0.8"
+                  fontSize="11.5"
+                  letterSpacing="0.5"
                 >
-                  AFL
+                  FOOTY
                 </text>
                 <text
                   x="20"
-                  y="34"
+                  y="33.5"
                   textAnchor="middle"
                   fill="#ffffff"
                   fontFamily="Inter, sans-serif"
                   fontWeight="800"
-                  fontSize="6"
-                  letterSpacing="1.2"
+                  fontSize="5.8"
+                  letterSpacing="1.1"
                 >
                   ARCADE
                 </text>
@@ -352,8 +352,8 @@ export function StandaloneArcadeApp() {
             </span>
             <div style={{ minWidth: 0 }}>
               <h1 className="brand-title">
-                <span className="brand-title-full">AFL Daily Arcade</span>
-                <span className="brand-title-mob">AFL Arcade</span>
+                <span className="brand-title-full">Footy Daily Arcade</span>
+                <span className="brand-title-mob">Footy Arcade</span>
               </h1>
               <div className="brand-sub">
                 <span>12 Daily Footy Stat Games</span>

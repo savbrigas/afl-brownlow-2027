@@ -13,7 +13,7 @@ export function VaultUnlockModal({ reason = "archive", onUnlocked, onClose }) {
       ? "Unlock Unlimited Practice Mode"
       : reason === "archive"
         ? "Unlock the Past Days Archive"
-        : "Unlock the AFL Daily Arcade Vault";
+        : "Unlock the Footy Daily Arcade Vault";
 
   const handleVerify = async (e) => {
     e.preventDefault();
@@ -50,7 +50,7 @@ export function VaultUnlockModal({ reason = "archive", onUnlocked, onClose }) {
         className="mod mod-mob-sheet vault-mod"
         role="dialog"
         aria-modal="true"
-        aria-label="Unlock AFL Daily Arcade Supporter Vault"
+        aria-label="Unlock Footy Daily Arcade Supporter Vault"
       >
         <div className="vault-hero">
           <div className="mod-head" style={{ marginBottom: 4 }}>

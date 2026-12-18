@@ -609,12 +609,12 @@ export function DailyArcadeTab({
               : `DAILY PUZZLE #${puzzleNum} · ${todayKey} (MELBOURNE TIME)`}
           </div>
           <h2 className="bc-hero-title">
-            AFL DAILY <span>ARCADE</span>
+            FOOTY DAILY <span>ARCADE</span>
           </h2>
           <p className="bc-hero-sub">
             {isPublicMode
-              ? "12 fresh AFL stat & official Brownlow vote puzzles every day. Build streaks, test your footy brain & climb the live leaderboard."
-              : "Same 12 daily puzzles shared live with AFL Daily Arcade. Build streaks and climb the Crew or Public ladder."}
+              ? "12 fresh Aussie Rules stat & medal-vote puzzles every day. Build streaks, test your footy brain & climb the live leaderboard."
+              : "Same 12 daily puzzles shared live with Footy Daily Arcade. Build streaks and climb the Crew or Public ladder."}
           </p>
           <div className="bc-hero-stats">
             <span className="bc-stat is-gold">
@@ -638,7 +638,7 @@ export function DailyArcadeTab({
               style={{ marginLeft: "auto" }}
               onClick={handleCopyPublicUrl}
             >
-              &#128279; Share AFL Daily Arcade
+              &#128279; Share Footy Daily Arcade
             </button>
           </div>
         </div>
@@ -778,7 +778,7 @@ export function DailyArcadeTab({
               {boardGameFilter === "all"
                 ? effectiveScope === "crew"
                   ? "Brownlow Crew Arcade Leaderboard"
-                  : "Public AFL Arcade Leaderboard"
+                  : "Public Footy Arcade Leaderboard"
                 : (() => {
                     const gm = liveGames.find((g) => g.id === boardGameFilter);
                     return gm
@@ -898,7 +898,7 @@ export function DailyArcadeTab({
                           {row.isSupporter && (
                             <span
                               className="arc-sup-badge"
-                              title="AFL Daily Arcade Supporter"
+                              title="Footy Daily Arcade Supporter"
                             >
                               ☕
                             </span>
@@ -978,7 +978,7 @@ export function DailyArcadeTab({
               <div>
                 <strong>☕ Supporter Vault Active</strong>
                 <div className="sub" style={{ fontSize: 12 }}>
-                  Thank you for supporting AFL Daily Arcade! Enjoy unlimited
+                  Thank you for supporting Footy Daily Arcade! Enjoy unlimited
                   Past Days Archive &amp; Practice Mode.
                 </div>
               </div>
@@ -994,7 +994,7 @@ export function DailyArcadeTab({
           ) : (
             <div className="arc-bmc-row">
               <div>
-                <strong>☕ Enjoying AFL Daily Arcade?</strong>
+                <strong>☕ Enjoying Footy Daily Arcade?</strong>
                 <div className="sub" style={{ fontSize: 12 }}>
                   Shout us a coffee to unlock the 45-Day Past Archive, Unlimited
                   Practice Mode &amp; a Gold Supporter badge.

@@ -537,7 +537,7 @@ export function AdminTab({
                   }
                 }}
               >
-                &#128279; Copy AFL Daily Arcade Link
+                &#128279; Copy Footy Daily Arcade Link
               </button>
             </div>
           </CollapsibleCard>

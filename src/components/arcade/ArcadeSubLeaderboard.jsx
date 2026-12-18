@@ -158,7 +158,7 @@ export function ArcadeSubLeaderboard({
                       {row.isSupporter && (
                         <span
                           className="arc-sup-badge"
-                          title="AFL Daily Arcade Supporter"
+                          title="Footy Daily Arcade Supporter"
                         >
                           ☕
                         </span>

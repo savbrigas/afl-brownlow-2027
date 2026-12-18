@@ -11,7 +11,7 @@ export const DEFAULT_VIP_CODE = "SHERRIN27";
 const CREW_PIN_STORAGE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_crew_pin_verified`;
 
 export const PUBLIC_ARCADE_URL = (
-  import.meta.env.VITE_ARCADE_URL || "https://afl-daily-arcade.vercel.app"
+  import.meta.env.VITE_ARCADE_URL || "https://footy-daily-arcade.vercel.app"
 ).replace(/\/+$/, "");
 
 export function isDedicatedArcadeHost() {

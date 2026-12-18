@@ -55,7 +55,7 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     return res.status(200).json({
       ok: true,
-      service: "AFL Daily Arcade — Buy Me a Coffee Webhook",
+      service: "Footy Daily Arcade — Buy Me a Coffee Webhook",
       signatureVerification: Boolean((process.env.BMC_WEBHOOK_SECRET || "").trim()),
     });
   }
