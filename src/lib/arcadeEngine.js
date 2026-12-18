@@ -1,5 +1,29 @@
 import { CONFIG } from "../data/config";
 
+export const ARCADE_CATEGORIES = [
+  {
+    id: "stats",
+    label: "Stat & Number Challenges",
+    short: "Stats",
+    icon: "📊",
+    desc: "Grids, top-10 lists, targets & rankings",
+  },
+  {
+    id: "detective",
+    label: "Player Detective",
+    short: "Detective",
+    icon: "🕵️",
+    desc: "Mystery players, careers & teammate links",
+  },
+  {
+    id: "brownlow",
+    label: "Brownlow Vote Games",
+    short: "Brownlow",
+    icon: "🏅",
+    desc: "Official umpires' 3-2-1 votes",
+  },
+];
+
 export const ARCADE_GAMES = [
   {
     id: "footydle",
@@ -7,6 +31,7 @@ export const ARCADE_GAMES = [
     name: "Footydle",
     short: "Footydle",
     cat: "AFL Stats",
+    subCat: "detective",
     icon: "🎯",
     maxPts: 100,
     live: true,
@@ -20,6 +45,7 @@ export const ARCADE_GAMES = [
     name: "Top-10 Blitz",
     short: "Top-10",
     cat: "AFL Stats",
+    subCat: "stats",
     icon: "🔟",
     maxPts: 100,
     live: true,
@@ -33,6 +59,7 @@ export const ARCADE_GAMES = [
     name: "Footy Grid 3×3",
     short: "3×3 Grid",
     cat: "AFL Stats",
+    subCat: "stats",
     icon: "🧩",
     maxPts: 100,
     live: true,
@@ -46,6 +73,7 @@ export const ARCADE_GAMES = [
     name: "Higher or Lower",
     short: "Hi / Lo",
     cat: "AFL Stats",
+    subCat: "stats",
     icon: "📈",
     maxPts: 100,
     live: true,
@@ -59,6 +87,7 @@ export const ARCADE_GAMES = [
     name: "Career Path",
     short: "Career",
     cat: "AFL Stats",
+    subCat: "detective",
     icon: "🧭",
     maxPts: 100,
     live: true,
@@ -72,6 +101,7 @@ export const ARCADE_GAMES = [
     name: "Blind Box Score",
     short: "Box Score",
     cat: "AFL Stats",
+    subCat: "detective",
     icon: "📋",
     maxPts: 100,
     live: true,
@@ -85,6 +115,7 @@ export const ARCADE_GAMES = [
     name: "Umpire's Eye 3-2-1",
     short: "Umpire 3-2-1",
     cat: "Brownlow Votes",
+    subCat: "brownlow",
     icon: "🏅",
     maxPts: 100,
     live: true,
@@ -98,6 +129,7 @@ export const ARCADE_GAMES = [
     name: "Who Polled the 3?",
     short: "Who Got 3v",
     cat: "Brownlow Votes",
+    subCat: "brownlow",
     icon: "⚖️",
     maxPts: 100,
     live: true,
@@ -111,6 +143,7 @@ export const ARCADE_GAMES = [
     name: "Brownlow Hi/Lo",
     short: "BV Hi/Lo",
     cat: "Brownlow Votes",
+    subCat: "brownlow",
     icon: "🥇",
     maxPts: 100,
     live: true,
@@ -124,6 +157,7 @@ export const ARCADE_GAMES = [
     name: "Stat Target",
     short: "Target",
     cat: "AFL Stats",
+    subCat: "stats",
     icon: "🎲",
     maxPts: 100,
     live: true,
@@ -137,6 +171,7 @@ export const ARCADE_GAMES = [
     name: "Teammate Chain",
     short: "Chain",
     cat: "AFL Stats",
+    subCat: "detective",
     icon: "🔗",
     maxPts: 100,
     live: true,
@@ -150,6 +185,7 @@ export const ARCADE_GAMES = [
     name: "Stat Ladder",
     short: "Rank 5",
     cat: "AFL Stats",
+    subCat: "stats",
     icon: "🪜",
     maxPts: 100,
     live: true,
@@ -457,7 +493,7 @@ export function calcUserStatsFromRows(rows = [], playerId, gameId, todayKey) {
 export function calcLeaderboardFromRows(
   rows = [],
   todayKey,
-  { scope = "public", currentPlayer = null } = {}
+  { scope = "public", currentPlayer = null, sortBy = "total" } = {}
 ) {
   const liveGames = ARCADE_GAMES.filter((g) => g.live);
   const playerMap = new Map();
@@ -540,13 +576,24 @@ export function calcLeaderboardFromRows(
     };
   });
 
-  board.sort(
-    (a, b) =>
+  board.sort((a, b) => {
+    if (sortBy === "today") {
+      const aT = a.todayDone > 0 ? a.todayPts : -1;
+      const bT = b.todayDone > 0 ? b.todayPts : -1;
+      return (
+        bT - aT ||
+        b.totalPts - a.totalPts ||
+        b.totalWins - a.totalWins ||
+        a.nickname.localeCompare(b.nickname)
+      );
+    }
+    return (
       b.totalPts - a.totalPts ||
       b.todayPts - a.todayPts ||
       b.totalWins - a.totalWins ||
       a.nickname.localeCompare(b.nickname)
-  );
+    );
+  });
   return board;
 }
 

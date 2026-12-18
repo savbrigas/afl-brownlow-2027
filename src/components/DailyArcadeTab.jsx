@@ -1,5 +1,6 @@
 import { Suspense, lazy, useMemo, useState } from "react";
 import {
+  ARCADE_CATEGORIES,
   ARCADE_GAMES,
   buildTodayMapForGame,
   calcLeaderboardFromRows,
@@ -20,11 +21,11 @@ import {
   saveArchiveResult,
 } from "../lib/arcadeService";
 import { hapticTap } from "../lib/haptics";
-import { ClubBadge } from "./ClubBadge";
 import {
   ArcadeArenaStage,
   ArcadeThemedCard,
 } from "./arcade/ArcadeArenaTheme";
+import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
 import { ArcadeSubLeaderboard } from "./arcade/ArcadeSubLeaderboard";
 import { HowToPlayModal } from "./arcade/HowToPlayModal";
 import { VaultUnlockModal } from "./arcade/VaultUnlockModal";
@@ -145,18 +146,17 @@ export function DailyArcadeTab({
   const playerName = playerProfile?.nickname || "Player";
 
   const liveGames = useMemo(() => ARCADE_GAMES.filter((g) => g.live), []);
+  const orderedLiveGames = useMemo(
+    () =>
+      ARCADE_CATEGORIES.flatMap((c) =>
+        liveGames.filter((g) => g.subCat === c.id)
+      ),
+    [liveGames]
+  );
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const favoriteGames = useMemo(
-    () => liveGames.filter((g) => favoriteSet.has(g.id)),
-    [liveGames, favoriteSet]
-  );
-  const aflGames = useMemo(
-    () => ARCADE_GAMES.filter((g) => g.cat === "AFL Stats"),
-    []
-  );
-  const brownlowGames = useMemo(
-    () => ARCADE_GAMES.filter((g) => g.cat === "Brownlow Votes"),
-    []
+    () => orderedLiveGames.filter((g) => favoriteSet.has(g.id)),
+    [orderedLiveGames, favoriteSet]
   );
 
   const handleToggleFavorite = (gameId) => {
@@ -278,12 +278,46 @@ export function DailyArcadeTab({
     if (gid && !hasSeenHowTo(gid)) {
       setHowToGameId(gid);
     }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleNavHome = () => {
+    setActiveGameId(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleNavLeaderboard = (filterId) => {
+    setBoardGameFilter(filterId || "all");
+    setActiveGameId(null);
+    window.setTimeout(() => {
+      const el = document.getElementById("arc-leaderboard");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 70);
   };
 
   const closeHowTo = () => {
     if (howToGameId) markSeenHowTo(howToGameId);
     setHowToGameId(null);
   };
+
+  const completedIdsForDate = new Set(
+    liveGames
+      .filter((g) => Boolean(getResultForDate(g.id, effectiveDateKey)))
+      .map((g) => g.id)
+  );
+
+  const arcadeNavBar = (
+    <ArcadeNavBar
+      categories={ARCADE_CATEGORIES}
+      games={orderedLiveGames}
+      activeGameId={activeGameId}
+      boardGameFilter={boardGameFilter}
+      completedIds={completedIdsForDate}
+      onHome={handleNavHome}
+      onOpenGame={openGame}
+      onOpenLeaderboard={handleNavLeaderboard}
+    />
+  );
 
   const vaultModal = vaultModalReason ? (
     <VaultUnlockModal
@@ -313,6 +347,8 @@ export function DailyArcadeTab({
 
     return (
       <section className="tab-pane">
+        {arcadeNavBar}
+
         <div className="arc-topbar">
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <button
@@ -362,22 +398,6 @@ export function DailyArcadeTab({
                 </button>
               )}
             </div>
-          </div>
-
-          <div className="seg arc-quick-pills">
-            {liveGames.map((g) => {
-              const done = Boolean(getResultForDate(g.id, effectiveDateKey));
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={activeGameId === g.id ? "active" : ""}
-                  onClick={() => openGame(g.id)}
-                >
-                  {g.icon} {g.short} {done ? "✓" : ""}
-                </button>
-              );
-            })}
           </div>
         </div>
 
@@ -593,6 +613,7 @@ export function DailyArcadeTab({
           <ArcadeSubLeaderboard
             key={meta.id}
             gameMeta={meta}
+            allGames={orderedLiveGames}
             arcadeRows={arcadeRows}
             todayKey={todayKey}
             playerProfile={playerProfile}
@@ -601,6 +622,8 @@ export function DailyArcadeTab({
             onChangeScope={setBoardScope}
             isPublicMode={isPublicMode}
             iFinishedToday={Boolean(myStatsByGame[meta.id]?.todayResult)}
+            myStatsByGame={myStatsByGame}
+            completedTodayCount={completedToday}
             collapsible
           />
         )}
@@ -630,6 +653,8 @@ export function DailyArcadeTab({
 
   return (
     <section className="tab-pane arc-hub nyt-hub">
+      {arcadeNavBar}
+
       {/* Top NYT-Games-Style Supporter Vault Payment Banner */}
       {isPublicMode && !hasVault && (
         <div className="nyt-promo-bar">
@@ -832,46 +857,45 @@ export function DailyArcadeTab({
         </>
       )}
 
-      {/* Section 1: General Footy Stat Games */}
-      <div className="nyt-sec-head">
-        <h3>Footy Stat Games</h3>
-        <span className="sub">Career, season &amp; match puzzles</span>
-      </div>
-
-      <div className="nyt-tile-grid">
-        {aflGames.map((g) => renderGameCard(g))}
-      </div>
-
-      {/* Section 2: Pure Brownlow Vote Games */}
-      <div className="nyt-sec-head" style={{ marginTop: 22 }}>
-        <h3>Brownlow Vote Games</h3>
-        <span className="sub">Official umpires&apos; 3-2-1 votes</span>
-      </div>
-
-      <div className="nyt-tile-grid">
-        {brownlowGames.map((g) => renderGameCard(g))}
-      </div>
+      {/* Categorised Game Sections: Stat & Number Challenges → Player Detective → Brownlow Vote Games */}
+      {ARCADE_CATEGORIES.map((cat, idx) => {
+        const catGames = orderedLiveGames.filter((g) => g.subCat === cat.id);
+        return (
+          <div key={cat.id} style={idx > 0 ? { marginTop: 22 } : undefined}>
+            <div className="nyt-sec-head">
+              <h3>
+                {cat.icon} {cat.label}
+              </h3>
+              <span className="sub">{cat.desc}</span>
+            </div>
+            <div className="nyt-tile-grid">
+              {catGames.map((g) => renderGameCard(g))}
+            </div>
+          </div>
+        );
+      })}
 
       {/* Live Arcade Leaderboard (Overall + Per-Game Sub-Leaderboards) */}
-      <div className="card" style={{ marginTop: 18, padding: 14 }}>
+      <div id="arc-leaderboard" className="card arc-lb-card">
         <div className="pm-sec-head" style={{ marginBottom: 10 }}>
           <div>
             <strong style={{ fontSize: 15 }}>
               {boardGameFilter === "all"
                 ? effectiveScope === "crew"
                   ? "Brownlow Crew Arcade Leaderboard"
-                  : "Public Footy Arcade Leaderboard"
+                  : "Footy Daily Arcade Leaderboard"
                 : (() => {
-                    const gm = liveGames.find((g) => g.id === boardGameFilter);
+                    const gm = orderedLiveGames.find(
+                      (g) => g.id === boardGameFilter
+                    );
                     return gm
-                      ? `${gm.icon} ${gm.name} — ${
-                          effectiveScope === "crew" ? "Crew" : "Public"
-                        } Leaderboard`
+                      ? `${gm.icon} ${gm.name} Leaderboard`
                       : "Arcade Leaderboard";
                   })()}
             </strong>
             <div className="sub" style={{ fontSize: 11.5 }}>
-              Today&apos;s scores stay locked (&#128274;) until you finish your own attempt
+              Today&apos;s points stay locked (&#128274;) until you finish your
+              own attempt
             </div>
           </div>
           {!isPublicMode ? (
@@ -881,14 +905,14 @@ export function DailyArcadeTab({
                 className={boardScope === "crew" ? "active" : ""}
                 onClick={() => setBoardScope("crew")}
               >
-                Brownlow Crew
+                Crew
               </button>
               <button
                 type="button"
                 className={boardScope === "public" ? "active" : ""}
                 onClick={() => setBoardScope("public")}
               >
-                Everyone (Public)
+                Public
               </button>
             </div>
           ) : (
@@ -914,9 +938,9 @@ export function DailyArcadeTab({
               setBoardGameFilter("all");
             }}
           >
-            🏆 Overall (All {liveGames.length})
+            🏆 Overall
           </button>
-          {liveGames.map((g) => (
+          {orderedLiveGames.map((g) => (
             <button
               key={g.id}
               type="button"
@@ -933,123 +957,29 @@ export function DailyArcadeTab({
           ))}
         </div>
 
-        {boardGameFilter !== "all" ? (
-          (() => {
-            const gm = liveGames.find((g) => g.id === boardGameFilter);
-            if (!gm) return null;
-            return (
-              <ArcadeSubLeaderboard
-                key={`hub-${gm.id}`}
-                gameMeta={gm}
-                arcadeRows={arcadeRows}
-                todayKey={todayKey}
-                playerProfile={playerProfile}
-                effectiveScope={effectiveScope}
-                boardScope={boardScope}
-                isPublicMode={isPublicMode}
-                iFinishedToday={Boolean(myStatsByGame[gm.id]?.todayResult)}
-                collapsible={false}
-                onPlayGame={openGame}
-              />
-            );
-          })()
-        ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Player</th>
-                  <th className="r">All-Time Pts</th>
-                  <th className="r">Played</th>
-                  <th className="r">Win %</th>
-                  <th className="r">Streak</th>
-                  <th>Today ({todayKey.slice(5)})</th>
-                </tr>
-              </thead>
-              <tbody>
-                {leaderboard.slice(0, 50).map((row, idx) => {
-                  const isMe = row.playerId === playerId;
-                  return (
-                    <tr key={row.playerId} className={isMe ? "is-me-row" : ""}>
-                      <td className="num">{idx + 1}</td>
-                      <td>
-                        <div className="player-cell">
-                          {row.club && <ClubBadge code={row.club} showCode={false} />}
-                          <strong>{row.nickname}</strong>
-                          {row.isSupporter && (
-                            <span
-                              className="arc-sup-badge"
-                              title="Footy Daily Arcade Supporter"
-                            >
-                              ☕
-                            </span>
-                          )}
-                          {isMe && (
-                            <span className="reveal-me-tag" style={{ marginLeft: 4 }}>
-                              You
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="r">
-                        <strong>{row.totalPts}</strong>
-                      </td>
-                      <td className="r num">{row.totalPlayed}</td>
-                      <td className="r num">{row.winPct}%</td>
-                      <td className="r num">
-                        {row.maxStreak > 0 ? `🔥${row.maxStreak}` : "—"}
-                      </td>
-                      <td>
-                        <div className="arc-lb-today">
-                          {liveGames.map((g) => {
-                            const res = row.byGame[g.id]?.todayResult;
-                            const iFinished = Boolean(
-                              myStatsByGame[g.id]?.todayResult
-                            );
-                            if (!res) {
-                              return (
-                                <span
-                                  key={g.id}
-                                  className="arc-lb-pill is-pending"
-                                  title={`${row.nickname} hasn't played ${g.name} today`}
-                                >
-                                  {g.icon} —
-                                </span>
-                              );
-                            }
-                            if (!iFinished && !isMe) {
-                              return (
-                                <span
-                                  key={g.id}
-                                  className="arc-lb-pill is-locked"
-                                  title={`Play today's ${g.name} to reveal ${row.nickname}'s score`}
-                                >
-                                  {g.icon} &#128274;
-                                </span>
-                              );
-                            }
-                            return (
-                              <span
-                                key={g.id}
-                                className={`arc-lb-pill ${
-                                  res.won ? "is-won" : "is-lost"
-                                }`}
-                                title={`${row.nickname}: ${res.summary} (${res.score} pts)`}
-                              >
-                                {g.icon} {res.summary}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <ArcadeSubLeaderboard
+          key={`hub-${boardGameFilter}`}
+          gameMeta={
+            boardGameFilter === "all"
+              ? null
+              : orderedLiveGames.find((g) => g.id === boardGameFilter) || null
+          }
+          arcadeRows={arcadeRows}
+          todayKey={todayKey}
+          playerProfile={playerProfile}
+          effectiveScope={effectiveScope}
+          boardScope={boardScope}
+          isPublicMode={isPublicMode}
+          iFinishedToday={
+            boardGameFilter === "all"
+              ? completedToday > 0
+              : Boolean(myStatsByGame[boardGameFilter]?.todayResult)
+          }
+          myStatsByGame={myStatsByGame}
+          completedTodayCount={completedToday}
+          collapsible={false}
+          onPlayGame={openGame}
+        />
       </div>
 
       {vaultModal}
