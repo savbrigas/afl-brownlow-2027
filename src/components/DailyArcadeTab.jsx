@@ -392,7 +392,7 @@ export function DailyArcadeTab({
 
       {/* Section 1: General AFL Stat Games */}
       <div className="arc-section-head">
-        <h3>General AFL Stat Games (1–6)</h3>
+        <h3>General AFL Stat Games</h3>
         <span className="sub" style={{ fontSize: 12 }}>
           Pure AFL career, season &amp; match stats (2000–2026)
         </span>
@@ -402,7 +402,7 @@ export function DailyArcadeTab({
 
       {/* Section 2: Pure Brownlow Vote Games */}
       <div className="arc-section-head" style={{ marginTop: 18 }}>
-        <h3>Pure Brownlow Vote Games (7–9)</h3>
+        <h3>Pure Brownlow Vote Games</h3>
         <span className="sub" style={{ fontSize: 12 }}>
           Strictly official AFL umpires&apos; 3-2-1 Brownlow votes
         </span>

@@ -10,8 +10,50 @@ import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
-const MAX_GUESSES = 6;
-const SCORE_BY_TRY = [100, 90, 80, 70, 60, 50];
+const MAX_GUESSES = 7;
+const SCORE_BY_TRY = [100, 90, 80, 70, 60, 50, 40];
+
+const CLUB_STATE = {
+  ADE: "SA",
+  PTA: "SA",
+  BRL: "QLD",
+  GCS: "QLD",
+  SYD: "NSW",
+  GWS: "NSW",
+  FRE: "WA",
+  WCE: "WA",
+  CAR: "VIC",
+  COL: "VIC",
+  ESS: "VIC",
+  GEE: "VIC",
+  HAW: "VIC",
+  MEL: "VIC",
+  NTH: "VIC",
+  RIC: "VIC",
+  STK: "VIC",
+  WBD: "VIC",
+};
+
+const CLUB_COLORS = {
+  ADE: ["Navy", "Red", "Gold"],
+  BRL: ["Maroon", "Blue", "Gold"],
+  CAR: ["Navy", "White"],
+  COL: ["Black", "White"],
+  ESS: ["Red", "Black"],
+  FRE: ["Purple", "White"],
+  GEE: ["Navy", "White"],
+  GCS: ["Red", "Gold", "Blue"],
+  GWS: ["Orange", "Charcoal", "White"],
+  HAW: ["Brown", "Gold"],
+  MEL: ["Navy", "Red"],
+  NTH: ["Blue", "White"],
+  PTA: ["Black", "White", "Teal"],
+  RIC: ["Black", "Yellow"],
+  STK: ["Red", "White", "Black"],
+  SYD: ["Red", "White"],
+  WCE: ["Blue", "Gold"],
+  WBD: ["Red", "White", "Blue"],
+};
 
 let cachedData = null;
 let dataPromise = null;
@@ -30,15 +72,25 @@ function compareGuess(guess, target) {
   const [, gClub, gPrev, gNum, gAge, gGames, gGoals, gDebut, gRole] = guess;
   const [, tClub, tPrev, tNum, tAge, tGames, tGoals, tDebut, tRole] = target;
 
-  // Club: green if exact, yellow if either played for the other's current club or shared former club
+  const gState = CLUB_STATE[gClub] || "VIC";
+  const tState = CLUB_STATE[tClub] || "VIC";
+
+  // Club: green if exact; yellow if former club OR shares official jumper colour(s)
   let clubTone = "miss";
+  let clubHint = "";
   if (gClub === tClub) {
     clubTone = "exact";
-  } else if (
-    (gPrev || []).includes(tClub) ||
-    (tPrev || []).includes(gClub)
-  ) {
+  } else if ((gPrev || []).includes(tClub) || (tPrev || []).includes(gClub)) {
     clubTone = "close";
+    clubHint = "Ex-club";
+  } else {
+    const gCols = CLUB_COLORS[gClub] || [];
+    const tCols = CLUB_COLORS[tClub] || [];
+    const shared = gCols.filter((c) => tCols.includes(c));
+    if (shared.length > 0) {
+      clubTone = "close";
+      clubHint = shared.slice(0, 2).join("/");
+    }
   }
 
   const cmpNum = (val, tgt, closeTol) => {
@@ -51,7 +103,8 @@ function compareGuess(guess, target) {
   };
 
   return {
-    club: { val: gClub, tone: clubTone },
+    club: { val: gClub, tone: clubTone, hint: clubHint },
+    state: { val: gState, tone: gState === tState ? "exact" : "miss" },
     role: { val: gRole, tone: gRole === tRole ? "exact" : "miss" },
     num: { val: gNum ? `#${gNum}` : "—", ...cmpNum(gNum, tNum, 3) },
     age: { val: gAge, ...cmpNum(gAge, tAge, 2) },
@@ -77,7 +130,7 @@ export function FootydleGame({
   onToast,
 }) {
   const [players, setPlayers] = useState(() => cachedData);
-  const [mode, setMode] = useState("daily"); // "daily" | "practice"
+  const [mode, setMode] = useState("daily");
   const [practiceIdx, setPracticeIdx] = useState(0);
   const [query, setQuery] = useState("");
 
@@ -152,13 +205,22 @@ export function FootydleGame({
     const solvedNow = playerName === target[0];
     const failedNow = !solvedNow && next.length >= MAX_GUESSES;
     if (solvedNow || failedNow) {
-      const score = solvedNow ? SCORE_BY_TRY[next.length - 1] || 50 : 0;
+      const score = solvedNow ? SCORE_BY_TRY[next.length - 1] || 40 : 0;
       const rows = next
         .map((n) => byName[n])
         .filter(Boolean)
         .map((g) => {
           const c = compareGuess(g, target);
-          return [c.club.tone, c.role.tone, c.num.tone, c.age.tone, c.games.tone, c.goals.tone, c.debut.tone]
+          return [
+            c.club.tone,
+            c.state.tone,
+            c.role.tone,
+            c.num.tone,
+            c.age.tone,
+            c.games.tone,
+            c.goals.tone,
+            c.debut.tone,
+          ]
             .map(emojiForTone)
             .join("");
         });
@@ -178,7 +240,16 @@ export function FootydleGame({
     const num = getPuzzleNumber(dateKey);
     const rows = guessObjs.map((g) => {
       const c = compareGuess(g, target);
-      return [c.club.tone, c.role.tone, c.num.tone, c.age.tone, c.games.tone, c.goals.tone, c.debut.tone]
+      return [
+        c.club.tone,
+        c.state.tone,
+        c.role.tone,
+        c.num.tone,
+        c.age.tone,
+        c.games.tone,
+        c.goals.tone,
+        c.debut.tone,
+      ]
         .map(emojiForTone)
         .join("");
     });
@@ -214,14 +285,14 @@ export function FootydleGame({
       <div className="arc-game-head card">
         <div>
           <div className="arc-kicker">
-            GAME 1 · {mode === "daily" ? `DAILY #${getPuzzleNumber(dateKey)}` : "PRACTICE MODE"}
+            {mode === "daily" ? `DAILY #${getPuzzleNumber(dateKey)}` : "PRACTICE MODE"}
           </div>
           <h3 style={{ margin: "2px 0 4px" }}>🎯 Footydle</h3>
           <p className="sub" style={{ margin: 0, fontSize: 12.5 }}>
             Guess the mystery active AFL player in {MAX_GUESSES} tries.{" "}
             <span className="arc-legend-inline">
               <i className="arc-dot is-exact" /> Exact
-              <i className="arc-dot is-close" /> Close / Former Club
+              <i className="arc-dot is-close" /> Close / Shared Club Colours / Ex-Club
             </span>
           </p>
         </div>
@@ -278,7 +349,7 @@ export function FootydleGame({
                     <strong>{pl[0]}</strong>
                   </span>
                   <span className="sub" style={{ fontSize: 11.5 }}>
-                    {pl[1]} · {pl[8]} · #{pl[3] || "—"}
+                    {pl[1]} ({CLUB_STATE[pl[1]] || "VIC"}) · {pl[8]} · #{pl[3] || "—"}
                   </span>
                 </button>
               ))}
@@ -290,9 +361,10 @@ export function FootydleGame({
       {/* Clue Grid */}
       <div className="card arc-board-card">
         <div className="fd-scroll">
-          <div className="fd-grid fd-head">
+          <div className="fd-grid fd-grid-9 fd-head">
             <span>Player</span>
             <span>Club</span>
+            <span>State</span>
             <span>Role</span>
             <span>#</span>
             <span>Age</span>
@@ -305,13 +377,28 @@ export function FootydleGame({
             const cmp = compareGuess(g, target);
             const isHit = g[0] === target[0];
             return (
-              <div key={g[0]} className={`fd-grid fd-row ${isHit ? "is-hit" : ""}`}>
+              <div key={g[0]} className={`fd-grid fd-grid-9 fd-row ${isHit ? "is-hit" : ""}`}>
                 <span className="fd-player" title={g[0]}>
                   <strong>{g[0]}</strong>
                 </span>
-                <span className={`fd-cell is-${cmp.club.tone}`} title={clubName(cmp.club.val)}>
-                  <ClubBadge code={cmp.club.val} showCode={false} />
-                  <span>{cmp.club.val}</span>
+                <span
+                  className={`fd-cell fd-cell-club is-${cmp.club.tone}`}
+                  title={
+                    cmp.club.hint
+                      ? `${clubName(cmp.club.val)} — ${cmp.club.hint}`
+                      : clubName(cmp.club.val)
+                  }
+                >
+                  <span className="fd-club-main">
+                    <ClubBadge code={cmp.club.val} showCode={false} />
+                    <span>{cmp.club.val}</span>
+                  </span>
+                  {cmp.club.hint && (
+                    <span className="fd-club-sub">{cmp.club.hint}</span>
+                  )}
+                </span>
+                <span className={`fd-cell is-${cmp.state.tone}`}>
+                  {cmp.state.val}
                 </span>
                 <span className={`fd-cell is-${cmp.role.tone}`}>{cmp.role.val}</span>
                 <span className={`fd-cell is-${cmp.num.tone}`}>
@@ -335,7 +422,7 @@ export function FootydleGame({
 
           {guessObjs.length === 0 && (
             <div className="sub" style={{ textAlign: "center", padding: "18px 8px" }}>
-              Make your first guess above to unlock club, jumper #, age, games, goals &amp; debut clues.
+              Make your first guess above — Club highlights yellow if colours are shared (e.g. Red/White) or former club, and State lights up green on exact match!
             </div>
           )}
         </div>
@@ -351,18 +438,25 @@ export function FootydleGame({
               </div>
               <div className="arc-answer-row">
                 <ClubBadge code={target[1]} />
-                <button
-                  type="button"
-                  className="club-link-btn"
-                  style={{ fontSize: 18, fontWeight: 900 }}
-                  onClick={() => onOpenPlayer?.(target[0])}
-                >
-                  {target[0]}
-                </button>
+                {onOpenPlayer ? (
+                  <button
+                    type="button"
+                    className="club-link-btn"
+                    style={{ fontSize: 18, fontWeight: 900 }}
+                    onClick={() => onOpenPlayer(target[0])}
+                  >
+                    {target[0]}
+                  </button>
+                ) : (
+                  <strong style={{ fontSize: 18, fontWeight: 900 }}>
+                    {target[0]}
+                  </strong>
+                )}
               </div>
               <div className="sub" style={{ fontSize: 12, marginTop: 3 }}>
-                {clubName(target[1])} · #{target[3]} · {target[8]} · Age {target[4]} ·{" "}
-                {target[5]} games · {target[6]} goals · Debut {target[7]}
+                {clubName(target[1])} ({CLUB_STATE[target[1]] || "VIC"}) · #{target[3]} ·{" "}
+                {target[8]} · Age {target[4]} · {target[5]} games · {target[6]} goals ·
+                Debut {target[7]}
                 {target[2]?.length ? ` · Former: ${target[2].join(", ")}` : ""}
               </div>
             </div>
@@ -381,7 +475,7 @@ export function FootydleGame({
           {mode === "daily" && Object.keys(crewTodayMap).length > 0 && (
             <div className="arc-crew-strip">
               <span className="sub" style={{ fontSize: 11.5, fontWeight: 700 }}>
-                Today&apos;s Crew:
+                Today&apos;s Board:
               </span>
               {Object.entries(crewTodayMap).map(([seat, r]) => (
                 <span

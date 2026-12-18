@@ -11,7 +11,7 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 1,
-    tagline: "Guess today's mystery active AFL player in 6 guesses via club, jumper #, age, games & goals.",
+    tagline: "Guess today's mystery active AFL player in 7 guesses via club colours, state, jumper #, age, games & goals.",
   },
   {
     id: "top10",
@@ -59,7 +59,7 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 2,
-    tagline: "5 progressive career clues (clubs, jumpers, games, highs & coaches) to ID the mystery player.",
+    tagline: "6 progressive clues (clubs & games → years → totals → jumpers → highs → coaches) to ID the mystery player.",
   },
   {
     id: "blindbox",
@@ -95,7 +95,7 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 3,
-    tagline: "5 matches, 4 anonymised stat lines each — pure stat reading to pick the official 3-vote winner.",
+    tagline: "5 matches, 3 anonymised stat lines each (with margin, marks & CP) — 20 pts for 3v, 10 pts for 2v.",
   },
   {
     id: "brownlowhilo",

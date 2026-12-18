@@ -11,7 +11,7 @@ import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
 const ROUND_COUNT = 5;
-const LABELS = ["Player A", "Player B", "Player C", "Player D"];
+const LABELS = ["Player A", "Player B", "Player C"];
 
 let cachedData = null;
 let dataPromise = null;
@@ -45,7 +45,7 @@ export function Blind3vGame({
     return Array.isArray(draft?.answers) ? draft.answers : [];
   });
   const [practiceAnswers, setPracticeAnswers] = useState([]);
-  const [stepReveal, setStepReveal] = useState(null); // { idx, pickedIdx, ok }
+  const [stepReveal, setStepReveal] = useState(null); // { idx, pickedIdx, bv, pts }
 
   useEffect(() => {
     if (cachedData) return;
@@ -61,7 +61,7 @@ export function Blind3vGame({
   const deck = useMemo(() => {
     if (!roundsPool?.length) return [];
     const rng = seededRandom(
-      mode === "daily" ? `${dateKey}::blind3v_v1` : `prac::b3v::${practiceSeed}`
+      mode === "daily" ? `${dateKey}::blind3v_v2` : `prac::b3v2::${practiceSeed}`
     );
     const copy = [...roundsPool];
     const picked = [];
@@ -78,21 +78,34 @@ export function Blind3vGame({
     (deck.length > 0 && curIdx >= deck.length && !stepReveal) ||
     (mode === "daily" && Boolean(todayResult));
 
-  const correctCount = activeAnswers.filter((a) => a.ok).length;
+  const totalPts = activeAnswers.reduce(
+    (sum, a) => sum + (Number(a.pts) || (a.ok ? 20 : 0)),
+    0
+  );
+  const exactCount = activeAnswers.filter((a) => a.ok || a.pts === 20).length;
 
   const handleChoose = (optIdx) => {
     if (isDone || stepReveal || !deck[curIdx]) return;
     const opts = deck[curIdx][3];
     const chosen = opts[optIdx];
-    const ok = chosen[11] === 3;
-    hapticTap(ok ? [8, 18, 10] : 14);
-    setStepReveal({ idx: curIdx, pickedIdx: optIdx, ok });
+    const bv = Number(chosen[13]) || 0;
+    const pts = bv === 3 ? 20 : bv === 2 ? 10 : 0;
+    hapticTap(pts === 20 ? [8, 18, 10] : pts === 10 ? 8 : 14);
+    setStepReveal({ idx: curIdx, pickedIdx: optIdx, bv, pts });
   };
 
   const handleNext = () => {
     if (!stepReveal) return;
     hapticTap(6);
-    const next = [...activeAnswers, { pickedIdx: stepReveal.pickedIdx, ok: stepReveal.ok }];
+    const next = [
+      ...activeAnswers,
+      {
+        pickedIdx: stepReveal.pickedIdx,
+        ok: stepReveal.pts === 20,
+        pts: stepReveal.pts,
+        bv: stepReveal.bv,
+      },
+    ];
     setStepReveal(null);
 
     if (mode === "practice") {
@@ -104,13 +117,13 @@ export function Blind3vGame({
     saveArcadeDraft(currentSeat, "blind3v", dateKey, { answers: next });
 
     if (next.length >= deck.length) {
-      const hits = next.filter((x) => x.ok).length;
-      const score = hits * 20;
+      const score = next.reduce((s, x) => s + (Number(x.pts) || 0), 0);
+      const exact = next.filter((x) => x.ok).length;
       onCompleteDaily?.("blind3v", {
-        won: hits >= 3,
+        won: score >= 60,
         score,
-        hits,
-        summary: `${hits}/${deck.length}`,
+        hits: exact,
+        summary: `${score}/100 (${exact}/5 3v)`,
         answers: next,
       });
     }
@@ -118,8 +131,10 @@ export function Blind3vGame({
 
   const handleShare = async () => {
     const num = getPuzzleNumber(dateKey);
-    const emojis = activeAnswers.map((a) => (a.ok ? "🏅" : "⬛")).join("");
-    const text = `⚖️ Who Polled the 3? #${num} (${currentSeat}) — ${correctCount}/${deck.length}\n${emojis}\nPlay: ${getArcadeShareUrl()}`;
+    const emojis = activeAnswers
+      .map((a) => (a.pts === 20 || a.ok ? "🏅" : a.pts === 10 ? "🟨" : "⬛"))
+      .join("");
+    const text = `⚖️ Who Polled the 3? #${num} (${currentSeat}) — ${totalPts}/100\n${emojis}\nPlay: ${getArcadeShareUrl()}`;
     try {
       await navigator.clipboard.writeText(text);
       onToast?.("Copied 'Who Polled the 3?' result for WhatsApp!");
@@ -152,12 +167,12 @@ export function Blind3vGame({
       <div className="arc-game-head card">
         <div>
           <div className="arc-kicker">
-            GAME 8 · PURE OFFICIAL 3-VOTE READ ·{" "}
+            OFFICIAL 3-VOTE READ ·{" "}
             {mode === "daily" ? `DAILY #${getPuzzleNumber(dateKey)}` : "PRACTICE"}
           </div>
           <h3 style={{ margin: "2px 0 4px" }}>⚖️ Who Polled the 3?</h3>
           <p className="sub" style={{ margin: 0, fontSize: 12.5 }}>
-            5 real AFL matches, 4 anonymised stat lines each (no names, no clubs). Pick who won the official 3 Brownlow votes.
+            5 real matches, 3 anonymised stat lines each (with margin, marks &amp; contested ball). <strong>20 pts</strong> for 3v · <strong>10 pts</strong> for 2v runner-up!
           </p>
         </div>
         <div className="bar-group">
@@ -180,9 +195,7 @@ export function Blind3vGame({
               Practice
             </button>
           </div>
-          <span className="pill p-ok">
-            {correctCount}/{deck.length}
-          </span>
+          <span className="pill p-ok">{totalPts} pts</span>
         </div>
       </div>
 
@@ -191,20 +204,24 @@ export function Blind3vGame({
         {deck.map((_, i) => {
           const ans = activeAnswers[i];
           const isCur = !isDone && i === displayIdx;
+          const cls = ans
+            ? ans.pts === 20 || ans.ok
+              ? "is-ok"
+              : ans.pts === 10
+              ? "is-close"
+              : "is-bad"
+            : isCur
+            ? "is-cur"
+            : "";
           return (
-            <span
-              key={i}
-              className={`hl-dot ${
-                ans ? (ans.ok ? "is-ok" : "is-bad") : isCur ? "is-cur" : ""
-              }`}
-            >
-              {ans ? (ans.ok ? "✓" : "✕") : i + 1}
+            <span key={i} className={`hl-dot ${cls}`}>
+              {ans ? (ans.pts === 20 || ans.ok ? "3" : ans.pts === 10 ? "2" : "✕") : i + 1}
             </span>
           );
         })}
       </div>
 
-      {/* Active 4-Line Card */}
+      {/* Active 3-Line Card */}
       {!isDone && activeRound && (
         <div className="card hl-stage">
           <div className="pm-sec-head" style={{ marginBottom: 12 }}>
@@ -214,8 +231,14 @@ export function Blind3vGame({
               </span>
               <h4 style={{ margin: "2px 0 0", fontSize: 16 }}>
                 {stepReveal
-                  ? `${activeRound[0]} ${activeRound[1]} · ${activeRound[2]}`
-                  : "Which stat line won the official 3 Brownlow votes?"}
+                  ? `${activeRound[0]} ${activeRound[1]} · ${activeRound[2]} (${
+                      stepReveal.pts === 20
+                        ? "Nailed 3v! +20"
+                        : stepReveal.pts === 10
+                        ? "Close — 2v runner-up! +10"
+                        : "0v decoy"
+                    })`
+                  : "Which of these 3 stat lines won the official 3 Brownlow votes?"}
               </h4>
             </div>
             {stepReveal && (
@@ -229,19 +252,24 @@ export function Blind3vGame({
             )}
           </div>
 
-          <div className="b3v-grid">
+          <div className="b3v-grid b3v-grid-3">
             {activeRound[3].map((opt, idx) => {
-              const [pName, club, resTag, di, ki, hb, gl, bh, tk, cl, ho, bv] = opt;
+              const [pName, club, marginTag, di, ki, hb, mk, gl, bh, tk, cl, cp, ho, bv] = opt;
               const isRevealed = Boolean(stepReveal);
               const isWinner = bv === 3;
+              const isRunnerUp = bv === 2;
               const isPicked = stepReveal?.pickedIdx === idx;
               const cardCls = isRevealed
                 ? isWinner
                   ? "is-win"
+                  : isPicked && isRunnerUp
+                  ? "is-close"
                   : isPicked
                   ? "is-lose"
                   : ""
                 : "";
+              const isWinTag = String(marginTag).startsWith("W");
+              const isLossTag = String(marginTag).startsWith("L");
 
               return (
                 <button
@@ -263,15 +291,11 @@ export function Blind3vGame({
                     <div className="bar-group" style={{ gap: 5 }}>
                       <span
                         className={`pill ${
-                          resTag === "W"
-                            ? "p-ok"
-                            : resTag === "L"
-                            ? "p-err"
-                            : "p-info"
+                          isWinTag ? "p-ok" : isLossTag ? "p-err" : "p-info"
                         }`}
                         style={{ fontSize: 10.5, padding: "1px 6px" }}
                       >
-                        {resTag === "W" ? "WIN" : resTag === "L" ? "LOSS" : "DRAW"}
+                        {marginTag}
                       </span>
                       {isRevealed && (
                         <span
@@ -295,10 +319,16 @@ export function Blind3vGame({
                       G.B
                     </span>
                     <span>
+                      <strong>{cp}</strong> CP
+                    </span>
+                    <span>
                       <strong>{cl}</strong> CL
                     </span>
                     <span>
                       <strong>{tk}</strong> TK
+                    </span>
+                    <span>
+                      <strong>{mk}</strong> MK
                     </span>
                     {ho >= 15 && (
                       <span>
@@ -316,18 +346,18 @@ export function Blind3vGame({
       {/* Final Results */}
       {isDone && (
         <>
-          <div className={`card arc-result-card ${correctCount >= 3 ? "is-won" : "is-lost"}`}>
+          <div className={`card arc-result-card ${totalPts >= 60 ? "is-won" : "is-lost"}`}>
             <div className="arc-res-top">
               <div>
                 <div className="arc-kicker">
-                  {correctCount === deck.length
-                    ? "5/5 PURE UMPIRE VISION!"
-                    : correctCount >= 3
+                  {totalPts === 100
+                    ? "PERFECT 100/100 UMPIRE VISION!"
+                    : totalPts >= 60
                     ? "SOLID STAT READING!"
                     : "UMPIRES KEPT YOU GUESSING"}
                 </div>
                 <strong style={{ fontSize: 18 }}>
-                  {correctCount}/{deck.length} Correct · {correctCount * 20}/100 pts
+                  {totalPts}/100 pts · {exactCount}/{deck.length} Exact 3-Vote Picks
                 </strong>
               </div>
               <div className="bar-group">
@@ -345,7 +375,7 @@ export function Blind3vGame({
             {mode === "daily" && Object.keys(crewTodayMap).length > 0 && (
               <div className="arc-crew-strip">
                 <span className="sub" style={{ fontSize: 11.5, fontWeight: 700 }}>
-                  Today&apos;s Crew:
+                  Today&apos;s Board:
                 </span>
                 {Object.entries(crewTodayMap).map(([seat, r]) => (
                   <span
@@ -353,7 +383,7 @@ export function Blind3vGame({
                     className={`pill ${r.won ? "p-ok" : "p-warn"}`}
                     style={{ fontSize: 11 }}
                   >
-                    {seat}: {r.summary} ({r.score}pts)
+                    {seat}: {r.summary}
                   </span>
                 ))}
               </div>
@@ -367,34 +397,45 @@ export function Blind3vGame({
             <div className="t10-list">
               {deck.map((rd, i) => {
                 const ans = activeAnswers[i];
-                const winner = rd[3].find((o) => o[11] === 3);
+                const winner = rd[3].find((o) => o[13] === 3);
                 if (!winner) return null;
+                const badge = ans?.pts === 20 || ans?.ok ? "✓ +20" : ans?.pts === 10 ? "~ +10" : "✕ 0";
                 return (
                   <div
                     key={i}
-                    className={`hl-recap-row ${ans?.ok ? "is-found" : "is-missed"}`}
+                    className={`hl-recap-row ${
+                      ans?.pts === 20 || ans?.ok ? "is-found" : "is-missed"
+                    }`}
                   >
                     <span className="sub" style={{ fontSize: 11, fontWeight: 700 }}>
-                      {ans?.ok ? "✓" : "✕"} {rd[0]} {rd[1]} ({rd[2]})
+                      {badge} · {rd[0]} {rd[1]} ({rd[2]})
                     </span>
-                    <button
-                      type="button"
-                      className="club-link-btn"
+                    <div
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
                         gap: 6,
                         fontSize: 13,
+                        flexWrap: "wrap",
                       }}
-                      onClick={() => onOpenPlayer?.(winner[0])}
                     >
                       <span className="rv-pts rv-3">3</span>
                       <ClubBadge code={winner[1]} showCode={false} />
-                      <strong>{winner[0]}</strong>
+                      {onOpenPlayer ? (
+                        <button
+                          type="button"
+                          className="club-link-btn"
+                          onClick={() => onOpenPlayer(winner[0])}
+                        >
+                          <strong>{winner[0]}</strong>
+                        </button>
+                      ) : (
+                        <strong>{winner[0]}</strong>
+                      )}
                       <span className="sub" style={{ fontSize: 11.5 }}>
-                        ({winner[3]}D · {winner[6]}.{winner[7]} · {winner[9]}CL · {winner[8]}T)
+                        ({winner[2]} · {winner[3]}D · {winner[7]}.{winner[8]} · {winner[11]}CP · {winner[10]}CL)
                       </span>
-                    </button>
+                    </div>
                   </div>
                 );
               })}

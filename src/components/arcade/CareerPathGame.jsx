@@ -10,8 +10,8 @@ import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
-const MAX_CLUES = 5;
-const SCORE_BY_CLUE = [100, 80, 60, 40, 20];
+const MAX_CLUES = 6;
+const SCORE_BY_CLUE = [100, 85, 70, 55, 40, 20];
 
 let cachedData = null;
 let dataPromise = null;
@@ -156,12 +156,12 @@ export function CareerPathGame({
       <div className="arc-game-head card">
         <div>
           <div className="arc-kicker">
-            GAME 5 · 5-CLUE MYSTERY CAREER ·{" "}
+            6-CLUE MYSTERY CAREER ·{" "}
             {mode === "daily" ? `DAILY #${getPuzzleNumber(dateKey)}` : "PRACTICE"}
           </div>
           <h3 style={{ margin: "2px 0 4px" }}>🧭 Career Path</h3>
           <p className="sub" style={{ margin: 0, fontSize: 12.5 }}>
-            Identify the AFL player from progressive career clues. Fewer clues = bigger score (100 → 20 pts).
+            Identify the AFL player from 6 progressive clues. Years stay hidden until Clue 2! (100 → 20 pts)
           </p>
         </div>
         <div className="bar-group">
@@ -187,11 +187,11 @@ export function CareerPathGame({
         </div>
       </div>
 
-      {/* Progressive Clues Stack */}
+      {/* 6 Progressive Clues Stack */}
       <div className="card arc-board-card cp-clues-stack">
-        {/* Clue 1: Club Stints */}
+        {/* Clue 1: Club(s) & Games Played ONLY (No Year Ranges!) */}
         <div className="cp-clue is-open">
-          <div className="cp-clue-lbl">Clue 1 · Club Career Path (100 pts)</div>
+          <div className="cp-clue-lbl">Clue 1 · Club(s) &amp; Games Played (100 pts)</div>
           <div className="cp-stints-row">
             {stints.map((st, idx) => (
               <div key={`${st[0]}-${idx}`} className="cp-stint-chip">
@@ -199,46 +199,64 @@ export function CareerPathGame({
                 <ClubBadge code={st[0]} />
                 <span>
                   <strong>{clubName(st[0])}</strong>{" "}
-                  <span className="sub">
-                    ({st[1]}–{st[2]} · {st[3]}g)
-                  </span>
+                  <span className="sub">({st[3]}g)</span>
                 </span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Clue 2: Career Games & Goals */}
+        {/* Clue 2: Year Ranges per Club */}
         <div className={`cp-clue ${cluesUnlocked >= 2 ? "is-open" : "is-locked"}`}>
-          <div className="cp-clue-lbl">Clue 2 · Career Games &amp; Goals (80 pts)</div>
+          <div className="cp-clue-lbl">Clue 2 · Years at Each Club (85 pts)</div>
           {cluesUnlocked >= 2 ? (
-            <div className="cp-clue-val">
-              <strong>{totals[0]}</strong> AFL Games ·{" "}
-              <strong>{totals[1]}</strong> Career Goals
+            <div className="cp-stints-row">
+              {stints.map((st, idx) => (
+                <div key={`yr-${st[0]}-${idx}`} className="cp-stint-chip">
+                  {idx > 0 && <span className="cp-arrow">&rarr;</span>}
+                  <strong>{st[0]}</strong>:{" "}
+                  <span>
+                    {st[1]}–{st[2]}
+                  </span>
+                </div>
+              ))}
             </div>
           ) : (
-            <span className="sub">Unlocks after 1st guess or Skip</span>
+            <span className="sub">Unlocks after 1st guess or Next Clue</span>
           )}
         </div>
 
-        {/* Clue 3: Jumper Numbers */}
+        {/* Clue 3: Career Total Games & Goals */}
         <div className={`cp-clue ${cluesUnlocked >= 3 ? "is-open" : "is-locked"}`}>
-          <div className="cp-clue-lbl">Clue 3 · Jumper Number(s) Worn (60 pts)</div>
+          <div className="cp-clue-lbl">Clue 3 · Career Games &amp; Goals (70 pts)</div>
           {cluesUnlocked >= 3 ? (
             <div className="cp-clue-val">
-              {jumpers.length
-                ? jumpers.map((j) => `#${j}`).join(" → ")
-                : "No jumper record"}
+              <strong>{totals[0]}</strong> AFL Games ·{" "}
+              <strong>{totals[1]}</strong> Career Goals
             </div>
           ) : (
             <span className="sub">Unlocks after 2nd guess</span>
           )}
         </div>
 
-        {/* Clue 4: Single-Game Career Highs */}
+        {/* Clue 4: Jumper Numbers */}
         <div className={`cp-clue ${cluesUnlocked >= 4 ? "is-open" : "is-locked"}`}>
-          <div className="cp-clue-lbl">Clue 4 · Single-Game Career Highs (40 pts)</div>
+          <div className="cp-clue-lbl">Clue 4 · Jumper Number(s) Worn (55 pts)</div>
           {cluesUnlocked >= 4 ? (
+            <div className="cp-clue-val">
+              {jumpers.length
+                ? jumpers.map((j) => `#${j}`).join(" → ")
+                : "No jumper record"}
+            </div>
+          ) : (
+            <span className="sub">Unlocks after 3rd guess</span>
+          )}
+        </div>
+
+        {/* Clue 5: Single-Game Career Highs */}
+        <div className={`cp-clue ${cluesUnlocked >= 5 ? "is-open" : "is-locked"}`}>
+          <div className="cp-clue-lbl">Clue 5 · Single-Game Career Highs (40 pts)</div>
+          {cluesUnlocked >= 5 ? (
             <div className="cp-clue-val">
               Best: <strong>{highs[1]}</strong> Disposals ·{" "}
               <strong>{highs[0]}</strong> Goals ·{" "}
@@ -246,20 +264,20 @@ export function CareerPathGame({
               <strong>{highs[3]}</strong> Tackles
             </div>
           ) : (
-            <span className="sub">Unlocks after 3rd guess</span>
+            <span className="sub">Unlocks after 4th guess</span>
           )}
         </div>
 
-        {/* Clue 5: Coaches & Initials */}
-        <div className={`cp-clue ${cluesUnlocked >= 5 ? "is-open" : "is-locked"}`}>
-          <div className="cp-clue-lbl">Clue 5 · Coaches &amp; Initials (20 pts)</div>
-          {cluesUnlocked >= 5 ? (
+        {/* Clue 6: Coaches & Initials */}
+        <div className={`cp-clue ${cluesUnlocked >= 6 ? "is-open" : "is-locked"}`}>
+          <div className="cp-clue-lbl">Clue 6 · Coaches &amp; Initials (20 pts)</div>
+          {cluesUnlocked >= 6 ? (
             <div className="cp-clue-val">
               Initials: <strong>{initials}</strong>
               {coaches.length > 0 ? ` · Coached by: ${coaches.join(", ")}` : ""}
             </div>
           ) : (
-            <span className="sub">Final lifeline — unlocks after 4th guess</span>
+            <span className="sub">Final lifeline — unlocks after 5th guess</span>
           )}
         </div>
       </div>
@@ -336,14 +354,20 @@ export function CareerPathGame({
                 {stints[stints.length - 1]?.[0] && (
                   <ClubBadge code={stints[stints.length - 1][0]} />
                 )}
-                <button
-                  type="button"
-                  className="club-link-btn"
-                  style={{ fontSize: 18, fontWeight: 900 }}
-                  onClick={() => onOpenPlayer?.(answerName)}
-                >
-                  {answerName}
-                </button>
+                {onOpenPlayer ? (
+                  <button
+                    type="button"
+                    className="club-link-btn"
+                    style={{ fontSize: 18, fontWeight: 900 }}
+                    onClick={() => onOpenPlayer(answerName)}
+                  >
+                    {answerName}
+                  </button>
+                ) : (
+                  <strong style={{ fontSize: 18, fontWeight: 900 }}>
+                    {answerName}
+                  </strong>
+                )}
               </div>
             </div>
             <div className="bar-group">
@@ -361,7 +385,7 @@ export function CareerPathGame({
           {mode === "daily" && Object.keys(crewTodayMap).length > 0 && (
             <div className="arc-crew-strip">
               <span className="sub" style={{ fontSize: 11.5, fontWeight: 700 }}>
-                Today&apos;s Crew:
+                Today&apos;s Board:
               </span>
               {Object.entries(crewTodayMap).map(([seat, r]) => (
                 <span

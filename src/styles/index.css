@@ -13688,6 +13688,44 @@ button.active .pill-cnt {
   opacity: 1;
 }
 
+/* Footydle 9-Column Grid (with State + Shared Club Colour Hint) & Blind3v Partial Credit */
+.fd-grid-9 {
+  grid-template-columns: minmax(120px, 1.35fr) minmax(82px, 1.15fr) repeat(7, minmax(56px, 0.9fr));
+  min-width: 630px;
+}
+.fd-cell-club {
+  flex-direction: column;
+  gap: 1px;
+  padding: 3px 5px;
+  line-height: 1.1;
+}
+.fd-club-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.fd-club-sub {
+  font-size: 9px;
+  font-weight: 700;
+  opacity: 0.92;
+  letter-spacing: 0.01em;
+}
+.hl-dot.is-close {
+  background: #d97706;
+  border-color: #d97706;
+  color: #ffffff;
+}
+.b3v-card.is-close {
+  border-color: #d97706;
+  background: rgba(217, 119, 6, 0.14);
+}
+@media (min-width: 760px) {
+  .b3v-grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+
 
 
 
