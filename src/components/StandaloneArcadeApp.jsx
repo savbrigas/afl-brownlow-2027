@@ -5,6 +5,7 @@ import {
   isDedicatedArcadeHost,
   mergeArcadeRows,
   readPublicArcadeProfile,
+  readVaultAccess,
   savePublicArcadeProfile,
 } from "../lib/arcadeService";
 import { fireConfetti } from "../lib/confetti";
@@ -164,6 +165,9 @@ function PublicProfileModal({ initialProfile, onSave, onClose, allowClose }) {
 export function StandaloneArcadeApp() {
   const [profile, setProfile] = useState(readPublicArcadeProfile);
   const [profileOpen, setProfileOpen] = useState(() => !readPublicArcadeProfile());
+  const [vaultUnlocked, setVaultUnlocked] = useState(
+    () => readVaultAccess().unlocked
+  );
   const [arcadeRows, setArcadeRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState([]);
@@ -217,7 +221,10 @@ export function StandaloneArcadeApp() {
   const showCrewLink = !isDedicatedArcadeHost();
 
   const handleSaveProfile = async (nextData) => {
-    const saved = savePublicArcadeProfile(nextData);
+    const saved = savePublicArcadeProfile({
+      ...nextData,
+      isSupporter: vaultUnlocked,
+    });
     setProfile(saved);
     setProfileOpen(false);
     try {
@@ -225,7 +232,12 @@ export function StandaloneArcadeApp() {
       setArcadeRows((prev) =>
         prev.map((r) =>
           r.player_id === saved.playerId
-            ? { ...r, nickname: saved.nickname, club: saved.club || "" }
+            ? {
+                ...r,
+                nickname: saved.nickname,
+                club: saved.club || "",
+                is_supporter: Boolean(saved.isSupporter) || Boolean(r.is_supporter),
+              }
             : r
         )
       );
@@ -233,6 +245,27 @@ export function StandaloneArcadeApp() {
       // ignore non-fatal metadata update failure
     }
     addToast(`Welcome, ${saved.nickname}!`);
+  };
+
+  const handleVaultUnlocked = async () => {
+    setVaultUnlocked(true);
+    if (profile) {
+      const upgraded = savePublicArcadeProfile({
+        ...profile,
+        isSupporter: true,
+      });
+      setProfile(upgraded);
+      try {
+        await arcadeService.updatePlayerProfileMeta(upgraded);
+        setArcadeRows((prev) =>
+          prev.map((r) =>
+            r.player_id === upgraded.playerId ? { ...r, is_supporter: true } : r
+          )
+        );
+      } catch {
+        // non-fatal
+      }
+    }
   };
 
   const handleToggleDark = () => {
@@ -247,11 +280,16 @@ export function StandaloneArcadeApp() {
 
   const handleSaveArcadeResult = async (playerProfile, gameId, dateKey, result) => {
     if (!playerProfile?.playerId) return;
+    const enrichedProfile = {
+      ...playerProfile,
+      isSupporter: Boolean(playerProfile.isSupporter || vaultUnlocked),
+    };
     const optimisticRow = {
-      player_id: playerProfile.playerId,
-      nickname: playerProfile.nickname,
-      club: playerProfile.club || "",
+      player_id: enrichedProfile.playerId,
+      nickname: enrichedProfile.nickname,
+      club: enrichedProfile.club || "",
       is_crew: false,
+      is_supporter: Boolean(enrichedProfile.isSupporter),
       game_id: gameId,
       date_key: dateKey,
       won: Boolean(result.won),
@@ -262,7 +300,7 @@ export function StandaloneArcadeApp() {
     };
     setArcadeRows((prev) => mergeArcadeRows([optimisticRow], prev));
     try {
-      await arcadeService.saveScore(playerProfile, gameId, dateKey, result);
+      await arcadeService.saveScore(enrichedProfile, gameId, dateKey, result);
       if (result.won) fireConfetti();
       addToast(`Saved daily score (${result.summary} · ${result.score} pts)`);
     } catch {
@@ -352,7 +390,10 @@ export function StandaloneArcadeApp() {
                   {profile?.nickname ? profile.nickname[0].toUpperCase() : "?"}
                 </span>
               )}
-              <span>{profile?.nickname || "Set Name"}</span>
+              <span>
+                {profile?.nickname || "Set Name"}
+                {vaultUnlocked ? " ☕" : ""}
+              </span>
             </button>
 
             {showCrewLink && (
@@ -389,11 +430,14 @@ export function StandaloneArcadeApp() {
                   playerId: "pub:guest",
                   nickname: "Guest",
                   club: "",
+                  isSupporter: vaultUnlocked,
                   isCrew: false,
                 }
               }
               arcadeRows={arcadeRows}
               isPublicMode
+              vaultUnlocked={vaultUnlocked}
+              onVaultUnlocked={handleVaultUnlocked}
               onSaveArcadeResult={handleSaveArcadeResult}
               onToast={addToast}
             />

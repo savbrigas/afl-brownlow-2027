@@ -33,6 +33,8 @@ export function Blind3vGame({
   crewTodayMap = {},
   onCompleteDaily,
   onOpenPlayer,
+  vaultUnlocked = true,
+  onRequireVault,
   onToast,
 }) {
   const [roundsPool, setRoundsPool] = useState(() => cachedData);
@@ -144,6 +146,10 @@ export function Blind3vGame({
   };
 
   const startPractice = () => {
+    if (!vaultUnlocked) {
+      onRequireVault?.("practice");
+      return;
+    }
     hapticTap(6);
     setPracticeSeed((s) => s + Math.floor(Math.random() * 999 + 1));
     setPracticeAnswers([]);
@@ -192,7 +198,7 @@ export function Blind3vGame({
               className={mode === "practice" ? "active" : ""}
               onClick={startPractice}
             >
-              Practice
+              {vaultUnlocked ? "Practice" : "Practice ☕"}
             </button>
           </div>
           <span className="pill p-ok">{totalPts} pts</span>

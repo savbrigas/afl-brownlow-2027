@@ -37,6 +37,8 @@ export function HigherLowerGame({
   todayResult,
   crewTodayMap = {},
   onCompleteDaily,
+  vaultUnlocked = true,
+  onRequireVault,
   onToast,
 }) {
   const [cards, setCards] = useState(null);
@@ -130,6 +132,10 @@ export function HigherLowerGame({
   };
 
   const startPractice = () => {
+    if (!vaultUnlocked) {
+      onRequireVault?.("practice");
+      return;
+    }
     hapticTap(6);
     setPracticeSeed((s) => s + Math.floor(Math.random() * 999 + 1));
     setPracticeAnswers([]);
@@ -180,7 +186,7 @@ export function HigherLowerGame({
               className={mode === "practice" ? "active" : ""}
               onClick={startPractice}
             >
-              Practice
+              {vaultUnlocked ? "Practice" : "Practice ☕"}
             </button>
           </div>
           <span className="pill p-ok">

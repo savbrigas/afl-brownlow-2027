@@ -74,6 +74,8 @@ export function StatTargetGame({
   crewTodayMap = {},
   onCompleteDaily,
   onOpenPlayer,
+  vaultUnlocked = true,
+  onRequireVault,
   onToast,
 }) {
   const [practiceOffset, setPracticeOffset] = useState(0);
@@ -214,6 +216,10 @@ export function StatTargetGame({
   };
 
   const handleStartPractice = () => {
+    if (!vaultUnlocked) {
+      onRequireVault?.("practice");
+      return;
+    }
     hapticTap(8);
     setPracticeOffset((n) => n + 1);
     setPicks([null, null, null, null, null]);
@@ -308,7 +314,7 @@ export function StatTargetGame({
             </>
           ) : (
             <button type="button" className="btn btn-sm" onClick={handleStartPractice}>
-              Practice Mode
+              {vaultUnlocked ? "Practice Mode" : "Practice Mode ☕"}
             </button>
           )}
         </div>

@@ -155,6 +155,14 @@ export function ArcadeSubLeaderboard({
                     <div className="player-cell">
                       {row.club && <ClubBadge code={row.club} showCode={false} />}
                       <strong>{row.nickname}</strong>
+                      {row.isSupporter && (
+                        <span
+                          className="arc-sup-badge"
+                          title="AFL Daily Arcade Supporter"
+                        >
+                          ☕
+                        </span>
+                      )}
                       {isMe && (
                         <span className="reveal-me-tag" style={{ marginLeft: 4 }}>
                           You

@@ -59,6 +59,8 @@ export function UmpiresEyeGame({
   crewTodayMap = {},
   onCompleteDaily,
   onOpenPlayer,
+  vaultUnlocked = true,
+  onRequireVault,
   onToast,
 }) {
   const [matches, setMatches] = useState(() => cachedData);
@@ -176,6 +178,10 @@ export function UmpiresEyeGame({
   };
 
   const startPractice = () => {
+    if (!vaultUnlocked) {
+      onRequireVault?.("practice");
+      return;
+    }
     if (!matches?.length) return;
     hapticTap(6);
     setPracticeIdx(Math.floor(Math.random() * matches.length));
@@ -221,7 +227,7 @@ export function UmpiresEyeGame({
               className={mode === "practice" ? "active" : ""}
               onClick={startPractice}
             >
-              Practice
+              {vaultUnlocked ? "Practice" : "Practice ☕"}
             </button>
           </div>
         </div>

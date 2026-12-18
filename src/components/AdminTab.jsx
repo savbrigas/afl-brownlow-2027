@@ -3,7 +3,11 @@ import { CONFIG, DEFAULT_THEME, clubName } from "../data/config";
 import { ROUNDS } from "../data/fixtures";
 import { PLAYERS_BY_TEAM, PLAYER_TO_CLUB } from "../data/players";
 import {
+  BMC_URL,
   DEFAULT_CREW_PIN,
+  DEFAULT_VIP_CODE,
+  PUBLIC_ARCADE_URL,
+  arcadeService,
   getArcadeShareUrl,
   saveVerifiedCrewPin,
 } from "../lib/arcadeService";
@@ -105,6 +109,13 @@ export function AdminTab({
   const [crewPinDraft, setCrewPinDraft] = useState(
     () => String(theme?.crewPin || DEFAULT_CREW_PIN)
   );
+  const [vipCodeDraft, setVipCodeDraft] = useState(
+    () => String(theme?.arcadeVipCode || DEFAULT_VIP_CODE)
+  );
+  const [supEmailDraft, setSupEmailDraft] = useState("");
+  const [supNameDraft, setSupNameDraft] = useState("");
+  const [savingVault, setSavingVault] = useState(false);
+  const [supportersOverride, setSupportersOverride] = useState(null);
   const [pushTitle, setPushTitle] = useState("2027 AFL Brownlow Update");
   const [pushBody, setPushBody] = useState(
     "Don't forget to lock in your 3-2-1 votes for this round!"
@@ -510,7 +521,7 @@ export function AdminTab({
                 <strong style={{ fontSize: 13 }}>Public Standalone Arcade URL</strong>
                 <div className="sub" style={{ fontSize: 11.5 }}>
                   Share this link with mates outside the Brownlow crew — opens
-                  straight into all 9 daily games with zero Brownlow tips exposed.
+                  straight into all 12 daily games with zero Brownlow tips exposed.
                 </div>
               </div>
               <button
@@ -526,9 +537,222 @@ export function AdminTab({
                   }
                 }}
               >
-                &#128279; Copy /arcade Link
+                &#128279; Copy AFL Daily Arcade Link
               </button>
             </div>
+          </CollapsibleCard>
+
+          <CollapsibleCard
+            title="☕ Arcade Supporter Vault (Buy Me a Coffee)"
+            subtitle="Manage Past Days Archive & Practice Mode monetization, VIP code & BMC supporters"
+            badge={`VIP: ${theme?.arcadeVipCode || DEFAULT_VIP_CODE}`}
+            defaultOpen={false}
+          >
+            {(() => {
+              const supMap =
+                supportersOverride ||
+                (theme?.arcadeSupporters &&
+                typeof theme.arcadeSupporters === "object"
+                  ? theme.arcadeSupporters
+                  : {});
+              const supList = Object.values(supMap)
+                .filter((s) => s && s.active !== false)
+                .sort((a, b) => String(b.ts || "").localeCompare(String(a.ts || "")));
+              const webhookUrl = `${PUBLIC_ARCADE_URL}/api/bmc-webhook`;
+
+              return (
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <div className="pin-admin-arcade" style={{ marginTop: 0 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ fontSize: 13 }}>Buy Me a Coffee Webhook URL</strong>
+                      <div className="sub" style={{ fontSize: 11.5, wordBreak: "break-all" }}>
+                        Paste into BMC → Integrations → Webhooks:{" "}
+                        <code>{webhookUrl}</code>
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(webhookUrl);
+                            onToast?.("Copied BMC Webhook URL");
+                          } catch {
+                            onToast?.("Could not access clipboard");
+                          }
+                        }}
+                      >
+                        Copy Webhook URL
+                      </button>
+                      <a
+                        href={BMC_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-sm"
+                      >
+                        Open BMC Page ↗
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="fld">
+                    <label htmlFor="vipCodeInp">
+                      VIP / Thank-You Message Passcode (editable)
+                    </label>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input
+                        id="vipCodeInp"
+                        type="text"
+                        className="inp"
+                        maxLength={24}
+                        value={vipCodeDraft}
+                        onChange={(e) =>
+                          setVipCodeDraft(e.target.value.toUpperCase())
+                        }
+                        placeholder={DEFAULT_VIP_CODE}
+                        style={{ maxWidth: 200, letterSpacing: "0.08em", fontWeight: 800 }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-p"
+                        disabled={savingVault || vipCodeDraft.trim().length < 3}
+                        onClick={async () => {
+                          setSavingVault(true);
+                          try {
+                            const saved = await arcadeService.saveVipCode(vipCodeDraft);
+                            onUpdateTheme(
+                              { ...theme, arcadeVipCode: saved },
+                              `VIP Vault code updated to ${saved}`
+                            );
+                          } catch (err) {
+                            onToast?.(err.message || "Could not save VIP code");
+                          } finally {
+                            setSavingVault(false);
+                          }
+                        }}
+                      >
+                        Save Code
+                      </button>
+                    </div>
+                    <div className="sub" style={{ fontSize: 11.5, marginTop: 4 }}>
+                      You can include this code in your Buy Me a Coffee Thank-You
+                      message as a backup, or share it to comp mates!
+                    </div>
+                  </div>
+
+                  <div className="fld">
+                    <label htmlFor="supEmailInp">
+                      Manually Grant Supporter Access (by Email)
+                    </label>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <input
+                        id="supEmailInp"
+                        type="email"
+                        className="inp"
+                        placeholder="supporter@example.com"
+                        value={supEmailDraft}
+                        onChange={(e) => setSupEmailDraft(e.target.value)}
+                        style={{ flex: "1 1 180px" }}
+                      />
+                      <input
+                        type="text"
+                        className="inp"
+                        placeholder="Name (optional)"
+                        value={supNameDraft}
+                        onChange={(e) => setSupNameDraft(e.target.value)}
+                        style={{ flex: "0 1 140px" }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-p"
+                        disabled={savingVault || !supEmailDraft.includes("@")}
+                        onClick={async () => {
+                          setSavingVault(true);
+                          try {
+                            const nextMap = await arcadeService.addManualSupporter(
+                              supEmailDraft,
+                              supNameDraft || "Supporter"
+                            );
+                            setSupportersOverride(nextMap);
+                            setSupEmailDraft("");
+                            setSupNameDraft("");
+                            onToast?.("Supporter Vault access granted!");
+                          } catch (err) {
+                            onToast?.(err.message || "Could not add supporter");
+                          } finally {
+                            setSavingVault(false);
+                          }
+                        }}
+                      >
+                        + Grant Access
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <strong style={{ fontSize: 12.5 }}>
+                      Verified Supporters ({supList.length})
+                    </strong>
+                    {supList.length === 0 ? (
+                      <div className="sub" style={{ fontSize: 12, marginTop: 4 }}>
+                        No Buy Me a Coffee supporters synced yet — new coffees
+                        will appear here automatically once your webhook is connected.
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+                        {supList.map((s) => (
+                          <div
+                            key={s.hash}
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: 8,
+                              padding: "7px 10px",
+                              borderRadius: 9,
+                              background: "var(--sub)",
+                              border: "1px solid var(--bd)",
+                              fontSize: 12,
+                            }}
+                          >
+                            <div>
+                              <strong>☕ {s.name || "Supporter"}</strong>{" "}
+                              <span className="sub">({s.masked})</span>
+                              <div className="sub" style={{ fontSize: 11 }}>
+                                {s.event || "support"} ·{" "}
+                                {s.ts ? String(s.ts).slice(0, 10) : ""}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={savingVault}
+                              onClick={async () => {
+                                setSavingVault(true);
+                                try {
+                                  const nextMap = await arcadeService.removeSupporter(
+                                    s.hash
+                                  );
+                                  setSupportersOverride(nextMap);
+                                  onToast?.("Supporter access revoked");
+                                } catch (err) {
+                                  onToast?.(err.message || "Could not revoke");
+                                } finally {
+                                  setSavingVault(false);
+                                }
+                              }}
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </CollapsibleCard>
 
           <CollapsibleCard

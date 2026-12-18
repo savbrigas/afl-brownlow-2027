@@ -3,7 +3,11 @@ import { isSupabaseConfigured, supabase } from "./supabaseClient";
 
 const PUBLIC_PROFILE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_public_arcade_profile_v1`;
 const LOCAL_SCORES_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_rows_v1`;
+const VAULT_ACCESS_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_vault_v1`;
+const ARCHIVE_RESULTS_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_archive_v1`;
 export const DEFAULT_CREW_PIN = "1993";
+export const BMC_URL = "https://buymeacoffee.com/ssavvidis";
+export const DEFAULT_VIP_CODE = "SHERRIN27";
 const CREW_PIN_STORAGE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_crew_pin_verified`;
 
 export const PUBLIC_ARCADE_URL = (
@@ -55,6 +59,92 @@ export function saveVerifiedCrewPin(pin) {
   }
 }
 
+export async function hashSupporterEmail(email) {
+  const clean = String(email || "").trim().toLowerCase();
+  if (!clean) return "";
+  if (typeof crypto !== "undefined" && crypto.subtle) {
+    const buf = new TextEncoder().encode(clean);
+    const digest = await crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+  return clean;
+}
+
+export function maskEmail(email) {
+  const [local = "", domain = ""] = String(email || "").trim().toLowerCase().split("@");
+  if (!domain) return "***";
+  const prefix = local.slice(0, Math.min(2, local.length));
+  return `${prefix}***@${domain}`;
+}
+
+export function readVaultAccess() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(VAULT_ACCESS_KEY) || "null");
+    if (raw && raw.unlocked) {
+      return {
+        unlocked: true,
+        method: raw.method || "vip",
+        emailHash: raw.emailHash || "",
+        label: raw.label || "Supporter",
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { unlocked: false, method: "", emailHash: "", label: "" };
+}
+
+export function saveVaultAccess(info) {
+  const clean = {
+    unlocked: Boolean(info?.unlocked),
+    method: info?.method || "",
+    emailHash: info?.emailHash || "",
+    label: info?.label || "Supporter",
+    ts: new Date().toISOString(),
+  };
+  try {
+    if (clean.unlocked) {
+      localStorage.setItem(VAULT_ACCESS_KEY, JSON.stringify(clean));
+    } else {
+      localStorage.removeItem(VAULT_ACCESS_KEY);
+    }
+  } catch {
+    // ignore
+  }
+  return clean;
+}
+
+export function readArchiveResults() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ARCHIVE_RESULTS_KEY) || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveArchiveResult(gameId, dateKey, result) {
+  const prev = readArchiveResults();
+  const next = {
+    ...prev,
+    [`${gameId}|${dateKey}`]: {
+      won: Boolean(result?.won),
+      score: Number(result?.score) || 0,
+      summary: String(result?.summary || ""),
+      share: String(result?.share || ""),
+      ts: new Date().toISOString(),
+    },
+  };
+  try {
+    localStorage.setItem(ARCHIVE_RESULTS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore quota
+  }
+  return next;
+}
+
 function generatePublicId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return `pub:${crypto.randomUUID()}`;
@@ -71,6 +161,7 @@ export function readPublicArcadeProfile() {
         nickname: String(raw.nickname).trim(),
         club: raw.club && CONFIG.CLUBS[raw.club] ? raw.club : "",
         darkMode: Boolean(raw.darkMode),
+        isSupporter: Boolean(raw.isSupporter) || readVaultAccess().unlocked,
         isCrew: false,
       };
     }
@@ -80,12 +171,19 @@ export function readPublicArcadeProfile() {
   return null;
 }
 
-export function savePublicArcadeProfile({ playerId, nickname, club = "", darkMode = false }) {
+export function savePublicArcadeProfile({
+  playerId,
+  nickname,
+  club = "",
+  darkMode = false,
+  isSupporter = false,
+}) {
   const clean = {
     playerId: playerId || generatePublicId(),
     nickname: String(nickname || "Footy Fan").trim().slice(0, 20) || "Footy Fan",
     club: club && CONFIG.CLUBS[club] ? club : "",
     darkMode: Boolean(darkMode),
+    isSupporter: Boolean(isSupporter) || readVaultAccess().unlocked,
     isCrew: false,
   };
   try {
@@ -101,6 +199,7 @@ export function getCrewArcadeProfile(seat, favClub = "") {
     playerId: `crew:${seat}`,
     nickname: seat,
     club: favClub && CONFIG.CLUBS[favClub] ? favClub : "",
+    isSupporter: true,
     isCrew: true,
   };
 }
@@ -139,10 +238,6 @@ function compactDetail(result = {}) {
   return out;
 }
 
-/**
- * Flatten legacy theme.arcadeScores ({ [gameId]: { [dateKey]: { [seat]: result } } })
- * into unified arcade score rows so nothing previously saved is lost.
- */
 export function flattenLegacyArcadeScores(legacyMap = {}) {
   const rows = [];
   if (!legacyMap || typeof legacyMap !== "object") return rows;
@@ -157,6 +252,7 @@ export function flattenLegacyArcadeScores(legacyMap = {}) {
           nickname: seat,
           club: "",
           is_crew: CONFIG.USERS.includes(seat),
+          is_supporter: false,
           game_id: gameId,
           date_key: dateKey,
           won: Boolean(res.won),
@@ -180,7 +276,6 @@ function unpackArcadeRowsMap(mapObj) {
 
 export function mergeArcadeRows(primary = [], secondary = []) {
   const map = new Map();
-  // Secondary first, primary overrides on same (player_id, game_id, date_key)
   [...secondary, ...primary].forEach((r) => {
     if (!r?.player_id || !r?.game_id || !r?.date_key) return;
     map.set(rowKey(r), r);
@@ -190,18 +285,19 @@ export function mergeArcadeRows(primary = [], secondary = []) {
 
 /**
  * Zero-SQL Cloud Sync:
- * Uses the existing `public.app_settings` (`id = 'global'`) JSONB row (`theme.arcadeRows`),
- * which already exists with open read/write RLS & live Supabase Realtime enabled —
- * so both Crew (`/`) and Public (`/arcade`) share one instant live leaderboard with zero SQL setup.
+ * Uses the existing `public.app_settings` (`id = 'global'`) JSONB row
+ * (`theme.arcadeRows`, `theme.arcadeSupporters`, `theme.arcadeVipCode`)
+ * with live Supabase Realtime enabled.
  */
 export const arcadeService = {
   async fetchScores(legacyMap = null) {
     const legacyRows = flattenLegacyArcadeScores(legacyMap);
     const localRows = readLocalRows();
     const fallback = mergeArcadeRows(localRows, legacyRows);
+    const defaultVault = { supporters: {}, vipCode: DEFAULT_VIP_CODE };
 
     if (!isSupabaseConfigured) {
-      return { rows: fallback, tableReady: true };
+      return { rows: fallback, tableReady: true, vaultConfig: defaultVault };
     }
 
     const { data, error } = await supabase
@@ -211,7 +307,7 @@ export const arcadeService = {
       .maybeSingle();
 
     if (error) {
-      return { rows: fallback, tableReady: true };
+      return { rows: fallback, tableReady: true, vaultConfig: defaultVault };
     }
 
     const remoteTheme = data?.theme || {};
@@ -222,7 +318,178 @@ export const arcadeService = {
       mergeArcadeRows(remoteLegacy, legacyRows)
     );
     writeLocalRows(merged);
-    return { rows: merged, tableReady: true };
+
+    const supporters =
+      remoteTheme.arcadeSupporters &&
+      typeof remoteTheme.arcadeSupporters === "object"
+        ? remoteTheme.arcadeSupporters
+        : {};
+    const vipCode =
+      String(remoteTheme.arcadeVipCode || DEFAULT_VIP_CODE).trim() ||
+      DEFAULT_VIP_CODE;
+
+    return {
+      rows: merged,
+      tableReady: true,
+      vaultConfig: { supporters, vipCode },
+    };
+  },
+
+  async verifySupporterUnlock(rawInput) {
+    const cleaned = String(rawInput || "").trim();
+    if (!cleaned) {
+      return { ok: false, error: "Enter your Buy Me a Coffee email or VIP code." };
+    }
+
+    let supporters = {};
+    let vipCode = DEFAULT_VIP_CODE;
+
+    if (isSupabaseConfigured) {
+      const { data } = await supabase
+        .from("app_settings")
+        .select("theme")
+        .eq("id", "global")
+        .maybeSingle();
+      const rt = data?.theme || {};
+      if (rt.arcadeSupporters && typeof rt.arcadeSupporters === "object") {
+        supporters = rt.arcadeSupporters;
+      }
+      if (rt.arcadeVipCode) {
+        vipCode = String(rt.arcadeVipCode).trim();
+      }
+    }
+
+    // 1. Check VIP Passcode (case-insensitive)
+    if (vipCode && cleaned.toUpperCase() === vipCode.toUpperCase()) {
+      const access = saveVaultAccess({
+        unlocked: true,
+        method: "vip",
+        label: "VIP Supporter",
+      });
+      return { ok: true, access };
+    }
+
+    // 2. Check Buy Me a Coffee supporter email hash
+    if (cleaned.includes("@")) {
+      const emailHash = await hashSupporterEmail(cleaned);
+      const rec = supporters[emailHash];
+      if (rec && rec.active !== false) {
+        const access = saveVaultAccess({
+          unlocked: true,
+          method: "bmc",
+          emailHash,
+          label: rec.name || "Coffee Supporter",
+        });
+        return { ok: true, access };
+      }
+      return {
+        ok: false,
+        error:
+          "We couldn't find that email yet. If you just bought a coffee, wait 5 seconds and tap Unlock again (or enter the VIP code from your receipt).",
+      };
+    }
+
+    return {
+      ok: false,
+      error: "Code didn't match. Enter your Buy Me a Coffee email or VIP code.",
+    };
+  },
+
+  async addManualSupporter(email, name = "Supporter") {
+    const clean = String(email || "").trim().toLowerCase();
+    if (!clean || !clean.includes("@")) {
+      throw new Error("Enter a valid email address.");
+    }
+    const emailHash = await hashSupporterEmail(clean);
+    const entry = {
+      hash: emailHash,
+      masked: maskEmail(clean),
+      name: String(name || "Supporter").trim().slice(0, 40) || "Supporter",
+      amount: 0,
+      currency: "AUD",
+      event: "manual.grant",
+      active: true,
+      ts: new Date().toISOString(),
+    };
+    if (!isSupabaseConfigured) return entry;
+
+    const { data: curRow } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const nextSupporters = {
+      ...(baseTheme.arcadeSupporters || {}),
+      [emailHash]: entry,
+    };
+
+    const { error } = await supabase
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: { ...baseTheme, arcadeSupporters: nextSupporters },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    if (error) throw new Error(error.message);
+    return nextSupporters;
+  },
+
+  async removeSupporter(emailHash) {
+    if (!isSupabaseConfigured || !emailHash) return {};
+    const { data: curRow } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const nextSupporters = { ...(baseTheme.arcadeSupporters || {}) };
+    delete nextSupporters[emailHash];
+
+    const { error } = await supabase
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: { ...baseTheme, arcadeSupporters: nextSupporters },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    if (error) throw new Error(error.message);
+    return nextSupporters;
+  },
+
+  async saveVipCode(code) {
+    const clean = String(code || "").trim().toUpperCase().slice(0, 24);
+    if (clean.length < 3) {
+      throw new Error("VIP code must be at least 3 characters.");
+    }
+    if (!isSupabaseConfigured) return clean;
+    const { data: curRow } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const { error } = await supabase
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: { ...baseTheme, arcadeVipCode: clean },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    if (error) throw new Error(error.message);
+    return clean;
   },
 
   async saveScore(profile, gameId, dateKey, result) {
@@ -231,6 +498,7 @@ export const arcadeService = {
       nickname: profile.nickname,
       club: profile.club || "",
       is_crew: Boolean(profile.isCrew),
+      is_supporter: Boolean(profile.isSupporter && !profile.isCrew),
       game_id: gameId,
       date_key: dateKey,
       won: Boolean(result.won),
@@ -240,7 +508,6 @@ export const arcadeService = {
       updated_at: new Date().toISOString(),
     };
 
-    // Always update local cache immediately for instant UI responsiveness
     const mergedLocal = mergeArcadeRows([row], readLocalRows());
     writeLocalRows(mergedLocal);
 
@@ -248,7 +515,6 @@ export const arcadeService = {
       return { row, tableReady: true };
     }
 
-    // Fetch latest app_settings.theme first so concurrent players never overwrite each other
     const { data: curRow, error: readErr } = await supabase
       .from("app_settings")
       .select("theme")
@@ -270,17 +536,15 @@ export const arcadeService = {
       [rowKey(row)]: row,
     };
 
-    const nextTheme = {
-      ...baseTheme,
-      arcadeRows: nextMap,
-    };
-
     const { error: writeErr } = await supabase
       .from("app_settings")
       .upsert(
         {
           id: "global",
-          theme: nextTheme,
+          theme: {
+            ...baseTheme,
+            arcadeRows: nextMap,
+          },
           updated_at: new Date().toISOString(),
         },
         { onConflict: "id" }
@@ -293,9 +557,15 @@ export const arcadeService = {
   },
 
   async updatePlayerProfileMeta(profile) {
+    const isSup = Boolean(profile.isSupporter && !profile.isCrew);
     const local = readLocalRows().map((r) =>
       r.player_id === profile.playerId
-        ? { ...r, nickname: profile.nickname, club: profile.club || "" }
+        ? {
+            ...r,
+            nickname: profile.nickname,
+            club: profile.club || "",
+            is_supporter: isSup || Boolean(r.is_supporter),
+          }
         : r
     );
     writeLocalRows(local);
@@ -323,6 +593,7 @@ export const arcadeService = {
           ...r,
           nickname: profile.nickname,
           club: profile.club || "",
+          is_supporter: isSup || Boolean(r.is_supporter),
         };
         changed = true;
       }

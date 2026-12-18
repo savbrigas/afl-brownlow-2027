@@ -426,6 +426,7 @@ export function calcLeaderboardFromRows(
       nickname: currentPlayer.nickname,
       club: currentPlayer.club || "",
       isCrew: Boolean(currentPlayer.isCrew),
+      isSupporter: Boolean(currentPlayer.isSupporter && !currentPlayer.isCrew),
     });
   }
 
@@ -439,10 +440,12 @@ export function calcLeaderboardFromRows(
         nickname: r.nickname || r.player_id.replace(/^crew:/, ""),
         club: r.club || "",
         isCrew: Boolean(r.is_crew),
+        isSupporter: Boolean(r.is_supporter && !r.is_crew),
       });
     } else {
       if (r.nickname) prev.nickname = r.nickname;
       if (r.club) prev.club = r.club;
+      if (r.is_supporter && !r.is_crew) prev.isSupporter = true;
     }
   });
 
@@ -535,6 +538,7 @@ export function calcGameLeaderboardFromRows(
       nickname: currentPlayer.nickname,
       club: currentPlayer.club || "",
       isCrew: Boolean(currentPlayer.isCrew),
+      isSupporter: Boolean(currentPlayer.isSupporter && !currentPlayer.isCrew),
     });
   }
 
@@ -552,10 +556,12 @@ export function calcGameLeaderboardFromRows(
         nickname: r.nickname || r.player_id.replace(/^crew:/, ""),
         club: r.club || "",
         isCrew: Boolean(r.is_crew),
+        isSupporter: Boolean(r.is_supporter && !r.is_crew),
       });
     } else {
       if (r.nickname) prev.nickname = r.nickname;
       if (r.club) prev.club = r.club;
+      if (r.is_supporter && !r.is_crew) prev.isSupporter = true;
     }
   });
 
@@ -602,6 +608,17 @@ export function calcGameLeaderboardFromRows(
   });
 
   return board;
+}
+
+export function getRecentDateKeys(todayKey, daysBack = 45) {
+  const list = [];
+  let cursor = todayKey;
+  for (let i = 0; i <= daysBack; i += 1) {
+    if (!cursor) break;
+    list.push(cursor);
+    cursor = prevDateKey(cursor);
+  }
+  return list;
 }
 
 

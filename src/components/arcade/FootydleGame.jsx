@@ -127,6 +127,8 @@ export function FootydleGame({
   crewTodayMap = {},
   onCompleteDaily,
   onOpenPlayer,
+  vaultUnlocked = true,
+  onRequireVault,
   onToast,
 }) {
   const [players, setPlayers] = useState(() => cachedData);
@@ -264,6 +266,10 @@ export function FootydleGame({
   };
 
   const startPractice = () => {
+    if (!vaultUnlocked) {
+      onRequireVault?.("practice");
+      return;
+    }
     hapticTap(6);
     const nextIdx = Math.floor(Math.random() * Math.max(1, mysteryPool.length));
     setPracticeIdx(nextIdx);
@@ -310,7 +316,7 @@ export function FootydleGame({
               className={mode === "practice" ? "active" : ""}
               onClick={startPractice}
             >
-              Practice
+              {vaultUnlocked ? "Practice" : "Practice ☕"}
             </button>
           </div>
           <span className="pill p-info">

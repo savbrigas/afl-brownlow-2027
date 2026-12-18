@@ -6,8 +6,14 @@ import {
   calcUserStatsFromRows,
   getMelbourneDateKey,
   getPuzzleNumber,
+  getRecentDateKeys,
 } from "../lib/arcadeEngine";
-import { getArcadeShareUrl } from "../lib/arcadeService";
+import {
+  BMC_URL,
+  getArcadeShareUrl,
+  readArchiveResults,
+  saveArchiveResult,
+} from "../lib/arcadeService";
 import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
 import {
@@ -15,6 +21,7 @@ import {
   ArcadeThemedCard,
 } from "./arcade/ArcadeArenaTheme";
 import { ArcadeSubLeaderboard } from "./arcade/ArcadeSubLeaderboard";
+import { VaultUnlockModal } from "./arcade/VaultUnlockModal";
 
 const FootydleGame = lazy(() =>
   import("./arcade/FootydleGame").then((m) => ({ default: m.FootydleGame }))
@@ -69,10 +76,25 @@ function loadBrownlowHiLoCards() {
   return brownlowHiLoPromise;
 }
 
+function formatShortDate(dateKey, todayKey, yesterdayKey) {
+  if (dateKey === todayKey) return "Today";
+  if (dateKey === yesterdayKey) return "Yesterday";
+  const parts = String(dateKey || "").split("-").map(Number);
+  if (parts.length !== 3) return dateKey;
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return d.toLocaleDateString("en-AU", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
 export function DailyArcadeTab({
   playerProfile,
   arcadeRows = [],
   isPublicMode = false,
+  vaultUnlocked = false,
+  onVaultUnlocked,
   onSaveArcadeResult,
   onOpenPlayer,
   onToast,
@@ -81,7 +103,21 @@ export function DailyArcadeTab({
   const [boardScope, setBoardScope] = useState(isPublicMode ? "public" : "crew");
   const [boardGameFilter, setBoardGameFilter] = useState("all");
   const [todayKey] = useState(() => getMelbourneDateKey());
-  const puzzleNum = getPuzzleNumber(todayKey);
+  const [selectedDateKey, setSelectedDateKey] = useState(() =>
+    getMelbourneDateKey()
+  );
+  const [archiveMap, setArchiveMap] = useState(() => readArchiveResults());
+  const [archivePickerOpen, setArchivePickerOpen] = useState(false);
+  const [vaultModalReason, setVaultModalReason] = useState(null);
+
+  // Crew seats automatically have Vault access; public visitors unlock via Buy Me a Coffee / VIP code
+  const hasVault = !isPublicMode || Boolean(vaultUnlocked);
+  const effectiveDateKey = hasVault ? selectedDateKey : todayKey;
+  const isArchiveDay = effectiveDateKey !== todayKey;
+  const puzzleNum = getPuzzleNumber(effectiveDateKey);
+
+  const recentDates = useMemo(() => getRecentDateKeys(todayKey, 45), [todayKey]);
+  const yesterdayKey = recentDates[1] || "";
 
   const effectiveScope = isPublicMode ? "public" : boardScope;
   const playerId = playerProfile?.playerId || "";
@@ -117,7 +153,59 @@ export function DailyArcadeTab({
   const myRow = leaderboard.find((r) => r.playerId === playerId) || null;
   const completedToday = myRow?.todayDone || 0;
 
-  const handleCompleteDaily = async (gameId, result) => {
+  // Lookup result for a given game & date (checks live daily rows first, then local Archive completions)
+  const getResultForDate = (gameId, dk) => {
+    if (dk === todayKey) {
+      return myStatsByGame[gameId]?.todayResult || null;
+    }
+    const cloudRow = arcadeRows.find(
+      (r) =>
+        r.player_id === playerId && r.game_id === gameId && r.date_key === dk
+    );
+    if (cloudRow) {
+      return {
+        ...(cloudRow.detail || {}),
+        won: Boolean(cloudRow.won),
+        score: Number(cloudRow.score) || 0,
+        summary: cloudRow.summary || "",
+      };
+    }
+    return archiveMap[`${gameId}|${dk}`] || null;
+  };
+
+  const countCompletedOnDate = (dk) =>
+    liveGames.reduce((n, g) => n + (getResultForDate(g.id, dk) ? 1 : 0), 0);
+
+  const handleSelectDate = (dk) => {
+    if (dk !== todayKey && !hasVault) {
+      hapticTap(8);
+      setVaultModalReason("archive");
+      return;
+    }
+    hapticTap(6);
+    setSelectedDateKey(dk);
+    setArchivePickerOpen(false);
+  };
+
+  const handleRequireVault = (reason = "practice") => {
+    hapticTap(8);
+    setVaultModalReason(reason);
+  };
+
+  const handleUnlocked = (access) => {
+    setVaultModalReason(null);
+    onVaultUnlocked?.(access);
+    onToast?.("☕ Supporter Vault unlocked! Full Past Days Archive & Practice Mode ready.");
+  };
+
+  const handleCompleteForSelectedDate = async (gameId, result) => {
+    if (isArchiveDay) {
+      // Save Archive completions separately so Daily Leaderboard & streaks stay 100% fair
+      const next = saveArchiveResult(gameId, effectiveDateKey, result);
+      setArchiveMap(next);
+      onToast?.(`Archive saved (${result.summary} · ${result.score} pts)`);
+      return;
+    }
     if (!playerProfile?.playerId || !onSaveArcadeResult) return;
     await onSaveArcadeResult(playerProfile, gameId, todayKey, result);
   };
@@ -126,38 +214,95 @@ export function DailyArcadeTab({
     const url = getArcadeShareUrl();
     try {
       await navigator.clipboard.writeText(url);
-      onToast?.(`Copied public Arcade link (${url})`);
+      onToast?.(`Copied link: ${url}`);
     } catch {
       onToast?.("Could not access clipboard");
     }
   };
 
+  const selectedDateIdx = recentDates.indexOf(effectiveDateKey);
+  const olderDateKey =
+    selectedDateIdx >= 0 && selectedDateIdx < recentDates.length - 1
+      ? recentDates[selectedDateIdx + 1]
+      : null;
+  const newerDateKey =
+    selectedDateIdx > 0 ? recentDates[selectedDateIdx - 1] : null;
+
+  const vaultModal = vaultModalReason ? (
+    <VaultUnlockModal
+      reason={vaultModalReason}
+      onUnlocked={handleUnlocked}
+      onClose={() => setVaultModalReason(null)}
+    />
+  ) : null;
+
   if (activeGameId) {
     const meta = ARCADE_GAMES.find((g) => g.id === activeGameId);
-    const todayResult = myStatsByGame[activeGameId]?.todayResult || null;
+    const activeDayResult = getResultForDate(activeGameId, effectiveDateKey);
     const crewTodayMap = buildTodayMapForGame(
       arcadeRows,
       activeGameId,
-      todayKey,
+      effectiveDateKey,
       effectiveScope
     );
+    const gameInstanceKey = `${activeGameId}-${effectiveDateKey}`;
 
     return (
       <section className="tab-pane">
         <div className="arc-topbar">
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => {
-              hapticTap(6);
-              setActiveGameId(null);
-            }}
-          >
-            &larr; All Daily Games
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                hapticTap(6);
+                setActiveGameId(null);
+              }}
+            >
+              &larr; All Games
+            </button>
+            <div className="arc-date-nav">
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={!olderDateKey}
+                onClick={() => olderDateKey && handleSelectDate(olderDateKey)}
+                title={
+                  hasVault
+                    ? "Play previous day's puzzle"
+                    : "Unlock Past Days Archive (☕)"
+                }
+              >
+                ◀ Prev {!hasVault ? "☕" : ""}
+              </button>
+              <span className={`arc-date-pill ${isArchiveDay ? "is-archive" : ""}`}>
+                {isArchiveDay ? "📅 " : ""}
+                {formatShortDate(effectiveDateKey, todayKey, yesterdayKey)}
+              </span>
+              {newerDateKey && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => handleSelectDate(newerDateKey)}
+                >
+                  Next ▶
+                </button>
+              )}
+              {isArchiveDay && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-p"
+                  onClick={() => handleSelectDate(todayKey)}
+                >
+                  Today
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="seg arc-quick-pills">
             {liveGames.map((g) => {
-              const done = Boolean(myStatsByGame[g.id]?.todayResult);
+              const done = Boolean(getResultForDate(g.id, effectiveDateKey));
               return (
                 <button
                   key={g.id}
@@ -175,10 +320,27 @@ export function DailyArcadeTab({
           </div>
         </div>
 
+        {isArchiveDay && (
+          <div className="arc-archive-banner">
+            <span>
+              📅 <strong>Archive Mode:</strong> Playing Puzzle #{puzzleNum} (
+              {effectiveDateKey}) — saved to your Archive progress without
+              affecting Daily Leaderboard streaks.
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => handleSelectDate(todayKey)}
+            >
+              Back to Today
+            </button>
+          </div>
+        )}
+
         <ArcadeArenaStage
           gameMeta={meta}
           puzzleNum={puzzleNum}
-          todayKey={todayKey}
+          todayKey={effectiveDateKey}
         >
           <Suspense
             fallback={
@@ -187,144 +349,178 @@ export function DailyArcadeTab({
               </div>
             }
           >
-          {activeGameId === "footydle" && (
-            <FootydleGame
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-              onToast={onToast}
-            />
-          )}
-          {activeGameId === "top10" && (
-            <Top10BlitzGame
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-              onToast={onToast}
-            />
-          )}
-          {activeGameId === "grid" && (
-            <FootyGridGame
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onToast={onToast}
-            />
-          )}
-          {activeGameId === "higherlower" && (
-            <HigherLowerGame
-              key="hl-afl"
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onToast={onToast}
-            />
-          )}
-          {activeGameId === "careerpath" && (
-            <CareerPathGame
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-              onToast={onToast}
-            />
-          )}
-          {activeGameId === "blindbox" && (
-            <BlindBoxScoreGame
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-              onToast={onToast}
-            />
-          )}
-          {activeGameId === "umpireseye" && (
-            <UmpiresEyeGame
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-              onToast={onToast}
-            />
-          )}
-          {activeGameId === "blind3v" && (
-            <Blind3vGame
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-              onToast={onToast}
-            />
-          )}
-          {activeGameId === "brownlowhilo" && (
-            <HigherLowerGame
-              key="hl-brownlow"
-              gameId="brownlowhilo"
-              gameNum={9}
-              title="Brownlow Votes Hi/Lo"
-              icon="🥇"
-              subtitle="10 official AFL Brownlow vote head-to-heads (career totals, seasons & 3v BOG games)."
-              seedSalt="bvhilo_v1"
-              loadCards={loadBrownlowHiLoCards}
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onToast={onToast}
-            />
-          )}
-          {activeGameId === "stattarget" && (
-            <StatTargetGame
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-              onToast={onToast}
-            />
-          )}
-          {activeGameId === "teammatechain" && (
-            <TeammateChainGame
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-              onToast={onToast}
-            />
-          )}
-          {activeGameId === "statladder" && (
-            <StatLadderGame
-              currentSeat={playerName}
-              dateKey={todayKey}
-              todayResult={todayResult}
-              crewTodayMap={crewTodayMap}
-              onCompleteDaily={handleCompleteDaily}
-              onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
-              onToast={onToast}
-            />
-          )}
+            {activeGameId === "footydle" && (
+              <FootydleGame
+                key={gameInstanceKey}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
+            {activeGameId === "top10" && (
+              <Top10BlitzGame
+                key={gameInstanceKey}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
+            {activeGameId === "grid" && (
+              <FootyGridGame
+                key={gameInstanceKey}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
+            {activeGameId === "higherlower" && (
+              <HigherLowerGame
+                key={`hl-afl-${effectiveDateKey}`}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
+            {activeGameId === "careerpath" && (
+              <CareerPathGame
+                key={gameInstanceKey}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
+            {activeGameId === "blindbox" && (
+              <BlindBoxScoreGame
+                key={gameInstanceKey}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
+            {activeGameId === "umpireseye" && (
+              <UmpiresEyeGame
+                key={gameInstanceKey}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
+            {activeGameId === "blind3v" && (
+              <Blind3vGame
+                key={gameInstanceKey}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
+            {activeGameId === "brownlowhilo" && (
+              <HigherLowerGame
+                key={`hl-brownlow-${effectiveDateKey}`}
+                gameId="brownlowhilo"
+                gameNum={9}
+                title="Brownlow Votes Hi/Lo"
+                icon="🥇"
+                subtitle="10 official AFL Brownlow vote head-to-heads (career totals, seasons & 3v BOG games)."
+                seedSalt="bvhilo_v1"
+                loadCards={loadBrownlowHiLoCards}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
+            {activeGameId === "stattarget" && (
+              <StatTargetGame
+                key={gameInstanceKey}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
+            {activeGameId === "teammatechain" && (
+              <TeammateChainGame
+                key={gameInstanceKey}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
+            {activeGameId === "statladder" && (
+              <StatLadderGame
+                key={gameInstanceKey}
+                currentSeat={playerName}
+                dateKey={effectiveDateKey}
+                todayResult={activeDayResult}
+                crewTodayMap={crewTodayMap}
+                onCompleteDaily={handleCompleteForSelectedDate}
+                onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                vaultUnlocked={hasVault}
+                onRequireVault={handleRequireVault}
+                onToast={onToast}
+              />
+            )}
           </Suspense>
         </ArcadeArenaStage>
 
@@ -339,23 +535,26 @@ export function DailyArcadeTab({
             boardScope={boardScope}
             onChangeScope={setBoardScope}
             isPublicMode={isPublicMode}
-            iFinishedToday={Boolean(todayResult)}
+            iFinishedToday={Boolean(myStatsByGame[meta.id]?.todayResult)}
             collapsible
           />
         )}
+
+        {vaultModal}
       </section>
     );
   }
 
   const renderGameCard = (g) => {
     const st = myStatsByGame[g.id];
-    const doneToday = Boolean(st?.todayResult);
+    const dayRes = getResultForDate(g.id, effectiveDateKey);
+    const doneForDay = Boolean(dayRes);
     return (
       <ArcadeThemedCard
         key={g.id}
         game={g}
-        doneToday={doneToday}
-        todayResult={st?.todayResult}
+        doneToday={doneForDay}
+        todayResult={dayRes}
       >
         <div className="arc-kicker">
           GAME #{g.num} · {g.cat.toUpperCase()}
@@ -380,14 +579,20 @@ export function DailyArcadeTab({
 
         <button
           type="button"
-          className={`btn btn-sm ${doneToday ? "" : "btn-p"}`}
+          className={`btn btn-sm ${doneForDay ? "" : "btn-p"}`}
           style={{ width: "100%", marginTop: "auto" }}
           onClick={() => {
             hapticTap(8);
             setActiveGameId(g.id);
           }}
         >
-          {doneToday ? "View Today / Play Practice →" : `Play ${g.short} →`}
+          {doneForDay
+            ? hasVault
+              ? "View Result / Practice →"
+              : "View Today's Result →"
+            : isArchiveDay
+              ? `Play Archive ${g.short} →`
+              : `Play ${g.short} →`}
         </button>
       </ArcadeThemedCard>
     );
@@ -399,7 +604,9 @@ export function DailyArcadeTab({
       <div className="bc-hero">
         <div className="bc-hero-main">
           <div className="bc-kicker">
-            DAILY PUZZLE #{puzzleNum} · {todayKey} (MELBOURNE TIME)
+            {isArchiveDay
+              ? `ARCHIVE PUZZLE #${puzzleNum} · ${effectiveDateKey}`
+              : `DAILY PUZZLE #${puzzleNum} · ${todayKey} (MELBOURNE TIME)`}
           </div>
           <h2 className="bc-hero-title">
             AFL DAILY <span>ARCADE</span>
@@ -436,6 +643,112 @@ export function DailyArcadeTab({
           </div>
         </div>
       </div>
+
+      {/* 📅 Past Days Archive Bar */}
+      <div className="card arc-archive-bar">
+        <div className="arc-archive-head">
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <strong style={{ fontSize: 13.5 }}>📅 Daily &amp; Past Days Archive</strong>
+            {hasVault ? (
+              <span className="pill p-ok">☕ Vault Unlocked</span>
+            ) : (
+              <button
+                type="button"
+                className="arc-unlock-chip"
+                onClick={() => handleRequireVault("archive")}
+              >
+                ☕ Unlock Past Days &amp; Practice →
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              if (!hasVault) {
+                handleRequireVault("archive");
+                return;
+              }
+              hapticTap(6);
+              setArchivePickerOpen((v) => !v);
+            }}
+          >
+            {archivePickerOpen
+              ? "Hide Calendar"
+              : hasVault
+                ? "Browse 45 Days 📅"
+                : "45-Day Archive 🔒"}
+          </button>
+        </div>
+
+        <div className="arc-archive-chips">
+          {recentDates.slice(0, 7).map((dk) => {
+            const isToday = dk === todayKey;
+            const isSelected = dk === effectiveDateKey;
+            const locked = !isToday && !hasVault;
+            const doneCnt = countCompletedOnDate(dk);
+            return (
+              <button
+                key={dk}
+                type="button"
+                className={`arc-day-chip ${isSelected ? "active" : ""} ${
+                  locked ? "is-locked" : ""
+                }`}
+                onClick={() => handleSelectDate(dk)}
+              >
+                <span className="arc-day-lbl">
+                  {formatShortDate(dk, todayKey, yesterdayKey)}
+                </span>
+                <span className="arc-day-sub">
+                  {locked
+                    ? "☕ Vault"
+                    : `${doneCnt}/${liveGames.length}${doneCnt === liveGames.length ? " ✓" : ""}`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {hasVault && archivePickerOpen && (
+          <div className="arc-calendar-grid">
+            {recentDates.map((dk) => {
+              const isSelected = dk === effectiveDateKey;
+              const doneCnt = countCompletedOnDate(dk);
+              return (
+                <button
+                  key={dk}
+                  type="button"
+                  className={`arc-cal-cell ${isSelected ? "active" : ""} ${
+                    doneCnt > 0 ? "has-done" : ""
+                  }`}
+                  onClick={() => handleSelectDate(dk)}
+                >
+                  <strong>{formatShortDate(dk, todayKey, yesterdayKey)}</strong>
+                  <span>
+                    #{getPuzzleNumber(dk)} · {doneCnt}/{liveGames.length}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {isArchiveDay && (
+        <div className="arc-archive-banner">
+          <span>
+            📅 Viewing <strong>Archive Puzzle #{puzzleNum} ({effectiveDateKey})</strong>
+            . Pick any game below to play this past day!
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm btn-p"
+            onClick={() => handleSelectDate(todayKey)}
+          >
+            Return to Today
+          </button>
+        </div>
+      )}
 
       {/* Section 1: General AFL Stat Games */}
       <div className="arc-section-head">
@@ -503,8 +816,12 @@ export function DailyArcadeTab({
           )}
         </div>
 
-        {/* Game Filter Pills: Overall (All 12) + Individual Game Sub-Leaderboards */}
-        <div className="arc-lb-filter-bar" role="tablist" aria-label="Filter leaderboard by game">
+        {/* Game Filter Pills */}
+        <div
+          className="arc-lb-filter-bar"
+          role="tablist"
+          aria-label="Filter leaderboard by game"
+        >
           <button
             type="button"
             role="tab"
@@ -578,6 +895,14 @@ export function DailyArcadeTab({
                         <div className="player-cell">
                           {row.club && <ClubBadge code={row.club} showCode={false} />}
                           <strong>{row.nickname}</strong>
+                          {row.isSupporter && (
+                            <span
+                              className="arc-sup-badge"
+                              title="AFL Daily Arcade Supporter"
+                            >
+                              ☕
+                            </span>
+                          )}
                           {isMe && (
                             <span className="reveal-me-tag" style={{ marginLeft: 4 }}>
                               You
@@ -644,6 +969,52 @@ export function DailyArcadeTab({
           </div>
         )}
       </div>
+
+      {/* Buy Me a Coffee Support Footer (Public Mode) */}
+      {isPublicMode && (
+        <div className="card arc-bmc-footer">
+          {hasVault ? (
+            <div className="arc-bmc-row">
+              <div>
+                <strong>☕ Supporter Vault Active</strong>
+                <div className="sub" style={{ fontSize: 12 }}>
+                  Thank you for supporting AFL Daily Arcade! Enjoy unlimited
+                  Past Days Archive &amp; Practice Mode.
+                </div>
+              </div>
+              <a
+                href={BMC_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-sm"
+              >
+                Buy Another Coffee ☕
+              </a>
+            </div>
+          ) : (
+            <div className="arc-bmc-row">
+              <div>
+                <strong>☕ Enjoying AFL Daily Arcade?</strong>
+                <div className="sub" style={{ fontSize: 12 }}>
+                  Shout us a coffee to unlock the 45-Day Past Archive, Unlimited
+                  Practice Mode &amp; a Gold Supporter badge.
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-sm vault-bmc-btn-sm"
+                  onClick={() => handleRequireVault("vault")}
+                >
+                  Unlock Vault ☕
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {vaultModal}
     </section>
   );
 }

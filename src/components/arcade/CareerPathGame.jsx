@@ -36,6 +36,8 @@ export function CareerPathGame({
   crewTodayMap = {},
   onCompleteDaily,
   onOpenPlayer,
+  vaultUnlocked = true,
+  onRequireVault,
   onToast,
 }) {
   const [data, setData] = useState(() => cachedData);
@@ -133,6 +135,10 @@ export function CareerPathGame({
   };
 
   const startPractice = () => {
+    if (!vaultUnlocked) {
+      onRequireVault?.("practice");
+      return;
+    }
     if (!data?.puzzles?.length) return;
     hapticTap(6);
     setPracticeIdx(Math.floor(Math.random() * data.puzzles.length));
@@ -178,7 +184,7 @@ export function CareerPathGame({
               className={mode === "practice" ? "active" : ""}
               onClick={startPractice}
             >
-              Practice
+              {vaultUnlocked ? "Practice" : "Practice ☕"}
             </button>
           </div>
           <span className="pill p-info">

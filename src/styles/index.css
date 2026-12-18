@@ -14743,6 +14743,276 @@ button.active .pill-cnt {
   box-shadow: 0 10px 30px rgba(240, 185, 41, 0.14);
 }
 
+/* ============================================================================
+   Buy Me a Coffee Supporter Vault & Past Days Archive
+   ============================================================================ */
+
+.arc-archive-bar {
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+.arc-archive-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.arc-unlock-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 185, 41, 0.65);
+  background: linear-gradient(135deg, #f59e0b, #f0b929);
+  color: #111827;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.arc-unlock-chip:hover {
+  filter: brightness(1.05);
+}
+.arc-archive-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+.arc-day-chip {
+  flex: 0 0 auto;
+  min-width: 82px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--fg);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.arc-day-chip:hover {
+  border-color: var(--acc);
+}
+.arc-day-chip.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+.arc-day-chip.active .arc-day-sub {
+  color: rgba(255, 255, 255, 0.85);
+}
+.arc-day-chip.is-locked {
+  border-style: dashed;
+  opacity: 0.86;
+}
+.arc-day-lbl {
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.arc-day-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--mut);
+  white-space: nowrap;
+}
+.arc-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--bd);
+  max-height: 260px;
+  overflow-y: auto;
+}
+.arc-cal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--fg);
+  font-size: 11px;
+  cursor: pointer;
+}
+.arc-cal-cell strong {
+  font-size: 12px;
+}
+.arc-cal-cell span {
+  color: var(--mut);
+  font-size: 10.5px;
+}
+.arc-cal-cell.has-done {
+  border-color: rgba(22, 163, 74, 0.5);
+}
+.arc-cal-cell.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+.arc-cal-cell.active span {
+  color: rgba(255, 255, 255, 0.85);
+}
+.arc-date-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.arc-date-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  font-size: 12px;
+  font-weight: 800;
+}
+.arc-date-pill.is-archive {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.55);
+}
+.arc-archive-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 13px;
+  margin-bottom: 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.12);
+  font-size: 12.5px;
+}
+.arc-sup-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(240, 185, 41, 0.22);
+  border: 1px solid rgba(240, 185, 41, 0.55);
+  margin-left: 3px;
+}
+.arc-bmc-footer {
+  margin-top: 16px;
+  padding: 13px 15px;
+  border-color: rgba(240, 185, 41, 0.45);
+  background: linear-gradient(
+    135deg,
+    rgba(240, 185, 41, 0.1),
+    rgba(245, 158, 11, 0.03)
+  );
+}
+.arc-bmc-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Vault Unlock Modal */
+.vault-mod {
+  max-width: 460px;
+  border-top: 3px solid #f0b929;
+}
+.vault-hero {
+  margin-bottom: 12px;
+}
+.vault-kicker {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #d97706;
+}
+[data-theme="dark"] .vault-kicker {
+  color: #f0b929;
+}
+.vault-title {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 900;
+}
+.vault-sub {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--mut);
+  line-height: 1.45;
+}
+.vault-perks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.vault-perk {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  font-size: 12.5px;
+}
+.vault-perk .sub {
+  font-size: 11.5px;
+  margin-top: 1px;
+}
+.vault-perk-ico {
+  font-size: 18px;
+  line-height: 1.1;
+}
+.vault-bmc-btn,
+.vault-bmc-btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #ffdd00, #f0b929) !important;
+  border-color: #d97706 !important;
+  color: #111827 !important;
+  font-weight: 900 !important;
+  text-decoration: none;
+}
+.vault-bmc-btn {
+  width: 100%;
+  padding: 11px 16px;
+  font-size: 14px;
+}
+.vault-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--mut);
+}
+.vault-divider::before,
+.vault-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--bd);
+}
+.vault-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+
 
 
 

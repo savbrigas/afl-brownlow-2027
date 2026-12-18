@@ -73,6 +73,8 @@ export function TeammateChainGame({
   crewTodayMap = {},
   onCompleteDaily,
   onOpenPlayer,
+  vaultUnlocked = true,
+  onRequireVault,
   onToast,
 }) {
   const [practiceOffset, setPracticeOffset] = useState(0);
@@ -235,6 +237,10 @@ export function TeammateChainGame({
   };
 
   const handleNewPractice = () => {
+    if (!vaultUnlocked) {
+      onRequireVault?.("practice");
+      return;
+    }
     hapticTap(8);
     const nextOff = practiceOffset + 1;
     const baseIdx = seededIndex(dateKey, "teammatechain_v1", TM_PUZZLES.length);
@@ -310,7 +316,7 @@ export function TeammateChainGame({
             </>
           ) : (
             <button type="button" className="btn btn-sm" onClick={handleNewPractice}>
-              Practice Mode
+              {vaultUnlocked ? "Practice Mode" : "Practice Mode ☕"}
             </button>
           )}
         </div>

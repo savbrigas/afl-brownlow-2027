@@ -53,6 +53,8 @@ export function StatLadderGame({
   crewTodayMap = {},
   onCompleteDaily,
   onOpenPlayer,
+  vaultUnlocked = true,
+  onRequireVault,
   onToast,
 }) {
   const [practiceOffset, setPracticeOffset] = useState(0);
@@ -190,6 +192,10 @@ export function StatLadderGame({
   };
 
   const handleStartPractice = () => {
+    if (!vaultUnlocked) {
+      onRequireVault?.("practice");
+      return;
+    }
     hapticTap(8);
     const nextOff = practiceOffset + 1;
     const base = seededIndex(dateKey, "statladder_v1", LADDER_PUZZLES.length);
@@ -263,7 +269,7 @@ export function StatLadderGame({
             </>
           ) : (
             <button type="button" className="btn btn-sm" onClick={handleStartPractice}>
-              Practice Mode
+              {vaultUnlocked ? "Practice Mode" : "Practice Mode ☕"}
             </button>
           )}
         </div>

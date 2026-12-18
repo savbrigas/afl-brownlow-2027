@@ -626,10 +626,20 @@ export const dataService = {
       curRow?.theme?.arcadeRows || theme?.arcadeRows || undefined;
     const latestArcadeScores =
       curRow?.theme?.arcadeScores || theme?.arcadeScores || undefined;
+    const latestSupporters =
+      theme?.arcadeSupporters !== undefined
+        ? theme.arcadeSupporters
+        : curRow?.theme?.arcadeSupporters;
+    const latestVipCode =
+      theme?.arcadeVipCode !== undefined
+        ? theme.arcadeVipCode
+        : curRow?.theme?.arcadeVipCode;
     const mergedTheme = {
       ...theme,
       ...(latestArcadeRows ? { arcadeRows: latestArcadeRows } : {}),
       ...(latestArcadeScores ? { arcadeScores: latestArcadeScores } : {}),
+      ...(latestSupporters !== undefined ? { arcadeSupporters: latestSupporters } : {}),
+      ...(latestVipCode !== undefined ? { arcadeVipCode: latestVipCode } : {}),
     };
 
     const { error } = await supabase

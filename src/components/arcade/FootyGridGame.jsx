@@ -65,6 +65,8 @@ export function FootyGridGame({
   todayResult,
   crewTodayMap = {},
   onCompleteDaily,
+  vaultUnlocked = true,
+  onRequireVault,
   onToast,
 }) {
   const [data, setData] = useState(() => cachedData);
@@ -255,6 +257,10 @@ export function FootyGridGame({
   };
 
   const startPractice = () => {
+    if (!vaultUnlocked) {
+      onRequireVault?.("practice");
+      return;
+    }
     if (!data?.puzzles?.length) return;
     hapticTap(6);
     setPracticeIdx(Math.floor(Math.random() * data.puzzles.length));
@@ -307,7 +313,7 @@ export function FootyGridGame({
               className={mode === "practice" ? "active" : ""}
               onClick={startPractice}
             >
-              Practice
+              {vaultUnlocked ? "Practice" : "Practice ☕"}
             </button>
           </div>
           <span className="pill p-ok">{filledCount}/9</span>
