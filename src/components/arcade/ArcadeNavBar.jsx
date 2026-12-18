@@ -63,7 +63,7 @@ export function ArcadeNavBar({
       <div className="arc-nav-row">
         <button
           type="button"
-          className={`arc-nav-btn ${!activeGameId && !openMenu ? "is-current" : ""}`}
+          className={`arc-nav-btn arc-nav-btn-home ${!activeGameId && !openMenu ? "is-current" : ""}`}
           onClick={() => {
             hapticTap(5);
             setOpenMenu(null);
@@ -76,7 +76,7 @@ export function ArcadeNavBar({
 
         <button
           type="button"
-          className={`arc-nav-btn ${openMenu === "leaderboard" ? "is-open" : ""}`}
+          className={`arc-nav-btn arc-nav-btn-lb ${openMenu === "leaderboard" ? "is-open" : ""}`}
           aria-expanded={openMenu === "leaderboard"}
           aria-haspopup="menu"
           onClick={() => toggleMenu("leaderboard")}
@@ -95,7 +95,7 @@ export function ArcadeNavBar({
             <button
               key={cat.id}
               type="button"
-              className={`arc-nav-btn ${isOpen ? "is-open" : ""} ${
+              className={`arc-nav-btn arc-nav-btn-cat ${isOpen ? "is-open" : ""} ${
                 isActiveCat ? "is-current" : ""
               }`}
               aria-expanded={isOpen}
@@ -141,7 +141,9 @@ export function ArcadeNavBar({
           >
             <span className="arc-nav-item-main">
               <span aria-hidden="true">🏆</span>
-              <span>Overall Leaderboard (All {games.length} Games)</span>
+              <span className="arc-nav-item-label">
+                Overall (All {games.length} Games)
+              </span>
             </span>
             <span className="arc-nav-item-meta">All-Time &amp; Today</span>
           </button>
@@ -167,7 +169,7 @@ export function ArcadeNavBar({
                       >
                         <span className="arc-nav-item-main">
                           <span aria-hidden="true">{g.icon}</span>
-                          <span>{g.name}</span>
+                          <span className="arc-nav-item-label">{g.name}</span>
                         </span>
                       </button>
                     ))}

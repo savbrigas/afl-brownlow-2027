@@ -25,6 +25,7 @@ import {
   ArcadeArenaStage,
   ArcadeThemedCard,
 } from "./arcade/ArcadeArenaTheme";
+import { ArcadeCategoryCarousel } from "./arcade/ArcadeCategoryCarousel";
 import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
 import { ArcadeSubLeaderboard } from "./arcade/ArcadeSubLeaderboard";
 import { HowToPlayModal } from "./arcade/HowToPlayModal";
@@ -844,34 +845,26 @@ export function DailyArcadeTab({
 
       {/* Prioritised Favourites Section (when user has starred games) */}
       {favoriteGames.length > 0 && (
-        <>
-          <div className="nyt-sec-head">
-            <h3>&#9733; Your Favourites</h3>
-            <span className="sub">
-              {favoriteGames.length} pinned · tap &#9733; on any tile to edit
-            </span>
-          </div>
-          <div className="nyt-tile-grid" style={{ marginBottom: 22 }}>
-            {favoriteGames.map((g) => renderGameCard(g, "fav-"))}
-          </div>
-        </>
+        <ArcadeCategoryCarousel
+          title="★ Your Favourites"
+          subtitle={`${favoriteGames.length} pinned · tap ★ on any tile to edit`}
+          items={favoriteGames}
+          renderCard={(g) => renderGameCard(g, "fav-")}
+        />
       )}
 
       {/* Categorised Game Sections: Stat & Number Challenges → Player Detective → Brownlow Vote Games */}
       {ARCADE_CATEGORIES.map((cat, idx) => {
         const catGames = orderedLiveGames.filter((g) => g.subCat === cat.id);
         return (
-          <div key={cat.id} style={idx > 0 ? { marginTop: 22 } : undefined}>
-            <div className="nyt-sec-head">
-              <h3>
-                {cat.icon} {cat.label}
-              </h3>
-              <span className="sub">{cat.desc}</span>
-            </div>
-            <div className="nyt-tile-grid">
-              {catGames.map((g) => renderGameCard(g))}
-            </div>
-          </div>
+          <ArcadeCategoryCarousel
+            key={cat.id}
+            title={`${cat.icon} ${cat.label}`}
+            subtitle={cat.desc}
+            items={catGames}
+            renderCard={(g) => renderGameCard(g)}
+            marginTop={idx > 0 || favoriteGames.length > 0 ? 22 : 0}
+          />
         );
       })}
 

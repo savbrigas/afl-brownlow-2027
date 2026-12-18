@@ -15620,7 +15620,7 @@ button.active .pill-cnt {
 .arc-nav-lbl-short {
   display: none;
 }
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   .arc-nav-lbl-full {
     display: none;
   }
@@ -15630,6 +15630,34 @@ button.active .pill-cnt {
   .arc-nav-btn {
     padding: 7px 9px;
     font-size: 12px;
+  }
+}
+@media (max-width: 680px) {
+  .arc-nav-row {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px;
+    overflow-x: visible;
+  }
+  .arc-nav-btn {
+    justify-content: center;
+    padding: 7px 6px;
+    font-size: 12px;
+    border-color: var(--bd);
+    background: var(--sub);
+  }
+  .arc-nav-btn.is-current {
+    border-color: color-mix(in srgb, var(--brand) 45%, var(--bd));
+  }
+  .arc-nav-btn-home {
+    grid-column: span 2;
+  }
+  .arc-nav-btn-lb {
+    grid-column: span 4;
+  }
+  .arc-nav-btn-cat {
+    grid-column: span 2;
   }
 }
 
@@ -15697,6 +15725,7 @@ button.active .pill-cnt {
   text-align: left;
   cursor: pointer;
   transition: background 120ms ease, border-color 120ms ease;
+  min-width: 0;
 }
 .arc-nav-item:hover {
   background: var(--sub);
@@ -15719,8 +15748,13 @@ button.active .pill-cnt {
 .arc-nav-item-main {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
+}
+.arc-nav-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .arc-nav-item-ico {
   font-size: 17px;
@@ -15765,12 +15799,6 @@ button.active .pill-cnt {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
-@media (max-width: 720px) {
-  .arc-nav-lb-groups {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-}
 .arc-nav-group-title {
   font-size: 11px;
   font-weight: 800;
@@ -15789,9 +15817,136 @@ button.active .pill-cnt {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
+@media (max-width: 720px) {
+  .arc-nav-lb-groups {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .arc-nav-group-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .arc-nav-group-title {
+    padding: 0 4px 4px;
+    font-size: 10.5px;
+  }
+  .arc-nav-panel.is-lb-panel .arc-nav-item {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .arc-nav-panel {
+    padding: 10px;
+  }
+}
 @media (max-width: 640px) {
   .arc-nav-cat-list {
     grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .arc-nav-panel.is-cat-panel .arc-nav-item {
+    padding: 7px 8px;
+  }
+}
+
+/* ============================================================================
+   Desktop 3-Card Category Carousels (eliminates orphan rows / dead space)
+   ============================================================================ */
+.arc-carousel-head {
+  align-items: center;
+}
+.arc-carousel-head-text {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.arc-carousel-nav {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.arc-carousel-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.arc-carousel-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.arc-carousel-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border-radius: 999px;
+  border: 0;
+  background: var(--bd);
+  cursor: pointer;
+  transition: width 160ms ease, background 160ms ease;
+}
+.arc-carousel-dot.active {
+  width: 18px;
+  background: var(--brand);
+}
+.arc-carousel-arrows {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.arc-carousel-arrow {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--fg);
+  font-size: 19px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 130ms ease, border-color 130ms ease, opacity 130ms ease;
+}
+.arc-carousel-arrow:hover:not(:disabled) {
+  background: var(--sub);
+  border-color: var(--brand);
+}
+.arc-carousel-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (min-width: 768px) {
+  .arc-carousel-nav {
+    display: inline-flex;
+  }
+  .arc-carousel-track {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+  .arc-carousel-track.has-carousel {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: none !important;
+    grid-auto-columns: calc((100% - 28px) / 3);
+    gap: 14px !important;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    padding: 4px 2px 8px;
+    margin: -4px -2px -8px;
+  }
+  .arc-carousel-track.has-carousel::-webkit-scrollbar {
+    display: none;
+  }
+  .arc-carousel-track.has-carousel > .nyt-game-tile {
+    scroll-snap-align: start;
   }
 }
 
