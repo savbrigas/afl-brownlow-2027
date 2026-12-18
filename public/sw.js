@@ -1,15 +1,25 @@
 /* 2027 AFL Brownlow Predictor — App-Shell Cache + Web Push Service Worker */
 
-const CACHE_VERSION = "brownlow-shell-v2";
-const PRECACHE_URLS = [
-  "/",
-  "/manifest.json",
-  "/logo.png",
-  "/icon-192.png",
-  "/icon-512.png",
-  "/apple-touch-icon.png",
-  "/favicon-32.png",
-];
+const IS_ARCADE_HOST = String(self.location.hostname || "")
+  .toLowerCase()
+  .includes("arcade");
+const CACHE_VERSION = IS_ARCADE_HOST ? "arcade-shell-v3" : "brownlow-shell-v3";
+const PRECACHE_URLS = IS_ARCADE_HOST
+  ? [
+      "/manifest-arcade.json?v=2",
+      "/arcade-icon-192.png?v=2",
+      "/arcade-icon-512.png?v=2",
+      "/arcade-apple-touch-icon.png?v=2",
+      "/arcade-favicon-32.png?v=2",
+    ]
+  : [
+      "/manifest.json",
+      "/logo.png",
+      "/icon-192.png",
+      "/icon-512.png",
+      "/apple-touch-icon.png",
+      "/favicon-32.png",
+    ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

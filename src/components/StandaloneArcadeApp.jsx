@@ -216,6 +216,16 @@ export function StandaloneArcadeApp() {
     root.style.setProperty("--bg", isDark ? DEFAULT_THEME.bgD : DEFAULT_THEME.bgL);
     root.style.setProperty("--rad", `${DEFAULT_THEME.rad || 12}px`);
     document.title = "Footy Daily Arcade — 12 Footy Stat Games";
+
+    // Guarantee browser tab favicon & iOS touch icon always use the FD football logo
+    document.querySelectorAll('link[rel="icon"]').forEach((el) => {
+      el.setAttribute("href", "/arcade-favicon-32.png?v=2");
+    });
+    document.querySelectorAll('link[rel="apple-touch-icon"]').forEach((el) => {
+      el.setAttribute("href", "/arcade-apple-touch-icon.png?v=2");
+    });
+    const man = document.querySelector('link[rel="manifest"]');
+    if (man) man.setAttribute("href", "/manifest-arcade.json?v=2");
   }, [isDark, favClub]);
 
   const showCrewLink = !isDedicatedArcadeHost();
@@ -314,41 +324,18 @@ export function StandaloneArcadeApp() {
         <div className="app-header-in">
           <div className="brand">
             <span className="brand-crest" aria-hidden="true">
-              <svg viewBox="0 0 40 40" width="38" height="38" fill="none">
-                <rect
-                  x="1.5"
-                  y="1.5"
-                  width="37"
-                  height="37"
-                  rx="10"
-                  fill="#121212"
-                  stroke="#f0b929"
-                  strokeWidth="2.2"
-                />
-                <text
-                  x="20"
-                  y="24.5"
-                  textAnchor="middle"
-                  fill="#f0b929"
-                  fontFamily="Anton, Impact, sans-serif"
-                  fontSize="11.5"
-                  letterSpacing="0.5"
-                >
-                  FOOTY
-                </text>
-                <text
-                  x="20"
-                  y="33.5"
-                  textAnchor="middle"
-                  fill="#ffffff"
-                  fontFamily="Inter, sans-serif"
-                  fontWeight="800"
-                  fontSize="5.8"
-                  letterSpacing="1.1"
-                >
-                  ARCADE
-                </text>
-              </svg>
+              <img
+                src="/arcade-icon-192.png?v=2"
+                alt="Footy Daily Arcade"
+                width="38"
+                height="38"
+                style={{
+                  borderRadius: 10,
+                  border: "1.5px solid #f0b929",
+                  display: "block",
+                  objectFit: "cover",
+                }}
+              />
             </span>
             <div style={{ minWidth: 0 }}>
               <h1 className="brand-title">

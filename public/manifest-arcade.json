@@ -8,18 +8,18 @@
   "theme_color": "#0e1117",
   "icons": [
     {
-      "src": "/arcade-apple-touch-icon.png",
+      "src": "/arcade-apple-touch-icon.png?v=2",
       "sizes": "180x180",
       "type": "image/png"
     },
     {
-      "src": "/arcade-icon-192.png",
+      "src": "/arcade-icon-192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/arcade-icon-512.png",
+      "src": "/arcade-icon-512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

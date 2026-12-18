@@ -19,8 +19,8 @@
       "destination": "/arcade.html"
     },
     {
-      "source": "/((?!api/).*)",
-      "destination": "/index.html"
+      "source": "/((?!api/|assets/|.*\\..*).*)",
+      "destination": "/brownlow.html"
     }
   ],
   "crons": [
