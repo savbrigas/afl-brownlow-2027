@@ -16255,3 +16255,193 @@ button.active .pill-cnt {
   }
 }
 
+/* ============================================================================
+   Clickable Leaderboard Names & Player Scorecard Modal
+   ============================================================================ */
+.arc-lb-player-btn {
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.arc-lb-player-btn:hover .arc-lb-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: var(--brand);
+}
+.arc-pcard-mod {
+  max-width: 460px;
+}
+.arc-pcard-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.arc-pcard-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.arc-pcard-av {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.arc-pcard-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.arc-pcard-name {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.arc-pcard-meta {
+  font-size: 11.5px;
+  color: var(--mut);
+  margin-top: 2px;
+}
+.arc-pcard-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.arc-pcard-kpi {
+  padding: 9px 6px;
+  border-radius: 10px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  text-align: center;
+}
+.arc-pcard-kpi strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.arc-pcard-kpi span {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--mut);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.arc-pcard-tabs {
+  margin-bottom: 10px;
+}
+.arc-pcard-lock-note {
+  font-size: 11.5px;
+  color: var(--mut);
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+}
+.arc-pcard-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 52vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+.arc-pcard-group-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mut);
+  margin-bottom: 5px;
+}
+.arc-pcard-rows {
+  border: 1px solid var(--bd);
+  border-radius: 11px;
+  overflow: hidden;
+  background: var(--card);
+}
+.arc-pcard-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--bd);
+}
+.arc-pcard-row:last-child {
+  border-bottom: 0;
+}
+.arc-pcard-game {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.arc-pcard-gname {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arc-pcard-val {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.arc-pcard-summary {
+  font-size: 11.5px;
+  color: var(--mut);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.arc-pcard-pts {
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  min-width: 36px;
+  text-align: right;
+}
+@media (max-width: 480px) {
+  .arc-pcard-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arc-pcard-row {
+    padding: 7px 8px;
+  }
+  .arc-pcard-gname {
+    font-size: 12px;
+  }
+  .arc-pcard-summary {
+    font-size: 11px;
+  }
+}

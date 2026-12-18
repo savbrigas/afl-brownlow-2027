@@ -27,6 +27,7 @@ import {
 } from "./arcade/ArcadeArenaTheme";
 import { ArcadeCategoryCarousel } from "./arcade/ArcadeCategoryCarousel";
 import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
+import { ArcadePlayerCardModal } from "./arcade/ArcadePlayerCardModal";
 import { ArcadeSubLeaderboard } from "./arcade/ArcadeSubLeaderboard";
 import { HowToPlayModal } from "./arcade/HowToPlayModal";
 import { VaultUnlockModal } from "./arcade/VaultUnlockModal";
@@ -132,6 +133,7 @@ export function DailyArcadeTab({
   const [archivePickerOpen, setArchivePickerOpen] = useState(false);
   const [vaultModalReason, setVaultModalReason] = useState(null);
   const [favoriteIds, setFavoriteIds] = useState(() => readFavoriteGames());
+  const [selectedPlayerCard, setSelectedPlayerCard] = useState(null);
 
   // Crew seats automatically have Vault access; public visitors unlock via Buy Me a Coffee / VIP code
   const hasVault = !isPublicMode || Boolean(vaultUnlocked);
@@ -334,6 +336,29 @@ export function DailyArcadeTab({
       onClose={closeHowTo}
     />
   ) : null;
+
+  const playerCardModal = selectedPlayerCard ? (
+    <ArcadePlayerCardModal
+      player={selectedPlayerCard}
+      arcadeRows={arcadeRows}
+      todayKey={todayKey}
+      currentPlayerId={playerId}
+      myStatsByGame={myStatsByGame}
+      completedTodayCount={completedToday}
+      initialTab={selectedPlayerCard.initialTab || "today"}
+      onClose={() => setSelectedPlayerCard(null)}
+    />
+  ) : null;
+
+  const sortIncompleteFirst = (list) => {
+    const incomplete = [];
+    const done = [];
+    list.forEach((g) => {
+      if (completedIdsForDate.has(g.id)) done.push(g);
+      else incomplete.push(g);
+    });
+    return [...incomplete, ...done];
+  };
 
   if (activeGameId) {
     const meta = ARCADE_GAMES.find((g) => g.id === activeGameId);
@@ -703,11 +728,13 @@ export function DailyArcadeTab({
             myStatsByGame={myStatsByGame}
             completedTodayCount={completedToday}
             collapsible
+            onSelectPlayer={setSelectedPlayerCard}
           />
         )}
 
         {vaultModal}
         {howToModal}
+        {playerCardModal}
       </section>
     );
   }
@@ -925,14 +952,16 @@ export function DailyArcadeTab({
         <ArcadeCategoryCarousel
           title="★ Your Favourites"
           subtitle={`${favoriteGames.length} pinned · tap ★ on any tile to edit`}
-          items={favoriteGames}
+          items={sortIncompleteFirst(favoriteGames)}
           renderCard={(g) => renderGameCard(g, "fav-")}
         />
       )}
 
       {/* Categorised Game Sections: Stat & Number Challenges → Player Detective → Brownlow Vote Games */}
       {ARCADE_CATEGORIES.map((cat, idx) => {
-        const catGames = orderedLiveGames.filter((g) => g.subCat === cat.id);
+        const catGames = sortIncompleteFirst(
+          orderedLiveGames.filter((g) => g.subCat === cat.id)
+        );
         return (
           <ArcadeCategoryCarousel
             key={cat.id}
@@ -964,8 +993,8 @@ export function DailyArcadeTab({
                   })()}
             </strong>
             <div className="sub" style={{ fontSize: 11.5 }}>
-              Today&apos;s points stay locked (&#128274;) until you finish your
-              own attempt
+              Tap any player for their scorecard · Today&apos;s points stay
+              locked (&#128274;) until you play
             </div>
           </div>
           {!isPublicMode ? (
@@ -1049,11 +1078,13 @@ export function DailyArcadeTab({
           completedTodayCount={completedToday}
           collapsible={false}
           onPlayGame={openGame}
+          onSelectPlayer={setSelectedPlayerCard}
         />
       </div>
 
       {vaultModal}
       {howToModal}
+      {playerCardModal}
     </section>
   );
 }

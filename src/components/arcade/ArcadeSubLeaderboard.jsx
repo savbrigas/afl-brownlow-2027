@@ -21,6 +21,7 @@ export function ArcadeSubLeaderboard({
   completedTodayCount = 0,
   collapsible = false,
   onPlayGame,
+  onSelectPlayer,
 }) {
   const [sortBy, setSortBy] = useState("total");
   const [expanded, setExpanded] = useState(() => !collapsible || iFinishedToday);
@@ -242,7 +243,23 @@ export function ArcadeSubLeaderboard({
               <tr key={row.playerId} className={isMe ? "is-me-row" : ""}>
                 <td className="num arc-col-rank">{medal}</td>
                 <td className="arc-col-player">
-                  <div className="arc-lb-player">
+                  <button
+                    type="button"
+                    className="arc-lb-player arc-lb-player-btn"
+                    title={`View ${row.nickname}'s scorecard`}
+                    onClick={() => {
+                      hapticTap(6);
+                      onSelectPlayer?.({
+                        playerId: row.playerId,
+                        nickname: row.nickname,
+                        club: row.club || "",
+                        isSupporter: Boolean(row.isSupporter),
+                        rank: idx + 1,
+                        initialTab:
+                          effectiveSort === "today" ? "today" : "alltime",
+                      });
+                    }}
+                  >
                     {row.club && <ClubBadge code={row.club} showCode={false} />}
                     <span className="arc-lb-name">{row.nickname}</span>
                     {row.isSupporter && (
@@ -254,7 +271,7 @@ export function ArcadeSubLeaderboard({
                       </span>
                     )}
                     {isMe && <span className="reveal-me-tag">You</span>}
-                  </div>
+                  </button>
                 </td>
                 <td className="r num arc-col-pts">
                   <strong>{row.totalPts.toLocaleString()}</strong>
