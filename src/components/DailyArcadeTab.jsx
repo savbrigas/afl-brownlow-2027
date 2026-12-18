@@ -7,9 +7,12 @@ import {
   getMelbourneDateKey,
   getPuzzleNumber,
   getRecentDateKeys,
+  hasSeenHowTo,
+  markSeenHowTo,
 } from "../lib/arcadeEngine";
 import {
   BMC_URL,
+  BMC_VAULT_ITEM_URL,
   getArcadeShareUrl,
   readArchiveResults,
   saveArchiveResult,
@@ -21,6 +24,7 @@ import {
   ArcadeThemedCard,
 } from "./arcade/ArcadeArenaTheme";
 import { ArcadeSubLeaderboard } from "./arcade/ArcadeSubLeaderboard";
+import { HowToPlayModal } from "./arcade/HowToPlayModal";
 import { VaultUnlockModal } from "./arcade/VaultUnlockModal";
 
 const FootydleGame = lazy(() =>
@@ -89,6 +93,19 @@ function formatShortDate(dateKey, todayKey, yesterdayKey) {
   });
 }
 
+function formatEditorialDate(dateKey) {
+  const parts = String(dateKey || "").split("-").map(Number);
+  if (parts.length !== 3) return dateKey;
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return d.toLocaleDateString("en-AU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export function DailyArcadeTab({
   playerProfile,
   arcadeRows = [],
@@ -100,6 +117,7 @@ export function DailyArcadeTab({
   onToast,
 }) {
   const [activeGameId, setActiveGameId] = useState(null);
+  const [howToGameId, setHowToGameId] = useState(null);
   const [boardScope, setBoardScope] = useState(isPublicMode ? "public" : "crew");
   const [boardGameFilter, setBoardGameFilter] = useState("all");
   const [todayKey] = useState(() => getMelbourneDateKey());
@@ -228,11 +246,31 @@ export function DailyArcadeTab({
   const newerDateKey =
     selectedDateIdx > 0 ? recentDates[selectedDateIdx - 1] : null;
 
+  const openGame = (gid) => {
+    hapticTap(7);
+    setActiveGameId(gid);
+    if (gid && !hasSeenHowTo(gid)) {
+      setHowToGameId(gid);
+    }
+  };
+
+  const closeHowTo = () => {
+    if (howToGameId) markSeenHowTo(howToGameId);
+    setHowToGameId(null);
+  };
+
   const vaultModal = vaultModalReason ? (
     <VaultUnlockModal
       reason={vaultModalReason}
       onUnlocked={handleUnlocked}
       onClose={() => setVaultModalReason(null)}
+    />
+  ) : null;
+
+  const howToModal = howToGameId ? (
+    <HowToPlayModal
+      gameMeta={ARCADE_GAMES.find((g) => g.id === howToGameId) || null}
+      onClose={closeHowTo}
     />
   ) : null;
 
@@ -308,10 +346,7 @@ export function DailyArcadeTab({
                   key={g.id}
                   type="button"
                   className={activeGameId === g.id ? "active" : ""}
-                  onClick={() => {
-                    hapticTap(6);
-                    setActiveGameId(g.id);
-                  }}
+                  onClick={() => openGame(g.id)}
                 >
                   {g.icon} {g.short} {done ? "✓" : ""}
                 </button>
@@ -341,6 +376,10 @@ export function DailyArcadeTab({
           gameMeta={meta}
           puzzleNum={puzzleNum}
           todayKey={effectiveDateKey}
+          onOpenHelp={() => {
+            hapticTap(5);
+            setHowToGameId(activeGameId);
+          }}
         >
           <Suspense
             fallback={
@@ -541,12 +580,12 @@ export function DailyArcadeTab({
         )}
 
         {vaultModal}
+        {howToModal}
       </section>
     );
   }
 
   const renderGameCard = (g) => {
-    const st = myStatsByGame[g.id];
     const dayRes = getResultForDate(g.id, effectiveDateKey);
     const doneForDay = Boolean(dayRes);
     return (
@@ -555,183 +594,183 @@ export function DailyArcadeTab({
         game={g}
         doneToday={doneForDay}
         todayResult={dayRes}
-      >
-        <div className="arc-kicker">
-          GAME #{g.num} · {g.cat.toUpperCase()}
-        </div>
-        <h4 className="arc-gc-title">{g.name}</h4>
-        <p className="sub arc-gc-desc">{g.tagline}</p>
-
-        <div className="arc-gc-stats">
-          <span>
-            Played <strong>{st.played}</strong>
-          </span>
-          <span>
-            Win <strong>{st.winPct}%</strong>
-          </span>
-          <span>
-            Streak <strong>&#128293;{st.curStreak}</strong>
-          </span>
-          <span>
-            Avg <strong>{st.avgScore}</strong>
-          </span>
-        </div>
-
-        <button
-          type="button"
-          className={`btn btn-sm ${doneForDay ? "" : "btn-p"}`}
-          style={{ width: "100%", marginTop: "auto" }}
-          onClick={() => {
-            hapticTap(8);
-            setActiveGameId(g.id);
-          }}
-        >
-          {doneForDay
-            ? hasVault
-              ? "View Result / Practice →"
-              : "View Today's Result →"
-            : isArchiveDay
-              ? `Play Archive ${g.short} →`
-              : `Play ${g.short} →`}
-        </button>
-      </ArcadeThemedCard>
+        isArchiveDay={isArchiveDay}
+        onSelect={openGame}
+      />
     );
   };
 
   return (
-    <section className="tab-pane arc-hub">
-      {/* Broadcast Hero */}
-      <div className="bc-hero">
-        <div className="bc-hero-main">
-          <div className="bc-kicker">
-            {isArchiveDay
-              ? `ARCHIVE PUZZLE #${puzzleNum} · ${effectiveDateKey}`
-              : `DAILY PUZZLE #${puzzleNum} · ${todayKey} (MELBOURNE TIME)`}
+    <section className="tab-pane arc-hub nyt-hub">
+      {/* Top NYT-Games-Style Supporter Vault Payment Banner */}
+      {isPublicMode && !hasVault && (
+        <div className="nyt-promo-bar">
+          <div className="nyt-promo-left">
+            <span className="nyt-promo-ico" aria-hidden="true">
+              ☕
+            </span>
+            <div>
+              <strong className="nyt-promo-title">
+                Unlock the Past Days Archive &amp; Unlimited Practice
+              </strong>
+              <span className="nyt-promo-sub">
+                Play 45+ past days across all 12 games with a one-off $5 Vault
+                Pass.
+              </span>
+            </div>
           </div>
-          <h2 className="bc-hero-title">
-            FOOTY DAILY <span>ARCADE</span>
-          </h2>
-          <p className="bc-hero-sub">
-            {isPublicMode
-              ? "12 fresh Aussie Rules stat & medal-vote puzzles every day. Build streaks, test your footy brain & climb the live leaderboard."
-              : "Same 12 daily puzzles shared live with Footy Daily Arcade. Build streaks and climb the Crew or Public ladder."}
-          </p>
-          <div className="bc-hero-stats">
-            <span className="bc-stat is-gold">
-              <strong>
-                {completedToday}/{liveGames.length}
-              </strong>{" "}
-              Played Today
-            </span>
-            <span className="bc-stat">
-              <strong>{myRow?.totalPts || 0}</strong> All-Time Pts
-            </span>
-            <span className="bc-stat">
-              &#128293; <strong>{myRow?.maxStreak || 0}</strong> Best Streak
-            </span>
-            <span className="bc-stat">
-              <strong>{myRow?.winPct || 0}%</strong> Win Rate
-            </span>
+          <div className="nyt-promo-actions">
+            <a
+              href={BMC_VAULT_ITEM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-sm nyt-promo-btn"
+              onClick={() => hapticTap(8)}
+            >
+              Get Vault Pass — $5
+            </a>
             <button
               type="button"
-              className="btn btn-sm"
-              style={{ marginLeft: "auto" }}
-              onClick={handleCopyPublicUrl}
+              className="nyt-promo-link"
+              onClick={() => handleRequireVault("vault")}
             >
-              &#128279; Share Footy Daily Arcade
+              Already supported?
             </button>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* 📅 Past Days Archive Bar */}
-      <div className="card arc-archive-bar">
-        <div className="arc-archive-head">
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <strong style={{ fontSize: 13.5 }}>📅 Daily &amp; Past Days Archive</strong>
-            {hasVault ? (
-              <span className="pill p-ok">☕ Vault Unlocked</span>
-            ) : (
-              <button
-                type="button"
-                className="arc-unlock-chip"
-                onClick={() => handleRequireVault("archive")}
-              >
-                ☕ Unlock Past Days &amp; Practice →
-              </button>
-            )}
+      {isPublicMode && hasVault && (
+        <div className="nyt-promo-bar is-unlocked">
+          <div className="nyt-promo-left">
+            <span className="nyt-promo-ico" aria-hidden="true">
+              ☕
+            </span>
+            <span style={{ fontSize: 12.5 }}>
+              <strong>Supporter Vault Active</strong> — 45-Day Past Archive &amp;
+              Unlimited Practice unlocked.
+            </span>
+          </div>
+          <a
+            href={BMC_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="nyt-promo-link"
+          >
+            Support again ↗
+          </a>
+        </div>
+      )}
+
+      {/* Clean Editorial NYT-Style Hub Header */}
+      <div className="nyt-hub-header">
+        <div className="nyt-hub-title-row">
+          <div>
+            <div className="nyt-hub-date">
+              {formatEditorialDate(effectiveDateKey)} · Puzzle #{puzzleNum}
+            </div>
+            <h2 className="nyt-hub-title">Footy Daily Arcade</h2>
           </div>
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => {
-              if (!hasVault) {
-                handleRequireVault("archive");
-                return;
-              }
-              hapticTap(6);
-              setArchivePickerOpen((v) => !v);
-            }}
+            onClick={handleCopyPublicUrl}
           >
-            {archivePickerOpen
-              ? "Hide Calendar"
-              : hasVault
-                ? "Browse 45 Days 📅"
-                : "45-Day Archive 🔒"}
+            &#128279; Share
           </button>
         </div>
 
-        <div className="arc-archive-chips">
-          {recentDates.slice(0, 7).map((dk) => {
-            const isToday = dk === todayKey;
-            const isSelected = dk === effectiveDateKey;
-            const locked = !isToday && !hasVault;
-            const doneCnt = countCompletedOnDate(dk);
-            return (
-              <button
-                key={dk}
-                type="button"
-                className={`arc-day-chip ${isSelected ? "active" : ""} ${
-                  locked ? "is-locked" : ""
-                }`}
-                onClick={() => handleSelectDate(dk)}
-              >
-                <span className="arc-day-lbl">
-                  {formatShortDate(dk, todayKey, yesterdayKey)}
-                </span>
-                <span className="arc-day-sub">
-                  {locked
-                    ? "☕ Vault"
-                    : `${doneCnt}/${liveGames.length}${doneCnt === liveGames.length ? " ✓" : ""}`}
-                </span>
-              </button>
-            );
-          })}
+        <div className="nyt-hub-metrics">
+          <span className="nyt-metric is-accent">
+            <strong>
+              {completedToday}/{liveGames.length}
+            </strong>{" "}
+            Today
+          </span>
+          <span className="nyt-metric">
+            <strong>{myRow?.totalPts || 0}</strong> Pts
+          </span>
+          <span className="nyt-metric">
+            &#128293; <strong>{myRow?.maxStreak || 0}</strong> Streak
+          </span>
+          <span className="nyt-metric">
+            <strong>{myRow?.winPct || 0}%</strong> Win
+          </span>
         </div>
 
-        {hasVault && archivePickerOpen && (
-          <div className="arc-calendar-grid">
-            {recentDates.map((dk) => {
+        {/* Compact Past Days Archive Strip */}
+        <div className="nyt-archive-strip">
+          <div className="arc-archive-chips">
+            {recentDates.slice(0, 7).map((dk) => {
+              const isToday = dk === todayKey;
               const isSelected = dk === effectiveDateKey;
+              const locked = !isToday && !hasVault;
               const doneCnt = countCompletedOnDate(dk);
               return (
                 <button
                   key={dk}
                   type="button"
-                  className={`arc-cal-cell ${isSelected ? "active" : ""} ${
-                    doneCnt > 0 ? "has-done" : ""
+                  className={`arc-day-chip ${isSelected ? "active" : ""} ${
+                    locked ? "is-locked" : ""
                   }`}
                   onClick={() => handleSelectDate(dk)}
                 >
-                  <strong>{formatShortDate(dk, todayKey, yesterdayKey)}</strong>
-                  <span>
-                    #{getPuzzleNumber(dk)} · {doneCnt}/{liveGames.length}
+                  <span className="arc-day-lbl">
+                    {formatShortDate(dk, todayKey, yesterdayKey)}
+                  </span>
+                  <span className="arc-day-sub">
+                    {locked
+                      ? "🔒 $5"
+                      : `${doneCnt}/${liveGames.length}${doneCnt === liveGames.length ? " ✓" : ""}`}
                   </span>
                 </button>
               );
             })}
+            <button
+              type="button"
+              className="arc-day-chip"
+              onClick={() => {
+                if (!hasVault) {
+                  handleRequireVault("archive");
+                  return;
+                }
+                hapticTap(6);
+                setArchivePickerOpen((v) => !v);
+              }}
+            >
+              <span className="arc-day-lbl">
+                {archivePickerOpen ? "Hide" : "Archive"}
+              </span>
+              <span className="arc-day-sub">
+                {hasVault ? "45 Days 📅" : "🔒 45 Days"}
+              </span>
+            </button>
           </div>
-        )}
+
+          {hasVault && archivePickerOpen && (
+            <div className="arc-calendar-grid">
+              {recentDates.map((dk) => {
+                const isSelected = dk === effectiveDateKey;
+                const doneCnt = countCompletedOnDate(dk);
+                return (
+                  <button
+                    key={dk}
+                    type="button"
+                    className={`arc-cal-cell ${isSelected ? "active" : ""} ${
+                      doneCnt > 0 ? "has-done" : ""
+                    }`}
+                    onClick={() => handleSelectDate(dk)}
+                  >
+                    <strong>{formatShortDate(dk, todayKey, yesterdayKey)}</strong>
+                    <span>
+                      #{getPuzzleNumber(dk)} · {doneCnt}/{liveGames.length}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {isArchiveDay && (
@@ -750,25 +789,21 @@ export function DailyArcadeTab({
         </div>
       )}
 
-      {/* Section 1: General AFL Stat Games */}
-      <div className="arc-section-head">
-        <h3>General AFL Stat Games</h3>
-        <span className="sub" style={{ fontSize: 12 }}>
-          Pure AFL career, season &amp; match stats (2000–2026)
-        </span>
+      {/* Section 1: General Footy Stat Games */}
+      <div className="nyt-sec-head">
+        <h3>Footy Stat Games</h3>
+        <span className="sub">Career, season &amp; match puzzles</span>
       </div>
 
-      <div className="arc-card-grid">{aflGames.map(renderGameCard)}</div>
+      <div className="nyt-tile-grid">{aflGames.map(renderGameCard)}</div>
 
       {/* Section 2: Pure Brownlow Vote Games */}
-      <div className="arc-section-head" style={{ marginTop: 18 }}>
-        <h3>Pure Brownlow Vote Games</h3>
-        <span className="sub" style={{ fontSize: 12 }}>
-          Strictly official AFL umpires&apos; 3-2-1 Brownlow votes
-        </span>
+      <div className="nyt-sec-head" style={{ marginTop: 22 }}>
+        <h3>Brownlow Vote Games</h3>
+        <span className="sub">Official umpires&apos; 3-2-1 votes</span>
       </div>
 
-      <div className="arc-card-grid">{brownlowGames.map(renderGameCard)}</div>
+      <div className="nyt-tile-grid">{brownlowGames.map(renderGameCard)}</div>
 
       {/* Live Arcade Leaderboard (Overall + Per-Game Sub-Leaderboards) */}
       <div className="card" style={{ marginTop: 18, padding: 14 }}>
@@ -867,7 +902,7 @@ export function DailyArcadeTab({
                 isPublicMode={isPublicMode}
                 iFinishedToday={Boolean(myStatsByGame[gm.id]?.todayResult)}
                 collapsible={false}
-                onPlayGame={(gid) => setActiveGameId(gid)}
+                onPlayGame={openGame}
               />
             );
           })()
@@ -970,51 +1005,8 @@ export function DailyArcadeTab({
         )}
       </div>
 
-      {/* Buy Me a Coffee Support Footer (Public Mode) */}
-      {isPublicMode && (
-        <div className="card arc-bmc-footer">
-          {hasVault ? (
-            <div className="arc-bmc-row">
-              <div>
-                <strong>☕ Supporter Vault Active</strong>
-                <div className="sub" style={{ fontSize: 12 }}>
-                  Thank you for supporting Footy Daily Arcade! Enjoy unlimited
-                  Past Days Archive &amp; Practice Mode.
-                </div>
-              </div>
-              <a
-                href={BMC_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-sm"
-              >
-                Buy Another Coffee ☕
-              </a>
-            </div>
-          ) : (
-            <div className="arc-bmc-row">
-              <div>
-                <strong>☕ Enjoying Footy Daily Arcade?</strong>
-                <div className="sub" style={{ fontSize: 12 }}>
-                  Grab the $5 one-off Vault Pass to unlock the 45-Day Past
-                  Archive, Unlimited Practice Mode &amp; a Gold Supporter badge.
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className="btn btn-sm vault-bmc-btn-sm"
-                  onClick={() => handleRequireVault("vault")}
-                >
-                  Unlock Vault ($5) ☕
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
       {vaultModal}
+      {howToModal}
     </section>
   );
 }

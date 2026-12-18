@@ -11,19 +11,21 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 1,
-    tagline: "Guess today's mystery active AFL player in 7 guesses via club colours, state, jumper #, age, games & goals.",
+    shortDesc: "Guess the mystery player in 7 tries.",
+    tagline: "Guess today's mystery active player in 7 guesses via club colours, state, jumper #, age, games & goals.",
   },
   {
     id: "top10",
     num: 2,
-    name: "AFL Top-10 Blitz",
+    name: "Top-10 Blitz",
     short: "Top-10",
     cat: "AFL Stats",
     icon: "🔟",
     maxPts: 100,
     live: true,
     wave: 1,
-    tagline: "12 guesses to crack today's real AFL Top-10 stat leaderboard (goals, tackles, disposals, finals & clubs).",
+    shortDesc: "Crack today's real Top-10 list.",
+    tagline: "12 guesses to crack today's real Top-10 stat leaderboard (goals, tackles, disposals, finals & clubs).",
   },
   {
     id: "grid",
@@ -35,19 +37,21 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 1,
-    tagline: "Fill all 9 club × AFL milestone squares with unique players in 9 guesses.",
+    shortDesc: "Fill all 9 club × stat squares.",
+    tagline: "Fill all 9 club × milestone squares with unique players in 9 guesses.",
   },
   {
     id: "higherlower",
     num: 4,
-    name: "AFL Higher or Lower",
+    name: "Higher or Lower",
     short: "Hi / Lo",
     cat: "AFL Stats",
     icon: "📈",
     maxPts: 100,
     live: true,
     wave: 2,
-    tagline: "10 rapid-fire AFL stat head-to-heads (goals, games, disposals, tackles & attendances).",
+    shortDesc: "10 rapid-fire stat head-to-heads.",
+    tagline: "10 rapid-fire stat head-to-heads (goals, games, disposals, tackles & attendances).",
   },
   {
     id: "careerpath",
@@ -59,6 +63,7 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 2,
+    shortDesc: "6 clues to name the player.",
     tagline: "6 progressive clues (clubs & games → years → totals → jumpers → highs → coaches) to ID the mystery player.",
   },
   {
@@ -71,7 +76,8 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 2,
-    tagline: "Name the player behind 1 iconic AFL performance from their anonymised match stat line.",
+    shortDesc: "Name the star behind 1 stat line.",
+    tagline: "Name the player behind 1 iconic performance from their anonymised match stat line.",
   },
   {
     id: "umpireseye",
@@ -83,7 +89,8 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 3,
-    tagline: "Tip the real official AFL umpires' 3-2-1 Brownlow votes from a spicy 2016–2026 throwback match.",
+    shortDesc: "Tip the real umpires' 3-2-1 votes.",
+    tagline: "Tip the real official umpires' 3-2-1 Brownlow votes from a spicy 2016–2026 throwback match.",
   },
   {
     id: "blind3v",
@@ -95,18 +102,20 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 3,
+    shortDesc: "Spot the 3-vote stat line.",
     tagline: "5 matches, 3 anonymised stat lines each (with margin, marks & CP) — 20 pts for 3v, 10 pts for 2v.",
   },
   {
     id: "brownlowhilo",
     num: 9,
-    name: "Brownlow Votes Hi/Lo",
+    name: "Brownlow Hi/Lo",
     short: "BV Hi/Lo",
     cat: "Brownlow Votes",
     icon: "🥇",
     maxPts: 100,
     live: true,
     wave: 3,
+    shortDesc: "10 official vote head-to-heads.",
     tagline: "10 official career & season Brownlow vote head-to-heads.",
   },
   {
@@ -119,6 +128,7 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 4,
+    shortDesc: "5 clubs — hit the number without busting.",
     tagline: "5 clubs, 1 stat target — pick 1 player per club to get closest to the number without busting!",
   },
   {
@@ -131,7 +141,8 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 4,
-    tagline: "6 Degrees of Footy — connect two AFL stars in as few hops as possible via real match teammates.",
+    shortDesc: "Connect two stars via real teammates.",
+    tagline: "6 Degrees of Footy — connect two stars in as few hops as possible via real match teammates.",
   },
   {
     id: "statladder",
@@ -143,11 +154,34 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 4,
-    tagline: "Rank 5 AFL stars from highest to lowest on today's stat in 3 tries with Wordle-style rank feedback.",
+    shortDesc: "Rank 5 stars highest to lowest.",
+    tagline: "Rank 5 stars from highest to lowest on today's stat in 3 tries with Wordle-style rank feedback.",
   },
 ];
 
 const DRAFT_KEY_PREFIX = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_draft_`;
+const HOWTO_SEEN_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_howto_seen_v1`;
+
+export function hasSeenHowTo(gameId) {
+  if (!gameId) return true;
+  try {
+    const raw = JSON.parse(localStorage.getItem(HOWTO_SEEN_KEY) || "{}");
+    return Boolean(raw && raw[gameId]);
+  } catch {
+    return false;
+  }
+}
+
+export function markSeenHowTo(gameId) {
+  if (!gameId) return;
+  try {
+    const raw = JSON.parse(localStorage.getItem(HOWTO_SEEN_KEY) || "{}");
+    const next = raw && typeof raw === "object" ? { ...raw, [gameId]: true } : { [gameId]: true };
+    localStorage.setItem(HOWTO_SEEN_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage error
+  }
+}
 
 export function getMelbourneDateKey(date = new Date()) {
   try {

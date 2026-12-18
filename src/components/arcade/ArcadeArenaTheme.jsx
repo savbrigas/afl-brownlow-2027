@@ -232,48 +232,60 @@ export function ArenaWatermark({ gameId, className = "arc-arena-svg" }) {
   }
 }
 
-export function ArcadeCardBanner({ game, doneToday, todayResult }) {
+export function ArcadeCardBanner({ game, doneToday }) {
   const arena = getGameArena(game.id);
   return (
-    <div className={`arc-card-banner ${arena.themeClass}`}>
-      <ArenaWatermark gameId={game.id} className="arc-banner-svg" />
-      <div className="arc-banner-in">
-        <div className="arc-banner-left">
-          <span className="arc-banner-ico" aria-hidden="true">
-            {game.icon}
-          </span>
-        </div>
-        {doneToday ? (
-          <span className="arc-banner-pill is-done">
-            ✓ {todayResult.summary} ({todayResult.score}pts)
-          </span>
-        ) : (
-          <span className="arc-banner-pill is-live">Live Today</span>
-        )}
-      </div>
+    <div className={`nyt-tile-top ${arena.themeClass}`}>
+      <ArenaWatermark gameId={game.id} className="nyt-tile-svg" />
+      <span className="nyt-tile-ico" aria-hidden="true">
+        {game.icon}
+      </span>
+      {doneToday && (
+        <span className="nyt-tile-check" title="Completed">
+          ✓
+        </span>
+      )}
     </div>
   );
 }
 
-export function ArcadeThemedCard({ game, doneToday, todayResult, children }) {
+export function ArcadeThemedCard({
+  game,
+  doneToday,
+  todayResult,
+  isArchiveDay = false,
+  onSelect,
+}) {
   const arena = getGameArena(game.id);
   return (
-    <div
-      className={`card arc-game-card arc-themed-card ${arena.themeClass} ${
-        doneToday ? "is-done" : ""
-      }`}
+    <button
+      type="button"
+      className={`nyt-game-tile ${arena.themeClass} ${doneToday ? "is-done" : ""}`}
+      onClick={() => onSelect?.(game.id)}
     >
-      <ArcadeCardBanner
-        game={game}
-        doneToday={doneToday}
-        todayResult={todayResult}
-      />
-      <div className="arc-gc-body">{children}</div>
-    </div>
+      <ArcadeCardBanner game={game} doneToday={doneToday} />
+      <div className="nyt-tile-body">
+        <h4 className="nyt-tile-title">{game.name}</h4>
+        <p className="nyt-tile-desc">{game.shortDesc || game.tagline}</p>
+        <span className={`nyt-tile-cta ${doneToday ? "is-done" : ""}`}>
+          {doneToday
+            ? `✓ ${todayResult?.score ?? 0} pts`
+            : isArchiveDay
+              ? "Play Archive"
+              : "Play"}
+        </span>
+      </div>
+    </button>
   );
 }
 
-export function ArcadeArenaStage({ gameMeta, puzzleNum, todayKey, children }) {
+export function ArcadeArenaStage({
+  gameMeta,
+  puzzleNum,
+  todayKey,
+  onOpenHelp,
+  children,
+}) {
   const arena = getGameArena(gameMeta?.id);
   return (
     <div className={`arc-stage ${arena.themeClass}`}>
@@ -284,9 +296,22 @@ export function ArcadeArenaStage({ gameMeta, puzzleNum, todayKey, children }) {
             <span aria-hidden="true">{gameMeta?.icon}</span>
             <span>{gameMeta?.name}</span>
           </div>
-          <span className="arc-stage-meta">
-            PUZZLE #{puzzleNum} · {todayKey}
-          </span>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <span className="arc-stage-meta">
+              PUZZLE #{puzzleNum} · {todayKey}
+            </span>
+            {onOpenHelp && (
+              <button
+                type="button"
+                className="nyt-help-btn"
+                onClick={onOpenHelp}
+                aria-label={`How to play ${gameMeta?.name || "this game"}`}
+                title="How to Play"
+              >
+                ?
+              </button>
+            )}
+          </div>
         </div>
       </div>
       <div className="arc-stage-body">{children}</div>

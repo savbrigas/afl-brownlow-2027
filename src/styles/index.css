@@ -15012,6 +15012,515 @@ button.active .pill-cnt {
   align-items: center;
 }
 
+/* ============================================================================
+   NYT Games / Wordle-Inspired Simplified Hub, Top Payment Bar & How-to-Play
+   ============================================================================ */
+
+/* --- Top Payment / Supporter Vault Promo Strip --- */
+.nyt-promo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(200, 155, 60, 0.45);
+  background: linear-gradient(
+    90deg,
+    rgba(254, 243, 199, 0.72),
+    rgba(255, 251, 235, 0.92)
+  );
+  color: #111827;
+}
+[data-theme="dark"] .nyt-promo-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(240, 185, 41, 0.16),
+    rgba(24, 24, 27, 0.92)
+  );
+  border-color: rgba(240, 185, 41, 0.42);
+  color: #f8fafc;
+}
+.nyt-promo-bar.is-unlocked {
+  padding: 9px 14px;
+  background: rgba(22, 163, 74, 0.08);
+  border-color: rgba(22, 163, 74, 0.35);
+  color: var(--fg);
+}
+.nyt-promo-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.nyt-promo-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  background: rgba(240, 185, 41, 0.25);
+  border: 1px solid rgba(200, 155, 60, 0.5);
+  flex-shrink: 0;
+}
+.nyt-promo-title {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.nyt-promo-sub {
+  display: block;
+  font-size: 12px;
+  opacity: 0.8;
+  margin-top: 1px;
+}
+.nyt-promo-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.nyt-promo-btn {
+  border-radius: 999px !important;
+  padding: 8px 16px !important;
+  background: #111827 !important;
+  border-color: #111827 !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  text-decoration: none;
+  white-space: nowrap;
+}
+[data-theme="dark"] .nyt-promo-btn {
+  background: #f0b929 !important;
+  border-color: #f0b929 !important;
+  color: #111827 !important;
+}
+.nyt-promo-link {
+  background: transparent;
+  border: 0;
+  padding: 4px 2px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.nyt-promo-link:hover {
+  opacity: 1;
+}
+
+/* --- Clean Editorial NYT-Style Hub Header --- */
+.nyt-hub-header {
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--bd);
+}
+.nyt-hub-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.nyt-hub-date {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut);
+  letter-spacing: 0.01em;
+}
+.nyt-hub-title {
+  margin: 2px 0 0;
+  font-size: clamp(24px, 4vw, 32px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.nyt-hub-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.nyt-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--sub);
+  border: 1px solid var(--bd);
+  font-size: 12px;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.nyt-metric strong {
+  color: var(--fg);
+}
+.nyt-metric.is-accent {
+  border-color: rgba(200, 155, 60, 0.55);
+  background: rgba(200, 155, 60, 0.12);
+}
+.nyt-archive-strip {
+  margin-top: 12px;
+}
+
+/* --- Section Headings --- */
+.nyt-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.nyt-sec-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.nyt-sec-head .sub {
+  font-size: 12px;
+}
+
+/* --- Simplified NYT Games Split-Card Tile Grid --- */
+.nyt-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 640px) {
+  .nyt-tile-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+@media (min-width: 980px) {
+  .nyt-tile-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.nyt-game-tile {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--fg);
+  overflow: hidden;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+.nyt-game-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.12);
+  border-color: var(--arena-accent, var(--acc));
+}
+.nyt-game-tile:active {
+  transform: scale(0.985);
+}
+.nyt-tile-top {
+  position: relative;
+  height: 84px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-bottom: 2px solid var(--arena-accent, rgba(255, 255, 255, 0.18));
+}
+@media (min-width: 640px) {
+  .nyt-tile-top {
+    height: 96px;
+  }
+}
+.nyt-tile-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--arena-svg, rgba(255, 255, 255, 0.22));
+  pointer-events: none;
+}
+.nyt-tile-ico {
+  position: relative;
+  z-index: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+.nyt-tile-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  background: #16a34a;
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+}
+.nyt-tile-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 10px 14px;
+  flex: 1;
+  width: 100%;
+}
+.nyt-tile-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.nyt-tile-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--mut);
+  max-width: 22ch;
+}
+.nyt-tile-cta {
+  margin-top: auto;
+  padding: 6px 18px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #121212;
+  color: #ffffff;
+  border: 1px solid #121212;
+  margin-top: 8px;
+}
+[data-theme="dark"] .nyt-tile-cta {
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: #f8fafc;
+}
+.nyt-tile-cta.is-done {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.45);
+}
+[data-theme="dark"] .nyt-tile-cta.is-done {
+  background: rgba(22, 163, 74, 0.2);
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.4);
+}
+
+/* Map all 10 Arena Backdrops onto .nyt-tile-top */
+.nyt-tile-top.arena-turf-mcg {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(74, 222, 128, 0.26), transparent 70%),
+    repeating-linear-gradient(90deg, #14532d 0px, #14532d 22px, #166534 22px, #166534 44px);
+}
+.nyt-tile-top.arena-scoreboard {
+  background:
+    radial-gradient(circle at 2px 2px, rgba(251, 191, 36, 0.15) 1px, transparent 0) 0 0 / 10px 10px,
+    linear-gradient(135deg, #111827 0%, #1f2937 55%, #272013 100%);
+}
+.nyt-tile-top.arena-tactics {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(135deg, #0b2342 0%, #133c6d 60%, #0e2c52 100%);
+}
+.nyt-tile-top.arena-floodlights {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(199, 210, 254, 0.45), transparent 46%),
+    radial-gradient(circle at 88% 10%, rgba(186, 230, 253, 0.45), transparent 46%),
+    linear-gradient(180deg, #090d1f 0%, #1e1b4b 100%);
+}
+.nyt-tile-top.arena-sherrin {
+  background:
+    radial-gradient(ellipse at 75% 50%, rgba(251, 191, 36, 0.2), transparent 60%),
+    linear-gradient(135deg, #5c0c16 0%, #881326 52%, #450a11 100%);
+}
+.nyt-tile-top.arena-pressbox {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0px, rgba(255, 255, 255, 0.04) 1px, transparent 1px, transparent 6px),
+    linear-gradient(135deg, #072622 0%, #114b46 58%, #0a2e2a 100%);
+}
+.nyt-tile-top.arena-bullseye {
+  background: repeating-radial-gradient(circle at 76% 50%, #166534 0px, #166534 15px, #15803d 15px, #15803d 30px);
+}
+.nyt-tile-top.arena-network {
+  background:
+    repeating-linear-gradient(-35deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 14px, transparent 14px, transparent 28px),
+    linear-gradient(135deg, #0b1b2b 0%, #12364d 60%, #1c2c23 100%);
+}
+.nyt-tile-top.arena-ladder {
+  background: repeating-linear-gradient(-45deg, #102446 0px, #102446 18px, #163261 18px, #163261 36px);
+}
+.nyt-tile-top.arena-brownlow-gala {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(240, 185, 41, 0.42), transparent 68%),
+    linear-gradient(135deg, #09090b 0%, #1c160a 52%, #0c0a09 100%);
+}
+
+/* --- Wordle-Style '?' Help Button & How-to-Play Modal --- */
+.nyt-help-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  background: rgba(0, 0, 0, 0.35);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 140ms ease, transform 120ms ease;
+}
+.nyt-help-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  transform: scale(1.06);
+}
+
+.nyt-howto-mod {
+  max-width: 440px;
+}
+.nyt-howto-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.nyt-howto-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.nyt-howto-title {
+  margin: 2px 0 0;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.nyt-howto-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--sub);
+  color: var(--fg);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.nyt-howto-goal {
+  margin: 0 0 12px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.nyt-howto-list {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+.nyt-howto-examples {
+  border-top: 1px solid var(--bd);
+  border-bottom: 1px solid var(--bd);
+  padding: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.nyt-howto-ex-label {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.nyt-howto-ex-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nyt-howto-tile {
+  min-width: 64px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 900;
+  text-align: center;
+  color: #ffffff;
+  flex-shrink: 0;
+  letter-spacing: 0.03em;
+}
+.nyt-howto-tile.is-green {
+  background: #538d4e;
+}
+.nyt-howto-tile.is-yellow {
+  background: #c99a1e;
+}
+.nyt-howto-tile.is-gray {
+  background: #64748b;
+}
+.nyt-howto-ex-desc {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--fg);
+}
+.nyt-howto-foot {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  text-align: center;
+}
+.nyt-howto-play {
+  width: 100%;
+  border-radius: 999px !important;
+  padding: 10px 18px !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+}
+
+
 
 
 
