@@ -51,7 +51,7 @@ export function MidnightCountdown({ prefix = "Next puzzles in", compact = false 
 }
 
 export function DailyProgressRing({ done = 0, total = 12, size = 48 }) {
-  const stroke = 4;
+  const stroke = size <= 40 ? 3.5 : 4;
   const radius = (size - stroke) / 2;
   const circ = 2 * Math.PI * radius;
   const pct = total > 0 ? Math.min(1, Math.max(0, done / total)) : 0;
@@ -60,7 +60,10 @@ export function DailyProgressRing({ done = 0, total = 12, size = 48 }) {
 
   return (
     <div
-      className={`nyt-ring-wrap ${allDone ? "is-complete" : ""}`}
+      className={`nyt-ring-wrap ${allDone ? "is-complete" : ""} ${
+        size <= 40 ? "is-sm" : ""
+      }`}
+      style={{ width: size, height: size }}
       title={`${done} of ${total} daily games completed`}
       aria-label={`${done} of ${total} daily games completed`}
     >

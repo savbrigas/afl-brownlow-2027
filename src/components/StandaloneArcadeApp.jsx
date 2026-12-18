@@ -19,6 +19,8 @@ import { ClubBadge } from "./ClubBadge";
 import { DailyArcadeTab } from "./DailyArcadeTab";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { ArcadeMobileDrawer } from "./arcade/ArcadeMobileDrawer";
+import { FootyDailyLogo } from "./arcade/ArcadeArenaTheme";
+import { DailyProgressRing } from "./arcade/ArcadeDailyWidgets";
 import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
 
 function PublicProfileModal({ initialProfile, onSave, onClose, allowClose }) {
@@ -181,6 +183,7 @@ export function StandaloneArcadeApp() {
   const [activeGameId, setActiveGameId] = useState(null);
   const [boardGameFilter, setBoardGameFilter] = useState("all");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [archivePickerOpen, setArchivePickerOpen] = useState(false);
   const [todayKey] = useState(() => getMelbourneDateKey());
 
   const orderedLiveGames = useMemo(() => {
@@ -217,6 +220,16 @@ export function StandaloneArcadeApp() {
     window.setTimeout(() => {
       const el = document.getElementById("arc-leaderboard");
       if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 70);
+  };
+
+  const handleHeaderOpenArchive = () => {
+    hapticTap(6);
+    setActiveGameId(null);
+    if (vaultUnlocked) setArchivePickerOpen((v) => !v);
+    window.setTimeout(() => {
+      const el = document.getElementById("arc-archive-strip");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 70);
   };
 
@@ -403,28 +416,14 @@ export function StandaloneArcadeApp() {
               onClick={handleHeaderHome}
               aria-label="Footy Daily Arcade Home"
             >
-              <span className="brand-crest" aria-hidden="true">
-                <img
-                  src="/arcade-icon-192.png?v=2"
-                  alt="Footy Daily Arcade"
-                  width="36"
-                  height="36"
-                  style={{
-                    borderRadius: 9,
-                    border: "1px solid var(--bd)",
-                    display: "block",
-                    objectFit: "cover",
-                  }}
-                />
+              <span className="brand-crest fd-logo-wrap" aria-hidden="true">
+                <FootyDailyLogo size={36} />
               </span>
               <div style={{ minWidth: 0 }}>
-                <h1 className="brand-title">
+                <h1 className="brand-title nf-brand-title">
                   <span className="brand-title-full">Footy Daily Arcade</span>
                   <span className="brand-title-mob">Footy Arcade</span>
                 </h1>
-                <div className="brand-sub">
-                  <span>12 Daily Footy Stat Games</span>
-                </div>
               </div>
             </button>
           </div>
@@ -439,24 +438,28 @@ export function StandaloneArcadeApp() {
             onHome={handleHeaderHome}
             onOpenGame={handleHeaderOpenGame}
             onOpenLeaderboard={handleHeaderOpenLeaderboard}
+            onOpenArchive={handleHeaderOpenArchive}
           />
 
-          <div className="header-actions">
-            {profile && (
-              <button
-                type="button"
-                className="refresh-btn"
-                onClick={handleToggleDark}
-                aria-label="Toggle dark mode"
-                title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              >
-                {isDark ? "☀️" : "🌙"}
-              </button>
-            )}
+          <div className="header-actions nf-header-actions">
+            <button
+              type="button"
+              className="nf-header-progress"
+              onClick={handleHeaderHome}
+              title={`${completedTodaySet.size} of ${orderedLiveGames.length} daily games completed`}
+              aria-label={`${completedTodaySet.size} of ${orderedLiveGames.length} daily games completed`}
+            >
+              <DailyProgressRing
+                done={completedTodaySet.size}
+                total={orderedLiveGames.length}
+                size={36}
+              />
+              <span className="nf-header-prog-lbl">Daily Progress</span>
+            </button>
 
             <button
               type="button"
-              className="chip"
+              className="chip nf-profile-chip"
               onClick={() => {
                 hapticTap(6);
                 setProfileOpen(true);
@@ -471,10 +474,22 @@ export function StandaloneArcadeApp() {
                 </span>
               )}
               <span>
-                {profile?.nickname || "Set Name"}
+                {profile?.nickname || "Profile"}
                 {vaultUnlocked ? " ☕" : ""}
               </span>
             </button>
+
+            {profile && (
+              <button
+                type="button"
+                className="refresh-btn nf-theme-btn"
+                onClick={handleToggleDark}
+                aria-label="Toggle dark mode"
+                title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              >
+                {isDark ? "☀️" : "🌙"}
+              </button>
+            )}
 
             {showCrewLink && (
               <a
@@ -524,7 +539,10 @@ export function StandaloneArcadeApp() {
               onActiveGameIdChange={setActiveGameId}
               controlledBoardGameFilter={boardGameFilter}
               onBoardGameFilterChange={setBoardGameFilter}
+              controlledArchiveOpen={archivePickerOpen}
+              onArchiveOpenChange={setArchivePickerOpen}
               hideInPageNav
+              hideHubProgressRing
             />
           </ErrorBoundary>
         )}

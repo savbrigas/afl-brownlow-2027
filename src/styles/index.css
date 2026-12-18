@@ -17678,3 +17678,358 @@ button.active .pill-cnt {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
+
+/* ============================================================================
+   Neal.fun-Inspired Illustrated Tiles + Slim 1-Line Caption + Crisp Header
+   ============================================================================ */
+
+/* Warm paper canvas in light mode so white cards & header lift naturally */
+.nyt-arcade-theme {
+  --bg: #f7f7f5;
+  --card: #ffffff;
+  --sub: #efefec;
+  --bd: #e5e5e2;
+  --fg: #121212;
+  --mut: #5c5c60;
+}
+[data-theme="dark"] .nyt-arcade-theme {
+  --bg: #121213;
+  --card: #1a1a1c;
+  --sub: #242428;
+  --bd: #2f2f35;
+  --fg: #f8f8f7;
+  --mut: #a1a1aa;
+}
+
+/* --- Mockup-Style Crisp Header (Logo + Centered Menu + Daily Progress + Profile) --- */
+.fd-logo-wrap {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fd-sherrin-logo {
+  display: block;
+  transition: transform 160ms ease;
+}
+.arc-brand-btn:hover .fd-sherrin-logo {
+  transform: rotate(-4deg) scale(1.05);
+}
+.nf-brand-title {
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.15 !important;
+}
+@media (max-width: 520px) {
+  .nf-brand-title {
+    font-size: 15.5px !important;
+  }
+}
+
+.arc-nav.is-header .arc-nav-row {
+  gap: 8px;
+}
+.arc-nav.is-header .arc-nav-btn.arc-nav-link {
+  background: transparent;
+  border: 0;
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 9px;
+  gap: 5px;
+  transition: color 140ms ease, background 140ms ease;
+}
+.arc-nav.is-header .arc-nav-btn.arc-nav-link:hover,
+.arc-nav.is-header .arc-nav-btn.arc-nav-link.is-open {
+  background: var(--sub);
+  color: var(--fg);
+}
+.arc-nav.is-header .arc-nav-btn.arc-nav-link.is-current {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.nf-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nf-header-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 2px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  border-radius: 999px;
+  transition: opacity 140ms ease;
+}
+.nf-header-progress:hover {
+  opacity: 0.82;
+}
+.nf-header-prog-lbl {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mut);
+  white-space: nowrap;
+}
+@media (max-width: 1080px) {
+  .nf-header-prog-lbl {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .nf-header-progress {
+    display: none;
+  }
+}
+
+.nyt-ring-wrap .nyt-ring-fill {
+  stroke: #16a34a;
+}
+[data-theme="dark"] .nyt-ring-wrap .nyt-ring-fill {
+  stroke: #34d399;
+}
+.nyt-ring-wrap.is-sm .nyt-ring-txt {
+  padding-top: 0;
+  align-items: center;
+}
+.nyt-ring-wrap.is-sm .nyt-ring-txt strong {
+  font-size: 10.5px;
+}
+.nyt-ring-wrap.is-sm .nyt-ring-txt small {
+  font-size: 9px;
+}
+
+.nf-profile-chip {
+  background: var(--card) !important;
+  border: 1px solid var(--bd) !important;
+  border-radius: 10px !important;
+  padding: 5px 11px 5px 7px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.nf-profile-chip:hover {
+  border-color: color-mix(in srgb, var(--fg) 30%, var(--bd)) !important;
+}
+.nf-theme-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+/* --- Neal.fun Full-Bleed Illustrated Game Tiles + Slim 1-Line Caption --- */
+.nf-tile-card {
+  border-radius: 14px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 170ms ease, border-color 170ms ease;
+}
+[data-theme="dark"] .nf-tile-card {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+}
+.nf-tile-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.13);
+  border-color: color-mix(in srgb, var(--fg) 26%, var(--bd));
+}
+[data-theme="dark"] .nf-tile-card:hover {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+.nf-tile-card:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+.nf-tile-main {
+  text-align: left;
+}
+.nf-tile-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sub);
+}
+.nf-tile-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nf-tile-card:hover .nf-tile-img {
+  transform: scale(1.035);
+}
+
+/* Top-Right Corner Status Pill + Star Button (matches mockup cleanly) */
+.nf-tile-badge {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  background: rgba(18, 22, 34, 0.88);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(4px);
+  white-space: nowrap;
+}
+.nf-tile-badge.has-fav {
+  right: 40px;
+}
+.nf-tile-badge.is-done {
+  background: #dcfce7;
+  color: #14532d;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  letter-spacing: 0;
+}
+[data-theme="dark"] .nf-tile-badge.is-done {
+  background: #15803d;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.nf-tile-fav {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(18, 22, 34, 0.52);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  transition: transform 130ms ease, background 140ms ease, color 140ms ease;
+}
+.nf-tile-fav:hover {
+  transform: scale(1.12);
+  background: rgba(18, 22, 34, 0.78);
+  color: #facc15;
+}
+.nf-tile-fav.active {
+  background: #facc15;
+  border-color: #ffffff;
+  color: #18181b;
+}
+
+/* Slim 1-Line Description Strip Underneath Artwork */
+.nf-tile-caption {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--card);
+  border-top: 1px solid var(--bd);
+  min-height: 34px;
+}
+.nf-tile-desc {
+  display: block;
+  width: 100%;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 520px) {
+  .nf-tile-badge {
+    top: 6px;
+    right: 6px;
+    padding: 3px 7px;
+    font-size: 9.5px;
+  }
+  .nf-tile-badge.has-fav {
+    right: 34px;
+  }
+  .nf-tile-fav {
+    top: 5px;
+    right: 5px;
+    width: 23px;
+    height: 23px;
+    font-size: 12.5px;
+  }
+  .nf-tile-caption {
+    padding: 6px 8px;
+    min-height: 28px;
+  }
+  .nf-tile-desc {
+    font-size: 11px;
+  }
+}
+
+/* --- Featured Hero Full-Bleed Artwork Upgrade --- */
+.nyt-hero-card {
+  grid-template-columns: 320px minmax(0, 1fr);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+}
+[data-theme="dark"] .nyt-hero-card {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+.nf-hero-visual {
+  border: 0;
+  padding: 0 !important;
+  cursor: pointer;
+  width: 100%;
+  height: 100% !important;
+  min-height: 185px;
+  align-self: stretch;
+  background: var(--sub);
+}
+.nf-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nyt-hero-card:hover .nf-hero-img {
+  transform: scale(1.03);
+}
+@media (max-width: 720px) {
+  .nyt-hero-card {
+    grid-template-columns: 1fr;
+  }
+  .nf-hero-visual {
+    width: 100%;
+    height: auto !important;
+    aspect-ratio: 16 / 9;
+    min-height: 0;
+  }
+}
+

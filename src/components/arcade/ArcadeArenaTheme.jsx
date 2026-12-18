@@ -234,8 +234,93 @@ export function ArenaWatermark({ gameId, className = "arc-arena-svg" }) {
   }
 }
 
+const TILE_ART_IDS = new Set([
+  "top10",
+  "higherlower",
+  "stattarget",
+  "statladder",
+  "grid",
+  "footydle",
+  "careerpath",
+  "blindbox",
+  "teammatechain",
+  "umpireseye",
+  "blind3v",
+  "brownlowhilo",
+]);
+
+function getTileArtSrc(gameId) {
+  return TILE_ART_IDS.has(gameId) ? `/tiles/${gameId}.webp?v=1` : null;
+}
+
+export function FootyDailyLogo({ size = 34 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      aria-hidden="true"
+      className="fd-sherrin-logo"
+    >
+      <g transform="rotate(-24 24 24)">
+        <ellipse
+          cx="24"
+          cy="24"
+          rx="20.5"
+          ry="13.2"
+          fill="#C92A2A"
+          stroke="#18181B"
+          strokeWidth="2.4"
+        />
+        <path
+          d="M9.5 16.5 C17 12.2, 31 12.2, 38.5 16.5"
+          stroke="#F87171"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          opacity="0.7"
+        />
+        <path
+          d="M17 15.2 L31 15.2"
+          stroke="#FEF3C7"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M19.5 13.2 L19.5 17.2 M22.5 12.9 L22.5 17.5 M25.5 12.9 L25.5 17.5 M28.5 13.2 L28.5 17.2"
+          stroke="#FFFFFF"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+        <text
+          x="24"
+          y="30.5"
+          textAnchor="middle"
+          fontFamily="Inter, system-ui, sans-serif"
+          fontWeight="900"
+          fontSize="13.5"
+          letterSpacing="-0.5"
+          fill="#FFFFFF"
+          stroke="#7F1D1D"
+          strokeWidth="0.6"
+        >
+          FD
+        </text>
+      </g>
+    </svg>
+  );
+}
+
 export function ArcadeCardBanner({ game, doneToday }) {
   const arena = getGameArena(game.id);
+  const artSrc = getTileArtSrc(game.id);
+  if (artSrc) {
+    return (
+      <div className={`nf-tile-art ${arena.themeClass}`}>
+        <img src={artSrc} alt={game.name} className="nf-tile-img" />
+      </div>
+    );
+  }
   return (
     <div className={`nyt-tile-top ${arena.themeClass}`}>
       <ArenaWatermark gameId={game.id} className="nyt-tile-svg" />
@@ -261,16 +346,23 @@ export function ArcadeThemedCard({
   onSelect,
 }) {
   const arena = getGameArena(game.id);
+  const artSrc = getTileArtSrc(game.id);
+  const badgeText = doneToday
+    ? `✓ ${todayResult?.score ?? 0} pts`
+    : isArchiveDay
+      ? "ARCHIVE"
+      : "PLAY";
+
   return (
     <div
-      className={`nyt-game-tile ${arena.themeClass} ${doneToday ? "is-done" : ""} ${
-        isFavorite ? "is-fav" : ""
-      }`}
+      className={`nyt-game-tile nf-tile-card ${arena.themeClass} ${
+        doneToday ? "is-done" : ""
+      } ${isFavorite ? "is-fav" : ""}`}
     >
       {onToggleFavorite && (
         <button
           type="button"
-          className={`nyt-tile-fav ${isFavorite ? "active" : ""}`}
+          className={`nf-tile-fav ${isFavorite ? "active" : ""}`}
           onClick={() => onToggleFavorite(game.id)}
           aria-label={
             isFavorite
@@ -284,20 +376,31 @@ export function ArcadeThemedCard({
       )}
       <button
         type="button"
-        className="nyt-tile-main"
+        className="nyt-tile-main nf-tile-main"
         onClick={() => onSelect?.(game.id)}
+        aria-label={`Play ${game.name}: ${game.shortDesc || game.tagline}`}
       >
-        <ArcadeCardBanner game={game} doneToday={doneToday} />
-        <div className="nyt-tile-body">
-          <h4 className="nyt-tile-title">{game.name}</h4>
-          <p className="nyt-tile-desc">{game.shortDesc || game.tagline}</p>
-          <span className={`nyt-tile-cta ${doneToday ? "is-done" : ""}`}>
-            {doneToday
-              ? `✓ ${todayResult?.score ?? 0} pts`
-              : isArchiveDay
-                ? "Play Archive"
-                : "Play"}
+        <div className={`nf-tile-art ${arena.themeClass}`}>
+          {artSrc ? (
+            <img src={artSrc} alt={game.name} className="nf-tile-img" />
+          ) : (
+            <>
+              <ArenaWatermark gameId={game.id} className="nyt-tile-svg" />
+              <span className="nyt-tile-ico" aria-hidden="true">
+                {game.icon}
+              </span>
+            </>
+          )}
+          <span
+            className={`nf-tile-badge ${doneToday ? "is-done" : ""} ${
+              onToggleFavorite ? "has-fav" : ""
+            }`}
+          >
+            {badgeText}
           </span>
+        </div>
+        <div className="nf-tile-caption">
+          <span className="nf-tile-desc">{game.shortDesc || game.tagline}</span>
         </div>
       </button>
     </div>
@@ -315,22 +418,36 @@ export function ArcadeFeaturedHero({
 }) {
   if (!game) return null;
   const arena = getGameArena(game.id);
+  const artSrc = getTileArtSrc(game.id);
 
   return (
     <div className={`nyt-hero-card ${arena.themeClass}`}>
-      <div className={`nyt-hero-visual nyt-tile-top ${arena.themeClass}`}>
-        <ArenaWatermark gameId={game.id} className="nyt-tile-svg" />
+      <button
+        type="button"
+        className={`nyt-hero-visual nf-hero-visual ${arena.themeClass}`}
+        onClick={() => onSelect?.(game.id)}
+        aria-label={`Play ${game.name}`}
+      >
+        {artSrc ? (
+          <img src={artSrc} alt={game.name} className="nf-hero-img" />
+        ) : (
+          <>
+            <ArenaWatermark gameId={game.id} className="nyt-tile-svg" />
+            <span className="nyt-hero-ico" aria-hidden="true">
+              {game.icon}
+            </span>
+          </>
+        )}
         <span className="nyt-hero-kicker-pill">
           {kickerLabel} · #{puzzleNum}
         </span>
-        <span className="nyt-hero-ico" aria-hidden="true">
-          {game.icon}
-        </span>
-      </div>
+      </button>
 
       <div className="nyt-hero-content">
         <div className="nyt-hero-meta-row">
-          <span className="nyt-hero-cat">{arena.shortTag} · {game.cat}</span>
+          <span className="nyt-hero-cat">
+            {arena.shortTag} · {game.cat}
+          </span>
           {!isArchiveDay && <MidnightCountdown prefix="Resets in" compact />}
         </div>
         <h3 className="nyt-hero-title">{game.name}</h3>

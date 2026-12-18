@@ -133,8 +133,11 @@ export function DailyArcadeTab({
   onActiveGameIdChange,
   controlledBoardGameFilter,
   onBoardGameFilterChange,
+  controlledArchiveOpen,
+  onArchiveOpenChange,
   hideDesktopNav = false,
   hideInPageNav = false,
+  hideHubProgressRing = false,
 }) {
   const [internalActiveGameId, setInternalActiveGameId] = useState(null);
   const [manualHowToId, setManualHowToId] = useState(null);
@@ -148,10 +151,20 @@ export function DailyArcadeTab({
     getMelbourneDateKey()
   );
   const [archiveMap, setArchiveMap] = useState(() => readArchiveResults());
-  const [archivePickerOpen, setArchivePickerOpen] = useState(false);
+  const [internalArchiveOpen, setInternalArchiveOpen] = useState(false);
   const [vaultModalReason, setVaultModalReason] = useState(null);
   const [favoriteIds, setFavoriteIds] = useState(() => readFavoriteGames());
   const [selectedPlayerCard, setSelectedPlayerCard] = useState(null);
+
+  const archivePickerOpen =
+    controlledArchiveOpen !== undefined
+      ? controlledArchiveOpen
+      : internalArchiveOpen;
+  const setArchivePickerOpen = (val) => {
+    const next = typeof val === "function" ? val(archivePickerOpen) : val;
+    if (onArchiveOpenChange) onArchiveOpenChange(next);
+    else setInternalArchiveOpen(next);
+  };
 
   const activeGameId =
     controlledActiveGameId !== undefined
@@ -1003,11 +1016,13 @@ export function DailyArcadeTab({
           </div>
 
           <div className="nyt-hub-right-cluster">
-            <DailyProgressRing
-              done={completedIdsForDate.size}
-              total={liveGames.length}
-              size={48}
-            />
+            {!hideHubProgressRing && (
+              <DailyProgressRing
+                done={completedIdsForDate.size}
+                total={liveGames.length}
+                size={48}
+              />
+            )}
             <button
               type="button"
               className="btn btn-sm nyt-share-pill"
@@ -1036,7 +1051,7 @@ export function DailyArcadeTab({
         </div>
 
         {/* Compact Past Days Archive Strip */}
-        <div className="nyt-archive-strip">
+        <div id="arc-archive-strip" className="nyt-archive-strip">
           <div className="arc-archive-chips">
             {recentDates.slice(0, 7).map((dk) => {
               const isToday = dk === todayKey;
@@ -1157,11 +1172,11 @@ export function DailyArcadeTab({
         return (
           <ArcadeCategoryCarousel
             key={cat.id}
-            title={`${cat.icon} ${cat.label}`}
+            title={cat.label}
             subtitle={cat.desc}
             items={catGames}
             renderCard={(g) => renderGameCard(g)}
-            marginTop={idx > 0 || favoriteGames.length > 0 ? 22 : 0}
+            marginTop={idx > 0 || favoriteGames.length > 0 ? 26 : 0}
           />
         );
       })}

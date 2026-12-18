@@ -12,8 +12,9 @@ export function ArcadeNavBar({
   onHome,
   onOpenGame,
   onOpenLeaderboard,
+  onOpenArchive,
 }) {
-  const [openMenu, setOpenMenu] = useState(null); // "leaderboard" | category.id | null
+  const [openMenu, setOpenMenu] = useState(null); // "games" | "leaderboard" | category.id | null
   const navRef = useRef(null);
 
   useEffect(() => {
@@ -56,7 +57,7 @@ export function ArcadeNavBar({
   };
 
   const openCategory =
-    openMenu && openMenu !== "leaderboard"
+    openMenu && openMenu !== "leaderboard" && openMenu !== "games"
       ? categories.find((c) => c.id === openMenu) || null
       : null;
 
@@ -71,65 +72,166 @@ export function ArcadeNavBar({
       aria-label="Arcade navigation"
     >
       <div className="arc-nav-row">
-        {!isHeader && (
-          <button
-            type="button"
-            className={`arc-nav-btn arc-nav-btn-home ${!activeGameId && !openMenu ? "is-current" : ""}`}
-            onClick={() => {
-              hapticTap(5);
-              setOpenMenu(null);
-              onHome?.();
-            }}
-          >
-            <span aria-hidden="true">🏟️</span>
-            <span>Hub</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          className={`arc-nav-btn arc-nav-btn-lb ${openMenu === "leaderboard" ? "is-open" : ""}`}
-          aria-expanded={openMenu === "leaderboard"}
-          aria-haspopup="menu"
-          onClick={() => toggleMenu("leaderboard")}
-        >
-          <span aria-hidden="true">🏆</span>
-          <span>Leaderboard</span>
-          <span className="arc-nav-chev" aria-hidden="true">
-            {openMenu === "leaderboard" ? "▴" : "▾"}
-          </span>
-        </button>
-
-        {categories.map((cat) => {
-          const isOpen = openMenu === cat.id;
-          const isActiveCat = activeGame?.subCat === cat.id;
-          return (
+        {isHeader ? (
+          <>
             <button
-              key={cat.id}
               type="button"
-              className={`arc-nav-btn arc-nav-btn-cat ${isOpen ? "is-open" : ""} ${
-                isActiveCat ? "is-current" : ""
+              className={`arc-nav-btn arc-nav-link ${openMenu === "games" ? "is-open" : ""} ${
+                activeGameId ? "is-current" : ""
               }`}
-              aria-expanded={isOpen}
+              aria-expanded={openMenu === "games"}
               aria-haspopup="menu"
-              onClick={() => toggleMenu(cat.id)}
+              onClick={() => toggleMenu("games")}
             >
-              <span aria-hidden="true">{cat.icon}</span>
-              {isHeader ? (
-                <span>{cat.short}</span>
-              ) : (
-                <>
-                  <span className="arc-nav-lbl-full">{cat.label}</span>
-                  <span className="arc-nav-lbl-short">{cat.short}</span>
-                </>
-              )}
+              <span>Games</span>
               <span className="arc-nav-chev" aria-hidden="true">
-                {isOpen ? "▴" : "▾"}
+                {openMenu === "games" ? "▴" : "▾"}
               </span>
             </button>
-          );
-        })}
+
+            <button
+              type="button"
+              className={`arc-nav-btn arc-nav-link ${
+                openMenu === "leaderboard" ? "is-open" : ""
+              }`}
+              aria-expanded={openMenu === "leaderboard"}
+              aria-haspopup="menu"
+              onClick={() => toggleMenu("leaderboard")}
+            >
+              <span>Leaderboard</span>
+              <span className="arc-nav-chev" aria-hidden="true">
+                {openMenu === "leaderboard" ? "▴" : "▾"}
+              </span>
+            </button>
+
+            {onOpenArchive && (
+              <button
+                type="button"
+                className="arc-nav-btn arc-nav-link"
+                onClick={() => {
+                  hapticTap(5);
+                  setOpenMenu(null);
+                  onOpenArchive();
+                }}
+              >
+                <span>Archive</span>
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={`arc-nav-btn arc-nav-btn-home ${!activeGameId && !openMenu ? "is-current" : ""}`}
+              onClick={() => {
+                hapticTap(5);
+                setOpenMenu(null);
+                onHome?.();
+              }}
+            >
+              <span aria-hidden="true">🏟️</span>
+              <span>Hub</span>
+            </button>
+
+            <button
+              type="button"
+              className={`arc-nav-btn arc-nav-btn-lb ${openMenu === "leaderboard" ? "is-open" : ""}`}
+              aria-expanded={openMenu === "leaderboard"}
+              aria-haspopup="menu"
+              onClick={() => toggleMenu("leaderboard")}
+            >
+              <span aria-hidden="true">🏆</span>
+              <span>Leaderboard</span>
+              <span className="arc-nav-chev" aria-hidden="true">
+                {openMenu === "leaderboard" ? "▴" : "▾"}
+              </span>
+            </button>
+
+            {categories.map((cat) => {
+              const isOpen = openMenu === cat.id;
+              const isActiveCat = activeGame?.subCat === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className={`arc-nav-btn arc-nav-btn-cat ${isOpen ? "is-open" : ""} ${
+                    isActiveCat ? "is-current" : ""
+                  }`}
+                  aria-expanded={isOpen}
+                  aria-haspopup="menu"
+                  onClick={() => toggleMenu(cat.id)}
+                >
+                  <span aria-hidden="true">{cat.icon}</span>
+                  <span className="arc-nav-lbl-full">{cat.label}</span>
+                  <span className="arc-nav-lbl-short">{cat.short}</span>
+                  <span className="arc-nav-chev" aria-hidden="true">
+                    {isOpen ? "▴" : "▾"}
+                  </span>
+                </button>
+              );
+            })}
+          </>
+        )}
       </div>
+
+      {openMenu === "games" && (
+        <div
+          className="arc-nav-panel is-games-panel"
+          role="menu"
+          aria-label="All arcade games by category"
+        >
+          <div className="arc-nav-panel-head">
+            <strong>All {games.length} Daily Games</strong>
+            <button
+              type="button"
+              className="arc-nav-close"
+              aria-label="Close menu"
+              onClick={() => setOpenMenu(null)}
+            >
+              &times;
+            </button>
+          </div>
+
+          <div className="arc-nav-lb-groups">
+            {categories.map((cat) => {
+              const catGames = games.filter((g) => g.subCat === cat.id);
+              return (
+                <div key={cat.id} className="arc-nav-group">
+                  <div className="arc-nav-group-title">
+                    {cat.icon} {cat.label}
+                  </div>
+                  <div className="arc-nav-group-list">
+                    {catGames.map((g) => {
+                      const done = completedIds ? completedIds.has(g.id) : false;
+                      const isCurrent = activeGameId === g.id;
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          role="menuitem"
+                          className={`arc-nav-item ${
+                            isCurrent ? "is-selected" : ""
+                          }`}
+                          onClick={() => handleSelectGame(g.id)}
+                        >
+                          <span className="arc-nav-item-main">
+                            <span aria-hidden="true">{g.icon}</span>
+                            <span className="arc-nav-item-text">
+                              <strong>{g.name}</strong>
+                              <small>{g.shortDesc}</small>
+                            </span>
+                          </span>
+                          {done && <span className="arc-nav-done-tag">✓</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {openMenu === "leaderboard" && (
         <div

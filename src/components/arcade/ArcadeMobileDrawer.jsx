@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+import { FootyDailyLogo } from "./ArcadeArenaTheme";
 
 export function ArcadeMobileDrawer({
   open = false,
@@ -47,13 +48,7 @@ export function ArcadeMobileDrawer({
       >
         <div className="nyt-drawer-head">
           <div className="nyt-drawer-brand">
-            <img
-              src="/arcade-icon-192.png?v=2"
-              alt="Footy Daily Arcade"
-              width="30"
-              height="30"
-              className="nyt-drawer-logo"
-            />
+            <FootyDailyLogo size={30} />
             <strong>Footy Daily Arcade</strong>
           </div>
           <button
