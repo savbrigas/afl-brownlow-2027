@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CONFIG, DEFAULT_THEME, clubColor, clubName } from "../data/config";
+import {
+  ARCADE_CATEGORIES,
+  ARCADE_GAMES,
+  getMelbourneDateKey,
+} from "../lib/arcadeEngine";
 import {
   arcadeService,
   isDedicatedArcadeHost,
@@ -13,6 +18,7 @@ import { hapticTap } from "../lib/haptics";
 import { ClubBadge } from "./ClubBadge";
 import { DailyArcadeTab } from "./DailyArcadeTab";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
 
 function PublicProfileModal({ initialProfile, onSave, onClose, allowClose }) {
   const [nickname, setNickname] = useState(initialProfile?.nickname || "");
@@ -171,6 +177,46 @@ export function StandaloneArcadeApp() {
   const [arcadeRows, setArcadeRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState([]);
+  const [activeGameId, setActiveGameId] = useState(null);
+  const [boardGameFilter, setBoardGameFilter] = useState("all");
+  const [todayKey] = useState(() => getMelbourneDateKey());
+
+  const orderedLiveGames = useMemo(() => {
+    const live = ARCADE_GAMES.filter((g) => g.live);
+    return ARCADE_CATEGORIES.flatMap((c) => live.filter((g) => g.subCat === c.id));
+  }, []);
+
+  const completedTodaySet = useMemo(() => {
+    const pid = profile?.playerId;
+    if (!pid) return new Set();
+    return new Set(
+      arcadeRows
+        .filter((r) => r.player_id === pid && r.date_key === todayKey)
+        .map((r) => r.game_id)
+    );
+  }, [arcadeRows, profile, todayKey]);
+
+  const handleHeaderHome = () => {
+    hapticTap(5);
+    setActiveGameId(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleHeaderOpenGame = (gid) => {
+    hapticTap(6);
+    setActiveGameId(gid);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleHeaderOpenLeaderboard = (filterId) => {
+    hapticTap(6);
+    setBoardGameFilter(filterId || "all");
+    setActiveGameId(null);
+    window.setTimeout(() => {
+      const el = document.getElementById("arc-leaderboard");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 70);
+  };
 
   const addToast = useCallback((msg) => {
     const id = Date.now() + Math.random();
@@ -321,8 +367,13 @@ export function StandaloneArcadeApp() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div className="app-header-in">
-          <div className="brand">
+        <div className="app-header-in arc-header-in">
+          <button
+            type="button"
+            className="brand arc-brand-btn"
+            onClick={handleHeaderHome}
+            aria-label="Footy Daily Arcade Home"
+          >
             <span className="brand-crest" aria-hidden="true">
               <img
                 src="/arcade-icon-192.png?v=2"
@@ -346,7 +397,19 @@ export function StandaloneArcadeApp() {
                 <span>12 Daily Footy Stat Games</span>
               </div>
             </div>
-          </div>
+          </button>
+
+          <ArcadeNavBar
+            variant="header"
+            categories={ARCADE_CATEGORIES}
+            games={orderedLiveGames}
+            activeGameId={activeGameId}
+            boardGameFilter={boardGameFilter}
+            completedIds={completedTodaySet}
+            onHome={handleHeaderHome}
+            onOpenGame={handleHeaderOpenGame}
+            onOpenLeaderboard={handleHeaderOpenLeaderboard}
+          />
 
           <div className="header-actions">
             {profile && (
@@ -427,6 +490,11 @@ export function StandaloneArcadeApp() {
               onVaultUnlocked={handleVaultUnlocked}
               onSaveArcadeResult={handleSaveArcadeResult}
               onToast={addToast}
+              controlledActiveGameId={activeGameId}
+              onActiveGameIdChange={setActiveGameId}
+              controlledBoardGameFilter={boardGameFilter}
+              onBoardGameFilterChange={setBoardGameFilter}
+              hideDesktopNav
             />
           </ErrorBoundary>
         )}

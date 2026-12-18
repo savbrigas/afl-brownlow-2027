@@ -16835,3 +16835,66 @@ button.active .pill-cnt {
 [data-theme="dark"] .arc-crowd-tag.is-ok {
   color: #34d399;
 }
+
+/* ============================================================================
+   Desktop Header-Integrated Arcade Navigation (Logo + Menu + User Selection)
+   ============================================================================ */
+.arc-header-in {
+  position: relative;
+}
+.arc-brand-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.arc-brand-btn:hover .brand-title {
+  opacity: 0.85;
+}
+.arc-nav.is-header {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .arc-nav.is-mob-only {
+    display: none;
+  }
+  .arc-nav.is-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-bottom: 0;
+    position: static;
+    z-index: 35;
+  }
+  .arc-nav.is-header .arc-nav-row {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    gap: 4px;
+    overflow: visible;
+    flex-wrap: nowrap;
+  }
+  .arc-nav.is-header .arc-nav-btn {
+    padding: 7px 11px;
+    font-size: 13px;
+    border-radius: 999px;
+  }
+  .arc-nav.is-header .arc-nav-btn:hover {
+    background: var(--sub);
+  }
+  .arc-nav.is-header .arc-nav-panel {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 24px;
+    right: 24px;
+    max-width: 840px;
+    margin: 0 auto;
+    z-index: 40;
+  }
+}

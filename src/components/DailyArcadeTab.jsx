@@ -121,11 +121,17 @@ export function DailyArcadeTab({
   onSaveArcadeResult,
   onOpenPlayer,
   onToast,
+  controlledActiveGameId,
+  onActiveGameIdChange,
+  controlledBoardGameFilter,
+  onBoardGameFilterChange,
+  hideDesktopNav = false,
 }) {
-  const [activeGameId, setActiveGameId] = useState(null);
-  const [howToGameId, setHowToGameId] = useState(null);
+  const [internalActiveGameId, setInternalActiveGameId] = useState(null);
+  const [manualHowToId, setManualHowToId] = useState(null);
+  const [dismissedHowTo, setDismissedHowTo] = useState({});
   const [boardScope, setBoardScope] = useState(isPublicMode ? "public" : "crew");
-  const [boardGameFilter, setBoardGameFilter] = useState("all");
+  const [internalBoardGameFilter, setInternalBoardGameFilter] = useState("all");
   const [todayKey] = useState(() => getMelbourneDateKey());
   const [selectedDateKey, setSelectedDateKey] = useState(() =>
     getMelbourneDateKey()
@@ -135,6 +141,24 @@ export function DailyArcadeTab({
   const [vaultModalReason, setVaultModalReason] = useState(null);
   const [favoriteIds, setFavoriteIds] = useState(() => readFavoriteGames());
   const [selectedPlayerCard, setSelectedPlayerCard] = useState(null);
+
+  const activeGameId =
+    controlledActiveGameId !== undefined
+      ? controlledActiveGameId
+      : internalActiveGameId;
+  const setActiveGameId = (val) => {
+    if (onActiveGameIdChange) onActiveGameIdChange(val);
+    else setInternalActiveGameId(val);
+  };
+
+  const boardGameFilter =
+    controlledBoardGameFilter !== undefined
+      ? controlledBoardGameFilter
+      : internalBoardGameFilter;
+  const setBoardGameFilter = (val) => {
+    if (onBoardGameFilterChange) onBoardGameFilterChange(val);
+    else setInternalBoardGameFilter(val);
+  };
 
   // Crew seats automatically have Vault access; public visitors unlock via Buy Me a Coffee / VIP code
   const hasVault = !isPublicMode || Boolean(vaultUnlocked);
@@ -279,9 +303,6 @@ export function DailyArcadeTab({
   const openGame = (gid) => {
     hapticTap(7);
     setActiveGameId(gid);
-    if (gid && !hasSeenHowTo(gid)) {
-      setHowToGameId(gid);
-    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -299,9 +320,20 @@ export function DailyArcadeTab({
     }, 70);
   };
 
+  const effectiveHowToId =
+    manualHowToId ||
+    (activeGameId &&
+    !hasSeenHowTo(activeGameId) &&
+    !dismissedHowTo[activeGameId]
+      ? activeGameId
+      : null);
+
   const closeHowTo = () => {
-    if (howToGameId) markSeenHowTo(howToGameId);
-    setHowToGameId(null);
+    if (effectiveHowToId) {
+      markSeenHowTo(effectiveHowToId);
+      setDismissedHowTo((prev) => ({ ...prev, [effectiveHowToId]: true }));
+    }
+    setManualHowToId(null);
   };
 
   const completedIdsForDate = new Set(
@@ -317,6 +349,7 @@ export function DailyArcadeTab({
       activeGameId={activeGameId}
       boardGameFilter={boardGameFilter}
       completedIds={completedIdsForDate}
+      mobOnly={hideDesktopNav}
       onHome={handleNavHome}
       onOpenGame={openGame}
       onOpenLeaderboard={handleNavLeaderboard}
@@ -331,9 +364,9 @@ export function DailyArcadeTab({
     />
   ) : null;
 
-  const howToModal = howToGameId ? (
+  const howToModal = effectiveHowToId ? (
     <HowToPlayModal
-      gameMeta={ARCADE_GAMES.find((g) => g.id === howToGameId) || null}
+      gameMeta={ARCADE_GAMES.find((g) => g.id === effectiveHowToId) || null}
       onClose={closeHowTo}
     />
   ) : null;
@@ -549,7 +582,7 @@ export function DailyArcadeTab({
               todayKey={effectiveDateKey}
               onOpenHelp={() => {
                 hapticTap(5);
-                setHowToGameId(activeGameId);
+                setManualHowToId(activeGameId);
               }}
             >
               <Suspense

@@ -7,6 +7,8 @@ export function ArcadeNavBar({
   activeGameId = null,
   boardGameFilter = "all",
   completedIds = null,
+  variant = "bar",
+  mobOnly = false,
   onHome,
   onOpenGame,
   onOpenLeaderboard,
@@ -58,21 +60,31 @@ export function ArcadeNavBar({
       ? categories.find((c) => c.id === openMenu) || null
       : null;
 
+  const isHeader = variant === "header";
+
   return (
-    <nav className="arc-nav" ref={navRef} aria-label="Arcade navigation">
+    <nav
+      className={`arc-nav ${isHeader ? "is-header" : ""} ${
+        mobOnly ? "is-mob-only" : ""
+      }`}
+      ref={navRef}
+      aria-label="Arcade navigation"
+    >
       <div className="arc-nav-row">
-        <button
-          type="button"
-          className={`arc-nav-btn arc-nav-btn-home ${!activeGameId && !openMenu ? "is-current" : ""}`}
-          onClick={() => {
-            hapticTap(5);
-            setOpenMenu(null);
-            onHome?.();
-          }}
-        >
-          <span aria-hidden="true">🏟️</span>
-          <span>Hub</span>
-        </button>
+        {!isHeader && (
+          <button
+            type="button"
+            className={`arc-nav-btn arc-nav-btn-home ${!activeGameId && !openMenu ? "is-current" : ""}`}
+            onClick={() => {
+              hapticTap(5);
+              setOpenMenu(null);
+              onHome?.();
+            }}
+          >
+            <span aria-hidden="true">🏟️</span>
+            <span>Hub</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -103,8 +115,14 @@ export function ArcadeNavBar({
               onClick={() => toggleMenu(cat.id)}
             >
               <span aria-hidden="true">{cat.icon}</span>
-              <span className="arc-nav-lbl-full">{cat.label}</span>
-              <span className="arc-nav-lbl-short">{cat.short}</span>
+              {isHeader ? (
+                <span>{cat.short}</span>
+              ) : (
+                <>
+                  <span className="arc-nav-lbl-full">{cat.label}</span>
+                  <span className="arc-nav-lbl-short">{cat.short}</span>
+                </>
+              )}
               <span className="arc-nav-chev" aria-hidden="true">
                 {isOpen ? "▴" : "▾"}
               </span>
