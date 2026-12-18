@@ -418,12 +418,12 @@ export function StandaloneArcadeApp() {
                 />
               </span>
               <div style={{ minWidth: 0 }}>
-                <h1 className="brand-title nyt-brand-serif">
-                  <span className="brand-title-full">Footy Daily</span>
-                  <span className="brand-title-mob">Footy Daily</span>
+                <h1 className="brand-title">
+                  <span className="brand-title-full">Footy Daily Arcade</span>
+                  <span className="brand-title-mob">Footy Arcade</span>
                 </h1>
                 <div className="brand-sub">
-                  <span>12 Daily Footy Games</span>
+                  <span>12 Daily Footy Stat Games</span>
                 </div>
               </div>
             </button>

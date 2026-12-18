@@ -2,21 +2,6 @@ import { useEffect, useState } from "react";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
-const GAME_DOT_COLOR = {
-  top10: "#79b874",
-  grid: "#b4a7d6",
-  higherlower: "#8ecae6",
-  stattarget: "#f7da21",
-  statladder: "#f4a261",
-  footydle: "#6aaa64",
-  careerpath: "#80ced7",
-  blindbox: "#f6bd60",
-  teammatechain: "#f29ca3",
-  umpireseye: "#e6c86e",
-  blind3v: "#dfbe5c",
-  brownlowhilo: "#ecd584",
-};
-
 export function ArcadeMobileDrawer({
   open = false,
   categories = [],
@@ -69,7 +54,7 @@ export function ArcadeMobileDrawer({
               height="30"
               className="nyt-drawer-logo"
             />
-            <strong>Footy Daily</strong>
+            <strong>Footy Daily Arcade</strong>
           </div>
           <button
             type="button"
@@ -95,7 +80,7 @@ export function ArcadeMobileDrawer({
                 onHome?.();
               }}
             >
-              <span>Daily Hub</span>
+              <span>🏟️ Daily Hub</span>
               <span className="nyt-drawer-meta">
                 {completedIds ? `${completedIds.size}/${games.length}` : ""}
               </span>
@@ -110,7 +95,7 @@ export function ArcadeMobileDrawer({
                 onOpenLeaderboard?.("all");
               }}
             >
-              <span>Overall Leaderboard</span>
+              <span>🏆 Overall Leaderboard</span>
               <span className="nyt-drawer-meta">→</span>
             </button>
 
@@ -142,10 +127,7 @@ export function ArcadeMobileDrawer({
                       onOpenLeaderboard?.(g.id);
                     }}
                   >
-                    <span
-                      className="nyt-drawer-dot"
-                      style={{ background: GAME_DOT_COLOR[g.id] || "#94a3b8" }}
-                    />
+                    <span aria-hidden="true">{g.icon}</span>
                     <span>{g.name}</span>
                   </button>
                 ))}
@@ -157,7 +139,9 @@ export function ArcadeMobileDrawer({
             const catGames = games.filter((g) => g.subCat === cat.id);
             return (
               <div key={cat.id} className="nyt-drawer-sec">
-                <div className="nyt-drawer-cat">{cat.label}</div>
+                <div className="nyt-drawer-cat">
+                  {cat.icon} {cat.label}
+                </div>
                 {catGames.map((g) => {
                   const done = completedIds ? completedIds.has(g.id) : false;
                   return (
@@ -174,12 +158,7 @@ export function ArcadeMobileDrawer({
                       }}
                     >
                       <span className="nyt-drawer-gleft">
-                        <span
-                          className="nyt-drawer-dot"
-                          style={{
-                            background: GAME_DOT_COLOR[g.id] || "#94a3b8",
-                          }}
-                        />
+                        <span aria-hidden="true">{g.icon}</span>
                         <span>{g.name}</span>
                       </span>
                       {done && <span className="arc-nav-done-tag">✓</span>}

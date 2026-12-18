@@ -16900,11 +16900,8 @@ button.active .pill-cnt {
 }
 
 /* ============================================================================
-   NYT Games Complete Editorial Design System (Items 1–8)
+   Arcade Polish & Layout Upgrades (Items 2, 4, 5, 6, 7, 8)
    ============================================================================ */
-:root {
-  --nyt-serif: "Newsreader", Georgia, "Times New Roman", serif;
-}
 
 /* --- #8 Clean Light-Paper & Editorial Charcoal Palette + Hairline Borders --- */
 .nyt-arcade-theme {
@@ -16940,40 +16937,6 @@ button.active .pill-cnt {
   border: 1px solid var(--bd);
 }
 
-/* --- #1 Editorial Serif Typography & Cleaner Masthead --- */
-.nyt-brand-serif,
-.nyt-hub-title,
-.nyt-hero-title,
-.nyt-sec-head h3,
-.nyt-tile-title,
-.nyt-focus-title,
-.nyt-howto-title,
-.vault-title,
-.nyt-post-title,
-.arc-pcard-name {
-  font-family: var(--nyt-serif);
-}
-.nyt-brand-serif {
-  font-weight: 800 !important;
-  letter-spacing: -0.02em !important;
-}
-.nyt-hub-header {
-  padding: 14px 0 16px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--bd);
-}
-.nyt-hub-title {
-  font-size: 34px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.08;
-  margin: 4px 0 0;
-}
-@media (max-width: 600px) {
-  .nyt-hub-title {
-    font-size: 27px;
-  }
-}
 .nyt-hub-right-cluster {
   display: flex;
   align-items: center;
@@ -16984,11 +16947,6 @@ button.active .pill-cnt {
   border-radius: 999px !important;
   padding: 7px 14px !important;
   font-weight: 700 !important;
-}
-.nyt-sec-head h3 {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
 }
 .nyt-metric-cd {
   margin-left: auto;
@@ -17074,7 +17032,6 @@ button.active .pill-cnt {
 }
 .nyt-hero-visual {
   position: relative;
-  background: var(--nyt-pastel, #9ed59c);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -17082,18 +17039,26 @@ button.active .pill-cnt {
   gap: 10px;
   padding: 26px 20px;
   min-height: 170px;
+  height: auto !important;
+  overflow: hidden;
 }
-[data-theme="dark"] .nyt-hero-visual {
-  filter: saturate(0.86) brightness(0.92);
+.nyt-hero-ico {
+  position: relative;
+  z-index: 1;
+  font-size: 46px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
 }
 .nyt-hero-kicker-pill {
   position: absolute;
   top: 12px;
   left: 12px;
+  z-index: 2;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-  color: #121212;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -17123,10 +17088,10 @@ button.active .pill-cnt {
 }
 .nyt-hero-title {
   margin: 0 0 6px;
-  font-size: 28px;
-  font-weight: 800;
+  font-size: 24px;
+  font-weight: 900;
   letter-spacing: -0.02em;
-  line-height: 1.12;
+  line-height: 1.15;
   color: var(--fg);
 }
 .nyt-hero-desc {
@@ -17163,11 +17128,11 @@ button.active .pill-cnt {
     padding: 16px;
   }
   .nyt-hero-title {
-    font-size: 23px;
+    font-size: 20px;
   }
 }
 
-/* Shared NYT Editorial Pill Buttons */
+/* Shared Clean Pill Buttons */
 .nyt-pill-dark {
   border-radius: 999px !important;
   padding: 10px 20px !important;
@@ -17198,97 +17163,6 @@ button.active .pill-cnt {
 .nyt-pill-outline:hover {
   background: var(--sub) !important;
   border-color: color-mix(in srgb, var(--fg) 40%, var(--bd)) !important;
-}
-
-/* --- #3 Flat Solid-Pastel Tile Banners & Custom Minimal Line Icons --- */
-.nyt-game-tile {
-  border-radius: 14px;
-  border: 1px solid var(--bd);
-  background: var(--card);
-  box-shadow: none;
-}
-.nyt-game-tile:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(18, 18, 18, 0.07);
-  border-color: color-mix(in srgb, var(--fg) 38%, var(--bd));
-}
-[data-theme="dark"] .nyt-game-tile:hover {
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
-}
-.nyt-tile-top {
-  background: var(--nyt-pastel, #e5e7eb) !important;
-  height: 102px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-bottom: 1px solid rgba(18, 18, 18, 0.06);
-}
-[data-theme="dark"] .nyt-tile-top {
-  filter: saturate(0.86) brightness(0.92);
-}
-@media (max-width: 600px) {
-  .nyt-tile-top {
-    height: 84px;
-  }
-}
-.nyt-min-icon {
-  display: block;
-  transition: transform 180ms ease;
-}
-.nyt-game-tile:hover .nyt-min-icon {
-  transform: scale(1.06);
-}
-.nyt-tile-fav {
-  background: rgba(255, 255, 255, 0.82) !important;
-  border: 1px solid rgba(18, 18, 18, 0.14) !important;
-  color: #4b5563 !important;
-}
-.nyt-tile-fav:hover {
-  background: #ffffff !important;
-  color: #121212 !important;
-}
-.nyt-tile-fav.active {
-  background: #121212 !important;
-  border-color: #121212 !important;
-  color: #f7da21 !important;
-}
-.nyt-tile-check {
-  background: #121212 !important;
-  color: #ffffff !important;
-  border: 0 !important;
-}
-.nyt-tile-title {
-  font-size: 17px !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.015em;
-}
-.nyt-tile-cta {
-  border-radius: 999px !important;
-  border: 1px solid var(--bd) !important;
-  background: transparent !important;
-  color: var(--fg) !important;
-  font-weight: 700 !important;
-  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
-}
-.nyt-game-tile:hover .nyt-tile-cta:not(.is-done) {
-  background: #121212 !important;
-  border-color: #121212 !important;
-  color: #ffffff !important;
-}
-[data-theme="dark"] .nyt-game-tile:hover .nyt-tile-cta:not(.is-done) {
-  background: #f8f8f7 !important;
-  border-color: #f8f8f7 !important;
-  color: #121212 !important;
-}
-.nyt-tile-cta.is-done {
-  background: rgba(22, 163, 74, 0.1) !important;
-  border-color: rgba(22, 163, 74, 0.35) !important;
-  color: #15803d !important;
-}
-[data-theme="dark"] .nyt-tile-cta.is-done {
-  background: rgba(52, 211, 153, 0.14) !important;
-  border-color: rgba(52, 211, 153, 0.35) !important;
-  color: #34d399 !important;
 }
 
 /* --- #4 Mobile Hamburger Button & Slide-Out Left Drawer --- */
@@ -17359,8 +17233,7 @@ button.active .pill-cnt {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-family: var(--nyt-serif);
-  font-size: 19px;
+  font-size: 16px;
 }
 .nyt-drawer-logo {
   border-radius: 7px;

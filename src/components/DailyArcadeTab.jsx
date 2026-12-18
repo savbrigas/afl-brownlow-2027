@@ -999,7 +999,7 @@ export function DailyArcadeTab({
             <div className="nyt-hub-date">
               {formatEditorialDate(effectiveDateKey)} · Puzzle #{puzzleNum}
             </div>
-            <h2 className="nyt-hub-title">Footy Daily Games</h2>
+            <h2 className="nyt-hub-title">Footy Daily Arcade</h2>
           </div>
 
           <div className="nyt-hub-right-cluster">
