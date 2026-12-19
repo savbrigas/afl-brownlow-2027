@@ -16,6 +16,10 @@ import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
 const MAX_GUESSES = 9;
+// New harder v2 puzzles (Club x Club, Wildcard, Curveballs, Spicy Milestones)
+// activate starting tomorrow (2026-12-20 Melbourne time) so today's (2026-12-19)
+// already-played daily grids and past archive days remain untouched.
+const GRID_V2_START_DATE = "2026-12-20";
 const VIC_CLUBS = new Set([
   "CAR",
   "COL",
@@ -46,6 +50,7 @@ function loadGridData() {
         milestones: m.GRID_MILESTONES || {},
         players: m.GRID_PLAYERS || [],
         puzzles: m.GRID_PUZZLES || [],
+        puzzlesV1: m.GRID_PUZZLES_V1 || [],
       };
       return cachedData;
     });
@@ -179,6 +184,13 @@ export function FootyGridGame({
     if (!data?.puzzles?.length) return null;
     if (mode === "practice") {
       return data.puzzles[practiceIdx % data.puzzles.length];
+    }
+    if (
+      String(dateKey || "") < GRID_V2_START_DATE &&
+      data.puzzlesV1?.length > 0
+    ) {
+      const idx = seededIndex(dateKey, "grid_v1", data.puzzlesV1.length);
+      return data.puzzlesV1[idx];
     }
     const idx = seededIndex(dateKey, "grid_v2", data.puzzles.length);
     return data.puzzles[idx];
