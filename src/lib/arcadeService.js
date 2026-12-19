@@ -1,6 +1,10 @@
 import { CONFIG, DEFAULT_THEME } from "../data/config";
 import { isSupabaseConfigured, supabase } from "./supabaseClient";
-import { isRowUsernameBlocked, validateUsername } from "./usernameModeration";
+import {
+  classifyUsername,
+  getFootyAlterEgo,
+  validateUsername,
+} from "./usernameModeration";
 
 function normalizeModerationConfig(raw) {
   const obj = raw && typeof raw === "object" ? raw : {};
@@ -15,16 +19,39 @@ function normalizeModerationConfig(raw) {
   return { extraBlockedWords, bannedPlayerIds };
 }
 
-function isRowModeratedOut(row, modConfig) {
-  if (!row) return true;
-  if (row.is_crew) return false;
+function moderateRow(row, modConfig) {
+  if (!row) return { action: "remove", row: null };
+  if (row.is_crew) return { action: "keep", row };
   if (
     modConfig?.bannedPlayerIds?.length &&
     modConfig.bannedPlayerIds.includes(row.player_id)
   ) {
-    return true;
+    return { action: "remove", row: null };
   }
-  return isRowUsernameBlocked(row, modConfig?.extraBlockedWords || []);
+  const sev = classifyUsername(
+    row.nickname || "",
+    modConfig?.extraBlockedWords || []
+  );
+  if (sev === "severe") return { action: "remove", row: null };
+  if (sev === "mild") {
+    return {
+      action: "rename",
+      row: {
+        ...row,
+        nickname: getFootyAlterEgo(row.player_id || row.nickname),
+      },
+    };
+  }
+  return { action: "keep", row };
+}
+
+function sanitizeRowsWithModConfig(rows = [], modConfig) {
+  const out = [];
+  for (const r of rows || []) {
+    const res = moderateRow(r, modConfig);
+    if (res.action !== "remove" && res.row) out.push(res.row);
+  }
+  return out;
 }
 
 let autoPurgeTriggered = false;
@@ -346,8 +373,9 @@ export const arcadeService = {
     const legacyRows = flattenLegacyArcadeScores(legacyMap);
     const localRows = readLocalRows();
     const defaultMod = normalizeModerationConfig(null);
-    const fallback = mergeArcadeRows(localRows, legacyRows).filter(
-      (r) => !isRowModeratedOut(r, defaultMod)
+    const fallback = sanitizeRowsWithModConfig(
+      mergeArcadeRows(localRows, legacyRows),
+      defaultMod
     );
     const defaultVault = { supporters: {}, vipCode: DEFAULT_VIP_CODE };
 
@@ -383,14 +411,15 @@ export const arcadeService = {
       remoteRows,
       mergeArcadeRows(remoteLegacy, legacyRows)
     );
-    const merged = mergedRaw.filter((r) => !isRowModeratedOut(r, modConfig));
+    const merged = sanitizeRowsWithModConfig(mergedRaw, modConfig);
     writeLocalRows(merged);
 
-    // Auto-clean existing offensive usernames from Supabase once per session
-    const hasOffensiveInCloud = remoteRows.some((r) =>
-      isRowModeratedOut(r, modConfig)
+    // Auto-clean existing flagged usernames in Supabase once per session
+    // (severe hate slurs deleted; mild flagged names rewritten to Footy Alter Egos)
+    const hasFlaggedInCloud = remoteRows.some(
+      (r) => moderateRow(r, modConfig).action !== "keep"
     );
-    if (hasOffensiveInCloud && !autoPurgeTriggered) {
+    if (hasFlaggedInCloud && !autoPurgeTriggered) {
       autoPurgeTriggered = true;
       arcadeService.purgeOffensiveRows().catch(() => {});
     }
@@ -629,11 +658,12 @@ export const arcadeService = {
         ? baseTheme.arcadeRows
         : {};
 
-    // Self-heal: prune any existing offensive/banned rows while writing
+    // Self-heal: remove severe/banned rows and rename mild flagged rows to Footy Alter Egos
     const nextMap = {};
     Object.entries(prevMap).forEach(([k, r]) => {
-      if (!isRowModeratedOut(r, modConfig)) {
-        nextMap[k] = r;
+      const res = moderateRow(r, modConfig);
+      if (res.action !== "remove" && res.row) {
+        nextMap[k] = res.row;
       }
     });
     nextMap[rowKey(row)] = row;
@@ -734,15 +764,15 @@ export const arcadeService = {
     const defaultMod = normalizeModerationConfig(null);
     // Clean local cache first
     const localBefore = readLocalRows();
-    const localClean = localBefore.filter(
-      (r) => !isRowModeratedOut(r, defaultMod)
-    );
+    const localClean = sanitizeRowsWithModConfig(localBefore, defaultMod);
     writeLocalRows(localClean);
 
     if (!isSupabaseConfigured) {
       return {
         removedCount: localBefore.length - localClean.length,
+        renamedCount: 0,
         removedNames: [],
+        renamedNames: [],
       };
     }
 
@@ -763,18 +793,27 @@ export const arcadeService = {
 
     const nextMap = {};
     const removedNameSet = new Set();
+    const renamedNameSet = new Set();
     let removedCount = 0;
+    let renamedCount = 0;
 
     Object.entries(prevMap).forEach(([k, r]) => {
-      if (isRowModeratedOut(r, modConfig)) {
+      const res = moderateRow(r, modConfig);
+      if (res.action === "remove") {
         removedCount += 1;
         if (r?.nickname) removedNameSet.add(r.nickname);
-      } else {
-        nextMap[k] = r;
+      } else if (res.action === "rename" && res.row) {
+        renamedCount += 1;
+        if (r?.nickname) {
+          renamedNameSet.add(`${r.nickname} → ${res.row.nickname}`);
+        }
+        nextMap[k] = res.row;
+      } else if (res.row) {
+        nextMap[k] = res.row;
       }
     });
 
-    if (removedCount > 0) {
+    if (removedCount > 0 || renamedCount > 0) {
       const { error: writeErr } = await supabase
         .from("app_settings")
         .upsert(
@@ -791,7 +830,9 @@ export const arcadeService = {
 
     return {
       removedCount,
+      renamedCount,
       removedNames: Array.from(removedNameSet),
+      renamedNames: Array.from(renamedNameSet),
     };
   },
 
@@ -860,7 +901,9 @@ export const arcadeService = {
       extraBlockedWords,
       bannedPlayerIds,
     });
-    if (!isSupabaseConfigured) return { moderationConfig: nextMod, removedCount: 0 };
+    if (!isSupabaseConfigured) {
+      return { moderationConfig: nextMod, removedCount: 0, renamedCount: 0 };
+    }
 
     const { data: curRow, error: readErr } = await supabase
       .from("app_settings")
@@ -876,14 +919,19 @@ export const arcadeService = {
         ? baseTheme.arcadeRows
         : {};
 
-    // Prune any rows newly matched by the updated blocklist
+    // Re-moderate all existing rows against the updated blocklist
     const nextMap = {};
     let removedCount = 0;
+    let renamedCount = 0;
     Object.entries(prevMap).forEach(([k, r]) => {
-      if (isRowModeratedOut(r, nextMod)) {
+      const res = moderateRow(r, nextMod);
+      if (res.action === "remove") {
         removedCount += 1;
-      } else {
-        nextMap[k] = r;
+      } else if (res.action === "rename" && res.row) {
+        renamedCount += 1;
+        nextMap[k] = res.row;
+      } else if (res.row) {
+        nextMap[k] = res.row;
       }
     });
 
@@ -903,7 +951,7 @@ export const arcadeService = {
       );
     if (writeErr) throw new Error(writeErr.message);
     writeLocalRows(unpackArcadeRowsMap(nextMap));
-    return { moderationConfig: nextMod, removedCount };
+    return { moderationConfig: nextMod, removedCount, renamedCount };
   },
 
   subscribeScores(onChange) {

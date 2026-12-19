@@ -826,25 +826,38 @@ export function AdminTab({
                         setModBusy(true);
                         try {
                           const res = await arcadeService.purgeOffensiveRows();
-                          if (res.removedCount > 0) {
-                            onToast?.(
-                              `Purged ${res.removedCount} flagged score row${
-                                res.removedCount === 1 ? "" : "s"
-                              } (${res.removedNames.join(", ") || "offensive"})`
-                            );
+                          const total =
+                            (res.removedCount || 0) + (res.renamedCount || 0);
+                          if (total > 0) {
+                            const parts = [];
+                            if (res.renamedCount > 0) {
+                              parts.push(
+                                `assigned Footy Alter Ego to ${res.renamedCount} row${
+                                  res.renamedCount === 1 ? "" : "s"
+                                }`
+                              );
+                            }
+                            if (res.removedCount > 0) {
+                              parts.push(
+                                `removed ${res.removedCount} severe/banned row${
+                                  res.removedCount === 1 ? "" : "s"
+                                }`
+                              );
+                            }
+                            onToast?.(`Cleaned leaderboard: ${parts.join(", ")}`);
                           } else {
                             onToast?.(
-                              "Leaderboard is clean — 0 offensive usernames found!"
+                              "Leaderboard is clean — 0 flagged usernames found!"
                             );
                           }
                         } catch (err) {
-                          onToast?.(err.message || "Could not run purge");
+                          onToast?.(err.message || "Could not run scan");
                         } finally {
                           setModBusy(false);
                         }
                       }}
                     >
-                      {modBusy ? "Scanning..." : "🧹 Scan & Purge Now"}
+                      {modBusy ? "Scanning..." : "🧹 Scan & Clean Now"}
                     </button>
                   </div>
 
@@ -880,16 +893,21 @@ export function AdminTab({
                             const nextWords = Array.from(
                               new Set([...extraWords, w])
                             );
-                            const { moderationConfig, removedCount } =
-                              await arcadeService.saveModerationConfig({
-                                extraBlockedWords: nextWords,
-                                bannedPlayerIds: bannedIds,
-                              });
+                            const {
+                              moderationConfig,
+                              removedCount,
+                              renamedCount,
+                            } = await arcadeService.saveModerationConfig({
+                              extraBlockedWords: nextWords,
+                              bannedPlayerIds: bannedIds,
+                            });
                             setModOverride(moderationConfig);
                             setModWordDraft("");
+                            const affected =
+                              (removedCount || 0) + (renamedCount || 0);
                             onToast?.(
-                              removedCount > 0
-                                ? `Blocked "${w}" and removed ${removedCount} matching row(s)`
+                              affected > 0
+                                ? `Blocked "${w}" and updated ${affected} matching row(s)`
                                 : `Added "${w}" to username blocklist`
                             );
                           } catch (err) {

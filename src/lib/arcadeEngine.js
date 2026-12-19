@@ -1,5 +1,8 @@
 import { CONFIG } from "../data/config";
-import { isOffensiveUsername, isRowUsernameBlocked } from "./usernameModeration";
+import {
+  classifyUsername,
+  getFootyAlterEgo,
+} from "./usernameModeration";
 
 export const ARCADE_CATEGORIES = [
   {
@@ -491,6 +494,15 @@ export function calcUserStatsFromRows(rows = [], playerId, gameId, todayKey) {
   };
 }
 
+function resolveBoardNickname(rawName, playerId, isCrew) {
+  const clean = String(rawName || "").trim();
+  if (isCrew) return clean || String(playerId || "").replace(/^crew:/, "");
+  const sev = classifyUsername(clean);
+  if (sev === "severe") return null;
+  if (sev === "mild") return getFootyAlterEgo(playerId || clean);
+  return clean || String(playerId || "").replace(/^crew:/, "");
+}
+
 export function calcLeaderboardFromRows(
   rows = [],
   todayKey,
@@ -512,77 +524,83 @@ export function calcLeaderboardFromRows(
   }
 
   // Always seed current player so they see themselves even before their first game
-  if (
-    currentPlayer?.playerId &&
-    (scope === "public" || currentPlayer.isCrew) &&
-    (currentPlayer.isCrew || !isOffensiveUsername(currentPlayer.nickname))
-  ) {
-    playerMap.set(currentPlayer.playerId, {
-      playerId: currentPlayer.playerId,
-      nickname: currentPlayer.nickname,
-      club: currentPlayer.club || "",
-      isCrew: Boolean(currentPlayer.isCrew),
-      isSupporter: Boolean(currentPlayer.isSupporter && !currentPlayer.isCrew),
-    });
+  if (currentPlayer?.playerId && (scope === "public" || currentPlayer.isCrew)) {
+    const safeCurName = resolveBoardNickname(
+      currentPlayer.nickname,
+      currentPlayer.playerId,
+      Boolean(currentPlayer.isCrew)
+    );
+    if (safeCurName) {
+      playerMap.set(currentPlayer.playerId, {
+        playerId: currentPlayer.playerId,
+        nickname: safeCurName,
+        club: currentPlayer.club || "",
+        isCrew: Boolean(currentPlayer.isCrew),
+        isSupporter: Boolean(currentPlayer.isSupporter && !currentPlayer.isCrew),
+      });
+    }
   }
 
   (rows || []).forEach((r) => {
     if (!r?.player_id) return;
     if (scope === "crew" && !r.is_crew) return;
-    if (isRowUsernameBlocked(r)) return;
+    const safeName = resolveBoardNickname(
+      r.nickname || r.player_id.replace(/^crew:/, ""),
+      r.player_id,
+      Boolean(r.is_crew)
+    );
+    if (!safeName) return;
     const prev = playerMap.get(r.player_id);
     if (!prev) {
       playerMap.set(r.player_id, {
         playerId: r.player_id,
-        nickname: r.nickname || r.player_id.replace(/^crew:/, ""),
+        nickname: safeName,
         club: r.club || "",
         isCrew: Boolean(r.is_crew),
         isSupporter: Boolean(r.is_supporter && !r.is_crew),
       });
     } else {
-      if (r.nickname) prev.nickname = r.nickname;
+      prev.nickname = safeName;
       if (r.club) prev.club = r.club;
       if (r.is_supporter && !r.is_crew) prev.isSupporter = true;
     }
   });
 
-  const board = Array.from(playerMap.values())
-    .filter((pl) => pl.isCrew || !isOffensiveUsername(pl.nickname))
-    .map((pl) => {
-      let totalPts = 0;
-      let totalPlayed = 0;
-      let totalWins = 0;
-      let todayPts = 0;
-      let todayDone = 0;
-      let maxStreak = 0;
-      const byGame = {};
+  const board = Array.from(playerMap.values()).map((pl) => {
+    let totalPts = 0;
+    let totalPlayed = 0;
+    let totalWins = 0;
+    let todayPts = 0;
+    let todayDone = 0;
+    let maxStreak = 0;
+    const byGame = {};
 
-      liveGames.forEach((g) => {
-        const st = calcUserStatsFromRows(rows, pl.playerId, g.id, todayKey);
-        byGame[g.id] = st;
-        totalPts += st.totalScore;
-        totalPlayed += st.played;
-        totalWins += st.wins;
-        if (st.curStreak > maxStreak) maxStreak = st.curStreak;
-        if (st.todayResult) {
-          todayDone += 1;
-          todayPts += Number(st.todayResult.score) || 0;
-        }
-      });
-
-      return {
-        ...pl,
-        totalPts,
-        totalPlayed,
-        totalWins,
-        winPct: totalPlayed > 0 ? Math.round((totalWins / totalPlayed) * 100) : 0,
-        avgPts: totalPlayed > 0 ? Math.round(totalPts / totalPlayed) : 0,
-        todayPts,
-        todayDone,
-        maxStreak,
-        byGame,
-      };
+    liveGames.forEach((g) => {
+      const st = calcUserStatsFromRows(rows, pl.playerId, g.id, todayKey);
+      byGame[g.id] = st;
+      totalPts += st.totalScore;
+      totalPlayed += st.played;
+      totalWins += st.wins;
+      if (st.curStreak > maxStreak) maxStreak = st.curStreak;
+      if (st.todayResult) {
+        todayDone += 1;
+        todayPts += Number(st.todayResult.score) || 0;
+      }
     });
+
+    return {
+      ...pl,
+      totalPts,
+      totalPlayed,
+      totalWins,
+      winPct: totalPlayed > 0 ? Math.round((totalWins / totalPlayed) * 100) : 0,
+      avgPts: totalPlayed > 0 ? Math.round(totalPts / totalPlayed) : 0,
+      todayPts,
+      todayDone,
+      maxStreak,
+      byGame,
+    };
+  });
 
   board.sort((a, b) => {
     if (sortBy === "today") {
@@ -610,8 +628,12 @@ export function buildTodayMapForGame(rows = [], gameId, dateKey, scope = "public
   (rows || []).forEach((r) => {
     if (r.game_id !== gameId || r.date_key !== dateKey) return;
     if (scope === "crew" && !r.is_crew) return;
-    if (isRowUsernameBlocked(r)) return;
-    const label = r.nickname || r.player_id.replace(/^crew:/, "");
+    const label = resolveBoardNickname(
+      r.nickname || r.player_id.replace(/^crew:/, ""),
+      r.player_id,
+      Boolean(r.is_crew)
+    );
+    if (!label) return;
     map[label] = {
       ...(r.detail || {}),
       won: Boolean(r.won),
@@ -628,10 +650,15 @@ export function getTodayRowsForGame(rows = [], gameId, dateKey) {
   const byPlayer = new Map();
   (rows || []).forEach((r) => {
     if (!r?.player_id || r.game_id !== gameId || r.date_key !== dateKey) return;
+    const safeName = resolveBoardNickname(
+      r.nickname || r.player_id.replace(/^crew:/, ""),
+      r.player_id,
+      Boolean(r.is_crew)
+    );
     byPlayer.set(r.player_id, {
       ...(r.detail || {}),
       playerId: r.player_id,
-      nickname: r.nickname || r.player_id.replace(/^crew:/, ""),
+      nickname: safeName || getFootyAlterEgo(r.player_id),
       won: Boolean(r.won),
       score: Number(r.score) || 0,
       summary: r.summary || "",
@@ -660,24 +687,32 @@ export function calcGameLeaderboardFromRows(
     });
   }
 
-  if (
-    currentPlayer?.playerId &&
-    (scope === "public" || currentPlayer.isCrew) &&
-    (currentPlayer.isCrew || !isOffensiveUsername(currentPlayer.nickname))
-  ) {
-    playerMap.set(currentPlayer.playerId, {
-      playerId: currentPlayer.playerId,
-      nickname: currentPlayer.nickname,
-      club: currentPlayer.club || "",
-      isCrew: Boolean(currentPlayer.isCrew),
-      isSupporter: Boolean(currentPlayer.isSupporter && !currentPlayer.isCrew),
-    });
+  if (currentPlayer?.playerId && (scope === "public" || currentPlayer.isCrew)) {
+    const safeCurName = resolveBoardNickname(
+      currentPlayer.nickname,
+      currentPlayer.playerId,
+      Boolean(currentPlayer.isCrew)
+    );
+    if (safeCurName) {
+      playerMap.set(currentPlayer.playerId, {
+        playerId: currentPlayer.playerId,
+        nickname: safeCurName,
+        club: currentPlayer.club || "",
+        isCrew: Boolean(currentPlayer.isCrew),
+        isSupporter: Boolean(currentPlayer.isSupporter && !currentPlayer.isCrew),
+      });
+    }
   }
 
   (rows || []).forEach((r) => {
     if (!r?.player_id) return;
     if (scope === "crew" && !r.is_crew) return;
-    if (isRowUsernameBlocked(r)) return;
+    const safeName = resolveBoardNickname(
+      r.nickname || r.player_id.replace(/^crew:/, ""),
+      r.player_id,
+      Boolean(r.is_crew)
+    );
+    if (!safeName) return;
     // In public scope, include anyone who has played THIS game (or current player)
     if (scope === "public" && r.game_id !== gameId && !playerMap.has(r.player_id)) {
       return;
@@ -686,36 +721,34 @@ export function calcGameLeaderboardFromRows(
     if (!prev) {
       playerMap.set(r.player_id, {
         playerId: r.player_id,
-        nickname: r.nickname || r.player_id.replace(/^crew:/, ""),
+        nickname: safeName,
         club: r.club || "",
         isCrew: Boolean(r.is_crew),
         isSupporter: Boolean(r.is_supporter && !r.is_crew),
       });
     } else {
-      if (r.nickname) prev.nickname = r.nickname;
+      prev.nickname = safeName;
       if (r.club) prev.club = r.club;
       if (r.is_supporter && !r.is_crew) prev.isSupporter = true;
     }
   });
 
-  const board = Array.from(playerMap.values())
-    .filter((pl) => pl.isCrew || !isOffensiveUsername(pl.nickname))
-    .map((pl) => {
-      const st = calcUserStatsFromRows(rows, pl.playerId, gameId, todayKey);
-      return {
-        ...pl,
-        totalPts: st.totalScore,
-        avgScore: st.avgScore,
-        bestScore: st.bestScore,
-        played: st.played,
-        wins: st.wins,
-        winPct: st.winPct,
-        curStreak: st.curStreak,
-        bestStreak: st.bestStreak,
-        todayResult: st.todayResult,
-        todayPts: st.todayResult ? Number(st.todayResult.score) || 0 : -1,
-      };
-    });
+  const board = Array.from(playerMap.values()).map((pl) => {
+    const st = calcUserStatsFromRows(rows, pl.playerId, gameId, todayKey);
+    return {
+      ...pl,
+      totalPts: st.totalScore,
+      avgScore: st.avgScore,
+      bestScore: st.bestScore,
+      played: st.played,
+      wins: st.wins,
+      winPct: st.winPct,
+      curStreak: st.curStreak,
+      bestStreak: st.bestStreak,
+      todayResult: st.todayResult,
+      todayPts: st.todayResult ? Number(st.todayResult.score) || 0 : -1,
+    };
+  });
 
   board.sort((a, b) => {
     if (sortBy === "avg") {
