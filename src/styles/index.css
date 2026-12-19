@@ -18250,3 +18250,19 @@ button.active .pill-cnt {
 
 
 
+
+/* Arcade toasts: always visible above modals, top-centre */
+.arc-toast-wrap {
+  top: 16px;
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  z-index: 10000;
+  align-items: center;
+}
+@media (min-width: 768px) {
+  .arc-toast-wrap {
+    bottom: auto;
+  }
+}

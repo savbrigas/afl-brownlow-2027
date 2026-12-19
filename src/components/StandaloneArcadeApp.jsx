@@ -641,7 +641,7 @@ export function StandaloneArcadeApp() {
       )}
 
       {toasts.length > 0 && (
-        <div className="toasts" aria-live="polite">
+        <div className="toast-wrap arc-toast-wrap" aria-live="polite">
           {toasts.map((t) => (
             <div key={t.id} className="toast">
               <span>{t.msg}</span>
