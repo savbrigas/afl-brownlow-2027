@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { shareResult } from "../../lib/arcadeShare";
 import { clubName } from "../../data/config";
 import {
   TM_CLUBS,
@@ -280,12 +281,13 @@ export function TeammateChainGame({
     const txt =
       todayResult?.share ||
       `AFL Teammate Chain #${puzzleNum}\n${startPlayer.name} → ${endPlayer.name}\n${solved ? `${hops} hops (Par ${puzzle.p})` : "DNF"} · ${finalScore}/100`;
-    try {
-      await navigator.clipboard.writeText(txt);
-      onToast?.("Copied Teammate Chain result!");
-    } catch {
-      onToast?.("Could not access clipboard");
-    }
+    await shareResult(txt, {
+      gameId: "teammatechain",
+      score: todayResult?.score,
+      from: currentSeat,
+      onToast,
+      copiedMsg: "Copied Teammate Chain result!",
+    });
   };
 
   return (

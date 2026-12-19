@@ -10,6 +10,7 @@ import {
   seededIndex,
 } from "../../lib/arcadeEngine";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
+import { shareResult } from "../../lib/arcadeShare";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -204,12 +205,13 @@ export function Top10BlitzGame({
       .map((r) => (foundSet.has(r[0]) ? "🟩" : "⬛"))
       .join("");
     const text = `🔟 AFL Top-10 Blitz #${num} (${currentSeat}) — ${foundCount}/10\n${prompt.title}\n${rowEmojis}\nPlay: ${getArcadeShareUrl()}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      onToast?.("Copied Top-10 Blitz result for WhatsApp!");
-    } catch {
-      onToast?.("Could not access clipboard");
-    }
+    await shareResult(text, {
+      gameId: "top10",
+      score: todayResult?.score,
+      from: currentSeat,
+      onToast,
+      copiedMsg: "Copied Top-10 Blitz result for WhatsApp!",
+    });
   };
 
   const startPractice = () => {

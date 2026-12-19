@@ -8,6 +8,7 @@ import {
   seededIndex,
 } from "../../lib/arcadeEngine";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
+import { shareResult } from "../../lib/arcadeShare";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 import { StageDistributionCard } from "./ArcadeCrowdStats";
@@ -131,12 +132,13 @@ export function CareerPathGame({
     const text = `🧭 Career Path #${num} (${currentSeat}) — ${
       isWon ? `Clue ${activeGuesses.length}/${MAX_CLUES}` : `X/${MAX_CLUES}`
     }\n${bar}\nPlay: ${getArcadeShareUrl()}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      onToast?.("Copied Career Path result for WhatsApp!");
-    } catch {
-      onToast?.("Could not access clipboard");
-    }
+    await shareResult(text, {
+      gameId: "careerpath",
+      score: todayResult?.score,
+      from: currentSeat,
+      onToast,
+      copiedMsg: "Copied Career Path result for WhatsApp!",
+    });
   };
 
   const startPractice = () => {

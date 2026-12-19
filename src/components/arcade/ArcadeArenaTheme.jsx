@@ -317,7 +317,7 @@ export function ArcadeCardBanner({ game, doneToday }) {
   if (artSrc) {
     return (
       <div className={`nf-tile-art ${arena.themeClass}`}>
-        <img src={artSrc} alt={game.name} className="nf-tile-img" />
+        <img src={artSrc} alt={game.name} className="nf-tile-img" loading="lazy" decoding="async" width="640" height="360" />
       </div>
     );
   }
@@ -382,7 +382,7 @@ export function ArcadeThemedCard({
       >
         <div className={`nf-tile-art ${arena.themeClass}`}>
           {artSrc ? (
-            <img src={artSrc} alt={game.name} className="nf-tile-img" />
+            <img src={artSrc} alt={game.name} className="nf-tile-img" loading="lazy" decoding="async" width="640" height="360" />
           ) : (
             <>
               <ArenaWatermark gameId={game.id} className="nyt-tile-svg" />
@@ -429,7 +429,7 @@ export function ArcadeFeaturedHero({
         aria-label={`Play ${game.name}`}
       >
         {artSrc ? (
-          <img src={artSrc} alt={game.name} className="nf-hero-img" />
+          <img src={artSrc} alt={game.name} className="nf-hero-img" decoding="async" width="640" height="360" />
         ) : (
           <>
             <ArenaWatermark gameId={game.id} className="nyt-tile-svg" />

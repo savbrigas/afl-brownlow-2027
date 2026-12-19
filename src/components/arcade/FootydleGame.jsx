@@ -8,6 +8,7 @@ import {
   seededIndex,
 } from "../../lib/arcadeEngine";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
+import { shareResult } from "../../lib/arcadeShare";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 import { StageDistributionCard } from "./ArcadeCrowdStats";
@@ -261,12 +262,13 @@ export function FootydleGame({
     });
     const scoreStr = isWon ? `${activeGuesses.length}/${MAX_GUESSES}` : `X/${MAX_GUESSES}`;
     const text = `🎯 Footydle #${num} (${currentSeat}) — ${scoreStr}\n${rows.join("\n")}\nPlay: ${getArcadeShareUrl()}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      onToast?.("Copied Footydle result for WhatsApp!");
-    } catch {
-      onToast?.("Could not access clipboard");
-    }
+    await shareResult(text, {
+      gameId: "footydle",
+      score: todayResult?.score,
+      from: currentSeat,
+      onToast,
+      copiedMsg: "Copied Footydle result for WhatsApp!",
+    });
   };
 
   const startPractice = () => {

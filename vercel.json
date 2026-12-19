@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/g/:game",
+      "destination": "/api/og?game=:game"
+    },
+    {
       "source": "/",
       "has": [
         {

@@ -10,6 +10,7 @@ import {
   seededRandom,
 } from "../../lib/arcadeEngine";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
+import { shareResult } from "../../lib/arcadeShare";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -160,12 +161,13 @@ export function HigherLowerGame({
     const num = getPuzzleNumber(dateKey);
     const emojis = activeAnswers.map((a) => (a.ok ? "🟩" : "🟥")).join("");
     const text = `${icon} ${title} #${num} (${currentSeat}) — ${correctCount}/${deck.length}\n${emojis}\nPlay: ${getArcadeShareUrl()}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      onToast?.(`Copied ${title} result for WhatsApp!`);
-    } catch {
-      onToast?.("Could not access clipboard");
-    }
+    await shareResult(text, {
+      gameId: gameId,
+      score: todayResult?.score,
+      from: currentSeat,
+      onToast,
+      copiedMsg: `Copied ${title} result for WhatsApp!`,
+    });
   };
 
   const startPractice = () => {

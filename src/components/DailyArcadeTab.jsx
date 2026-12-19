@@ -1,4 +1,5 @@
-import { Suspense, lazy, useMemo, useState } from "react";
+import { shareResult } from "../lib/arcadeShare";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   ARCADE_CATEGORIES,
   ARCADE_GAMES,
@@ -82,6 +83,21 @@ const TeammateChainGame = lazy(() =>
 const StatLadderGame = lazy(() =>
   import("./arcade/StatLadderGame").then((m) => ({ default: m.StatLadderGame }))
 );
+
+const GAME_LOADERS = {
+  footydle: () => import("./arcade/FootydleGame"),
+  top10: () => import("./arcade/Top10BlitzGame"),
+  grid: () => import("./arcade/FootyGridGame"),
+  higherlower: () => import("./arcade/HigherLowerGame"),
+  careerpath: () => import("./arcade/CareerPathGame"),
+  blindbox: () => import("./arcade/BlindBoxScoreGame"),
+  umpireseye: () => import("./arcade/UmpiresEyeGame"),
+  blind3v: () => import("./arcade/Blind3vGame"),
+  brownlowhilo: () => import("./arcade/HigherLowerGame"),
+  stattarget: () => import("./arcade/StatTargetGame"),
+  teammatechain: () => import("./arcade/TeammateChainGame"),
+  statladder: () => import("./arcade/StatLadderGame"),
+};
 
 let cachedBrownlowHiLo = null;
 let brownlowHiLoPromise = null;
@@ -168,6 +184,24 @@ export function DailyArcadeTab({
     if (onArchiveOpenChange) onArchiveOpenChange(next);
     else setInternalArchiveOpen(next);
   };
+
+  const activeGameIdForPrefetch =
+    controlledActiveGameId !== undefined
+      ? controlledActiveGameId
+      : internalActiveGameId;
+  // Warm the neighbouring games' code while the player is busy, so the arrows feel instant.
+  useEffect(() => {
+    if (!activeGameIdForPrefetch) return undefined;
+    const ids = ARCADE_GAMES.filter((g) => g.live).map((g) => g.id);
+    const i = ids.indexOf(activeGameIdForPrefetch);
+    if (i < 0) return undefined;
+    const run = () =>
+      [ids[(i + 1) % ids.length], ids[(i - 1 + ids.length) % ids.length]].forEach((id) =>
+        GAME_LOADERS[id]?.().catch(() => {})
+      );
+    const t = window.setTimeout(run, 1200);
+    return () => window.clearTimeout(t);
+  }, [activeGameIdForPrefetch]);
 
   const activeGameId =
     controlledActiveGameId !== undefined
@@ -321,12 +355,10 @@ export function DailyArcadeTab({
 
   const handleCopyPublicUrl = async () => {
     const url = getArcadeShareUrl();
-    try {
-      await navigator.clipboard.writeText(url);
-      onToast?.(`Copied link: ${url}`);
-    } catch {
-      onToast?.("Could not access clipboard");
-    }
+    await shareResult(`Play the Footy Daily Arcade — 12 fresh footy puzzles every day 🏉\n${url}`, {
+      onToast,
+      copiedMsg: "Link copied — send it to your mates!",
+    });
   };
 
   const selectedDateIdx = recentDates.indexOf(effectiveDateKey);
@@ -911,6 +943,7 @@ export function DailyArcadeTab({
             onPlayNext={openGame}
             onViewLeaderboard={() => handleNavLeaderboard("all")}
             onToast={onToast}
+            playerName={playerName}
             onClose={() => setPostGamePopup(null)}
           />
         )}

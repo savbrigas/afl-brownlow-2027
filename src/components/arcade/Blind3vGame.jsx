@@ -11,6 +11,7 @@ import {
 } from "../../lib/arcadeEngine";
 import { shortPlayerName } from "../../lib/format";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
+import { shareResult } from "../../lib/arcadeShare";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -176,12 +177,13 @@ export function Blind3vGame({
       .map((a) => (a.pts === 20 || a.ok ? "🏅" : a.pts === 10 ? "🟨" : "⬛"))
       .join("");
     const text = `⚖️ Who Polled the 3? #${num} (${currentSeat}) — ${totalPts}/100\n${emojis}\nPlay: ${getArcadeShareUrl()}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      onToast?.("Copied 'Who Polled the 3?' result for WhatsApp!");
-    } catch {
-      onToast?.("Could not access clipboard");
-    }
+    await shareResult(text, {
+      gameId: "blind3v",
+      score: todayResult?.score,
+      from: currentSeat,
+      onToast,
+      copiedMsg: "Copied 'Who Polled the 3?' result for WhatsApp!",
+    });
   };
 
   const startPractice = () => {

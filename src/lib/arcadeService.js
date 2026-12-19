@@ -368,8 +368,18 @@ export function mergeArcadeRows(primary = [], secondary = []) {
  * (`theme.arcadeRows`, `theme.arcadeSupporters`, `theme.arcadeVipCode`)
  * with live Supabase Realtime enabled.
  */
+let inflightFetchScores = null;
+
 export const arcadeService = {
-  async fetchScores(legacyMap = null) {
+  fetchScores(legacyMap = null) {
+    // De-dupe bursts (mount + realtime events) into a single network round-trip.
+    if (inflightFetchScores) return inflightFetchScores;
+    inflightFetchScores = this._fetchScoresUncached(legacyMap).finally(() => {
+      inflightFetchScores = null;
+    });
+    return inflightFetchScores;
+  },
+  async _fetchScoresUncached(legacyMap = null) {
     const legacyRows = flattenLegacyArcadeScores(legacyMap);
     const localRows = readLocalRows();
     const defaultMod = normalizeModerationConfig(null);

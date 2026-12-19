@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
+import { shareResult } from "../../lib/arcadeShare";
 import { hapticTap } from "../../lib/haptics";
 import { MidnightCountdown } from "./ArcadeDailyWidgets";
 
@@ -24,6 +25,7 @@ export function ArcadePostGameModal({
   onViewLeaderboard,
   onToast,
   onClose,
+  playerName = "",
 }) {
   const [copied, setCopied] = useState(false);
   if (!gameMeta || !result) return null;
@@ -62,13 +64,16 @@ export function ArcadePostGameModal({
     const text = result.share
       ? `${result.share}\n${getArcadeShareUrl()}`
       : fallback;
-    try {
-      await navigator.clipboard.writeText(text);
-      onToast?.(`Copied ${gameMeta.name} result!`);
+    const status = await shareResult(text, {
+      gameId: gameMeta.id,
+      score,
+      from: playerName,
+      onToast,
+      copiedMsg: `Copied ${gameMeta.name} result!`,
+    });
+    if (status === "copied" || status === "shared") {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
-    } catch {
-      onToast?.("Could not access clipboard");
     }
   };
 

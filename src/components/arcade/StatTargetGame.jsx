@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { shareResult } from "../../lib/arcadeShare";
 import { clubName } from "../../data/config";
 import {
   ST_CLUBS,
@@ -259,12 +260,13 @@ export function StatTargetGame({
     const txt =
       todayResult?.share ||
       `AFL Stat Target #${puzzleNum}\n${modeMeta.label} — Target ${puzzle.t.toLocaleString()}\n${summary} · ${outcome?.score || 0}/100`;
-    try {
-      await navigator.clipboard.writeText(txt);
-      onToast?.("Copied Stat Target result!");
-    } catch {
-      onToast?.("Could not access clipboard");
-    }
+    await shareResult(txt, {
+      gameId: "stattarget",
+      score: todayResult?.score,
+      from: currentSeat,
+      onToast,
+      copiedMsg: "Copied Stat Target result!",
+    });
   };
 
   const remaining = puzzle.t - runningTotal;

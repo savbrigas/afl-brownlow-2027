@@ -26,6 +26,10 @@ import { ArcadeMobileDrawer } from "./arcade/ArcadeMobileDrawer";
 import { FootyDailyLogo } from "./arcade/ArcadeArenaTheme";
 import { DailyProgressRing } from "./arcade/ArcadeDailyWidgets";
 import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
+import { ArcadeStreakChip } from "./arcade/ArcadeStreakChip";
+import { ArcadeChallengeBanner } from "./arcade/ArcadeChallengeBanner";
+import { calcStreak } from "../lib/arcadeStreak";
+import { readChallengeFromUrl } from "../lib/arcadeShare";
 
 function PublicProfileModal({
   initialProfile,
@@ -208,7 +212,14 @@ export function StandaloneArcadeApp() {
   });
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState([]);
-  const [activeGameId, setActiveGameId] = useState(null);
+  const [challenge, setChallenge] = useState(() => {
+    const c = readChallengeFromUrl();
+    return c && ARCADE_GAMES.some((g) => g.live && g.id === c.game) ? c : null;
+  });
+  const [activeGameId, setActiveGameId] = useState(() => {
+    const c = readChallengeFromUrl();
+    return c && ARCADE_GAMES.some((g) => g.live && g.id === c.game) ? c.game : null;
+  });
   const [boardGameFilter, setBoardGameFilter] = useState("all");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [archivePickerOpen, setArchivePickerOpen] = useState(false);
@@ -233,6 +244,31 @@ export function StandaloneArcadeApp() {
         .map((r) => r.game_id)
     );
   }, [arcadeRows, profile, todayKey]);
+
+  useEffect(() => {
+    if (challenge && window.location.search) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [challenge]);
+
+  const streakInfo = useMemo(
+    () =>
+      profile?.playerId
+        ? calcStreak(arcadeRows, profile.playerId, todayKey, orderedLiveGames.length)
+        : null,
+    [arcadeRows, profile, todayKey, orderedLiveGames.length]
+  );
+
+  const challengeMyScore = useMemo(() => {
+    if (!challenge || !profile?.playerId) return null;
+    const row = arcadeRows.find(
+      (r) =>
+        r.player_id === profile.playerId &&
+        r.date_key === todayKey &&
+        r.game_id === challenge.game
+    );
+    return row ? Number(row.score) || 0 : null;
+  }, [challenge, arcadeRows, profile, todayKey]);
 
   const handleHeaderHome = () => {
     hapticTap(5);
@@ -291,9 +327,14 @@ export function StandaloneArcadeApp() {
         });
     };
     load();
-    const unsub = arcadeService.subscribeScores(load);
+    let debounce = 0;
+    const unsub = arcadeService.subscribeScores(() => {
+      window.clearTimeout(debounce);
+      debounce = window.setTimeout(load, 400);
+    });
     return () => {
       active = false;
+      window.clearTimeout(debounce);
       unsub();
     };
   }, []);
@@ -500,6 +541,8 @@ export function StandaloneArcadeApp() {
           />
 
           <div className="header-actions nf-header-actions">
+            <ArcadeStreakChip info={streakInfo} todayKey={todayKey} />
+
             <button
               type="button"
               className="nf-header-progress"
@@ -563,6 +606,15 @@ export function StandaloneArcadeApp() {
       </header>
 
       <main className="app-main">
+        {challenge?.beat > 0 && (
+          <ArcadeChallengeBanner
+            challenge={challenge}
+            gameName={ARCADE_GAMES.find((g) => g.id === challenge.game)?.name || "this game"}
+            myScore={challengeMyScore}
+            onPlay={() => setActiveGameId(challenge.game)}
+            onDismiss={() => setChallenge(null)}
+          />
+        )}
         {loading ? (
           <div className="skel-wrap">
             <div className="skel-bar" />

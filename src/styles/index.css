@@ -18266,3 +18266,69 @@ button.active .pill-cnt {
     bottom: auto;
   }
 }
+
+/* Streak chip + modal */
+.arc-streak-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+  filter: grayscale(1);
+  opacity: 0.8;
+}
+.arc-streak-chip.is-live {
+  filter: none;
+  opacity: 1;
+  border-color: #f59e0b;
+}
+.arc-streak-chip.is-risk {
+  animation: arcStreakPulse 1.6s ease-in-out infinite;
+}
+@keyframes arcStreakPulse {
+  50% { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25); }
+}
+.arc-streak-mod { max-width: 380px; text-align: center; position: relative; }
+.arc-streak-big { font-size: 44px; font-weight: 900; }
+.arc-streak-sub { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+.arc-streak-stats { display: flex; justify-content: center; gap: 28px; margin-bottom: 12px; }
+.arc-streak-stats div { display: flex; flex-direction: column; }
+.arc-streak-stats strong { font-size: 20px; }
+.arc-streak-stats span { font-size: 11px; opacity: 0.7; }
+.arc-streak-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.arc-streak-day {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  font-size: 11px;
+  background: var(--bg2, rgba(128, 128, 128, 0.12));
+  opacity: 0.7;
+}
+.arc-streak-day.is-played { background: #f59e0b; color: #fff; opacity: 1; font-weight: 800; }
+.arc-streak-day.is-full { background: #16a34a; color: #fff; opacity: 1; font-weight: 800; }
+.arc-streak-day.is-frozen { background: #38bdf8; color: #fff; opacity: 1; }
+.arc-streak-day.is-today { outline: 2px solid var(--ink); opacity: 1; }
+
+/* Challenge banner */
+.arc-challenge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.arc-challenge.is-win { border-color: #16a34a; background: rgba(22, 163, 74, 0.12); }
+.arc-challenge.is-loss { border-color: #dc2626; background: rgba(220, 38, 38, 0.1); }
+.arc-challenge-msg { flex: 1; min-width: 0; }
+.arc-challenge-x { background: none; border: 0; font-size: 20px; cursor: pointer; color: inherit; }

@@ -8,6 +8,7 @@ import {
   seededIndex,
 } from "../../lib/arcadeEngine";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
+import { shareResult } from "../../lib/arcadeShare";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 import { StageDistributionCard } from "./ArcadeCrowdStats";
@@ -134,12 +135,13 @@ export function BlindBoxScoreGame({
     const text = `📋 Blind Box Score #${num} (${currentSeat}) — ${
       isWon ? `Clue ${activeGuesses.length}/${MAX_CLUES}` : `X/${MAX_CLUES}`
     }\n${bar}\nPlay: ${getArcadeShareUrl()}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      onToast?.("Copied Blind Box Score result for WhatsApp!");
-    } catch {
-      onToast?.("Could not access clipboard");
-    }
+    await shareResult(text, {
+      gameId: "blindbox",
+      score: todayResult?.score,
+      from: currentSeat,
+      onToast,
+      copiedMsg: "Copied Blind Box Score result for WhatsApp!",
+    });
   };
 
   const startPractice = () => {

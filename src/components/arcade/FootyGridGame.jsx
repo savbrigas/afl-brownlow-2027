@@ -12,6 +12,7 @@ import {
 } from "../../lib/arcadeEngine";
 import { shortPlayerName } from "../../lib/format";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
+import { shareResult } from "../../lib/arcadeShare";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -326,12 +327,13 @@ export function FootyGridGame({
         .join("")
     );
     const text = `🧩 Footy Grid #${num} (${currentSeat}) — ${filledCount}/9\n${rows.join("\n")}\nPlay: ${getArcadeShareUrl()}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      onToast?.("Copied Footy Grid result for WhatsApp!");
-    } catch {
-      onToast?.("Could not access clipboard");
-    }
+    await shareResult(text, {
+      gameId: "grid",
+      score: todayResult?.score,
+      from: currentSeat,
+      onToast,
+      copiedMsg: "Copied Footy Grid result for WhatsApp!",
+    });
   };
 
   const startPractice = () => {

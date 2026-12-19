@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { shareResult } from "../../lib/arcadeShare";
 import { LADDER_PUZZLES } from "../../data/arcadeStatLadderData";
 import {
   calcHitMaskStats,
@@ -256,12 +257,13 @@ export function StatLadderGame({
     const txt =
       todayResult?.share ||
       `AFL Stat Ladder #${puzzleNum}\n${puzzle.cat}\n${grid}\nScore: ${finalScore}/100`;
-    try {
-      await navigator.clipboard.writeText(txt);
-      onToast?.("Copied Stat Ladder result!");
-    } catch {
-      onToast?.("Could not access clipboard");
-    }
+    await shareResult(txt, {
+      gameId: "statladder",
+      score: todayResult?.score,
+      from: currentSeat,
+      onToast,
+      copiedMsg: "Copied Stat Ladder result!",
+    });
   };
 
   // When done, display players in their TRUE #1 -> #5 order with real stat numbers!
