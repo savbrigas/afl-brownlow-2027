@@ -13,6 +13,7 @@ import { ClubBadge } from "../ClubBadge";
 import { StageDistributionCard } from "./ArcadeCrowdStats";
 
 const MAX_CLUES = 6;
+const ERA_LABEL = "modern AFL era (2010–2026 seasons)";
 const SCORE_BY_CLUE = [100, 85, 70, 55, 40, 20];
 
 let cachedData = null;
@@ -173,6 +174,9 @@ export function CareerPathGame({
           <p className="sub" style={{ margin: 0, fontSize: 12.5 }}>
             Identify the AFL player from 6 progressive clues. Years stay hidden until Clue 2! (100 → 20 pts)
           </p>
+          <p className="sub" style={{ margin: "4px 0 0", fontSize: 12, fontWeight: 700 }}>
+            📅 Era: mystery players have played in the {ERA_LABEL}. Retired legends from before then (e.g. Paul Medhurst) won&apos;t appear.
+          </p>
         </div>
         <div className="bar-group">
           <div className="seg">
@@ -317,6 +321,11 @@ export function CareerPathGame({
               {cluesUnlocked < MAX_CLUES ? "Next Clue →" : "Give Up"}
             </button>
           </div>
+          {query.trim().length >= 3 && suggestions.length === 0 && (
+            <div className="sub" style={{ fontSize: 12, marginTop: 8 }}>
+              No match. Career Path only covers players from the {ERA_LABEL}, so older players won&apos;t be listed.
+            </div>
+          )}
           {suggestions.length > 0 && (
             <div className="arc-sugg-list" role="listbox">
               {suggestions.map((name) => (

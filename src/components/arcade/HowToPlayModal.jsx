@@ -56,6 +56,7 @@ const HOWTO_CONTENT = {
       "Clue 1 shows clubs & games played only. Each miss or skip unlocks a richer clue (years, totals, jumpers, career highs, coaches).",
       "Guess right on Clue 1 for 100 pts — score drops slightly with each extra clue unlocked.",
       "You get 6 total guesses to lock in the right player.",
+      "Era: the mystery player has played in the modern AFL era (2010–2026 seasons). Pre-2010 retirees aren't in the game.",
     ],
     examples: [
       { tone: "green", tile: "CLUE 1", desc: "Nail it from clubs & games alone = 100 pts." },
