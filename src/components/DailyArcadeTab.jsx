@@ -148,6 +148,7 @@ export function DailyArcadeTab({
   const [postGamePopup, setPostGamePopup] = useState(null);
   const [boardScope, setBoardScope] = useState(isPublicMode ? "public" : "crew");
   const [internalBoardGameFilter, setInternalBoardGameFilter] = useState("all");
+  const [boardClubFilter, setBoardClubFilter] = useState("all");
   const [todayKey] = useState(() => getMelbourneDateKey());
   const [selectedDateKey, setSelectedDateKey] = useState(() =>
     getMelbourneDateKey()
@@ -866,6 +867,8 @@ export function DailyArcadeTab({
 
         {meta && (
           <ArcadeSubLeaderboard
+            controlledClubFilter={boardClubFilter}
+            onClubFilterChange={setBoardClubFilter}
             key={meta.id}
             gameMeta={meta}
             allGames={orderedLiveGames}
@@ -1304,6 +1307,8 @@ export function DailyArcadeTab({
         </div>
 
         <ArcadeSubLeaderboard
+          controlledClubFilter={boardClubFilter}
+          onClubFilterChange={setBoardClubFilter}
           key={`hub-${boardGameFilter}`}
           gameMeta={
             boardGameFilter === "all"
