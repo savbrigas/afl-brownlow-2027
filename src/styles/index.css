@@ -18028,7 +18028,8 @@ button.active .pill-cnt {
   .nf-hero-visual {
     width: 100%;
     height: auto !important;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 21 / 9;
+    max-height: 150px;
     min-height: 0;
   }
 }
@@ -18293,8 +18294,17 @@ button.active .pill-cnt {
 @keyframes arcStreakPulse {
   50% { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25); }
 }
-.arc-streak-mod { max-width: 380px; text-align: center; position: relative; }
-.arc-streak-big { font-size: 44px; font-weight: 900; }
+.arc-streak-mod {
+  max-width: 340px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  text-align: center;
+  padding: 14px 16px 16px;
+}
+.arc-streak-top { display: flex; justify-content: flex-end; position: sticky; top: -14px; margin: -4px -6px 0; z-index: 2; }
+.arc-streak-x { background: var(--sf); border: 1px solid var(--bd); color: var(--ink); width: 34px; height: 34px; border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; }
+.arc-streak-done { width: 100%; margin-top: 12px; }
+.arc-streak-big { font-size: 36px; font-weight: 900; line-height: 1.1; }
 .arc-streak-sub { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
 .arc-streak-stats { display: flex; justify-content: center; gap: 28px; margin-bottom: 12px; }
 .arc-streak-stats div { display: flex; flex-direction: column; }
@@ -18302,7 +18312,7 @@ button.active .pill-cnt {
 .arc-streak-stats span { font-size: 11px; opacity: 0.7; }
 .arc-streak-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .arc-streak-day {
-  aspect-ratio: 1;
+  height: 32px;
   display: grid;
   place-items: center;
   border-radius: 8px;

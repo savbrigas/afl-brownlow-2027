@@ -31,9 +31,11 @@ export function ArcadeStreakChip({ info, todayKey }) {
           }}
         >
           <div className="mod arc-streak-mod" role="dialog" aria-modal="true" aria-label="Daily streak">
-            <button type="button" className="nyt-howto-close" onClick={() => setOpen(false)} aria-label="Close">
-              &times;
-            </button>
+            <div className="arc-streak-top">
+              <button type="button" className="arc-streak-x" onClick={() => setOpen(false)} aria-label="Close">
+                &times;
+              </button>
+            </div>
             <div className="arc-streak-big">🔥 {streak}</div>
             <div className="arc-streak-sub">
               {streak === 1 ? "day streak" : "day streak"} ·{" "}
@@ -69,6 +71,9 @@ export function ArcadeStreakChip({ info, todayKey }) {
               Any one game keeps your streak going. Finish all of a day&apos;s games to earn a ❄️ freeze
               (max {MAX_FREEZES}) that automatically covers a missed day.
             </p>
+            <button type="button" className="btn btn-p arc-streak-done" onClick={() => setOpen(false)}>
+              Done
+            </button>
           </div>
         </div>
       )}

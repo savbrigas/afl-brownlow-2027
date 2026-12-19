@@ -429,7 +429,7 @@ export function ArcadeFeaturedHero({
         aria-label={`Play ${game.name}`}
       >
         {artSrc ? (
-          <img src={artSrc} alt={game.name} className="nf-hero-img" decoding="async" width="640" height="360" />
+          <img src={artSrc} alt={game.name} className="nf-hero-img" />
         ) : (
           <>
             <ArenaWatermark gameId={game.id} className="nyt-tile-svg" />
