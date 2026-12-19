@@ -3,7 +3,9 @@ import {
   ARCADE_CATEGORIES,
   ARCADE_GAMES,
   buildTodayMapForGame,
+  calcBestDailyScoreFromRows,
   calcLeaderboardFromRows,
+  calcPostGameComparison,
   calcUserStatsFromRows,
   getMelbourneDateKey,
   getPuzzleNumber,
@@ -248,6 +250,10 @@ export function DailyArcadeTab({
 
   const myRow = leaderboard.find((r) => r.playerId === playerId) || null;
   const completedToday = myRow?.todayDone || 0;
+  const myBestDaily = useMemo(
+    () => calcBestDailyScoreFromRows(arcadeRows, playerId, todayKey),
+    [arcadeRows, playerId, todayKey]
+  );
 
   // Lookup result for a given game & date (checks live daily rows first, then local Archive completions)
   const getResultForDate = (gameId, dk) => {
@@ -888,6 +894,14 @@ export function DailyArcadeTab({
             result={postGamePopup.result}
             puzzleNum={puzzleNum}
             userStats={myStatsByGame[meta.id] || null}
+            comparison={calcPostGameComparison(arcadeRows, {
+              gameId: meta.id,
+              dateKey: effectiveDateKey,
+              playerId,
+              playerName,
+              currentResult: postGamePopup.result,
+              scope: effectiveScope,
+            })}
             completedCount={completedCountForDate}
             totalGames={liveGames.length}
             nextGame={nextUnplayedGame}
@@ -1035,7 +1049,33 @@ export function DailyArcadeTab({
 
         <div className="nyt-hub-metrics">
           <span className="nyt-metric">
-            <strong>{(myRow?.totalPts || 0).toLocaleString()}</strong> All-Time Pts
+            <strong>{(myRow?.todayPts || 0).toLocaleString()}</strong> Today
+          </span>
+          <button
+            type="button"
+            className="nyt-metric nyt-metric-btn"
+            title={
+              myBestDaily.bestDailyPts > 0
+                ? `Best Ever Daily Score: ${myBestDaily.bestDailyPts.toLocaleString()} pts across ${myBestDaily.bestDailyGames} game${myBestDaily.bestDailyGames === 1 ? "" : "s"} (${formatShortDate(myBestDaily.bestDailyDate, todayKey, yesterdayKey)}) — tap for full scorecard`
+                : "Play today to set your Best Ever Daily Score"
+            }
+            onClick={() => {
+              if (!playerProfile?.playerId) return;
+              hapticTap(6);
+              setSelectedPlayerCard({
+                playerId: playerProfile.playerId,
+                nickname: playerProfile.nickname || "You",
+                club: playerProfile.club || "",
+                isSupporter: Boolean(playerProfile.isSupporter || vaultUnlocked),
+                initialTab: "today",
+              });
+            }}
+          >
+            🏆 <strong>{myBestDaily.bestDailyPts.toLocaleString()}</strong> Best
+            Day
+          </button>
+          <span className="nyt-metric">
+            <strong>{(myRow?.totalPts || 0).toLocaleString()}</strong> All-Time
           </span>
           <span className="nyt-metric">
             🔥 <strong>{myRow?.maxStreak || 0}</strong> Streak

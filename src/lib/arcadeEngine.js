@@ -440,10 +440,15 @@ export function calcUserStatsFromRows(rows = [], playerId, gameId, todayKey) {
   const played = entries.length;
   const wins = entries.filter((e) => e.won).length;
   const totalScore = entries.reduce((s, e) => s + (Number(e.score) || 0), 0);
-  const bestScore = entries.reduce(
-    (m, e) => Math.max(m, Number(e.score) || 0),
-    0
-  );
+  let bestScore = 0;
+  let bestSummary = "";
+  entries.forEach((e) => {
+    const sc = Number(e.score) || 0;
+    if (sc > bestScore || (sc === bestScore && !bestSummary && e.summary)) {
+      bestScore = sc;
+      bestSummary = String(e.summary || "");
+    }
+  });
 
   const winDates = new Set(entries.filter((e) => e.won).map((e) => e.date_key));
   let curStreak = 0;
@@ -488,6 +493,7 @@ export function calcUserStatsFromRows(rows = [], playerId, gameId, todayKey) {
     avgScore: played > 0 ? Math.round(totalScore / played) : 0,
     totalScore,
     bestScore,
+    bestSummary,
     curStreak,
     bestStreak,
     todayResult,
@@ -608,8 +614,18 @@ export function calcLeaderboardFromRows(
       const bT = b.todayDone > 0 ? b.todayPts : -1;
       return (
         bT - aT ||
+        b.todayDone - a.todayDone ||
         b.totalPts - a.totalPts ||
         b.totalWins - a.totalWins ||
+        a.nickname.localeCompare(b.nickname)
+      );
+    }
+    if (sortBy === "today_locked") {
+      const aHas = a.todayDone > 0 ? 1 : 0;
+      const bHas = b.todayDone > 0 ? 1 : 0;
+      return (
+        bHas - aHas ||
+        b.totalPts - a.totalPts ||
         a.nickname.localeCompare(b.nickname)
       );
     }
@@ -766,6 +782,15 @@ export function calcGameLeaderboardFromRows(
         a.nickname.localeCompare(b.nickname)
       );
     }
+    if (sortBy === "today_locked") {
+      const aHas = a.todayResult ? 1 : 0;
+      const bHas = b.todayResult ? 1 : 0;
+      return (
+        bHas - aHas ||
+        b.totalPts - a.totalPts ||
+        a.nickname.localeCompare(b.nickname)
+      );
+    }
     return (
       b.totalPts - a.totalPts ||
       b.avgScore - a.avgScore ||
@@ -788,5 +813,236 @@ export function getRecentDateKeys(todayKey, daysBack = 45) {
   }
   return list;
 }
+
+/**
+ * Computes a player's highest-ever single-day combined score across all games.
+ * Deduplicates by (date_key, game_id) so each game counts once per day.
+ */
+export function calcBestDailyScoreFromRows(rows = [], playerId, todayKey = "") {
+  if (!playerId) {
+    return {
+      bestDailyPts: 0,
+      bestDailyDate: "",
+      bestDailyGames: 0,
+      todayPts: 0,
+      todayGames: 0,
+      prevBestDailyPts: 0,
+      isNewBestDay: false,
+    };
+  }
+  const byDateGame = new Map();
+  (rows || []).forEach((r) => {
+    if (!r || r.player_id !== playerId || !r.date_key || !r.game_id) return;
+    const key = `${r.date_key}::${r.game_id}`;
+    byDateGame.set(key, {
+      dateKey: r.date_key,
+      score: Number(r.score) || 0,
+    });
+  });
+
+  const byDate = new Map();
+  byDateGame.forEach(({ dateKey, score }) => {
+    const prev = byDate.get(dateKey) || { pts: 0, games: 0 };
+    prev.pts += score;
+    prev.games += 1;
+    byDate.set(dateKey, prev);
+  });
+
+  let bestDailyPts = 0;
+  let bestDailyDate = "";
+  let bestDailyGames = 0;
+  let prevBestDailyPts = 0;
+
+  byDate.forEach((val, dk) => {
+    if (
+      val.pts > bestDailyPts ||
+      (val.pts === bestDailyPts && dk > bestDailyDate)
+    ) {
+      bestDailyPts = val.pts;
+      bestDailyDate = dk;
+      bestDailyGames = val.games;
+    }
+    if (todayKey && dk !== todayKey && val.pts > prevBestDailyPts) {
+      prevBestDailyPts = val.pts;
+    }
+  });
+
+  const todayEntry = todayKey ? byDate.get(todayKey) : null;
+  const todayPts = todayEntry?.pts || 0;
+  const todayGames = todayEntry?.games || 0;
+  const isNewBestDay =
+    Boolean(todayKey) &&
+    todayPts > 0 &&
+    prevBestDailyPts > 0 &&
+    todayPts > prevBestDailyPts;
+
+  return {
+    bestDailyPts,
+    bestDailyDate,
+    bestDailyGames,
+    todayPts,
+    todayGames,
+    prevBestDailyPts,
+    isNewBestDay,
+  };
+}
+
+/**
+ * Computes rich post-game comparison stats for a completed game:
+ * - How the player stacked up against today's highest scores (rank, top result, leader)
+ * - How the player compared against their own previous PB (in game-native format)
+ * - How today's combined daily total compares to their best ever daily score
+ */
+export function calcPostGameComparison(
+  rows = [],
+  { gameId, dateKey, playerId, playerName = "You", currentResult, scope = "public" } = {}
+) {
+  const myScore = Number(currentResult?.score) || 0;
+  const mySummary = String(currentResult?.summary || "");
+
+  // 1. Today's field for THIS game (deduplicated per player, guaranteed to include self)
+  const fieldMap = new Map();
+  (rows || []).forEach((r) => {
+    if (!r?.player_id || r.game_id !== gameId || r.date_key !== dateKey) return;
+    if (scope === "crew" && !r.is_crew) return;
+    const safeName = resolveBoardNickname(
+      r.nickname || r.player_id.replace(/^crew:/, ""),
+      r.player_id,
+      Boolean(r.is_crew)
+    );
+    if (!safeName) return;
+    fieldMap.set(r.player_id, {
+      playerId: r.player_id,
+      nickname: safeName,
+      score: Number(r.score) || 0,
+      summary: String(r.summary || ""),
+      won: Boolean(r.won),
+      isMe: r.player_id === playerId,
+    });
+  });
+
+  if (playerId) {
+    fieldMap.set(playerId, {
+      playerId,
+      nickname: playerName || "You",
+      score: myScore,
+      summary: mySummary,
+      won: Boolean(currentResult?.won),
+      isMe: true,
+    });
+  }
+
+  const field = Array.from(fieldMap.values()).sort(
+    (a, b) => b.score - a.score || (b.isMe ? 1 : 0) - (a.isMe ? 1 : 0)
+  );
+  const totalPlayersToday = field.length;
+  const higherCount = field.filter((f) => f.score > myScore).length;
+  const dailyRank = higherCount + 1;
+  const tiedAtRank = field.filter((f) => f.score === myScore).length;
+
+  const topScore = field[0]?.score ?? myScore;
+  const topEntries = field.filter((f) => f.score === topScore);
+  const dailyHighSummary =
+    topEntries.find((f) => f.summary)?.summary || `${topScore}/100`;
+  const dailyHighLeader =
+    topEntries.length > 1
+      ? topEntries.some((f) => f.isMe)
+        ? `You + ${topEntries.length - 1} other${topEntries.length === 2 ? "" : "s"}`
+        : `${topEntries[0].nickname} + ${topEntries.length - 1} tied`
+      : topEntries[0]?.isMe
+        ? "You"
+        : topEntries[0]?.nickname || "";
+
+  const dailyAvgScore =
+    totalPlayersToday > 0
+      ? Math.round(
+          field.reduce((acc, f) => acc + f.score, 0) / totalPlayersToday
+        )
+      : myScore;
+
+  // 2. Player's PREVIOUS personal best for THIS game (strictly excluding today's dateKey)
+  let prevPb = null;
+  if (playerId) {
+    (rows || []).forEach((r) => {
+      if (
+        !r ||
+        r.player_id !== playerId ||
+        r.game_id !== gameId ||
+        r.date_key === dateKey
+      ) {
+        return;
+      }
+      const sc = Number(r.score) || 0;
+      if (
+        !prevPb ||
+        sc > prevPb.score ||
+        (sc === prevPb.score && !prevPb.summary && r.summary)
+      ) {
+        prevPb = {
+          score: sc,
+          summary: String(r.summary || ""),
+          dateKey: r.date_key,
+        };
+      }
+    });
+  }
+
+  let pbStatus = "first";
+  if (prevPb) {
+    if (myScore > prevPb.score) pbStatus = "new_pb";
+    else if (myScore === prevPb.score) pbStatus = "tied_pb";
+    else pbStatus = "below_pb";
+  }
+
+  const bestScore = prevPb ? Math.max(prevPb.score, myScore) : myScore;
+  const bestSummary =
+    pbStatus === "below_pb"
+      ? prevPb?.summary || `${prevPb.score} pts`
+      : mySummary || prevPb?.summary || `${myScore} pts`;
+
+  // 3. Player's Best Ever Daily Combined Score (including currentResult)
+  const augmentedRows = playerId
+    ? [
+        ...(rows || []).filter(
+          (r) =>
+            !(
+              r?.player_id === playerId &&
+              r?.game_id === gameId &&
+              r?.date_key === dateKey
+            )
+        ),
+        {
+          player_id: playerId,
+          game_id: gameId,
+          date_key: dateKey,
+          score: myScore,
+          summary: mySummary,
+        },
+      ]
+    : rows || [];
+  const dailyBest = calcBestDailyScoreFromRows(augmentedRows, playerId, dateKey);
+
+  return {
+    totalPlayersToday,
+    dailyRank,
+    tiedAtRank,
+    isDailyLeader: dailyRank === 1,
+    dailyAvgScore,
+    dailyHigh: {
+      score: topScore,
+      summary: dailyHighSummary,
+      leaderName: dailyHighLeader,
+      tiedCount: topEntries.length,
+    },
+    gapToLeader: Math.max(0, topScore - myScore),
+    prevPb,
+    pbStatus,
+    gapToPb: prevPb ? Math.max(0, prevPb.score - myScore) : 0,
+    bestScore,
+    bestSummary,
+    dailyBest,
+  };
+}
+
 
 

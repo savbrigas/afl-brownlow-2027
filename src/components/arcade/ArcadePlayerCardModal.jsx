@@ -3,10 +3,22 @@ import { clubName } from "../../data/config";
 import {
   ARCADE_CATEGORIES,
   ARCADE_GAMES,
+  calcBestDailyScoreFromRows,
   calcUserStatsFromRows,
 } from "../../lib/arcadeEngine";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+
+function formatShortDateKey(dateKey) {
+  const parts = String(dateKey || "").split("-").map(Number);
+  if (parts.length !== 3) return "";
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return d.toLocaleDateString("en-AU", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
 
 export function ArcadePlayerCardModal({
   player,
@@ -32,6 +44,9 @@ export function ArcadePlayerCardModal({
         totalWins: 0,
         winPct: 0,
         bestStreak: 0,
+        bestDailyPts: 0,
+        bestDailyDate: "",
+        bestDailyGames: 0,
       };
     }
     const byGame = {};
@@ -55,6 +70,12 @@ export function ArcadePlayerCardModal({
       }
     });
 
+    const dailyBest = calcBestDailyScoreFromRows(
+      arcadeRows,
+      player.playerId,
+      todayKey
+    );
+
     return {
       byGame,
       totalPts,
@@ -64,6 +85,9 @@ export function ArcadePlayerCardModal({
       totalWins,
       winPct: totalPlayed > 0 ? Math.round((totalWins / totalPlayed) * 100) : 0,
       bestStreak,
+      bestDailyPts: dailyBest.bestDailyPts,
+      bestDailyDate: dailyBest.bestDailyDate,
+      bestDailyGames: dailyBest.bestDailyGames,
     };
   }, [player, arcadeRows, liveGames, todayKey]);
 
@@ -81,6 +105,12 @@ export function ArcadePlayerCardModal({
         Boolean(stats.byGame[g.id]?.todayResult) &&
         !myStatsByGame?.[g.id]?.todayResult
     );
+
+  const bestDayDateLabel = stats.bestDailyDate
+    ? stats.bestDailyDate === todayKey
+      ? "Today"
+      : formatShortDateKey(stats.bestDailyDate)
+    : "";
 
   return (
     <div
@@ -140,10 +170,6 @@ export function ArcadePlayerCardModal({
         {/* Summary KPI Strip */}
         <div className="arc-pcard-kpis">
           <div className="arc-pcard-kpi">
-            <strong>{stats.totalPts.toLocaleString()}</strong>
-            <span>All-Time Pts</span>
-          </div>
-          <div className="arc-pcard-kpi">
             <strong>
               {stats.todayDone === 0
                 ? "—"
@@ -153,13 +179,30 @@ export function ArcadePlayerCardModal({
             </strong>
             <span>Today ({stats.todayDone}/{liveGames.length})</span>
           </div>
+          <div
+            className="arc-pcard-kpi"
+            title={
+              stats.bestDailyPts > 0
+                ? `${stats.bestDailyPts.toLocaleString()} pts across ${stats.bestDailyGames} game${stats.bestDailyGames === 1 ? "" : "s"} (${bestDayDateLabel})`
+                : "No daily score yet"
+            }
+          >
+            <strong>
+              {stats.bestDailyPts > 0
+                ? stats.bestDailyPts.toLocaleString()
+                : "—"}
+            </strong>
+            <span>
+              Best Day{bestDayDateLabel ? ` · ${bestDayDateLabel}` : ""}
+            </span>
+          </div>
           <div className="arc-pcard-kpi">
-            <strong>{stats.totalPlayed}</strong>
-            <span>Played</span>
+            <strong>{stats.totalPts.toLocaleString()}</strong>
+            <span>All-Time Pts</span>
           </div>
           <div className="arc-pcard-kpi">
             <strong>{stats.winPct}%</strong>
-            <span>Win Rate</span>
+            <span>Win ({stats.totalPlayed})</span>
           </div>
         </div>
 

@@ -23,7 +23,7 @@ export function ArcadeSubLeaderboard({
   onPlayGame,
   onSelectPlayer,
 }) {
-  const [sortBy, setSortBy] = useState("total");
+  const [sortBy, setSortBy] = useState("today");
   const [expanded, setExpanded] = useState(() => !collapsible || iFinishedToday);
   const [selectedFilter, setSelectedFilter] = useState(
     () => gameMeta?.id || "all"
@@ -44,20 +44,25 @@ export function ArcadeSubLeaderboard({
       ? Boolean(myStatsByGame[targetMeta.id]?.todayResult)
       : iFinishedToday;
 
-  const effectiveSort = sortBy === "today" && !canRevealToday ? "total" : sortBy;
+  const isDailyView = sortBy === "today";
+  const engineSort = isDailyView
+    ? canRevealToday
+      ? "today"
+      : "today_locked"
+    : "total";
 
   const board = useMemo(() => {
     if (isOverall) {
       return calcLeaderboardFromRows(arcadeRows, todayKey, {
         scope: effectiveScope,
         currentPlayer: playerProfile,
-        sortBy: effectiveSort,
+        sortBy: engineSort,
       });
     }
     return calcGameLeaderboardFromRows(arcadeRows, targetMeta.id, todayKey, {
       scope: effectiveScope,
       currentPlayer: playerProfile,
-      sortBy: effectiveSort,
+      sortBy: engineSort,
     });
   }, [
     isOverall,
@@ -66,19 +71,27 @@ export function ArcadeSubLeaderboard({
     todayKey,
     effectiveScope,
     playerProfile,
-    effectiveSort,
+    engineSort,
   ]);
 
   const playerId = playerProfile?.playerId || "";
   const myIndex = board.findIndex((r) => r.playerId === playerId);
   const getPlayed = (r) => (isOverall ? r.totalPlayed : r.played);
-  const leader = board[0] && getPlayed(board[0]) > 0 ? board[0] : null;
-  const activePlayersCount = board.filter((r) => getPlayed(r) > 0).length;
+  const hasPlayedToday = (r) =>
+    isOverall ? r.todayDone > 0 : Boolean(r.todayResult);
+
+  const dailyLeader =
+    canRevealToday && board[0] && hasPlayedToday(board[0]) ? board[0] : null;
+  const allTimeLeader =
+    board[0] && getPlayed(board[0]) > 0 ? board[0] : null;
+  const activePlayersCount = isDailyView
+    ? board.filter((r) => hasPlayedToday(r)).length
+    : board.filter((r) => getPlayed(r) > 0).length;
 
   const isOpen = collapsible ? expanded : true;
 
   const headingText = isOverall
-    ? "🏆 Overall Leaderboard"
+    ? "🏆 Daily & Overall Leaderboard"
     : `🏆 ${targetMeta.icon} ${targetMeta.name} Leaderboard`;
 
   const tableContent = (
@@ -87,31 +100,23 @@ export function ArcadeSubLeaderboard({
         <div className="seg">
           <button
             type="button"
-            className={effectiveSort === "total" ? "active" : ""}
-            onClick={() => {
-              hapticTap(5);
-              setSortBy("total");
-            }}
-          >
-            All-Time
-          </button>
-          <button
-            type="button"
-            className={effectiveSort === "today" ? "active" : ""}
-            disabled={!canRevealToday}
-            title={
-              canRevealToday
-                ? "Sort by today's points"
-                : isOverall
-                  ? "Finish at least 1 game today to unlock Today's ranking"
-                  : `Finish today's ${targetMeta.name} to unlock Today's ranking`
-            }
+            className={isDailyView ? "active" : ""}
             onClick={() => {
               hapticTap(5);
               setSortBy("today");
             }}
           >
             {canRevealToday ? "Today" : "Today 🔒"}
+          </button>
+          <button
+            type="button"
+            className={!isDailyView ? "active" : ""}
+            onClick={() => {
+              hapticTap(5);
+              setSortBy("total");
+            }}
+          >
+            All-Time
           </button>
         </div>
 
@@ -175,20 +180,40 @@ export function ArcadeSubLeaderboard({
         </div>
       </div>
 
+      {isDailyView && !canRevealToday && (
+        <div className="arc-lb-lock-banner">
+          🔒{" "}
+          {isOverall
+            ? "Finish at least 1 game today to unlock today's live rankings & points."
+            : `Finish today's ${targetMeta.name} to unlock today's scores & rankings.`}
+        </div>
+      )}
+
       <table className="tbl arc-lb-compact">
         <thead>
           <tr>
             <th className="arc-col-rank">#</th>
             <th>Player</th>
-            <th className="r arc-col-pts">All-Time</th>
-            <th className="r arc-col-today">Today</th>
+            {isDailyView ? (
+              <>
+                <th className="r arc-col-today">Today</th>
+                <th className="r arc-col-pts">All-Time</th>
+              </>
+            ) : (
+              <>
+                <th className="r arc-col-pts">All-Time</th>
+                <th className="r arc-col-today">Today</th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody>
           {board.slice(0, 50).map((row, idx) => {
             const isMe = row.playerId === playerId;
-            const hasPlayed = getPlayed(row) > 0;
-            const medal = hasPlayed
+            const rankedEligible = isDailyView
+              ? canRevealToday && hasPlayedToday(row)
+              : getPlayed(row) > 0;
+            const medal = rankedEligible
               ? idx === 0
                 ? "🥇"
                 : idx === 1
@@ -196,7 +221,9 @@ export function ArcadeSubLeaderboard({
                   : idx === 2
                     ? "🥉"
                     : idx + 1
-              : idx + 1;
+              : isDailyView && !canRevealToday
+                ? "•"
+                : idx + 1;
 
             let todayCell = <span className="sub">—</span>;
             if (isOverall) {
@@ -239,6 +266,8 @@ export function ArcadeSubLeaderboard({
                 );
             }
 
+            const allTimeCell = <strong>{row.totalPts.toLocaleString()}</strong>;
+
             return (
               <tr key={row.playerId} className={isMe ? "is-me-row" : ""}>
                 <td className="num arc-col-rank">{medal}</td>
@@ -254,9 +283,8 @@ export function ArcadeSubLeaderboard({
                         nickname: row.nickname,
                         club: row.club || "",
                         isSupporter: Boolean(row.isSupporter),
-                        rank: idx + 1,
-                        initialTab:
-                          effectiveSort === "today" ? "today" : "alltime",
+                        rank: rankedEligible ? idx + 1 : undefined,
+                        initialTab: isDailyView ? "today" : "alltime",
                       });
                     }}
                   >
@@ -273,10 +301,17 @@ export function ArcadeSubLeaderboard({
                     {isMe && <span className="reveal-me-tag">You</span>}
                   </button>
                 </td>
-                <td className="r num arc-col-pts">
-                  <strong>{row.totalPts.toLocaleString()}</strong>
-                </td>
-                <td className="r num arc-col-today">{todayCell}</td>
+                {isDailyView ? (
+                  <>
+                    <td className="r num arc-col-today">{todayCell}</td>
+                    <td className="r num arc-col-pts">{allTimeCell}</td>
+                  </>
+                ) : (
+                  <>
+                    <td className="r num arc-col-pts">{allTimeCell}</td>
+                    <td className="r num arc-col-today">{todayCell}</td>
+                  </>
+                )}
               </tr>
             );
           })}
@@ -288,6 +323,16 @@ export function ArcadeSubLeaderboard({
   if (!collapsible) {
     return <div className="arc-sublb-embed">{tableContent}</div>;
   }
+
+  const leaderSummary = isDailyView
+    ? canRevealToday
+      ? dailyLeader
+        ? `Today's Leader: ${dailyLeader.nickname} (${(isOverall ? dailyLeader.todayPts : dailyLeader.todayResult?.score ?? 0).toLocaleString()} pts)`
+        : "No scores today yet — set the pace!"
+      : "Play today to reveal daily rankings"
+    : allTimeLeader
+      ? `All-Time Leader: ${allTimeLeader.nickname} (${allTimeLeader.totalPts.toLocaleString()} pts)`
+      : "No scores yet — set the pace!";
 
   return (
     <div className="card arc-sublb-card">
@@ -303,16 +348,19 @@ export function ArcadeSubLeaderboard({
         <div className="arc-sublb-head-left">
           <strong style={{ fontSize: 14 }}>{headingText}</strong>
           <span className="sub" style={{ fontSize: 11.5 }}>
-            {leader
-              ? `Leader: ${leader.nickname} (${leader.totalPts.toLocaleString()} pts)`
-              : "No scores yet — set the pace!"}
-            {myIndex >= 0 && getPlayed(board[myIndex]) > 0
+            {leaderSummary}
+            {myIndex >= 0 &&
+            (isDailyView
+              ? canRevealToday && hasPlayedToday(board[myIndex])
+              : getPlayed(board[myIndex]) > 0)
               ? ` · You: #${myIndex + 1}`
               : ""}
           </span>
         </div>
         <div className="arc-sublb-head-right">
-          <span className="pill p-info">{activePlayersCount}</span>
+          <span className="pill p-info">
+            {activePlayersCount} {isDailyView ? "today" : ""}
+          </span>
           <span className="arc-sublb-chev">{isOpen ? "▲" : "▼"}</span>
         </div>
       </button>
