@@ -18178,4 +18178,46 @@ button.active .pill-cnt {
   color: #6ee7b7;
 }
 
+/* --- Footy Grid Format Badge & Curveball Criteria Headers --- */
+.fg-format-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(234, 179, 8, 0.16);
+  color: #92400e;
+  border: 1px solid rgba(234, 179, 8, 0.34);
+  white-space: nowrap;
+}
+[data-theme="dark"] .fg-format-pill {
+  background: rgba(250, 204, 21, 0.16);
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.32);
+}
+.fg-crit.is-curve {
+  background: rgba(139, 92, 246, 0.1);
+  border-radius: 9px;
+  padding: 5px 4px;
+  border: 1px dashed rgba(139, 92, 246, 0.38);
+  width: 100%;
+}
+[data-theme="dark"] .fg-crit.is-curve {
+  background: rgba(167, 139, 250, 0.14);
+  border-color: rgba(167, 139, 250, 0.4);
+}
+.fg-crit-tag {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6d28d9;
+  line-height: 1;
+}
+[data-theme="dark"] .fg-crit-tag {
+  color: #c4b5fd;
+}
+
+
 

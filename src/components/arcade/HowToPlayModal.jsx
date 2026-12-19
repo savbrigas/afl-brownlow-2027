@@ -27,11 +27,11 @@ const HOWTO_CONTENT = {
     ],
   },
   grid: {
-    goal: "Fill all 9 squares of the 3×3 Club × Stat Grid in 9 guesses.",
+    goal: "Fill all 9 squares of the 3×3 Footy Grid in 9 guesses.",
     bullets: [
-      "Tap any square and pick a player who matches BOTH the row club and column milestone.",
-      "Every player can only be used once across the grid.",
-      "Hit all 9 squares for a perfect 100 pts (rarity bonuses tracked too!).",
+      "Daily grids rotate across Club × Club crossovers, tough stat milestones, curveballs (initials, retired era, VIC/interstate), and Wildcard grids.",
+      "Tap any square and pick a modern AFL player (2010–2026) matching BOTH row and column criteria.",
+      "Every player can only be used once — hit all 9 squares for a perfect 100 pts.",
     ],
     examples: [
       { tone: "green", tile: "✓", desc: "Valid match for both row and column criteria." },

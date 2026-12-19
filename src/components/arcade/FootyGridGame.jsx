@@ -16,6 +16,25 @@ import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
 const MAX_GUESSES = 9;
+const VIC_CLUBS = new Set([
+  "CAR",
+  "COL",
+  "ESS",
+  "GEE",
+  "HAW",
+  "MEL",
+  "NTH",
+  "RIC",
+  "STK",
+  "WBD",
+]);
+
+const PUZZLE_FORMAT_META = {
+  trade: { label: "🔀 Trade Grid", desc: "Club × Club + Milestone" },
+  curveball: { label: "🎯 Curveball Grid", desc: "Clubs + Tough Stats & Curveball" },
+  clubxclub: { label: "🔥 Pure Club × Club", desc: "All 9 squares are Club Crossovers" },
+  wildcard: { label: "⚡ Wildcard Grid", desc: "Milestones & Curveballs on both axes" },
+};
 
 let cachedData = null;
 let dataPromise = null;
@@ -34,14 +53,50 @@ function loadGridData() {
   return dataPromise;
 }
 
+function getSurnameInitial(name) {
+  const parts = String(name || "").trim().split(/\s+/);
+  const last = (parts[parts.length - 1] || "").replace(/[^A-Za-z]/g, "");
+  return (last[0] || "").toUpperCase();
+}
+
+function getFirstInitial(name) {
+  const first = String(name || "").trim().replace(/[^A-Za-z]/g, "");
+  return (first[0] || "").toUpperCase();
+}
+
 function playerMatchesCrit(pl, critId, milestones) {
   if (!pl || !critId) return false;
   if (critId.startsWith("c:")) {
     return pl[1].includes(critId.slice(2));
   }
-  const meta = milestones[critId];
-  if (!meta) return false;
-  return (pl[2] & meta.bit) !== 0;
+  switch (critId) {
+    case "m:clubs3":
+      return pl[1].length >= 3;
+    case "m:oneclub200":
+      return pl[1].length === 1 && (pl[2] & 1) !== 0;
+    case "x:ret":
+      return (pl[2] & 512) === 0;
+    case "x:vic_inter":
+      return (
+        pl[1].some((c) => VIC_CLUBS.has(c)) &&
+        pl[1].some((c) => !VIC_CLUBS.has(c))
+      );
+    case "x:nonvic":
+      return pl[1].length > 0 && pl[1].every((c) => !VIC_CLUBS.has(c));
+    case "x:vic_only":
+      return pl[1].length > 0 && pl[1].every((c) => VIC_CLUBS.has(c));
+    default: {
+      if (critId.startsWith("x:sn_")) {
+        return getSurnameInitial(pl[0]) === critId.slice(5).toUpperCase();
+      }
+      if (critId.startsWith("x:fn_")) {
+        return getFirstInitial(pl[0]) === critId.slice(5).toUpperCase();
+      }
+      const meta = milestones[critId];
+      if (!meta || !meta.bit) return false;
+      return (pl[2] & meta.bit) !== 0;
+    }
+  }
 }
 
 function CritHeader({ critId, milestones }) {
@@ -56,8 +111,10 @@ function CritHeader({ critId, milestones }) {
     );
   }
   const meta = milestones[critId];
+  const isCurve = critId.startsWith("x:") || meta?.kind === "curve";
   return (
-    <div className="fg-crit is-mile">
+    <div className={`fg-crit ${isCurve ? "is-curve" : "is-mile"}`}>
+      {meta?.sub && <span className="fg-crit-tag">{meta.sub}</span>}
       <span className="fg-crit-lbl">{meta?.label || critId}</span>
     </div>
   );
@@ -123,7 +180,7 @@ export function FootyGridGame({
     if (mode === "practice") {
       return data.puzzles[practiceIdx % data.puzzles.length];
     }
-    const idx = seededIndex(dateKey, "grid_v1", data.puzzles.length);
+    const idx = seededIndex(dateKey, "grid_v2", data.puzzles.length);
     return data.puzzles[idx];
   }, [data, mode, practiceIdx, dateKey]);
 
@@ -223,13 +280,11 @@ export function FootyGridGame({
     if (!isDone || inspectCell == null || !puzzle || !data) return [];
     const r = Math.floor(inspectCell / 3);
     const c = inspectCell % 3;
-    return data.players
-      .filter(
-        (pl) =>
-          playerMatchesCrit(pl, puzzle[0][r], data.milestones) &&
-          playerMatchesCrit(pl, puzzle[1][c], data.milestones)
-      )
-      .slice(0, 12);
+    return data.players.filter(
+      (pl) =>
+        playerMatchesCrit(pl, puzzle[0][r], data.milestones) &&
+        playerMatchesCrit(pl, puzzle[1][c], data.milestones)
+    );
   }, [isDone, inspectCell, puzzle, data]);
 
   const gridCrowdStats = useMemo(() => {
@@ -291,7 +346,8 @@ export function FootyGridGame({
     );
   }
 
-  const [rowCrits, colCrits] = puzzle;
+  const [rowCrits, colCrits, puzzleFormat] = puzzle;
+  const formatMeta = puzzleFormat ? PUZZLE_FORMAT_META[puzzleFormat] : null;
 
   return (
     <div className="arc-game-wrap">
@@ -301,9 +357,26 @@ export function FootyGridGame({
             GAME 3 · AFL IMMACULATE GRID ·{" "}
             {mode === "daily" ? `DAILY #${getPuzzleNumber(dateKey)}` : "PRACTICE"}
           </div>
-          <h3 style={{ margin: "2px 0 4px" }}>🧩 Footy Grid 3×3</h3>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              flexWrap: "wrap",
+              margin: "2px 0 4px",
+            }}
+          >
+            <h3 style={{ margin: 0 }}>🧩 Footy Grid 3×3</h3>
+            {formatMeta && (
+              <span className="fg-format-pill" title={formatMeta.desc}>
+                {formatMeta.label}
+              </span>
+            )}
+          </div>
           <p className="sub" style={{ margin: 0, fontSize: 12.5 }}>
-            Modern AFL players (2010–2026). Tap a square to pick a unique player matching both row &amp; column.
+            {formatMeta
+              ? `${formatMeta.desc} (2010–2026 players). Tap a square to pick a unique player matching both row & column.`
+              : "Modern AFL players (2010–2026). Tap a square to pick a unique player matching both row & column."}
           </p>
         </div>
         <div className="bar-group">
@@ -480,7 +553,7 @@ export function FootyGridGame({
                 >
                   <strong>{pl[0]}</strong>
                   <span className="sub" style={{ fontSize: 11 }}>
-                    {pl[1].join(" / ")}
+                    Select &rarr;
                   </span>
                 </button>
               ))}
@@ -493,7 +566,10 @@ export function FootyGridGame({
       {isDone && inspectCell != null && (
         <div className="card" style={{ padding: 12 }}>
           <div className="fg-pick-head" style={{ marginBottom: 6 }}>
-            <strong>Square #{inspectCell + 1} Breakdown</strong>
+            <strong>
+              Square #{inspectCell + 1} Breakdown ({inspectAnswers.length} valid{" "}
+              {inspectAnswers.length === 1 ? "player" : "players"})
+            </strong>
             <button
               type="button"
               className="btn btn-sm"
@@ -528,11 +604,16 @@ export function FootyGridGame({
             Sample Valid Players:
           </div>
           <div className="fg-sample-chips">
-            {inspectAnswers.map((pl) => (
+            {inspectAnswers.slice(0, 12).map((pl) => (
               <span key={pl[0]} className="pill p-info" style={{ fontSize: 11.5 }}>
                 {pl[0]}
               </span>
             ))}
+            {inspectAnswers.length > 12 && (
+              <span className="sub" style={{ fontSize: 11.5, alignSelf: "center" }}>
+                +{inspectAnswers.length - 12} more
+              </span>
+            )}
           </div>
         </div>
       )}

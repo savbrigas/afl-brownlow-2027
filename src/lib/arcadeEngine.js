@@ -68,8 +68,8 @@ export const ARCADE_GAMES = [
     maxPts: 100,
     live: true,
     wave: 1,
-    shortDesc: "Fill all 9 club × stat squares.",
-    tagline: "Fill all 9 club × milestone squares with unique players in 9 guesses.",
+    shortDesc: "Club × Club, milestones & curveballs.",
+    tagline: "Fill all 9 squares across rotating Club × Club crossovers, tough stat milestones, wildcard grids & curveballs.",
   },
   {
     id: "higherlower",
