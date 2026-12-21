@@ -643,10 +643,41 @@ function evaluateFiveTier(value, thresholds) {
   };
 }
 
+export const XP_REWARDS = {
+  winBonus: 15,
+  perfect100Bonus: 25,
+  cleanSweepBonus: 100,
+  weeklyOverallPodium: [300, 175, 100],
+  dailyOverallPodium: [100, 60, 35],
+  weeklyGamePodium: [75, 45, 25],
+  dailyGamePodium: [25, 15, 10],
+};
+
+/**
+ * Standard competition podium rank (1, 2, 3, or 0) when at least 2 players
+ * posted a positive score. Ties at 1st, 2nd, or 3rd share that podium spot.
+ */
+function getPodiumRankFromMap(scoreMap, targetPid) {
+  if (!scoreMap || !targetPid) return 0;
+  const mySc = scoreMap.get(targetPid) || 0;
+  if (mySc <= 0) return 0;
+  let activeCount = 0;
+  let higherCount = 0;
+  scoreMap.forEach((sc) => {
+    if (sc > 0) {
+      activeCount += 1;
+      if (sc > mySc) higherCount += 1;
+    }
+  });
+  if (activeCount < 2) return 0;
+  const rank = higherCount + 1;
+  return rank <= 3 ? rank : 0;
+}
+
 /**
  * Full retroactive progression, progressive XP Level & Career Rank,
- * daily high-score crowns (shared on ties), top-score streaks,
- * weekly titles, and 18 5-tier achievements (90 total milestones).
+ * daily/weekly podium rewards (1st/2nd/3rd), top-score streaks,
+ * and 22 5-tier achievements (110 total milestones).
  */
 export function calcPlayerProgression(
   rows = [],
@@ -664,17 +695,43 @@ export function calcPlayerProgression(
   if (!playerId) {
     return {
       careerTier: getCareerTier(0),
+      xpBreakdown: {
+        matchScoreXp: 0,
+        winBonusXp: 0,
+        perfectBonusXp: 0,
+        winAndPerfectXp: 0,
+        cleanSweepXp: 0,
+        podiumXp: 0,
+        weeklyOverallPodiumXp: 0,
+        dailyOverallPodiumXp: 0,
+        weeklyGamePodiumXp: 0,
+        dailyGamePodiumXp: 0,
+        achievementXp: 0,
+        totalXp: 0,
+      },
+      medals: {
+        gold: 0,
+        silver: 0,
+        bronze: 0,
+        dailyOverall: [0, 0, 0],
+        weeklyOverall: [0, 0, 0],
+        arena: [0, 0, 0],
+      },
       activeDays: 0,
       avgPtsPerDay: 0,
       dailyCrowns: 0,
       curCrownStreak: 0,
       bestCrownStreak: 0,
+      dailyOverallPodiums: 0,
+      bestDailyPodiumStreak: 0,
       leadingOverallToday: false,
       weeklyTitles: 0,
+      weeklyOverallPodiums: 0,
       bestWeeklyTitleStreak: 0,
       curWeekBest5Pts: 0,
       curWeekActiveDays: 0,
       totalGameCrowns: 0,
+      arenaPodiums: 0,
       distinctGamesCrowned: 0,
       bestSingleGameStreak: 0,
       bestSingleGameStreakName: "",
@@ -685,6 +742,7 @@ export function calcPlayerProgression(
       maxTonsInOneDay: 0,
       bestDailyPts: 0,
       totalGamesPlayed: 0,
+      totalWins: 0,
       statDetectiveWins: 0,
       brownlowWins: 0,
       playStreak: 0,
@@ -693,7 +751,7 @@ export function calcPlayerProgression(
       upNextMilestones: [],
       unlockedCount: 0,
       unlockedTierCount: 0,
-      totalTierCount: 90,
+      totalTierCount: 110,
       achievementBonusXp: 0,
     };
   }
@@ -702,9 +760,17 @@ export function calcPlayerProgression(
   const gameDayMap = new Map();
   liveGames.forEach((g) => gameDayMap.set(g.id, new Map()));
 
+  // Weekly podium maps (completed weeks: weekEnd < todayKey)
+  // weekStart -> pid -> Map(dateKey -> pts)
+  const completedWeeksOverall = new Map();
+  // gameId -> weekStart -> pid -> scores[]
+  const completedWeeksByGame = new Map();
+  liveGames.forEach((g) => completedWeeksByGame.set(g.id, new Map()));
+
   let minDateKey = "";
   let myTotalPts = 0;
   let totalGamesPlayed = 0;
+  let totalWins = 0;
   let perfect100s = 0;
   let statDetectiveWins = 0;
   let brownlowWins = 0;
@@ -726,6 +792,25 @@ export function calcPlayerProgression(
       gDates.get(e.dateKey).set(e.playerId, e.score);
     }
 
+    const wb = getWeekBounds(e.dateKey);
+    if (wb.weekStart && wb.weekEnd < todayKey) {
+      if (!completedWeeksOverall.has(wb.weekStart)) {
+        completedWeeksOverall.set(wb.weekStart, new Map());
+      }
+      const wkPlayers = completedWeeksOverall.get(wb.weekStart);
+      if (!wkPlayers.has(e.playerId)) wkPlayers.set(e.playerId, new Map());
+      const pDayMap = wkPlayers.get(e.playerId);
+      pDayMap.set(e.dateKey, (pDayMap.get(e.dateKey) || 0) + e.score);
+
+      const gWeeks = completedWeeksByGame.get(e.gameId);
+      if (gWeeks) {
+        if (!gWeeks.has(wb.weekStart)) gWeeks.set(wb.weekStart, new Map());
+        const gwPlayers = gWeeks.get(wb.weekStart);
+        if (!gwPlayers.has(e.playerId)) gwPlayers.set(e.playerId, []);
+        gwPlayers.get(e.playerId).push(e.score);
+      }
+    }
+
     if (e.playerId === playerId) {
       myTotalPts += e.score;
       totalGamesPlayed += 1;
@@ -734,6 +819,7 @@ export function calcPlayerProgression(
         myTonsPerDay.set(e.dateKey, (myTonsPerDay.get(e.dateKey) || 0) + 1);
       }
       if (e.won) {
+        totalWins += 1;
         if (e.subCat === "brownlow") brownlowWins += 1;
         else statDetectiveWins += 1;
       }
@@ -777,15 +863,25 @@ export function calcPlayerProgression(
     }
   });
 
-  // Walk completed calendar days (< todayKey) for Daily #1 Crowns & Per-Game #1 Medals (ties share!)
+  // Walk completed calendar days (< todayKey) for Crowns (#1) & Podiums (1st/2nd/3rd)
   let dailyCrowns = 0;
   let curCrownStreak = 0;
   let bestCrownStreak = 0;
+
+  let dailyOverallPodiums = 0;
+  let curDailyPodiumStreak = 0;
+  let bestDailyPodiumStreak = 0;
+  let dailyOverallPodiumXp = 0;
+  let dailyGamePodiumXp = 0;
+
+  const dailyOverallMedals = [0, 0, 0];
+  const arenaMedals = [0, 0, 0];
 
   const gameCrownsByGame = {};
   liveGames.forEach((g) => {
     gameCrownsByGame[g.id] = {
       crowns: 0,
+      podiums: 0,
       curStreak: 0,
       bestStreak: 0,
       leadingToday: false,
@@ -808,8 +904,22 @@ export function calcPlayerProgression(
         } else {
           curCrownStreak = 0;
         }
+
+        const podRank = getPodiumRankFromMap(oMap, playerId);
+        if (podRank >= 1 && podRank <= 3) {
+          dailyOverallPodiums += 1;
+          dailyOverallMedals[podRank - 1] += 1;
+          dailyOverallPodiumXp += XP_REWARDS.dailyOverallPodium[podRank - 1];
+          curDailyPodiumStreak += 1;
+          if (curDailyPodiumStreak > bestDailyPodiumStreak) {
+            bestDailyPodiumStreak = curDailyPodiumStreak;
+          }
+        } else {
+          curDailyPodiumStreak = 0;
+        }
       } else {
         curCrownStreak = 0;
+        curDailyPodiumStreak = 0;
       }
 
       liveGames.forEach((g) => {
@@ -828,12 +938,64 @@ export function calcPlayerProgression(
           } else {
             rec.curStreak = 0;
           }
+
+          const gPodRank = getPodiumRankFromMap(gMap, playerId);
+          if (gPodRank >= 1 && gPodRank <= 3) {
+            rec.podiums += 1;
+            arenaMedals[gPodRank - 1] += 1;
+            dailyGamePodiumXp += XP_REWARDS.dailyGamePodium[gPodRank - 1];
+          }
         } else {
           rec.curStreak = 0;
         }
       });
     }
   }
+
+  // Completed Weekly Overall & Per-Game Weekly Podiums (1st/2nd/3rd, Best 5 of 7)
+  let weeklyOverallPodiums = 0;
+  let weeklyOverallPodiumXp = 0;
+  const weeklyOverallMedals = [0, 0, 0];
+
+  completedWeeksOverall.forEach((wkPlayers) => {
+    const scoreMap = new Map();
+    wkPlayers.forEach((pDayMap, pid) => {
+      const b5 = sumBestNDays(Array.from(pDayMap.values()), WEEKLY_COUNTED_DAYS);
+      if (b5.bestPts > 0) scoreMap.set(pid, b5.bestPts);
+    });
+    const wRank = getPodiumRankFromMap(scoreMap, playerId);
+    if (wRank >= 1 && wRank <= 3) {
+      weeklyOverallPodiums += 1;
+      weeklyOverallMedals[wRank - 1] += 1;
+      weeklyOverallPodiumXp += XP_REWARDS.weeklyOverallPodium[wRank - 1];
+    }
+  });
+
+  let weeklyGamePodiumXp = 0;
+  completedWeeksByGame.forEach((gWeeks) => {
+    gWeeks.forEach((gwPlayers) => {
+      const scoreMap = new Map();
+      gwPlayers.forEach((scores, pid) => {
+        const b5 = sumBestNDays(scores, WEEKLY_COUNTED_DAYS);
+        if (b5.bestPts > 0) scoreMap.set(pid, b5.bestPts);
+      });
+      const wgRank = getPodiumRankFromMap(scoreMap, playerId);
+      if (wgRank >= 1 && wgRank <= 3) {
+        arenaMedals[wgRank - 1] += 1;
+        weeklyGamePodiumXp += XP_REWARDS.weeklyGamePodium[wgRank - 1];
+      }
+    });
+  });
+
+  const arenaPodiums = arenaMedals[0] + arenaMedals[1] + arenaMedals[2];
+  const medals = {
+    gold: dailyOverallMedals[0] + weeklyOverallMedals[0] + arenaMedals[0],
+    silver: dailyOverallMedals[1] + weeklyOverallMedals[1] + arenaMedals[1],
+    bronze: dailyOverallMedals[2] + weeklyOverallMedals[2] + arenaMedals[2],
+    dailyOverall: dailyOverallMedals,
+    weeklyOverall: weeklyOverallMedals,
+    arena: arenaMedals,
+  };
 
   let leadingOverallToday = false;
   const todayOMap = overallDayMap.get(todayKey);
@@ -891,9 +1053,9 @@ export function calcPlayerProgression(
   const streakObj = calcStreak(rows, playerId, todayKey, liveCount);
   const bestPlayStreak = Math.max(streakObj.best || 0, streakObj.streak || 0);
 
-  // 18 Multi-Tiered Achievements (5 tiers each = 90 total milestones!)
+  // 22 Multi-Tiered Achievements (5 tiers each = 110 total milestones!)
   const rawAchievements = [
-    // Category 1: Crowns & #1 Dominance
+    // Category 1: Crowns, Podiums & #1 Dominance
     {
       id: "daily_dominator",
       cat: "dominance",
@@ -903,6 +1065,26 @@ export function calcPlayerProgression(
       value: dailyCrowns,
       thresholds: [1, 5, 15, 40, 100],
       unit: "days",
+    },
+    {
+      id: "daily_podium",
+      cat: "dominance",
+      icon: "🏅",
+      name: "Daily Podium Finisher",
+      desc: "Finish Top 3 (1st, 2nd or 3rd) on the Daily Overall Leaderboard",
+      value: dailyOverallPodiums,
+      thresholds: [1, 7, 25, 75, 200],
+      unit: "podiums",
+    },
+    {
+      id: "podium_streak",
+      cat: "dominance",
+      icon: "📈",
+      name: "Daily Podium Streak",
+      desc: "Consecutive days finishing Top 3 on the Daily Overall Leaderboard",
+      value: bestDailyPodiumStreak,
+      thresholds: [2, 4, 7, 14, 30],
+      unit: "day streak",
     },
     {
       id: "dynasty",
@@ -922,6 +1104,16 @@ export function calcPlayerProgression(
       desc: "Win (or tie #1 in) the Best-5-of-7 Weekly Championship",
       value: weeklyTitles,
       thresholds: [1, 3, 8, 16, 30],
+      unit: "weeks",
+    },
+    {
+      id: "weekly_podium",
+      cat: "dominance",
+      icon: "🥈",
+      name: "Weekly Podium Contender",
+      desc: "Finish Top 3 (1st, 2nd or 3rd) in the Weekly Overall Championship",
+      value: weeklyOverallPodiums,
+      thresholds: [1, 4, 12, 26, 52],
       unit: "weeks",
     },
     {
@@ -953,6 +1145,16 @@ export function calcPlayerProgression(
       value: totalGameCrowns,
       thresholds: [1, 10, 35, 100, 250],
       unit: "#1 medals",
+    },
+    {
+      id: "arena_podiums",
+      cat: "dominance",
+      icon: "🎖️",
+      name: "Arena Podium Collector",
+      desc: "Earn Top-3 (1st, 2nd or 3rd) daily or weekly finishes in individual games",
+      value: arenaPodiums,
+      thresholds: [3, 20, 75, 250, 600],
+      unit: "podiums",
     },
     {
       id: "arena_king",
@@ -1097,7 +1299,6 @@ export function calcPlayerProgression(
     };
   });
 
-  // Top 3 closest next milestones (with > 0 progress, or easiest starter ones if brand new)
   const upNextMilestones = [...achievements]
     .filter((a) => a.nextTarget !== null)
     .sort(
@@ -1107,25 +1308,63 @@ export function calcPlayerProgression(
     )
     .slice(0, 3);
 
-  const totalXp = myTotalPts + achievementBonusXp;
+  const matchScoreXp = myTotalPts;
+  const winBonusXp = totalWins * XP_REWARDS.winBonus;
+  const perfectBonusXp = perfect100s * XP_REWARDS.perfect100Bonus;
+  const winAndPerfectXp = winBonusXp + perfectBonusXp;
+  const cleanSweepXp = cleanSweeps * XP_REWARDS.cleanSweepBonus;
+  const podiumXp =
+    weeklyOverallPodiumXp +
+    dailyOverallPodiumXp +
+    weeklyGamePodiumXp +
+    dailyGamePodiumXp;
+
+  const totalXp =
+    matchScoreXp +
+    winAndPerfectXp +
+    cleanSweepXp +
+    podiumXp +
+    achievementBonusXp;
+
+  const xpBreakdown = {
+    matchScoreXp,
+    winBonusXp,
+    perfectBonusXp,
+    winAndPerfectXp,
+    cleanSweepXp,
+    podiumXp,
+    weeklyOverallPodiumXp,
+    dailyOverallPodiumXp,
+    weeklyGamePodiumXp,
+    dailyGamePodiumXp,
+    achievementXp: achievementBonusXp,
+    totalXp,
+  };
+
   const careerTier = getCareerTier(totalXp, {
-    gameXp: myTotalPts,
-    bonusXp: achievementBonusXp,
+    gameXp: matchScoreXp,
+    bonusXp: totalXp - matchScoreXp,
   });
 
   return {
     careerTier,
+    xpBreakdown,
+    medals,
     activeDays,
     avgPtsPerDay,
     dailyCrowns,
     curCrownStreak,
     bestCrownStreak,
+    dailyOverallPodiums,
+    bestDailyPodiumStreak,
     leadingOverallToday,
     weeklyTitles,
+    weeklyOverallPodiums,
     bestWeeklyTitleStreak,
     curWeekBest5Pts: myWeekB5.bestPts,
     curWeekActiveDays: myWeekB5.activeDays,
     totalGameCrowns,
+    arenaPodiums,
     distinctGamesCrowned,
     bestSingleGameStreak,
     bestSingleGameStreakName,
@@ -1136,6 +1375,7 @@ export function calcPlayerProgression(
     maxTonsInOneDay,
     bestDailyPts,
     totalGamesPlayed,
+    totalWins,
     statDetectiveWins,
     brownlowWins,
     playStreak: streakObj.streak || 0,

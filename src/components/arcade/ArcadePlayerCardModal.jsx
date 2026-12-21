@@ -9,6 +9,7 @@ import {
 import {
   ACHIEVEMENT_CATEGORIES,
   ACHIEVEMENT_TIERS,
+  XP_REWARDS,
   calcPlayerProgression,
   getLevelRoadmap,
 } from "../../lib/arcadeProgression";
@@ -121,6 +122,7 @@ export function ArcadePlayerCardModal({
   });
   const [achCat, setAchCat] = useState("all");
   const [showRoadmap, setShowRoadmap] = useState(false);
+  const [showXpGuide, setShowXpGuide] = useState(false);
 
   const roadmap = useMemo(() => getLevelRoadmap(), []);
 
@@ -263,16 +265,30 @@ export function ArcadePlayerCardModal({
                 <strong>{tier.current.name}</strong>
               </span>
             </div>
-            <button
-              type="button"
-              className="arc-roadmap-btn"
-              onClick={() => {
-                hapticTap(5);
-                setShowRoadmap((v) => !v);
-              }}
-            >
-              {showRoadmap ? "Hide Ranks ▲" : "Rank Ladder ▾"}
-            </button>
+            <div className="arc-tier-btns">
+              <button
+                type="button"
+                className={`arc-roadmap-btn ${showXpGuide ? "active" : ""}`}
+                onClick={() => {
+                  hapticTap(5);
+                  setShowXpGuide((v) => !v);
+                  setShowRoadmap(false);
+                }}
+              >
+                {showXpGuide ? "Hide XP Guide ▲" : "How XP Works ▾"}
+              </button>
+              <button
+                type="button"
+                className={`arc-roadmap-btn ${showRoadmap ? "active" : ""}`}
+                onClick={() => {
+                  hapticTap(5);
+                  setShowRoadmap((v) => !v);
+                  setShowXpGuide(false);
+                }}
+              >
+                {showRoadmap ? "Hide Ranks ▲" : "Rank Ladder ▾"}
+              </button>
+            </div>
           </div>
 
           <div className="arc-tier-track" aria-hidden="true">
@@ -286,7 +302,7 @@ export function ArcadePlayerCardModal({
             <span>
               <strong>{tier.totalXp.toLocaleString()} XP</strong>
               {tier.bonusXp > 0
-                ? ` (${tier.gameXp.toLocaleString()} pts + ${tier.bonusXp.toLocaleString()} badge XP)`
+                ? ` (${tier.gameXp.toLocaleString()} match + ${tier.bonusXp.toLocaleString()} bonus XP)`
                 : ""}
             </span>
             <span>
@@ -297,6 +313,114 @@ export function ArcadePlayerCardModal({
                 : ""}
             </span>
           </div>
+
+          {showXpGuide && (
+            <div className="arc-xp-guide-panel">
+              <div>
+                <div className="arc-xp-sec-lbl">
+                  {isMe ? "Your Lifetime XP Ledger" : `${player.nickname}'s XP Ledger`}
+                </div>
+                <div className="arc-xp-ledger">
+                  <div className="arc-xp-ledger-row">
+                    <span>🏉 Match Score XP</span>
+                    <strong>
+                      +{prog.xpBreakdown.matchScoreXp.toLocaleString()} XP
+                    </strong>
+                  </div>
+                  <div className="arc-xp-ledger-row">
+                    <span>💯 Win &amp; Perfect 100s</span>
+                    <strong>
+                      +{prog.xpBreakdown.winAndPerfectXp.toLocaleString()} XP
+                    </strong>
+                  </div>
+                  <div className="arc-xp-ledger-row">
+                    <span>🧹 12-for-12 Sweeps</span>
+                    <strong>
+                      +{prog.xpBreakdown.cleanSweepXp.toLocaleString()} XP
+                    </strong>
+                  </div>
+                  <div className="arc-xp-ledger-row">
+                    <span>🏅 1st / 2nd / 3rd Podiums</span>
+                    <strong>
+                      +{prog.xpBreakdown.podiumXp.toLocaleString()} XP
+                    </strong>
+                  </div>
+                  <div className="arc-xp-ledger-row" style={{ gridColumn: "1 / -1" }}>
+                    <span>🎖️ Achievement Tier Bonuses</span>
+                    <strong>
+                      +{prog.xpBreakdown.achievementXp.toLocaleString()} XP
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="arc-xp-sec-lbl">How You Earn XP</div>
+                <div className="arc-xp-rules-list">
+                  <div className="arc-xp-rule-line">
+                    <span>Daily Game Score</span>
+                    <strong>+1 XP per point (0–100)</strong>
+                  </div>
+                  <div className="arc-xp-rule-line">
+                    <span>Daily Puzzle Win / Perfect 100</span>
+                    <strong>
+                      +{XP_REWARDS.winBonus} XP win · +{XP_REWARDS.perfect100Bonus} XP 100
+                    </strong>
+                  </div>
+                  <div className="arc-xp-rule-line">
+                    <span>12-for-12 Daily Clean Sweep</span>
+                    <strong>+{XP_REWARDS.cleanSweepBonus} XP</strong>
+                  </div>
+                  <div className="arc-xp-rule-line">
+                    <span>Achievement Tiers (I → V)</span>
+                    <strong>+50 / +150 / +400 / +1k / +2.5k XP</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="arc-xp-sec-lbl">
+                  Podium Bonus XP (Completed Days &amp; Weeks)
+                </div>
+                <table className="arc-xp-podium-tbl">
+                  <thead>
+                    <tr>
+                      <th>Competition</th>
+                      <th>🥇 1st</th>
+                      <th>🥈 2nd</th>
+                      <th>🥉 3rd</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Weekly Overall (Best 5/7)</td>
+                      <td>+{XP_REWARDS.weeklyOverallPodium[0]}</td>
+                      <td>+{XP_REWARDS.weeklyOverallPodium[1]}</td>
+                      <td>+{XP_REWARDS.weeklyOverallPodium[2]}</td>
+                    </tr>
+                    <tr>
+                      <td>Daily Overall</td>
+                      <td>+{XP_REWARDS.dailyOverallPodium[0]}</td>
+                      <td>+{XP_REWARDS.dailyOverallPodium[1]}</td>
+                      <td>+{XP_REWARDS.dailyOverallPodium[2]}</td>
+                    </tr>
+                    <tr>
+                      <td>Per-Game Weekly</td>
+                      <td>+{XP_REWARDS.weeklyGamePodium[0]}</td>
+                      <td>+{XP_REWARDS.weeklyGamePodium[1]}</td>
+                      <td>+{XP_REWARDS.weeklyGamePodium[2]}</td>
+                    </tr>
+                    <tr>
+                      <td>Per-Game Daily</td>
+                      <td>+{XP_REWARDS.dailyGamePodium[0]}</td>
+                      <td>+{XP_REWARDS.dailyGamePodium[1]}</td>
+                      <td>+{XP_REWARDS.dailyGamePodium[2]}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           {showRoadmap && (
             <div className="arc-roadmap-panel">
@@ -457,6 +581,43 @@ export function ArcadePlayerCardModal({
                   <div className="arc-crown-lbl">Daily Streak</div>
                   <div className="arc-crown-sub">
                     Best: {prog.bestPlayStreak}d · {prog.cleanSweeps} sweeps
+                  </div>
+                </div>
+              </div>
+
+              {/* 1st / 2nd / 3rd Podium Medal Tally */}
+              <div className="arc-medal-tally-strip">
+                <div
+                  className="arc-medal-box is-gold"
+                  title={`1st Place Finishes — Weekly Overall: ${prog.medals.weeklyOverall[0]} · Daily Overall: ${prog.medals.dailyOverall[0]} · Individual Games: ${prog.medals.arena[0]}`}
+                >
+                  <div className="arc-medal-cnt">🥇 {prog.medals.gold}</div>
+                  <div className="arc-medal-lbl">1st Place</div>
+                  <div className="arc-medal-sub">
+                    {prog.medals.dailyOverall[0]}d · {prog.medals.weeklyOverall[0]}wk ·{" "}
+                    {prog.medals.arena[0]}g
+                  </div>
+                </div>
+                <div
+                  className="arc-medal-box is-silver"
+                  title={`2nd Place Finishes — Weekly Overall: ${prog.medals.weeklyOverall[1]} · Daily Overall: ${prog.medals.dailyOverall[1]} · Individual Games: ${prog.medals.arena[1]}`}
+                >
+                  <div className="arc-medal-cnt">🥈 {prog.medals.silver}</div>
+                  <div className="arc-medal-lbl">2nd Place</div>
+                  <div className="arc-medal-sub">
+                    {prog.medals.dailyOverall[1]}d · {prog.medals.weeklyOverall[1]}wk ·{" "}
+                    {prog.medals.arena[1]}g
+                  </div>
+                </div>
+                <div
+                  className="arc-medal-box is-bronze"
+                  title={`3rd Place Finishes — Weekly Overall: ${prog.medals.weeklyOverall[2]} · Daily Overall: ${prog.medals.dailyOverall[2]} · Individual Games: ${prog.medals.arena[2]}`}
+                >
+                  <div className="arc-medal-cnt">🥉 {prog.medals.bronze}</div>
+                  <div className="arc-medal-lbl">3rd Place</div>
+                  <div className="arc-medal-sub">
+                    {prog.medals.dailyOverall[2]}d · {prog.medals.weeklyOverall[2]}wk ·{" "}
+                    {prog.medals.arena[2]}g
                   </div>
                 </div>
               </div>
