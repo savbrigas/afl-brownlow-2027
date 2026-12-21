@@ -15147,6 +15147,8 @@ button.active .pill-cnt {
   color: #f8fafc;
 }
 .nyt-promo-bar.is-unlocked {
+  margin-top: 18px;
+  margin-bottom: 0;
   padding: 9px 14px;
   background: rgba(22, 163, 74, 0.08);
   border-color: rgba(22, 163, 74, 0.35);
@@ -18294,8 +18296,9 @@ button.active .pill-cnt {
 @keyframes arcStreakPulse {
   50% { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25); }
 }
+.arc-streak-bd { z-index: 10001; align-items: center; padding: 12px; }
 .arc-streak-mod {
-  max-width: 340px;
+  max-width: 320px;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
   text-align: center;
@@ -18312,7 +18315,7 @@ button.active .pill-cnt {
 .arc-streak-stats span { font-size: 11px; opacity: 0.7; }
 .arc-streak-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .arc-streak-day {
-  height: 32px;
+  height: 30px;
   display: grid;
   place-items: center;
   border-radius: 8px;

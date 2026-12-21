@@ -1033,28 +1033,6 @@ export function DailyArcadeTab({
         </div>
       )}
 
-      {isPublicMode && hasVault && (
-        <div className="nyt-promo-bar is-unlocked">
-          <div className="nyt-promo-left">
-            <span className="nyt-promo-ico" aria-hidden="true">
-              ☕
-            </span>
-            <span style={{ fontSize: 12.5 }}>
-              <strong>Archive Pass Active</strong> — 45-Day Past Archive &amp;
-              Unlimited Practice unlocked.
-            </span>
-          </div>
-          <a
-            href={BMC_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="nyt-promo-link"
-          >
-            Support again ↗
-          </a>
-        </div>
-      )}
-
       {/* Clean Editorial NYT-Style Hub Masthead */}
       <div className="nyt-hub-header">
         <div className="nyt-hub-title-row">
@@ -1366,6 +1344,29 @@ export function DailyArcadeTab({
           onSelectPlayer={setSelectedPlayerCard}
         />
       </div>
+
+      {/* Bottom Supporter Status Strip (moved to bottom for subscribed customers) */}
+      {isPublicMode && hasVault && (
+        <div className="nyt-promo-bar is-unlocked">
+          <div className="nyt-promo-left">
+            <span className="nyt-promo-ico" aria-hidden="true">
+              ☕
+            </span>
+            <span style={{ fontSize: 12.5 }}>
+              <strong>Archive Pass Active</strong> — 45-Day Past Archive &amp;
+              Unlimited Practice unlocked.
+            </span>
+          </div>
+          <a
+            href={BMC_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="nyt-promo-link"
+          >
+            Support again ↗
+          </a>
+        </div>
+      )}
 
       {vaultModal}
       {howToModal}
