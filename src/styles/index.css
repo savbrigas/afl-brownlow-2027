@@ -18781,3 +18781,252 @@ button.active .pill-cnt {
   font-weight: 700;
   color: #16a34a;
 }
+
+/* ============================================================================
+   5-Tier Milestones (Bronze -> Immortal), Up Next Spotlight & Level Roadmap
+   ============================================================================ */
+.arc-lvl-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.arc-lvl-pill {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+}
+.arc-roadmap-btn {
+  background: none;
+  border: 1px solid var(--bd);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+.arc-roadmap-btn:hover {
+  border-color: #f59e0b;
+}
+.arc-tier-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 11px;
+  opacity: 0.85;
+}
+.arc-roadmap-panel {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--bd);
+}
+.arc-roadmap-note {
+  font-size: 11px;
+  opacity: 0.82;
+  margin-bottom: 8px;
+  line-height: 1.38;
+}
+.arc-roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+@media (max-width: 420px) {
+  .arc-roadmap-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.arc-roadmap-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--bd);
+  font-size: 11px;
+  opacity: 0.55;
+}
+.arc-roadmap-item.is-reached {
+  opacity: 1;
+  background: rgba(22, 163, 74, 0.08);
+  border-color: rgba(22, 163, 74, 0.35);
+}
+.arc-roadmap-item.is-current {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.14);
+}
+.arc-roadmap-item small {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.78;
+  white-space: nowrap;
+}
+
+.arc-upnext-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.arc-upnext-card {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+}
+.arc-upnext-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.arc-upnext-sub {
+  font-size: 11px;
+  opacity: 0.8;
+  margin: 3px 0 5px;
+}
+
+.arc-xp-reward-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+  white-space: nowrap;
+}
+[data-theme="dark"] .arc-xp-reward-tag {
+  color: #86efac;
+  background: rgba(22, 163, 74, 0.22);
+}
+
+.arc-mini-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+.arc-mini-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #16a34a);
+}
+
+.arc-ach-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+.arc-ach-cat-pills {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+}
+.arc-ach-badges-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+/* Platinum & Immortal tier themes */
+.arc-ach-card.tier-platinum {
+  border-color: rgba(14, 165, 233, 0.65);
+  background: rgba(14, 165, 233, 0.09);
+}
+.arc-ach-card.tier-immortal {
+  border-color: rgba(168, 85, 247, 0.75);
+  background: linear-gradient(
+    135deg,
+    rgba(168, 85, 247, 0.14),
+    rgba(245, 158, 11, 0.12)
+  );
+}
+.arc-ach-badge.tier-platinum {
+  color: #0369a1;
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(14, 165, 233, 0.55);
+}
+[data-theme="dark"] .arc-ach-badge.tier-platinum {
+  color: #7dd3fc;
+}
+.arc-ach-badge.tier-immortal {
+  color: #7e22ce;
+  background: rgba(168, 85, 247, 0.2);
+  border-color: rgba(168, 85, 247, 0.65);
+}
+[data-theme="dark"] .arc-ach-badge.tier-immortal {
+  color: #e9d5ff;
+}
+
+.arc-tier-pips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin: 6px 0 5px;
+}
+.arc-tier-pip {
+  text-align: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 3px;
+  border-radius: 5px;
+  border: 1px solid var(--bd);
+  background: rgba(148, 163, 184, 0.08);
+  opacity: 0.55;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arc-tier-pip.is-target {
+  opacity: 0.92;
+  border-style: dashed;
+  border-color: #f59e0b;
+}
+.arc-tier-pip.is-hit {
+  opacity: 1;
+  color: #ffffff;
+  border-color: transparent;
+}
+.arc-tier-pip.is-hit.tier-bronze {
+  background: #b45309;
+}
+.arc-tier-pip.is-hit.tier-silver {
+  background: #64748b;
+}
+.arc-tier-pip.is-hit.tier-gold {
+  background: #d97706;
+}
+.arc-tier-pip.is-hit.tier-platinum {
+  background: #0284c7;
+}
+.arc-tier-pip.is-hit.tier-immortal {
+  background: linear-gradient(135deg, #9333ea, #d97706);
+}
+
+.arc-ach-prog-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.arc-ach-pct {
+  font-size: 10.5px;
+  font-weight: 800;
+  opacity: 0.75;
+}

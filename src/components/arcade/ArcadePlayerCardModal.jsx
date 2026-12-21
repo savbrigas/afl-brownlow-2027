@@ -6,7 +6,13 @@ import {
   calcBestDailyScoreFromRows,
   calcUserStatsFromRows,
 } from "../../lib/arcadeEngine";
-import { calcPlayerProgression } from "../../lib/arcadeProgression";
+import {
+  ACHIEVEMENT_CATEGORIES,
+  ACHIEVEMENT_TIERS,
+  calcPlayerProgression,
+  getLevelRoadmap,
+  xpRequiredForLevel,
+} from "../../lib/arcadeProgression";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -22,9 +28,11 @@ function formatShortDateKey(dateKey) {
 }
 
 const TIER_LABEL = {
-  gold: "GOLD",
-  silver: "SILVER",
-  bronze: "BRONZE",
+  immortal: "IMMORTAL V",
+  platinum: "PLATINUM IV",
+  gold: "GOLD III",
+  silver: "SILVER II",
+  bronze: "BRONZE I",
   locked: "LOCKED",
 };
 
@@ -42,9 +50,10 @@ export function ArcadePlayerCardModal({
 }) {
   const isMe = Boolean(player?.playerId && player.playerId === currentPlayerId);
   const liveGames = useMemo(() => ARCADE_GAMES.filter((g) => g.live), []);
+  const playerId = player?.playerId || "";
 
   const stats = useMemo(() => {
-    if (!player?.playerId) {
+    if (!playerId) {
       return {
         byGame: {},
         totalPts: 0,
@@ -68,12 +77,7 @@ export function ArcadePlayerCardModal({
     let bestStreak = 0;
 
     liveGames.forEach((g) => {
-      const st = calcUserStatsFromRows(
-        arcadeRows,
-        player.playerId,
-        g.id,
-        todayKey
-      );
+      const st = calcUserStatsFromRows(arcadeRows, playerId, g.id, todayKey);
       byGame[g.id] = st;
       totalPts += st.totalScore;
       totalPlayed += st.played;
@@ -85,11 +89,7 @@ export function ArcadePlayerCardModal({
       }
     });
 
-    const dailyBest = calcBestDailyScoreFromRows(
-      arcadeRows,
-      player.playerId,
-      todayKey
-    );
+    const dailyBest = calcBestDailyScoreFromRows(arcadeRows, playerId, todayKey);
 
     return {
       byGame,
@@ -104,14 +104,14 @@ export function ArcadePlayerCardModal({
       bestDailyDate: dailyBest.bestDailyDate,
       bestDailyGames: dailyBest.bestDailyGames,
     };
-  }, [player, arcadeRows, liveGames, todayKey]);
+  }, [playerId, arcadeRows, liveGames, todayKey]);
 
   const prog = useMemo(
     () =>
-      calcPlayerProgression(arcadeRows, player?.playerId || "", todayKey, {
+      calcPlayerProgression(arcadeRows, playerId, todayKey, {
         scope: effectiveScope,
       }),
-    [arcadeRows, player?.playerId, todayKey, effectiveScope]
+    [arcadeRows, playerId, todayKey, effectiveScope]
   );
 
   const [tab, setTab] = useState(() => {
@@ -119,6 +119,10 @@ export function ArcadePlayerCardModal({
     if (initialTab === "alltime") return "alltime";
     return stats.todayDone > 0 ? "today" : "trophies";
   });
+  const [achCat, setAchCat] = useState("all");
+  const [showRoadmap, setShowRoadmap] = useState(false);
+
+  const roadmap = useMemo(() => getLevelRoadmap(), []);
 
   if (!player) return null;
 
@@ -138,6 +142,10 @@ export function ArcadePlayerCardModal({
     : "";
 
   const tier = prog.careerTier;
+  const filteredAchievements =
+    achCat === "all"
+      ? prog.achievements
+      : prog.achievements.filter((a) => a.cat === achCat);
 
   return (
     <div
@@ -224,25 +232,82 @@ export function ArcadePlayerCardModal({
           </div>
         </div>
 
-        {/* Career Progression XP Bar */}
+        {/* Progressive Level & Career Rank XP Card */}
         <div className="arc-tier-card">
           <div className="arc-tier-top">
-            <span className="arc-tier-title">
-              <span aria-hidden="true">{tier.current.icon}</span>{" "}
-              <strong>{tier.current.name}</strong>
-            </span>
-            <span className="arc-tier-next">
-              {tier.next
-                ? `${tier.ptsToNext.toLocaleString()} pts to ${tier.next.icon} ${tier.next.name}`
-                : "Max Career Tier Reached!"}
-            </span>
+            <div className="arc-lvl-cluster">
+              <span className="arc-lvl-pill">LVL {tier.level}</span>
+              <span className="arc-tier-title">
+                <span aria-hidden="true">{tier.current.icon}</span>{" "}
+                <strong>{tier.current.name}</strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              className="arc-roadmap-btn"
+              onClick={() => {
+                hapticTap(5);
+                setShowRoadmap((v) => !v);
+              }}
+            >
+              {showRoadmap ? "Hide Ranks ▲" : "Rank Ladder ▾"}
+            </button>
           </div>
+
           <div className="arc-tier-track" aria-hidden="true">
             <div
               className="arc-tier-fill"
               style={{ width: `${tier.progressPct}%` }}
             />
           </div>
+
+          <div className="arc-tier-foot">
+            <span>
+              <strong>{tier.totalXp.toLocaleString()} XP</strong>
+              {tier.bonusXp > 0
+                ? ` (${tier.gameXp.toLocaleString()} pts + ${tier.bonusXp.toLocaleString()} badge XP)`
+                : ""}
+            </span>
+            <span>
+              {tier.xpToNextLevel.toLocaleString()} XP to{" "}
+              <strong>Lvl {tier.level + 1}</strong>
+              {tier.nextRank && tier.nextRank.minLevel > tier.level
+                ? ` · ${tier.nextRank.icon} ${tier.nextRank.name} at Lvl ${tier.nextRank.minLevel}`
+                : ""}
+            </span>
+          </div>
+
+          {showRoadmap && (
+            <div className="arc-roadmap-panel">
+              <div className="arc-roadmap-note">
+                Early levels fly by (<strong>Lvl 1 = {xpRequiredForLevel(1)} XP</strong>,{" "}
+                <strong>Lvl 2 = {xpRequiredForLevel(2)} XP</strong>,{" "}
+                <strong>Lvl 3 = {xpRequiredForLevel(3)} XP</strong>) and scale into
+                long-term prestige ranks. Unlocking achievement tiers awards bonus XP!
+              </div>
+              <div className="arc-roadmap-grid">
+                {roadmap.map((r) => {
+                  const reached = tier.level >= r.minLevel;
+                  const isCurrent = tier.current.id === r.id;
+                  return (
+                    <div
+                      key={r.id}
+                      className={`arc-roadmap-item ${
+                        reached ? "is-reached" : ""
+                      } ${isCurrent ? "is-current" : ""}`}
+                    >
+                      <span>
+                        {r.icon} <strong>{r.name}</strong>
+                      </span>
+                      <small>
+                        Lvl {r.minLevel} · {r.xpRequired.toLocaleString()} XP
+                      </small>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Summary KPI Strip */}
@@ -316,7 +381,7 @@ export function ArcadePlayerCardModal({
                 setTab("trophies");
               }}
             >
-              🏆 Trophies ({prog.unlockedCount})
+              🏆 Trophies ({prog.unlockedTierCount}/{prog.totalTierCount})
             </button>
             <button
               type="button"
@@ -352,7 +417,7 @@ export function ArcadePlayerCardModal({
                       ? `Best #1 streak: ${prog.bestCrownStreak}d${prog.curCrownStreak > 0 ? ` (Now ${prog.curCrownStreak}d)` : ""}`
                       : prog.leadingOverallToday && canRevealOverallToday
                         ? "Leading today!"
-                        : "Finish #1 for the day"}
+                        : "Ties for #1 count"}
                   </div>
                 </div>
                 <div className="arc-crown-box">
@@ -380,6 +445,40 @@ export function ArcadePlayerCardModal({
                   </div>
                 </div>
               </div>
+
+              {/* Up Next — Closest Milestones Spotlight */}
+              {prog.upNextMilestones.length > 0 && (
+                <div className="arc-pcard-group">
+                  <div className="arc-pcard-group-title">
+                    ⚡ Up Next — Closest Milestones
+                  </div>
+                  <div className="arc-upnext-grid">
+                    {prog.upNextMilestones.map((m) => (
+                      <div key={m.id} className="arc-upnext-card">
+                        <div className="arc-upnext-top">
+                          <span>
+                            {m.icon} <strong>{m.name}</strong>
+                          </span>
+                          <span className="arc-xp-reward-tag">
+                            +{m.nextTierXp} XP
+                          </span>
+                        </div>
+                        <div className="arc-upnext-sub">
+                          {m.value.toLocaleString()} /{" "}
+                          {m.nextTarget.toLocaleString()} {m.unit} &rarr;{" "}
+                          <strong>{m.nextTierLabel}</strong>
+                        </div>
+                        <div className="arc-mini-track" aria-hidden="true">
+                          <div
+                            className="arc-mini-fill"
+                            style={{ width: `${m.nextPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Collect All 12 Game Crowns Strip */}
               <div className="arc-pcard-group">
@@ -425,14 +524,47 @@ export function ArcadePlayerCardModal({
                 </div>
               </div>
 
-              {/* Tiered Achievements List */}
+              {/* 18 Five-Tier Achievements with Category Filter Pills */}
               <div className="arc-pcard-group">
-                <div className="arc-pcard-group-title">
-                  🎖️ Achievements ({prog.unlockedCount}/
-                  {prog.achievements.length} Unlocked)
+                <div className="arc-ach-head-row">
+                  <div className="arc-pcard-group-title" style={{ margin: 0 }}>
+                    🎖️ Milestones ({prog.unlockedCount}/
+                    {prog.achievements.length} Badges · {prog.unlockedTierCount}/
+                    {prog.totalTierCount} Tiers)
+                  </div>
+                  {prog.achievementBonusXp > 0 && (
+                    <span className="arc-xp-reward-tag">
+                      +{prog.achievementBonusXp.toLocaleString()} Bonus XP
+                    </span>
+                  )}
                 </div>
+
+                <div
+                  className="arc-ach-cat-pills"
+                  role="tablist"
+                  aria-label="Achievement categories"
+                >
+                  {ACHIEVEMENT_CATEGORIES.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={achCat === c.id}
+                      className={`arc-lb-filter-pill ${
+                        achCat === c.id ? "active" : ""
+                      }`}
+                      onClick={() => {
+                        hapticTap(5);
+                        setAchCat(c.id);
+                      }}
+                    >
+                      {c.icon} {c.label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="arc-ach-list">
-                  {prog.achievements.map((a) => (
+                  {filteredAchievements.map((a) => (
                     <div
                       key={a.id}
                       className={`arc-ach-card tier-${a.tier}`}
@@ -443,15 +575,64 @@ export function ArcadePlayerCardModal({
                       <div className="arc-ach-main">
                         <div className="arc-ach-top">
                           <strong>{a.name}</strong>
-                          <span className={`arc-ach-badge tier-${a.tier}`}>
-                            {TIER_LABEL[a.tier]}
-                          </span>
+                          <div className="arc-ach-badges-right">
+                            {a.nextTierXp > 0 && (
+                              <span className="arc-xp-reward-tag">
+                                Next +{a.nextTierXp} XP
+                              </span>
+                            )}
+                            <span className={`arc-ach-badge tier-${a.tier}`}>
+                              {TIER_LABEL[a.tier]}
+                            </span>
+                          </div>
                         </div>
+
                         <div className="arc-ach-desc">{a.desc}</div>
-                        <div className="arc-ach-prog">
-                          {a.nextTarget
-                            ? `${a.value} / ${a.nextTarget} ${a.unit}`
-                            : `${a.value} ${a.unit} · Max Tier!`}
+
+                        {/* 5-Tier Milestone Pips (Bronze -> Immortal) */}
+                        <div
+                          className="arc-tier-pips"
+                          title={`Milestones: ${a.thresholds
+                            .map(
+                              (t, idx) =>
+                                `${ACHIEVEMENT_TIERS[idx].label}: ${t.toLocaleString()}`
+                            )
+                            .join(" · ")}`}
+                        >
+                          {a.thresholds.map((thresh, idx) => {
+                            const tMeta = ACHIEVEMENT_TIERS[idx];
+                            const hit = idx < a.unlockedTiers;
+                            const isTarget = idx === a.unlockedTiers;
+                            return (
+                              <span
+                                key={tMeta.key}
+                                className={`arc-tier-pip ${
+                                  hit ? `is-hit tier-${tMeta.key}` : ""
+                                } ${isTarget ? "is-target" : ""}`}
+                              >
+                                {thresh.toLocaleString()}
+                              </span>
+                            );
+                          })}
+                        </div>
+
+                        <div className="arc-ach-prog-row">
+                          <span className="arc-ach-prog">
+                            {a.nextTarget !== null
+                              ? `${a.value.toLocaleString()} / ${a.nextTarget.toLocaleString()} ${a.unit}`
+                              : `${a.value.toLocaleString()} ${a.unit} · Immortal Maxed!`}
+                          </span>
+                          {a.nextTarget !== null && (
+                            <span className="arc-ach-pct">{a.nextPct}%</span>
+                          )}
+                        </div>
+                        <div className="arc-mini-track" aria-hidden="true">
+                          <div
+                            className="arc-mini-fill"
+                            style={{
+                              width: `${a.nextTarget !== null ? a.nextPct : 100}%`,
+                            }}
+                          />
                         </div>
                       </div>
                     </div>

@@ -1122,7 +1122,7 @@ export function DailyArcadeTab({
           <button
             type="button"
             className="nyt-metric nyt-metric-btn"
-            title={`Career Tier: ${myProg.careerTier.current.name} · ${myProg.unlockedCount} Achievements · ${myProg.dailyCrowns} Daily #1 Crowns — tap to open Trophy Cabinet`}
+            title={`Level ${myProg.careerTier.level} (${myProg.careerTier.current.name}) · ${myProg.careerTier.totalXp.toLocaleString()} XP (${myProg.careerTier.xpToNextLevel.toLocaleString()} XP to Lvl ${myProg.careerTier.level + 1}) · ${myProg.unlockedTierCount}/${myProg.totalTierCount} Milestone Tiers — tap to open Trophy Cabinet`}
             onClick={() => {
               if (!playerProfile?.playerId) return;
               hapticTap(6);
@@ -1136,8 +1136,11 @@ export function DailyArcadeTab({
             }}
           >
             {myProg.careerTier.current.icon}{" "}
-            <strong>{myProg.careerTier.current.name}</strong>
-            {myProg.unlockedCount > 0 ? ` · ${myProg.unlockedCount}🎖️` : ""}
+            <strong>Lvl {myProg.careerTier.level}</strong> ·{" "}
+            {myProg.careerTier.current.name}
+            {myProg.unlockedTierCount > 0
+              ? ` · ${myProg.unlockedTierCount}🎖️`
+              : ""}
           </button>
           {isPublicMode && onOpenSync && (
             <button
