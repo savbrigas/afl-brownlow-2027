@@ -159,16 +159,23 @@ export function FootydleGame({
     };
   }, []);
 
-  const { byName, mysteryPool } = useMemo(() => {
-    if (!players) return { byName: {}, mysteryPool: [] };
+  const { byName, mysteryPoolV1, mysteryPoolV2 } = useMemo(() => {
+    if (!players) return { byName: {}, mysteryPoolV1: [], mysteryPoolV2: [] };
     const map = {};
-    const pool = [];
+    const pool1 = [];
+    const pool2 = [];
     players.forEach((p) => {
       map[p[0]] = p;
-      if (p[9] === 1) pool.push(p);
+      if (p[9] === 1) pool1.push(p);
+      if (p[9] >= 1) pool2.push(p);
     });
-    return { byName: map, mysteryPool: pool };
+    return { byName: map, mysteryPoolV1: pool1, mysteryPoolV2: pool2 };
   }, [players]);
+
+  const mysteryPool =
+    mode === "practice" || String(dateKey || "") >= "2026-12-22"
+      ? mysteryPoolV2
+      : mysteryPoolV1;
 
   const target = useMemo(() => {
     if (!mysteryPool.length) return null;
@@ -187,11 +194,31 @@ export function FootydleGame({
 
   const suggestions = useMemo(() => {
     if (!players || !query.trim() || isDone) return [];
-    const q = query.trim().toLowerCase();
+    const qRaw = query.trim().toLowerCase();
+    const qClean = qRaw.replace(/['’.()-]/g, "");
     const used = new Set(activeGuesses);
-    return players
-      .filter((p) => !used.has(p[0]) && p[0].toLowerCase().includes(q))
-      .slice(0, 8);
+
+    const matches = players.filter((p) => {
+      if (used.has(p[0])) return false;
+      const nLow = p[0].toLowerCase();
+      if (nLow.includes(qRaw)) return true;
+      const nClean = nLow.replace(/['’.()-]/g, "");
+      return qClean.length >= 2 && nClean.includes(qClean);
+    });
+
+    matches.sort((a, b) => {
+      const aLow = a[0].toLowerCase();
+      const bLow = b[0].toLowerCase();
+      const aStarts = aLow.startsWith(qRaw) ? 1 : 0;
+      const bStarts = bLow.startsWith(qRaw) ? 1 : 0;
+      if (aStarts !== bStarts) return bStarts - aStarts;
+      const aWord = aLow.split(/\s+/).some((w) => w.replace(/['’.]/g, "").startsWith(qClean)) ? 1 : 0;
+      const bWord = bLow.split(/\s+/).some((w) => w.replace(/['’.]/g, "").startsWith(qClean)) ? 1 : 0;
+      if (aWord !== bWord) return bWord - aWord;
+      return (b[5] || 0) - (a[5] || 0) || aLow.localeCompare(bLow);
+    });
+
+    return matches.slice(0, 8);
   }, [players, query, activeGuesses, isDone]);
 
   const submitGuess = (playerName) => {
