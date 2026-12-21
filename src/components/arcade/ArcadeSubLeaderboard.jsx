@@ -148,7 +148,10 @@ export function ArcadeSubLeaderboard({
 
   const visibleTiers = useMemo(() => {
     const map = {};
-    const rowsToCalc = pinnedMe ? [...topRows, pinnedMe.row] : topRows;
+    const top = filteredBoard.slice(0, TOP_LIMIT);
+    const meIdx = filteredBoard.findIndex((r) => r.playerId === playerId);
+    const rowsToCalc =
+      meIdx >= TOP_LIMIT ? [...top, filteredBoard[meIdx]] : top;
     rowsToCalc.forEach((r) => {
       if (r?.playerId && !map[r.playerId]) {
         map[r.playerId] = calcPlayerProgression(
@@ -160,7 +163,7 @@ export function ArcadeSubLeaderboard({
       }
     });
     return map;
-  }, [topRows, pinnedMe, arcadeRows, todayKey, effectiveScope]);
+  }, [filteredBoard, playerId, arcadeRows, todayKey, effectiveScope]);
 
   const dailyLeader =
     canRevealToday && filteredBoard[0] && hasPlayedToday(filteredBoard[0])
