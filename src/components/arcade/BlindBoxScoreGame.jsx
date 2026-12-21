@@ -41,7 +41,6 @@ export function BlindBoxScoreGame({
   currentPlayerId = "",
   dateKey,
   todayResult,
-  crewTodayMap = {},
   todayCrowdRows = [],
   onCompleteDaily,
   onOpenPlayer,
@@ -421,22 +420,6 @@ export function BlindBoxScoreGame({
             </div>
           </div>
 
-          {mode === "daily" && Object.keys(crewTodayMap).length > 0 && (
-            <div className="arc-crew-strip">
-              <span className="sub" style={{ fontSize: 11.5, fontWeight: 700 }}>
-                Today&apos;s Crew:
-              </span>
-              {Object.entries(crewTodayMap).map(([seat, r]) => (
-                <span
-                  key={seat}
-                  className={`pill ${r.won ? "p-ok" : "p-err"}`}
-                  style={{ fontSize: 11 }}
-                >
-                  {seat}: {r.summary} ({r.score}pts)
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       )}
 

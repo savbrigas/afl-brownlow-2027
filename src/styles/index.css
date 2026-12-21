@@ -19527,3 +19527,33 @@ button.active .pill-cnt {
     transform: translateY(0) scale(1);
   }
 }
+
+/* Game-related result tag alongside points pill in bottom leaderboard */
+.arc-lb-today-combo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  white-space: nowrap;
+}
+.arc-lb-res-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mut);
+  background: var(--bg2);
+  border: 1px solid var(--bd);
+  letter-spacing: -0.01em;
+}
+@media (max-width: 520px) {
+  .arc-lb-today-combo {
+    gap: 3px;
+  }
+  .arc-lb-res-tag {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+}

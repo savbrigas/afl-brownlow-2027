@@ -36,7 +36,6 @@ export function Blind3vGame({
   currentPlayerId = "",
   dateKey,
   todayResult,
-  crewTodayMap = {},
   todayCrowdRows = [],
   onCompleteDaily,
   onOpenPlayer,
@@ -429,22 +428,6 @@ export function Blind3vGame({
               </div>
             </div>
 
-            {mode === "daily" && Object.keys(crewTodayMap).length > 0 && (
-              <div className="arc-crew-strip">
-                <span className="sub" style={{ fontSize: 11.5, fontWeight: 700 }}>
-                  Today&apos;s Board:
-                </span>
-                {Object.entries(crewTodayMap).map(([seat, r]) => (
-                  <span
-                    key={seat}
-                    className={`pill ${r.won ? "p-ok" : "p-warn"}`}
-                    style={{ fontSize: 11 }}
-                  >
-                    {seat}: {r.summary}
-                  </span>
-                ))}
-              </div>
-            )}
           </div>
 
           <div className="card arc-board-card">

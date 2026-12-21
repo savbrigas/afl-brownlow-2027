@@ -74,7 +74,6 @@ export function TeammateChainGame({
   currentPlayerId = "",
   dateKey,
   todayResult,
-  crewTodayMap = {},
   todayCrowdRows = [],
   onCompleteDaily,
   onOpenPlayer,
@@ -572,24 +571,6 @@ export function TeammateChainGame({
       )}
 
       {/* Today's Scores Strip */}
-      {!isPractice && isDone && Object.keys(crewTodayMap).length > 0 && (
-        <div className="card arc-crew-strip">
-          <strong style={{ fontSize: 12.5 }}>Today&apos;s Scores</strong>
-          <div className="arc-crew-pills">
-            {Object.entries(crewTodayMap)
-              .sort((a, b) => (b[1].score || 0) - (a[1].score || 0))
-              .slice(0, 12)
-              .map(([name, r]) => (
-                <span
-                  key={name}
-                  className={`pill ${r.won ? "p-ok" : "p-warn"}`}
-                >
-                  {name}: {r.score}pts ({r.summary})
-                </span>
-              ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

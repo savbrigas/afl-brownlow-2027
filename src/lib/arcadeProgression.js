@@ -200,6 +200,9 @@ function sumBestNDays(dailyTotals = [], maxDays = WEEKLY_COUNTED_DAYS) {
   };
 }
 
+const _cleanEntriesCache = new WeakMap();
+const _weeklySummaryCache = new WeakMap();
+
 /**
  * Deduplicates rows by (player_id, date_key, game_id), keeping only live games
  * and moderating nicknames cleanly.
@@ -208,6 +211,15 @@ function prepareCleanEntries(
   rows = [],
   { scope = "public", gameId = null, maxDateKey = "" } = {}
 ) {
+  const canCache = Array.isArray(rows);
+  const cacheKey = `${scope}|${gameId || ""}|${maxDateKey || ""}`;
+  if (canCache) {
+    const byKey = _cleanEntriesCache.get(rows);
+    if (byKey && byKey.has(cacheKey)) {
+      return byKey.get(cacheKey);
+    }
+  }
+
   const liveGames = ARCADE_GAMES.filter((g) => g.live);
   const liveIds = new Set(liveGames.map((g) => g.id));
   const subCatByGame = new Map(liveGames.map((g) => [g.id, g.subCat]));
@@ -259,11 +271,20 @@ function prepareCleanEntries(
     }
   });
 
-  return {
+  const result = {
     liveIds,
     playerMap,
     entries: Array.from(entryMap.values()),
   };
+  if (canCache) {
+    let byKey = _cleanEntriesCache.get(rows);
+    if (!byKey) {
+      byKey = new Map();
+      _cleanEntriesCache.set(rows, byKey);
+    }
+    byKey.set(cacheKey, result);
+  }
+  return result;
 }
 
 /**
@@ -274,6 +295,34 @@ function prepareCleanEntries(
  * - Map of completed weekly titles & consecutive weekly title streaks per player
  */
 export function calcWeeklyCompetitionSummary(
+  rows = [],
+  todayKey,
+  { scope = "public", gameId = null } = {}
+) {
+  const canCache = Array.isArray(rows);
+  const wCacheKey = `${todayKey || ""}|${scope}|${gameId || ""}`;
+  if (canCache) {
+    const byKey = _weeklySummaryCache.get(rows);
+    if (byKey && byKey.has(wCacheKey)) {
+      return byKey.get(wCacheKey);
+    }
+  }
+  const summary = _calcWeeklyCompetitionSummaryUncached(rows, todayKey, {
+    scope,
+    gameId,
+  });
+  if (canCache) {
+    let byKey = _weeklySummaryCache.get(rows);
+    if (!byKey) {
+      byKey = new Map();
+      _weeklySummaryCache.set(rows, byKey);
+    }
+    byKey.set(wCacheKey, summary);
+  }
+  return summary;
+}
+
+function _calcWeeklyCompetitionSummaryUncached(
   rows = [],
   todayKey,
   { scope = "public", gameId = null } = {}
@@ -679,7 +728,37 @@ function getPodiumRankFromMap(scoreMap, targetPid) {
  * daily/weekly podium rewards (1st/2nd/3rd), top-score streaks,
  * and 22 5-tier achievements (110 total milestones).
  */
+const _playerProgCache = new WeakMap();
+
 export function calcPlayerProgression(
+  rows = [],
+  playerId,
+  todayKey,
+  { scope = "public" } = {}
+) {
+  const canCache = Array.isArray(rows) && Boolean(playerId);
+  const pKey = `${playerId || ""}|${todayKey || ""}|${scope}`;
+  if (canCache) {
+    const byKey = _playerProgCache.get(rows);
+    if (byKey && byKey.has(pKey)) {
+      return byKey.get(pKey);
+    }
+  }
+  const prog = _calcPlayerProgressionUncached(rows, playerId, todayKey, {
+    scope,
+  });
+  if (canCache) {
+    let byKey = _playerProgCache.get(rows);
+    if (!byKey) {
+      byKey = new Map();
+      _playerProgCache.set(rows, byKey);
+    }
+    byKey.set(pKey, prog);
+  }
+  return prog;
+}
+
+function _calcPlayerProgressionUncached(
   rows = [],
   playerId,
   todayKey,

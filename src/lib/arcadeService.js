@@ -272,6 +272,10 @@ function readLocalRows() {
   }
 }
 
+export function readCachedArcadeRows() {
+  return readLocalRows();
+}
+
 function writeLocalRows(rows) {
   try {
     localStorage.setItem(LOCAL_SCORES_KEY, JSON.stringify(rows.slice(-2500)));
@@ -424,14 +428,17 @@ export const arcadeService = {
     const merged = sanitizeRowsWithModConfig(mergedRaw, modConfig);
     writeLocalRows(merged);
 
-    // Auto-clean existing flagged usernames in Supabase once per session
-    // (severe hate slurs deleted; mild flagged names rewritten to Footy Alter Egos)
+    // Auto-clean existing flagged usernames in Supabase once per session (deferred off critical launch path)
     const hasFlaggedInCloud = remoteRows.some(
       (r) => moderateRow(r, modConfig).action !== "keep"
     );
     if (hasFlaggedInCloud && !autoPurgeTriggered) {
       autoPurgeTriggered = true;
-      arcadeService.purgeOffensiveRows().catch(() => {});
+      if (typeof window !== "undefined") {
+        window.setTimeout(() => {
+          arcadeService.purgeOffensiveRows().catch(() => {});
+        }, 3500);
+      }
     }
 
     const supporters =
@@ -442,12 +449,18 @@ export const arcadeService = {
     const vipCode =
       String(remoteTheme.arcadeVipCode || DEFAULT_VIP_CODE).trim() ||
       DEFAULT_VIP_CODE;
+    const accounts =
+      remoteTheme.arcadeAccounts &&
+      typeof remoteTheme.arcadeAccounts === "object"
+        ? remoteTheme.arcadeAccounts
+        : {};
 
     return {
       rows: merged,
       tableReady: true,
       vaultConfig: { supporters, vipCode },
       moderationConfig: modConfig,
+      accounts,
     };
   },
 

@@ -9,9 +9,11 @@ import {
   arcadeService,
   isDedicatedArcadeHost,
   mergeArcadeRows,
+  readCachedArcadeRows,
   readPublicArcadeProfile,
   readVaultAccess,
   savePublicArcadeProfile,
+  saveVaultAccess,
 } from "../lib/arcadeService";
 import { fireConfetti } from "../lib/confetti";
 import { hapticTap } from "../lib/haptics";
@@ -31,7 +33,6 @@ import { ArcadeChallengeBanner } from "./arcade/ArcadeChallengeBanner";
 import { ArcadeSyncPanel } from "./arcade/ArcadeSyncPanel";
 import {
   linkAccountAndMerge,
-  pullCloudAccountPreferences,
   readLocalSyncMeta,
   readSyncTokenFromUrl,
   syncCloudAccount,
@@ -276,12 +277,11 @@ export function StandaloneArcadeApp() {
   const [vaultUnlocked, setVaultUnlocked] = useState(
     () => readVaultAccess().unlocked
   );
-  const [arcadeRows, setArcadeRows] = useState([]);
+  const [arcadeRows, setArcadeRows] = useState(readCachedArcadeRows);
   const [moderationConfig, setModerationConfig] = useState({
     extraBlockedWords: [],
     bannedPlayerIds: [],
   });
-  const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState([]);
   const [challenge, setChallenge] = useState(() => {
     const c = readChallengeFromUrl();
@@ -393,62 +393,35 @@ export function StandaloneArcadeApp() {
     }, 2600);
   }, []);
 
-  // Auto-link when opening a 1-tap Sync Link / QR (?sync=FD-XXXX-XXXX), or pull latest cloud prefs
+  // Auto-link when opening a 1-tap Sync Link / QR (?sync=FD-XXXX-XXXX)
   useEffect(() => {
+    if (!urlSyncToken) return;
     let active = true;
-    if (urlSyncToken) {
-      linkAccountAndMerge({
-        mode: "code",
-        recoveryCode: urlSyncToken,
-        currentProfile: readPublicArcadeProfile(),
-      })
-        .then((res) => {
-          if (!active) return;
-          if (res.ok) {
-            setProfile(res.profile);
-            if (Array.isArray(res.rows)) setArcadeRows(res.rows);
-            if (res.vaultUnlocked) setVaultUnlocked(true);
-            setSyncRevision((n) => n + 1);
-            setProfileOpen(false);
-            addToast(
-              res.mergedScoreCount > 0
-                ? `✅ Synced as ${res.profile.nickname} (${res.mergedScoreCount} game${res.mergedScoreCount === 1 ? "" : "s"} merged)!`
-                : `✅ Device synced! Welcome back, ${res.profile.nickname}.`
-            );
-          } else {
-            setProfileInitialTab("sync");
-            setProfileOpen(true);
-            addToast(res.error || "Sync code expired or not found.");
-          }
-        })
-        .catch(() => {});
-      return () => {
-        active = false;
-      };
-    }
-
-    const existing = readPublicArcadeProfile();
-    if (existing?.playerId) {
-      pullCloudAccountPreferences(existing)
-        .then((pulled) => {
-          if (!active || !pulled) return;
-          if (pulled.vaultUnlocked) setVaultUnlocked(true);
-          if (
-            pulled.club !== existing.club ||
-            pulled.isSupporter !== existing.isSupporter
-          ) {
-            const updated = savePublicArcadeProfile({
-              ...existing,
-              club: pulled.club || existing.club,
-              isSupporter: pulled.isSupporter,
-            });
-            setProfile(updated);
-          }
+    linkAccountAndMerge({
+      mode: "code",
+      recoveryCode: urlSyncToken,
+      currentProfile: readPublicArcadeProfile(),
+    })
+      .then((res) => {
+        if (!active) return;
+        if (res.ok) {
+          setProfile(res.profile);
+          if (Array.isArray(res.rows)) setArcadeRows(res.rows);
+          if (res.vaultUnlocked) setVaultUnlocked(true);
           setSyncRevision((n) => n + 1);
-        })
-        .catch(() => {});
-    }
-
+          setProfileOpen(false);
+          addToast(
+            res.mergedScoreCount > 0
+              ? `✅ Synced as ${res.profile.nickname} (${res.mergedScoreCount} game${res.mergedScoreCount === 1 ? "" : "s"} merged)!`
+              : `✅ Device synced! Welcome back, ${res.profile.nickname}.`
+          );
+        } else {
+          setProfileInitialTab("sync");
+          setProfileOpen(true);
+          addToast(res.error || "Sync code expired or not found.");
+        }
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -456,6 +429,7 @@ export function StandaloneArcadeApp() {
 
   useEffect(() => {
     let active = true;
+    let syncedCloudPrefsOnce = false;
     const load = () => {
       arcadeService
         .fetchScores()
@@ -465,10 +439,40 @@ export function StandaloneArcadeApp() {
           if (res.moderationConfig) {
             setModerationConfig(res.moderationConfig);
           }
+          // Hydrate cloud account prefs from the same fetchScores payload (zero extra DB query)
+          if (!syncedCloudPrefsOnce && res.accounts) {
+            syncedCloudPrefsOnce = true;
+            const existing = readPublicArcadeProfile();
+            const acct = existing?.playerId
+              ? res.accounts[existing.playerId]
+              : null;
+            if (acct) {
+              const cloudVault = Boolean(acct.vaultUnlocked || acct.isSupporter);
+              if (cloudVault && !readVaultAccess().unlocked) {
+                saveVaultAccess({
+                  unlocked: true,
+                  method: "sync",
+                  label: "Synced Supporter",
+                });
+                setVaultUnlocked(true);
+              }
+              const nextClub = acct.club || existing.club || "";
+              const nextSup = Boolean(existing.isSupporter || cloudVault);
+              if (
+                nextClub !== existing.club ||
+                nextSup !== existing.isSupporter
+              ) {
+                const updated = savePublicArcadeProfile({
+                  ...existing,
+                  club: nextClub,
+                  isSupporter: nextSup,
+                });
+                setProfile(updated);
+              }
+            }
+          }
         })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
+        .catch(() => {});
     };
     load();
     let debounce = 0;
@@ -803,52 +807,38 @@ export function StandaloneArcadeApp() {
             onDismiss={() => setChallenge(null)}
           />
         )}
-        {loading ? (
-          <div className="skel-wrap">
-            <div className="skel-bar" />
-            <div className="grid">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="card skel-card">
-                  <div className="skel-line skel-md" />
-                  <div className="skel-line skel-full" />
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <ErrorBoundary>
-            <DailyArcadeTab
-              key={`arcade-tab-${syncRevision}`}
-              playerProfile={
-                profile || {
-                  playerId: "pub:guest",
-                  nickname: "Guest",
-                  club: "",
-                  isSupporter: vaultUnlocked,
-                  isCrew: false,
-                }
+        <ErrorBoundary>
+          <DailyArcadeTab
+            key={`arcade-tab-${syncRevision}`}
+            playerProfile={
+              profile || {
+                playerId: "pub:guest",
+                nickname: "Guest",
+                club: "",
+                isSupporter: vaultUnlocked,
+                isCrew: false,
               }
-              arcadeRows={arcadeRows}
-              isPublicMode
-              vaultUnlocked={vaultUnlocked}
-              onVaultUnlocked={handleVaultUnlocked}
-              onSaveArcadeResult={handleSaveArcadeResult}
-              onEditProfile={() => openProfileModal("profile")}
-              onOpenSync={() => openProfileModal("sync")}
-              onToast={addToast}
-              controlledActiveGameId={activeGameId}
-              onActiveGameIdChange={setActiveGameId}
-              controlledBoardGameFilter={boardGameFilter}
-              onBoardGameFilterChange={setBoardGameFilter}
-              controlledArchiveOpen={archivePickerOpen}
-              onArchiveOpenChange={setArchivePickerOpen}
-              controlledPlayerCard={selectedPlayerCard}
-              onPlayerCardChange={setSelectedPlayerCard}
-              hideInPageNav
-              hideHubProgressRing
-            />
-          </ErrorBoundary>
-        )}
+            }
+            arcadeRows={arcadeRows}
+            isPublicMode
+            vaultUnlocked={vaultUnlocked}
+            onVaultUnlocked={handleVaultUnlocked}
+            onSaveArcadeResult={handleSaveArcadeResult}
+            onEditProfile={() => openProfileModal("profile")}
+            onOpenSync={() => openProfileModal("sync")}
+            onToast={addToast}
+            controlledActiveGameId={activeGameId}
+            onActiveGameIdChange={setActiveGameId}
+            controlledBoardGameFilter={boardGameFilter}
+            onBoardGameFilterChange={setBoardGameFilter}
+            controlledArchiveOpen={archivePickerOpen}
+            onArchiveOpenChange={setArchivePickerOpen}
+            controlledPlayerCard={selectedPlayerCard}
+            onPlayerCardChange={setSelectedPlayerCard}
+            hideInPageNav
+            hideHubProgressRing
+          />
+        </ErrorBoundary>
       </main>
 
       <footer className="arc-legal-footer" role="contentinfo">

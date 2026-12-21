@@ -128,7 +128,6 @@ export function FootydleGame({
   currentPlayerId = "",
   dateKey,
   todayResult,
-  crewTodayMap = {},
   todayCrowdRows = [],
   onCompleteDaily,
   onOpenPlayer,
@@ -144,7 +143,10 @@ export function FootydleGame({
   const [dailyGuesses, setDailyGuesses] = useState(() => {
     if (todayResult?.guesses?.length) return todayResult.guesses;
     const draft = readArcadeDraft(currentSeat, "footydle", dateKey);
-    return Array.isArray(draft?.guesses) ? draft.guesses : [];
+    if (!Array.isArray(draft?.guesses)) return [];
+    // If today's challenge was refreshed (2026-12-22 club-mover exclusion), ignore pre-refresh drafts lacking matching target
+    if (String(dateKey || "") === "2026-12-22" && !draft.target) return [];
+    return draft.guesses;
   });
   const [practiceGuesses, setPracticeGuesses] = useState([]);
 
@@ -159,23 +161,51 @@ export function FootydleGame({
     };
   }, []);
 
-  const { byName, mysteryPoolV1, mysteryPoolV2 } = useMemo(() => {
-    if (!players) return { byName: {}, mysteryPoolV1: [], mysteryPoolV2: [] };
+  const { byName, mysteryPoolV1, mysteryPoolV2, mysteryPoolOneClub } = useMemo(() => {
+    if (!players) {
+      return {
+        byName: {},
+        mysteryPoolV1: [],
+        mysteryPoolV2: [],
+        mysteryPoolOneClub: [],
+      };
+    }
     const map = {};
     const pool1 = [];
     const pool2 = [];
+    const poolOneClub = [];
     players.forEach((p) => {
       map[p[0]] = p;
       if (p[9] === 1) pool1.push(p);
-      if (p[9] >= 1) pool2.push(p);
+      if (p[9] >= 1) {
+        pool2.push(p);
+        // Exclude players who moved clubs (prevClubs non-empty) until March 2027
+        // while 2027 jumper numbers for newly traded/recruited players are unconfirmed.
+        if ((!p[2] || p[2].length === 0) && p[3] > 0) {
+          poolOneClub.push(p);
+        }
+      }
     });
-    return { byName: map, mysteryPoolV1: pool1, mysteryPoolV2: pool2 };
+    return {
+      byName: map,
+      mysteryPoolV1: pool1,
+      mysteryPoolV2: pool2,
+      mysteryPoolOneClub: poolOneClub,
+    };
   }, [players]);
 
+  const dkStr = String(dateKey || "");
+  const excludeMovedClubs = dkStr >= "2026-12-22" && dkStr < "2027-03-01";
   const mysteryPool =
-    mode === "practice" || String(dateKey || "") >= "2026-12-22"
-      ? mysteryPoolV2
-      : mysteryPoolV1;
+    mode === "practice"
+      ? dkStr < "2027-03-01"
+        ? mysteryPoolOneClub
+        : mysteryPoolV2
+      : excludeMovedClubs
+        ? mysteryPoolOneClub
+        : dkStr >= "2027-03-01"
+          ? mysteryPoolV2
+          : mysteryPoolV1;
 
   const target = useMemo(() => {
     if (!mysteryPool.length) return null;
@@ -234,7 +264,10 @@ export function FootydleGame({
     }
 
     setDailyGuesses(next);
-    saveArcadeDraft(currentSeat, "footydle", dateKey, { guesses: next });
+    saveArcadeDraft(currentSeat, "footydle", dateKey, {
+      target: target[0],
+      guesses: next,
+    });
 
     const solvedNow = playerName === target[0];
     const failedNow = !solvedNow && next.length >= MAX_GUESSES;
@@ -511,22 +544,6 @@ export function FootydleGame({
             </div>
           </div>
 
-          {mode === "daily" && Object.keys(crewTodayMap).length > 0 && (
-            <div className="arc-crew-strip">
-              <span className="sub" style={{ fontSize: 11.5, fontWeight: 700 }}>
-                Today&apos;s Board:
-              </span>
-              {Object.entries(crewTodayMap).map(([seat, r]) => (
-                <span
-                  key={seat}
-                  className={`pill ${r.won ? "p-ok" : "p-err"}`}
-                  style={{ fontSize: 11 }}
-                >
-                  {seat}: {r.summary} ({r.score}pts)
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       )}
 

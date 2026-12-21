@@ -3,7 +3,6 @@ import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   ARCADE_CATEGORIES,
   ARCADE_GAMES,
-  buildTodayMapForGame,
   calcBestDailyScoreFromRows,
   calcLeaderboardFromRows,
   calcPostGameComparison,
@@ -45,13 +44,32 @@ import {
   DailyProgressRing,
   MidnightCountdown,
 } from "./arcade/ArcadeDailyWidgets";
-import { ArcadeGameStatsModal } from "./arcade/ArcadeGameStatsModal";
 import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
-import { ArcadePlayerCardModal } from "./arcade/ArcadePlayerCardModal";
-import { ArcadePostGameModal } from "./arcade/ArcadePostGameModal";
 import { ArcadeSubLeaderboard } from "./arcade/ArcadeSubLeaderboard";
-import { HowToPlayModal } from "./arcade/HowToPlayModal";
-import { VaultUnlockModal } from "./arcade/VaultUnlockModal";
+
+const ArcadeGameStatsModal = lazy(() =>
+  import("./arcade/ArcadeGameStatsModal").then((m) => ({
+    default: m.ArcadeGameStatsModal,
+  }))
+);
+const ArcadePlayerCardModal = lazy(() =>
+  import("./arcade/ArcadePlayerCardModal").then((m) => ({
+    default: m.ArcadePlayerCardModal,
+  }))
+);
+const ArcadePostGameModal = lazy(() =>
+  import("./arcade/ArcadePostGameModal").then((m) => ({
+    default: m.ArcadePostGameModal,
+  }))
+);
+const HowToPlayModal = lazy(() =>
+  import("./arcade/HowToPlayModal").then((m) => ({ default: m.HowToPlayModal }))
+);
+const VaultUnlockModal = lazy(() =>
+  import("./arcade/VaultUnlockModal").then((m) => ({
+    default: m.VaultUnlockModal,
+  }))
+);
 
 const FootydleGame = lazy(() =>
   import("./arcade/FootydleGame").then((m) => ({ default: m.FootydleGame }))
@@ -511,44 +529,52 @@ export function DailyArcadeTab({
   );
 
   const vaultModal = vaultModalReason ? (
-    <VaultUnlockModal
-      reason={vaultModalReason}
-      onUnlocked={handleUnlocked}
-      onClose={() => setVaultModalReason(null)}
-    />
+    <Suspense fallback={null}>
+      <VaultUnlockModal
+        reason={vaultModalReason}
+        onUnlocked={handleUnlocked}
+        onClose={() => setVaultModalReason(null)}
+      />
+    </Suspense>
   ) : null;
 
   const howToModal = effectiveHowToId ? (
-    <HowToPlayModal
-      gameMeta={ARCADE_GAMES.find((g) => g.id === effectiveHowToId) || null}
-      onClose={closeHowTo}
-    />
+    <Suspense fallback={null}>
+      <HowToPlayModal
+        gameMeta={ARCADE_GAMES.find((g) => g.id === effectiveHowToId) || null}
+        onClose={closeHowTo}
+      />
+    </Suspense>
   ) : null;
 
   const gameStatsModal = statsGameId ? (
-    <ArcadeGameStatsModal
-      gameMeta={ARCADE_GAMES.find((g) => g.id === statsGameId) || null}
-      userStats={myStatsByGame[statsGameId] || null}
-      arcadeRows={arcadeRows}
-      playerId={playerId}
-      onClose={() => setStatsGameId(null)}
-    />
+    <Suspense fallback={null}>
+      <ArcadeGameStatsModal
+        gameMeta={ARCADE_GAMES.find((g) => g.id === statsGameId) || null}
+        userStats={myStatsByGame[statsGameId] || null}
+        arcadeRows={arcadeRows}
+        playerId={playerId}
+        onClose={() => setStatsGameId(null)}
+      />
+    </Suspense>
   ) : null;
 
   const playerCardModal = selectedPlayerCard ? (
-    <ArcadePlayerCardModal
-      player={selectedPlayerCard}
-      arcadeRows={arcadeRows}
-      todayKey={todayKey}
-      currentPlayerId={playerId}
-      myStatsByGame={myStatsByGame}
-      completedTodayCount={completedToday}
-      effectiveScope={effectiveScope}
-      initialTab={selectedPlayerCard.initialTab || "today"}
-      onEditProfile={isPublicMode ? onEditProfile : undefined}
-      onOpenSync={isPublicMode ? onOpenSync : undefined}
-      onClose={() => setSelectedPlayerCard(null)}
-    />
+    <Suspense fallback={null}>
+      <ArcadePlayerCardModal
+        player={selectedPlayerCard}
+        arcadeRows={arcadeRows}
+        todayKey={todayKey}
+        currentPlayerId={playerId}
+        myStatsByGame={myStatsByGame}
+        completedTodayCount={completedToday}
+        effectiveScope={effectiveScope}
+        initialTab={selectedPlayerCard.initialTab || "today"}
+        onEditProfile={isPublicMode ? onEditProfile : undefined}
+        onOpenSync={isPublicMode ? onOpenSync : undefined}
+        onClose={() => setSelectedPlayerCard(null)}
+      />
+    </Suspense>
   ) : null;
 
   const achievementToast = trophyBanner ? (
@@ -572,12 +598,6 @@ export function DailyArcadeTab({
   if (activeGameId) {
     const meta = ARCADE_GAMES.find((g) => g.id === activeGameId);
     const activeDayResult = getResultForDate(activeGameId, effectiveDateKey);
-    const crewTodayMap = buildTodayMapForGame(
-      arcadeRows,
-      activeGameId,
-      effectiveDateKey,
-      effectiveScope
-    );
     const todayCrowdRows = getTodayRowsForGame(
       arcadeRows,
       activeGameId,
@@ -724,7 +744,6 @@ export function DailyArcadeTab({
                     currentPlayerId={playerId}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
@@ -740,7 +759,6 @@ export function DailyArcadeTab({
                     currentPlayerId={playerId}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
@@ -756,7 +774,6 @@ export function DailyArcadeTab({
                     currentPlayerId={playerId}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     vaultUnlocked={hasVault}
@@ -771,7 +788,6 @@ export function DailyArcadeTab({
                     currentPlayerId={playerId}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     vaultUnlocked={hasVault}
@@ -786,7 +802,6 @@ export function DailyArcadeTab({
                     currentPlayerId={playerId}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
@@ -802,7 +817,6 @@ export function DailyArcadeTab({
                     currentPlayerId={playerId}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
@@ -818,7 +832,6 @@ export function DailyArcadeTab({
                     currentPlayerId={playerId}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
@@ -834,7 +847,6 @@ export function DailyArcadeTab({
                     currentPlayerId={playerId}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
@@ -857,7 +869,6 @@ export function DailyArcadeTab({
                     currentPlayerId={playerId}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     vaultUnlocked={hasVault}
@@ -871,7 +882,6 @@ export function DailyArcadeTab({
                     currentSeat={playerName}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
                     vaultUnlocked={hasVault}
@@ -886,7 +896,6 @@ export function DailyArcadeTab({
                     currentPlayerId={playerId}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
@@ -902,7 +911,6 @@ export function DailyArcadeTab({
                     currentPlayerId={playerId}
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
-                    crewTodayMap={crewTodayMap}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
@@ -1015,30 +1023,32 @@ export function DailyArcadeTab({
         {playerCardModal}
         {achievementToast}
         {postGamePopup && postGamePopup.gameId === activeGameId && meta && (
-          <ArcadePostGameModal
-            gameMeta={meta}
-            result={postGamePopup.result}
-            puzzleNum={puzzleNum}
-            userStats={myStatsByGame[meta.id] || null}
-            comparison={calcPostGameComparison(arcadeRows, {
-              gameId: meta.id,
-              dateKey: effectiveDateKey,
-              playerId,
-              playerName,
-              currentResult: postGamePopup.result,
-              scope: effectiveScope,
-            })}
-            xpDelta={postGamePopup.xpDelta || null}
-            completedCount={completedCountForDate}
-            totalGames={liveGames.length}
-            nextGame={nextUnplayedGame}
-            onPlayNext={openGame}
-            onViewLeaderboard={() => handleNavLeaderboard("all")}
-            onOpenTrophies={openMyTrophies}
-            onToast={onToast}
-            playerName={playerName}
-            onClose={() => setPostGamePopup(null)}
-          />
+          <Suspense fallback={null}>
+            <ArcadePostGameModal
+              gameMeta={meta}
+              result={postGamePopup.result}
+              puzzleNum={puzzleNum}
+              userStats={myStatsByGame[meta.id] || null}
+              comparison={calcPostGameComparison(arcadeRows, {
+                gameId: meta.id,
+                dateKey: effectiveDateKey,
+                playerId,
+                playerName,
+                currentResult: postGamePopup.result,
+                scope: effectiveScope,
+              })}
+              xpDelta={postGamePopup.xpDelta || null}
+              completedCount={completedCountForDate}
+              totalGames={liveGames.length}
+              nextGame={nextUnplayedGame}
+              onPlayNext={openGame}
+              onViewLeaderboard={() => handleNavLeaderboard("all")}
+              onOpenTrophies={openMyTrophies}
+              onToast={onToast}
+              playerName={playerName}
+              onClose={() => setPostGamePopup(null)}
+            />
+          </Suspense>
         )}
       </section>
     );

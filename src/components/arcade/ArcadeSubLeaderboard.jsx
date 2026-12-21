@@ -224,6 +224,16 @@ export function ArcadeSubLeaderboard({
         ? "•"
         : rankNum;
 
+    const compactGameResultSummary = (rawSummary) => {
+      const s = String(rawSummary || "").trim();
+      if (!s) return "";
+      if (s.length <= 14) return s;
+      const stripped = s.replace(/\s*\([^)]*\)\s*/g, "").trim();
+      return stripped.length > 0 && stripped.length <= 14
+        ? stripped
+        : `${s.slice(0, 13)}…`;
+    };
+
     let todayCell = <span className="sub">—</span>;
     if (isOverall) {
       if (row.todayDone > 0) {
@@ -237,30 +247,39 @@ export function ArcadeSubLeaderboard({
             </span>
           ) : (
             <span
-              className="arc-lb-pill is-won"
+              className="arc-lb-today-combo"
               title={`${row.nickname}: ${row.todayPts.toLocaleString()} pts across ${row.todayDone} game${row.todayDone === 1 ? "" : "s"} today`}
             >
-              {row.todayPts.toLocaleString()}
+              <span className="arc-lb-res-tag">{row.todayDone}g</span>
+              <span className="arc-lb-pill is-won">
+                {row.todayPts.toLocaleString()}
+              </span>
             </span>
           );
       }
     } else if (row.todayResult) {
+      const shortRes = compactGameResultSummary(row.todayResult.summary);
       todayCell =
         !canRevealToday && !isMe ? (
           <span
             className="arc-lb-pill is-locked"
-            title={`Finish today's ${targetMeta.name} to reveal ${row.nickname}'s points`}
+            title={`Finish today's ${targetMeta.name} to reveal ${row.nickname}'s result`}
           >
             &#128274;
           </span>
         ) : (
           <span
-            className={`arc-lb-pill ${
-              row.todayResult.won ? "is-won" : "is-lost"
-            }`}
+            className="arc-lb-today-combo"
             title={`${row.nickname}: ${row.todayResult.summary} (${row.todayResult.score} pts)`}
           >
-            {row.todayResult.score}
+            {shortRes && <span className="arc-lb-res-tag">{shortRes}</span>}
+            <span
+              className={`arc-lb-pill ${
+                row.todayResult.won ? "is-won" : "is-lost"
+              }`}
+            >
+              {row.todayResult.score}
+            </span>
           </span>
         );
     }
@@ -617,7 +636,9 @@ export function ArcadeSubLeaderboard({
             </th>
             {isDailyView ? (
               <>
-                <th className="r arc-col-today">Today</th>
+                <th className="r arc-col-today">
+                  {isOverall ? "Today" : "Result"}
+                </th>
                 <th className="r arc-col-pts">All-Time</th>
                 <th className="r arc-col-avg" title="Average points per active day played">
                   Avg/Day
