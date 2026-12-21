@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { CONFIG, clubName } from "../../data/config";
 import {
-  calcGameLeaderboardFromRows,
-  calcLeaderboardFromRows,
-} from "../../lib/arcadeEngine";
+  WEEKLY_COUNTED_DAYS,
+  calcPeriodLeaderboard,
+  calcWeeklyCompetitionSummary,
+} from "../../lib/arcadeProgression";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -32,8 +33,10 @@ export function ArcadeSubLeaderboard({
   onPlayGame,
   onSelectPlayer,
 }) {
+  // sortBy: "today" | "week" | "total"
   const [sortBy, setSortBy] = useState("today");
   const [expanded, setExpanded] = useState(() => !collapsible || iFinishedToday);
+  const [showPastWeeks, setShowPastWeeks] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState(
     () => gameMeta?.id || "all"
   );
@@ -62,50 +65,63 @@ export function ArcadeSubLeaderboard({
       : iFinishedToday;
 
   const isDailyView = sortBy === "today";
-  const engineSort = isDailyView
+  const isWeeklyView = sortBy === "week";
+
+  const enginePeriod = isDailyView
     ? canRevealToday
       ? "today"
       : "today_locked"
-    : "total";
+    : isWeeklyView
+      ? "week"
+      : "total";
 
-  const rawBoard = useMemo(() => {
-    if (isOverall) {
-      return calcLeaderboardFromRows(arcadeRows, todayKey, {
+  const activeGameId = isOverall ? null : targetMeta?.id || null;
+
+  const rawBoard = useMemo(
+    () =>
+      calcPeriodLeaderboard(arcadeRows, todayKey, {
+        gameId: activeGameId,
         scope: effectiveScope,
         currentPlayer: playerProfile,
-        sortBy: engineSort,
-      });
-    }
-    return calcGameLeaderboardFromRows(arcadeRows, targetMeta.id, todayKey, {
-      scope: effectiveScope,
-      currentPlayer: playerProfile,
-      sortBy: engineSort,
-    });
-  }, [
-    isOverall,
-    arcadeRows,
-    targetMeta,
-    todayKey,
-    effectiveScope,
-    playerProfile,
-    engineSort,
-  ]);
+        period: enginePeriod,
+      }),
+    [
+      arcadeRows,
+      todayKey,
+      activeGameId,
+      effectiveScope,
+      playerProfile,
+      enginePeriod,
+    ]
+  );
+
+  const weeklySummary = useMemo(
+    () =>
+      calcWeeklyCompetitionSummary(arcadeRows, todayKey, {
+        scope: effectiveScope,
+        gameId: activeGameId,
+      }),
+    [arcadeRows, todayKey, effectiveScope, activeGameId]
+  );
 
   const playerId = playerProfile?.playerId || "";
   const myClub = playerProfile?.club || "";
-  const getPlayed = (r) => (isOverall ? r.totalPlayed : r.played);
   const hasPlayedToday = (r) =>
     isOverall ? r.todayDone > 0 : Boolean(r.todayResult);
 
-  // Filter strictly to players who played today in Daily mode (or active players in All-Time mode)
+  // Filter strictly to active players in the selected window
   const modeBoard = useMemo(() => {
     if (isDailyView) {
-      return rawBoard.filter((r) => hasPlayedToday(r));
+      return rawBoard.filter((r) =>
+        isOverall ? r.todayDone > 0 : Boolean(r.todayResult)
+      );
     }
-    const active = rawBoard.filter((r) => getPlayed(r) > 0);
+    if (isWeeklyView) {
+      return rawBoard.filter((r) => r.weekGamesPlayed > 0);
+    }
+    const active = rawBoard.filter((r) => r.totalPlayed > 0);
     return active.length > 0 ? active : rawBoard;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rawBoard, isDailyView, isOverall]);
+  }, [rawBoard, isDailyView, isWeeklyView, isOverall]);
 
   // Count supporters per club in the active view so the dropdown shows live numbers
   const clubCounts = useMemo(() => {
@@ -133,8 +149,12 @@ export function ArcadeSubLeaderboard({
     canRevealToday && filteredBoard[0] && hasPlayedToday(filteredBoard[0])
       ? filteredBoard[0]
       : null;
+  const weeklyLeader =
+    filteredBoard[0] && filteredBoard[0].weekGamesPlayed > 0
+      ? filteredBoard[0]
+      : null;
   const allTimeLeader =
-    filteredBoard[0] && getPlayed(filteredBoard[0]) > 0
+    filteredBoard[0] && filteredBoard[0].totalPlayed > 0
       ? filteredBoard[0]
       : null;
   const activePlayersCount = filteredBoard.length;
@@ -142,14 +162,36 @@ export function ArcadeSubLeaderboard({
   const isOpen = collapsible ? expanded : true;
 
   const headingText = isOverall
-    ? "🏆 Daily & Overall Leaderboard"
+    ? "🏆 Daily, Weekly & Overall Leaderboard"
     : `🏆 ${targetMeta.icon} ${targetMeta.name} Leaderboard`;
+
+  const formatAvgCell = (val, daysCount) => {
+    if (!daysCount || val <= 0) return <span className="sub">—</span>;
+    return (
+      <span
+        className="arc-avg-val"
+        title={`Average across ${daysCount} active day${daysCount === 1 ? "" : "s"}`}
+      >
+        {val.toLocaleString()}
+        <small>/d</small>
+      </span>
+    );
+  };
 
   const renderPlayerRow = (row, rankNum, extraClass = "") => {
     const isMe = row.playerId === playerId;
+    const isReigningWeeklyChamp = weeklySummary.reigningChampIds.has(
+      row.playerId
+    );
+    const weeklyTitles =
+      weeklySummary.weeklyTitlesByPlayer.get(row.playerId) || 0;
+
     const rankedEligible = isDailyView
       ? canRevealToday && hasPlayedToday(row)
-      : getPlayed(row) > 0;
+      : isWeeklyView
+        ? row.weekGamesPlayed > 0
+        : row.totalPlayed > 0;
+
     const medal = rankedEligible
       ? rankNum === 1
         ? "🥇"
@@ -203,7 +245,25 @@ export function ArcadeSubLeaderboard({
         );
     }
 
+    const weekTitle =
+      row.weekActiveDays > WEEKLY_COUNTED_DAYS
+        ? `Best ${WEEKLY_COUNTED_DAYS} of ${row.weekActiveDays} days counted (${row.weekBest5Pts.toLocaleString()} pts · raw ${row.weekRawPts.toLocaleString()} pts)`
+        : `${row.weekBest5Pts.toLocaleString()} pts across ${row.weekActiveDays} day${row.weekActiveDays === 1 ? "" : "s"} this week`;
+
+    const weekCell = (
+      <span className="arc-week-score" title={weekTitle}>
+        <strong>{row.weekBest5Pts.toLocaleString()}</strong>
+        <small className="arc-week-days-tag">
+          {row.weekCountedDays}/{WEEKLY_COUNTED_DAYS}d
+        </small>
+      </span>
+    );
+
     const allTimeCell = <strong>{row.totalPts.toLocaleString()}</strong>;
+
+    const avgCell = isWeeklyView
+      ? formatAvgCell(row.weekAvgPerDay, row.weekCountedDays)
+      : formatAvgCell(row.avgPerDay, row.activeDays);
 
     return (
       <tr
@@ -215,7 +275,7 @@ export function ArcadeSubLeaderboard({
           <button
             type="button"
             className="arc-lb-player arc-lb-player-btn"
-            title={`View ${row.nickname}'s scorecard`}
+            title={`View ${row.nickname}'s career card, crowns & achievements`}
             onClick={() => {
               hapticTap(6);
               onSelectPlayer?.({
@@ -224,12 +284,20 @@ export function ArcadeSubLeaderboard({
                 club: row.club || "",
                 isSupporter: Boolean(row.isSupporter),
                 rank: rankedEligible ? rankNum : undefined,
-                initialTab: isDailyView ? "today" : "alltime",
+                initialTab: isDailyView ? "today" : "trophies",
               });
             }}
           >
             {row.club && <ClubBadge code={row.club} showCode={false} />}
             <span className="arc-lb-name">{row.nickname}</span>
+            {isReigningWeeklyChamp && (
+              <span
+                className="arc-champ-flair"
+                title={`Reigning Weekly Champion${weeklyTitles > 1 ? ` (${weeklyTitles}× Weekly Titles)` : ""}`}
+              >
+                🏆
+              </span>
+            )}
             {row.isSupporter && (
               <span
                 className="arc-sup-badge"
@@ -245,11 +313,19 @@ export function ArcadeSubLeaderboard({
           <>
             <td className="r num arc-col-today">{todayCell}</td>
             <td className="r num arc-col-pts">{allTimeCell}</td>
+            <td className="r num arc-col-avg">{avgCell}</td>
+          </>
+        ) : isWeeklyView ? (
+          <>
+            <td className="r num arc-col-pts">{weekCell}</td>
+            <td className="r num arc-col-today">{todayCell}</td>
+            <td className="r num arc-col-avg">{avgCell}</td>
           </>
         ) : (
           <>
             <td className="r num arc-col-pts">{allTimeCell}</td>
             <td className="r num arc-col-today">{todayCell}</td>
+            <td className="r num arc-col-avg">{avgCell}</td>
           </>
         )}
       </tr>
@@ -262,12 +338,21 @@ export function ArcadeSubLeaderboard({
         ? `No ${clubName(selectedClub)} supporters have finished ${
             isOverall ? "a game" : targetMeta.name
           } today yet.`
-        : `No ${clubName(selectedClub)} supporters on this leaderboard yet.`
+        : isWeeklyView
+          ? `No ${clubName(selectedClub)} supporters have played ${
+              isOverall ? "this week" : `${targetMeta.name} this week`
+            } yet.`
+          : `No ${clubName(selectedClub)} supporters on this leaderboard yet.`
       : isDailyView
         ? `No one has finished ${
             isOverall ? "a game" : targetMeta.name
           } today yet — set the pace!`
-        : "No scores recorded yet.";
+        : isWeeklyView
+          ? `New Weekly Championship underway (${weeklySummary.currentWeek.label}) — play today to claim #1!`
+          : "No scores recorded yet.";
+
+  const curWeek = weeklySummary.currentWeek;
+  const lastWeek = weeklySummary.lastCompletedWeek;
 
   const tableContent = (
     <>
@@ -285,7 +370,17 @@ export function ArcadeSubLeaderboard({
           </button>
           <button
             type="button"
-            className={!isDailyView ? "active" : ""}
+            className={isWeeklyView ? "active" : ""}
+            onClick={() => {
+              hapticTap(5);
+              setSortBy("week");
+            }}
+          >
+            This Week
+          </button>
+          <button
+            type="button"
+            className={!isDailyView && !isWeeklyView ? "active" : ""}
             onClick={() => {
               hapticTap(5);
               setSortBy("total");
@@ -379,6 +474,93 @@ export function ArcadeSubLeaderboard({
         </div>
       </div>
 
+      {/* Weekly Competition Mode Banner + Last Week's Podium */}
+      {isWeeklyView && (
+        <div className="arc-week-comp-banner">
+          <div className="arc-week-comp-top">
+            <div>
+              <div className="arc-week-comp-kicker">
+                🏆 WEEKLY CHAMPIONSHIP · {curWeek.label.toUpperCase()}
+              </div>
+              <div className="arc-week-comp-rule">
+                <strong>Best {WEEKLY_COUNTED_DAYS} of 7 days</strong> count
+                (Mon–Sun) — miss a busy day without losing ground.
+              </div>
+            </div>
+            <div className="arc-week-comp-right">
+              <span className="pill p-info">
+                {curWeek.daysRemaining === 1
+                  ? "Final day (Sun)"
+                  : `${curWeek.daysRemaining} days left`}
+              </span>
+              {weeklySummary.pastCompletedWeeks.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    hapticTap(5);
+                    setShowPastWeeks((v) => !v);
+                  }}
+                >
+                  {showPastWeeks
+                    ? "Hide Champions"
+                    : `Past Winners (${weeklySummary.pastCompletedWeeks.length})`}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {lastWeek && lastWeek.podium.length > 0 && (
+            <div className="arc-week-podium">
+              <span className="arc-week-podium-lbl">
+                Last Week ({lastWeek.label}):
+              </span>
+              {lastWeek.podium.map((p) => (
+                <button
+                  key={p.playerId}
+                  type="button"
+                  className="arc-week-podium-chip"
+                  onClick={() => {
+                    hapticTap(5);
+                    onSelectPlayer?.({
+                      playerId: p.playerId,
+                      nickname: p.nickname,
+                      club: p.club || "",
+                      isSupporter: Boolean(p.isSupporter),
+                      initialTab: "trophies",
+                    });
+                  }}
+                >
+                  <span>
+                    {p.rank === 1 ? "🥇" : p.rank === 2 ? "🥈" : "🥉"}
+                  </span>
+                  {p.club && <ClubBadge code={p.club} showCode={false} />}
+                  <strong>{p.nickname}</strong>
+                  <small>{p.best5Pts.toLocaleString()}</small>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {showPastWeeks && weeklySummary.pastCompletedWeeks.length > 0 && (
+            <div className="arc-week-history">
+              {weeklySummary.pastCompletedWeeks.map((wk) => (
+                <div key={wk.weekStart} className="arc-week-hist-row">
+                  <span className="arc-week-hist-lbl">{wk.label}</span>
+                  <span className="arc-week-hist-win">
+                    🏆{" "}
+                    <strong>
+                      {wk.winners.map((w) => w.nickname).join(" & ")}
+                    </strong>{" "}
+                    <small>({wk.topScore.toLocaleString()} pts)</small>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {isDailyView && !canRevealToday && (
         <div className="arc-lb-lock-banner">
           🔒{" "}
@@ -401,11 +583,36 @@ export function ArcadeSubLeaderboard({
               <>
                 <th className="r arc-col-today">Today</th>
                 <th className="r arc-col-pts">All-Time</th>
+                <th className="r arc-col-avg" title="Average points per active day played">
+                  Avg/Day
+                </th>
+              </>
+            ) : isWeeklyView ? (
+              <>
+                <th
+                  className="r arc-col-pts"
+                  title={`Best ${WEEKLY_COUNTED_DAYS} daily totals from Mon–Sun`}
+                >
+                  Week (Best 5)
+                </th>
+                <th className="r arc-col-today">Today</th>
+                <th
+                  className="r arc-col-avg"
+                  title="Weekly average across counted days"
+                >
+                  Avg/Day
+                </th>
               </>
             ) : (
               <>
                 <th className="r arc-col-pts">All-Time</th>
                 <th className="r arc-col-today">Today</th>
+                <th
+                  className="r arc-col-avg"
+                  title="Average points per active day played"
+                >
+                  Avg/Day
+                </th>
               </>
             )}
           </tr>
@@ -413,7 +620,7 @@ export function ArcadeSubLeaderboard({
         <tbody>
           {topRows.length === 0 ? (
             <tr>
-              <td colSpan={4} className="arc-lb-empty">
+              <td colSpan={5} className="arc-lb-empty">
                 {emptyMessage}
               </td>
             </tr>
@@ -423,7 +630,7 @@ export function ArcadeSubLeaderboard({
               {pinnedMe && (
                 <>
                   <tr className="arc-lb-sep-row" aria-hidden="true">
-                    <td colSpan={4}>• • • &nbsp;Your Position</td>
+                    <td colSpan={5}>• • • &nbsp;Your Position</td>
                   </tr>
                   {renderPlayerRow(
                     pinnedMe.row,
@@ -441,7 +648,11 @@ export function ArcadeSubLeaderboard({
         <div className="arc-lb-foot-note">
           Showing Top {TOP_LIMIT} of {filteredBoard.length}{" "}
           {selectedClub !== "all" ? `${clubName(selectedClub)} ` : ""}
-          {isDailyView ? "players today" : "players"}
+          {isDailyView
+            ? "players today"
+            : isWeeklyView
+              ? "players this week"
+              : "players"}
           {myIndex >= 0 && (!isDailyView || canRevealToday)
             ? ` · You are #${myIndex + 1}`
             : ""}
@@ -460,9 +671,13 @@ export function ArcadeSubLeaderboard({
         ? `Today's Leader: ${dailyLeader.nickname} (${(isOverall ? dailyLeader.todayPts : dailyLeader.todayResult?.score ?? 0).toLocaleString()} pts)`
         : "No scores today yet — set the pace!"
       : "Play today to reveal daily rankings"
-    : allTimeLeader
-      ? `All-Time Leader: ${allTimeLeader.nickname} (${allTimeLeader.totalPts.toLocaleString()} pts)`
-      : "No scores yet — set the pace!";
+    : isWeeklyView
+      ? weeklyLeader
+        ? `Week Leader: ${weeklyLeader.nickname} (${weeklyLeader.weekBest5Pts.toLocaleString()} pts)`
+        : "New week underway — set the pace!"
+      : allTimeLeader
+        ? `All-Time Leader: ${allTimeLeader.nickname} (${allTimeLeader.totalPts.toLocaleString()} pts)`
+        : "No scores yet — set the pace!";
 
   return (
     <div className="card arc-sublb-card">
@@ -486,7 +701,8 @@ export function ArcadeSubLeaderboard({
         </div>
         <div className="arc-sublb-head-right">
           <span className="pill p-info">
-            {activePlayersCount} {isDailyView ? "today" : ""}
+            {activePlayersCount}{" "}
+            {isDailyView ? "today" : isWeeklyView ? "this wk" : ""}
           </span>
           <span className="arc-sublb-chev">{isOpen ? "▲" : "▼"}</span>
         </div>

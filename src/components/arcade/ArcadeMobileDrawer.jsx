@@ -19,6 +19,7 @@ export function ArcadeMobileDrawer({
   onOpenLeaderboard,
   onToggleDark,
   onEditProfile,
+  onOpenSync,
 }) {
   const [lbExpanded, setLbExpanded] = useState(false);
 
@@ -188,6 +189,20 @@ export function ArcadeMobileDrawer({
             </span>
             <span className="sub">Edit</span>
           </button>
+
+          {onOpenSync && (
+            <button
+              type="button"
+              className="nyt-drawer-foot-btn"
+              onClick={() => {
+                hapticTap(5);
+                onClose?.();
+                onOpenSync();
+              }}
+            >
+              <span>🔄 Sync Mobile &amp; Desktop</span>
+            </button>
+          )}
 
           <button
             type="button"

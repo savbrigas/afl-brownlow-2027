@@ -19,6 +19,11 @@ import {
   seededIndex,
 } from "../lib/arcadeEngine";
 import {
+  readLocalSyncMeta,
+  syncCloudAccount,
+} from "../lib/arcadeAccountSync";
+import { calcPlayerProgression } from "../lib/arcadeProgression";
+import {
   BMC_URL,
   BMC_VAULT_ITEM_URL,
   getArcadeShareUrl,
@@ -146,6 +151,7 @@ export function DailyArcadeTab({
   onVaultUnlocked,
   onSaveArcadeResult,
   onOpenPlayer,
+  onOpenSync,
   onToast,
   controlledActiveGameId,
   onActiveGameIdChange,
@@ -248,6 +254,17 @@ export function DailyArcadeTab({
     [orderedLiveGames, favoriteSet]
   );
 
+  const pushPrefsIfSynced = () => {
+    if (
+      isPublicMode &&
+      playerProfile?.playerId &&
+      playerProfile.playerId !== "pub:guest" &&
+      readLocalSyncMeta().playerId === playerProfile.playerId
+    ) {
+      syncCloudAccount(playerProfile).catch(() => {});
+    }
+  };
+
   const handleToggleFavorite = (gameId) => {
     hapticTap(7);
     const meta = ARCADE_GAMES.find((g) => g.id === gameId);
@@ -262,6 +279,7 @@ export function DailyArcadeTab({
           ? `Removed ${meta?.name || "game"} from Favourites`
           : `Pinned ${meta?.name || "game"} to Favourites ★`
       );
+      window.setTimeout(pushPrefsIfSynced, 50);
       return next;
     });
   };
@@ -288,6 +306,13 @@ export function DailyArcadeTab({
   const myBestDaily = useMemo(
     () => calcBestDailyScoreFromRows(arcadeRows, playerId, todayKey),
     [arcadeRows, playerId, todayKey]
+  );
+  const myProg = useMemo(
+    () =>
+      calcPlayerProgression(arcadeRows, playerId, todayKey, {
+        scope: effectiveScope,
+      }),
+    [arcadeRows, playerId, todayKey, effectiveScope]
   );
 
   // Lookup result for a given game & date (checks live daily rows first, then local Archive completions)
@@ -340,6 +365,7 @@ export function DailyArcadeTab({
       // Save Archive completions separately so Daily Leaderboard & streaks stay 100% fair
       const next = saveArchiveResult(gameId, effectiveDateKey, result);
       setArchiveMap(next);
+      pushPrefsIfSynced();
       onToast?.(`Archive saved (${result.summary} · ${result.score} pts)`);
       window.setTimeout(() => {
         setPostGamePopup({ gameId, result });
@@ -464,7 +490,9 @@ export function DailyArcadeTab({
       currentPlayerId={playerId}
       myStatsByGame={myStatsByGame}
       completedTodayCount={completedToday}
+      effectiveScope={effectiveScope}
       initialTab={selectedPlayerCard.initialTab || "today"}
+      onOpenSync={isPublicMode ? onOpenSync : undefined}
       onClose={() => setSelectedPlayerCard(null)}
     />
   ) : null;
@@ -1091,12 +1119,39 @@ export function DailyArcadeTab({
           <span className="nyt-metric">
             <strong>{(myRow?.totalPts || 0).toLocaleString()}</strong> All-Time
           </span>
-          <span className="nyt-metric">
-            🔥 <strong>{myRow?.maxStreak || 0}</strong> Streak
-          </span>
-          <span className="nyt-metric">
-            <strong>{myRow?.winPct || 0}%</strong> Win
-          </span>
+          <button
+            type="button"
+            className="nyt-metric nyt-metric-btn"
+            title={`Career Tier: ${myProg.careerTier.current.name} · ${myProg.unlockedCount} Achievements · ${myProg.dailyCrowns} Daily #1 Crowns — tap to open Trophy Cabinet`}
+            onClick={() => {
+              if (!playerProfile?.playerId) return;
+              hapticTap(6);
+              setSelectedPlayerCard({
+                playerId: playerProfile.playerId,
+                nickname: playerProfile.nickname || "You",
+                club: playerProfile.club || "",
+                isSupporter: Boolean(playerProfile.isSupporter || vaultUnlocked),
+                initialTab: "trophies",
+              });
+            }}
+          >
+            {myProg.careerTier.current.icon}{" "}
+            <strong>{myProg.careerTier.current.name}</strong>
+            {myProg.unlockedCount > 0 ? ` · ${myProg.unlockedCount}🎖️` : ""}
+          </button>
+          {isPublicMode && onOpenSync && (
+            <button
+              type="button"
+              className="nyt-metric nyt-metric-btn"
+              title="Sync your account & progress across mobile and desktop"
+              onClick={() => {
+                hapticTap(6);
+                onOpenSync();
+              }}
+            >
+              🔄 <strong>Sync</strong>
+            </button>
+          )}
           {!isArchiveDay && (
             <span className="nyt-metric nyt-metric-cd">
               <MidnightCountdown prefix="Next puzzles in" compact />

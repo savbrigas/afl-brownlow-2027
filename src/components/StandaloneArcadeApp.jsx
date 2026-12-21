@@ -28,17 +28,32 @@ import { DailyProgressRing } from "./arcade/ArcadeDailyWidgets";
 import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
 import { ArcadeStreakChip } from "./arcade/ArcadeStreakChip";
 import { ArcadeChallengeBanner } from "./arcade/ArcadeChallengeBanner";
+import { ArcadeSyncPanel } from "./arcade/ArcadeSyncPanel";
+import {
+  linkAccountAndMerge,
+  pullCloudAccountPreferences,
+  readLocalSyncMeta,
+  readSyncTokenFromUrl,
+  syncCloudAccount,
+} from "../lib/arcadeAccountSync";
 import { calcStreak } from "../lib/arcadeStreak";
 import { readChallengeFromUrl } from "../lib/arcadeShare";
 
 function PublicProfileModal({
   initialProfile,
+  initialModalTab = "profile",
   onSave,
+  onLinkedAccount,
+  onVaultAutoUnlocked,
+  onToast,
   onClose,
   allowClose,
   extraBlockedWords = [],
   forcedRenameNotice = "",
 }) {
+  const [modalTab, setModalTab] = useState(() =>
+    forcedRenameNotice ? "profile" : initialModalTab
+  );
   const [nickname, setNickname] = useState(
     forcedRenameNotice ? "" : initialProfile?.nickname || ""
   );
@@ -80,9 +95,11 @@ function PublicProfileModal({
             <h2 style={{ margin: "2px 0 0", fontSize: 19, fontWeight: 900 }}>
               {forcedRenameNotice
                 ? "Choose a New Nickname"
-                : initialProfile
-                  ? "Edit Player Profile"
-                  : "Jump In & Play"}
+                : modalTab === "sync"
+                  ? "Sync Mobile & Desktop"
+                  : initialProfile
+                    ? "Player Profile & Sync"
+                    : "Jump In & Play"}
             </h2>
           </div>
           {allowClose && (
@@ -97,111 +114,164 @@ function PublicProfileModal({
           )}
         </div>
 
-        {forcedRenameNotice ? (
-          <div className="err" style={{ marginBottom: 12 }}>
-            {forcedRenameNotice}
-          </div>
-        ) : (
-          <p className="sub" style={{ fontSize: 12.5, margin: "0 0 12px" }}>
-            Pick a clean, footy-friendly nickname and optional AFL club badge to
-            track your daily streaks and appear on the live leaderboard — no
-            password needed.
-          </p>
-        )}
-
-        <form onSubmit={handleSubmit}>
-          <label
-            htmlFor="pub-nick-inp"
-            style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 5 }}
-          >
-            Nickname
-          </label>
-          <input
-            id="pub-nick-inp"
-            type="text"
-            className="inp"
-            maxLength={20}
-            autoFocus
-            placeholder="e.g. Bazza, Davo, PiesFan99..."
-            value={nickname}
-            onChange={(e) => {
-              setNickname(e.target.value);
-              if (err) setErr("");
-            }}
-          />
-          {err && (
-            <div className="err" style={{ marginTop: 6 }}>
-              {err}
-            </div>
-          )}
-
-          <div style={{ marginTop: 14 }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: 7,
+        {!forcedRenameNotice && (
+          <div className="seg" style={{ width: "100%", marginBottom: 12 }}>
+            <button
+              type="button"
+              className={modalTab === "profile" ? "active" : ""}
+              style={{ flex: 1 }}
+              onClick={() => {
+                hapticTap(5);
+                setModalTab("profile");
               }}
             >
-              <strong style={{ fontSize: 12.5 }}>Favourite AFL Club (Optional)</strong>
-              {club && (
-                <span className="sub" style={{ fontSize: 11.5 }}>
-                  {clubName(club)}
-                </span>
-              )}
-            </div>
-            <div className="club-theme-grid">
-              <button
-                type="button"
-                className={`club-theme-btn ${!club ? "active" : ""}`}
-                onClick={() => {
-                  hapticTap(5);
-                  setClub("");
+              {initialProfile ? "Edit Profile" : "New Player"}
+            </button>
+            <button
+              type="button"
+              className={modalTab === "sync" ? "active" : ""}
+              style={{ flex: 1 }}
+              onClick={() => {
+                hapticTap(5);
+                setModalTab("sync");
+              }}
+            >
+              {initialProfile ? "🔄 Sync Devices" : "🔄 Have an Account?"}
+            </button>
+          </div>
+        )}
+
+        {modalTab === "sync" && !forcedRenameNotice ? (
+          <ArcadeSyncPanel
+            profile={initialProfile}
+            defaultMode={initialProfile ? "setup" : "signin"}
+            onLinkedAccount={onLinkedAccount}
+            onVaultAutoUnlocked={onVaultAutoUnlocked}
+            onToast={onToast}
+          />
+        ) : (
+          <>
+            {forcedRenameNotice ? (
+              <div className="err" style={{ marginBottom: 12 }}>
+                {forcedRenameNotice}
+              </div>
+            ) : (
+              <p className="sub" style={{ fontSize: 12.5, margin: "0 0 12px" }}>
+                Pick a clean, footy-friendly nickname and optional AFL club badge
+                to track your daily streaks and appear on the live leaderboard —
+                no password needed.
+              </p>
+            )}
+
+            <form onSubmit={handleSubmit}>
+              <label
+                htmlFor="pub-nick-inp"
+                style={{
+                  display: "block",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  marginBottom: 5,
                 }}
               >
-                <span>Neutral</span>
-              </button>
-              {Object.keys(CONFIG.CLUBS)
-                .sort()
-                .map((code) => (
+                Nickname
+              </label>
+              <input
+                id="pub-nick-inp"
+                type="text"
+                className="inp"
+                maxLength={20}
+                autoFocus
+                placeholder="e.g. Bazza, Davo, PiesFan99..."
+                value={nickname}
+                onChange={(e) => {
+                  setNickname(e.target.value);
+                  if (err) setErr("");
+                }}
+              />
+              {err && (
+                <div className="err" style={{ marginTop: 6 }}>
+                  {err}
+                </div>
+              )}
+
+              <div style={{ marginTop: 14 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 7,
+                  }}
+                >
+                  <strong style={{ fontSize: 12.5 }}>
+                    Favourite AFL Club (Optional)
+                  </strong>
+                  {club && (
+                    <span className="sub" style={{ fontSize: 11.5 }}>
+                      {clubName(club)}
+                    </span>
+                  )}
+                </div>
+                <div className="club-theme-grid">
                   <button
-                    key={code}
                     type="button"
-                    className={`club-theme-btn ${club === code ? "active" : ""}`}
+                    className={`club-theme-btn ${!club ? "active" : ""}`}
                     onClick={() => {
                       hapticTap(5);
-                      setClub(code);
+                      setClub("");
                     }}
-                    title={clubName(code)}
                   >
-                    <ClubBadge code={code} showCode={false} />
-                    <span>{code}</span>
-                    <span
-                      className="club-theme-swatch"
-                      style={{ background: clubColor(code) }}
-                    />
+                    <span>Neutral</span>
                   </button>
-                ))}
-            </div>
-          </div>
+                  {Object.keys(CONFIG.CLUBS)
+                    .sort()
+                    .map((code) => (
+                      <button
+                        key={code}
+                        type="button"
+                        className={`club-theme-btn ${club === code ? "active" : ""}`}
+                        onClick={() => {
+                          hapticTap(5);
+                          setClub(code);
+                        }}
+                        title={clubName(code)}
+                      >
+                        <ClubBadge code={code} showCode={false} />
+                        <span>{code}</span>
+                        <span
+                          className="club-theme-swatch"
+                          style={{ background: clubColor(code) }}
+                        />
+                      </button>
+                    ))}
+                </div>
+              </div>
 
-          <button
-            type="submit"
-            className="btn btn-p"
-            style={{ width: "100%", marginTop: 16 }}
-          >
-            {initialProfile ? "Save Profile" : "Start Playing Daily Games →"}
-          </button>
-        </form>
+              <button
+                type="submit"
+                className="btn btn-p"
+                style={{ width: "100%", marginTop: 16 }}
+              >
+                {initialProfile
+                  ? "Save Profile"
+                  : "Start Playing Daily Games →"}
+              </button>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );
 }
 
 export function StandaloneArcadeApp() {
+  const [urlSyncToken] = useState(() => readSyncTokenFromUrl());
   const [profile, setProfile] = useState(readPublicArcadeProfile);
-  const [profileOpen, setProfileOpen] = useState(() => !readPublicArcadeProfile());
+  const [profileOpen, setProfileOpen] = useState(
+    () => !readPublicArcadeProfile() && !readSyncTokenFromUrl()
+  );
+  const [profileInitialTab, setProfileInitialTab] = useState("profile");
+  const [syncRevision, setSyncRevision] = useState(0);
   const [vaultUnlocked, setVaultUnlocked] = useState(
     () => readVaultAccess().unlocked
   );
@@ -246,10 +316,10 @@ export function StandaloneArcadeApp() {
   }, [arcadeRows, profile, todayKey]);
 
   useEffect(() => {
-    if (challenge && window.location.search) {
+    if ((challenge || urlSyncToken) && window.location.search) {
       window.history.replaceState({}, "", window.location.pathname);
     }
-  }, [challenge]);
+  }, [challenge, urlSyncToken]);
 
   const streakInfo = useMemo(
     () =>
@@ -310,6 +380,67 @@ export function StandaloneArcadeApp() {
     }, 2600);
   }, []);
 
+  // Auto-link when opening a 1-tap Sync Link / QR (?sync=FD-XXXX-XXXX), or pull latest cloud prefs
+  useEffect(() => {
+    let active = true;
+    if (urlSyncToken) {
+      linkAccountAndMerge({
+        mode: "code",
+        recoveryCode: urlSyncToken,
+        currentProfile: readPublicArcadeProfile(),
+      })
+        .then((res) => {
+          if (!active) return;
+          if (res.ok) {
+            setProfile(res.profile);
+            if (Array.isArray(res.rows)) setArcadeRows(res.rows);
+            if (res.vaultUnlocked) setVaultUnlocked(true);
+            setSyncRevision((n) => n + 1);
+            setProfileOpen(false);
+            addToast(
+              res.mergedScoreCount > 0
+                ? `✅ Synced as ${res.profile.nickname} (${res.mergedScoreCount} game${res.mergedScoreCount === 1 ? "" : "s"} merged)!`
+                : `✅ Device synced! Welcome back, ${res.profile.nickname}.`
+            );
+          } else {
+            setProfileInitialTab("sync");
+            setProfileOpen(true);
+            addToast(res.error || "Sync code expired or not found.");
+          }
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }
+
+    const existing = readPublicArcadeProfile();
+    if (existing?.playerId) {
+      pullCloudAccountPreferences(existing)
+        .then((pulled) => {
+          if (!active || !pulled) return;
+          if (pulled.vaultUnlocked) setVaultUnlocked(true);
+          if (
+            pulled.club !== existing.club ||
+            pulled.isSupporter !== existing.isSupporter
+          ) {
+            const updated = savePublicArcadeProfile({
+              ...existing,
+              club: pulled.club || existing.club,
+              isSupporter: pulled.isSupporter,
+            });
+            setProfile(updated);
+          }
+          setSyncRevision((n) => n + 1);
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [urlSyncToken, addToast]);
+
   useEffect(() => {
     let active = true;
     const load = () => {
@@ -368,6 +499,25 @@ export function StandaloneArcadeApp() {
 
   const showCrewLink = !isDedicatedArcadeHost();
 
+  const openProfileModal = (tab = "profile") => {
+    setProfileInitialTab(tab);
+    setProfileOpen(true);
+  };
+
+  const handleLinkedAccount = (res) => {
+    if (!res?.ok || !res.profile) return;
+    setProfile(res.profile);
+    if (Array.isArray(res.rows)) setArcadeRows(res.rows);
+    if (res.vaultUnlocked) setVaultUnlocked(true);
+    setSyncRevision((n) => n + 1);
+    setProfileOpen(false);
+    addToast(
+      res.mergedScoreCount > 0
+        ? `✅ Synced as ${res.profile.nickname} (${res.mergedScoreCount} game${res.mergedScoreCount === 1 ? "" : "s"} merged)!`
+        : `✅ Signed in as ${res.profile.nickname}! Progress synced.`
+    );
+  };
+
   const handleSaveProfile = async (nextData) => {
     const check = validateUsername(
       nextData?.nickname,
@@ -399,6 +549,9 @@ export function StandaloneArcadeApp() {
             : r
         )
       );
+      if (readLocalSyncMeta().playerId === saved.playerId) {
+        syncCloudAccount(saved).catch(() => {});
+      }
     } catch {
       // ignore non-fatal metadata update failure
     }
@@ -421,6 +574,7 @@ export function StandaloneArcadeApp() {
             r.player_id === upgraded.playerId ? { ...r, is_supporter: true } : r
           )
         );
+        syncCloudAccount(upgraded).catch(() => {});
       } catch {
         // non-fatal
       }
@@ -436,6 +590,9 @@ export function StandaloneArcadeApp() {
       extraBlockedWords: moderationConfig.extraBlockedWords,
     });
     setProfile(saved);
+    if (readLocalSyncMeta().playerId === saved.playerId) {
+      syncCloudAccount(saved).catch(() => {});
+    }
   };
 
   const handleSaveArcadeResult = async (playerProfile, gameId, dateKey, result) => {
@@ -563,9 +720,9 @@ export function StandaloneArcadeApp() {
               className="chip nf-profile-chip"
               onClick={() => {
                 hapticTap(6);
-                setProfileOpen(true);
+                openProfileModal("profile");
               }}
-              aria-label="Edit nickname or AFL club"
+              aria-label="Edit nickname, AFL club or device sync"
             >
               {profile?.club ? (
                 <ClubBadge code={profile.club} showCode={false} />
@@ -630,6 +787,7 @@ export function StandaloneArcadeApp() {
         ) : (
           <ErrorBoundary>
             <DailyArcadeTab
+              key={`arcade-tab-${syncRevision}`}
               playerProfile={
                 profile || {
                   playerId: "pub:guest",
@@ -644,6 +802,7 @@ export function StandaloneArcadeApp() {
               vaultUnlocked={vaultUnlocked}
               onVaultUnlocked={handleVaultUnlocked}
               onSaveArcadeResult={handleSaveArcadeResult}
+              onOpenSync={() => openProfileModal("sync")}
               onToast={addToast}
               controlledActiveGameId={activeGameId}
               onActiveGameIdChange={setActiveGameId}
@@ -673,13 +832,19 @@ export function StandaloneArcadeApp() {
         onOpenGame={handleHeaderOpenGame}
         onOpenLeaderboard={handleHeaderOpenLeaderboard}
         onToggleDark={handleToggleDark}
-        onEditProfile={() => setProfileOpen(true)}
+        onEditProfile={() => openProfileModal("profile")}
+        onOpenSync={() => openProfileModal("sync")}
       />
 
       {(profileOpen || needsCleanRename) && (
         <PublicProfileModal
-          key={needsCleanRename ? "forced-rename" : "edit-profile"}
+          key={
+            needsCleanRename
+              ? "forced-rename"
+              : `profile-${profileInitialTab}-${profile?.playerId || "new"}`
+          }
           initialProfile={profile}
+          initialModalTab={profileInitialTab}
           allowClose={Boolean(profile) && !needsCleanRename}
           extraBlockedWords={moderationConfig.extraBlockedWords}
           forcedRenameNotice={
@@ -688,6 +853,9 @@ export function StandaloneArcadeApp() {
               : ""
           }
           onSave={handleSaveProfile}
+          onLinkedAccount={handleLinkedAccount}
+          onVaultAutoUnlocked={() => handleVaultUnlocked()}
+          onToast={addToast}
           onClose={() => setProfileOpen(false)}
         />
       )}
