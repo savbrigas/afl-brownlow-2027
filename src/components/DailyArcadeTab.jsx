@@ -151,6 +151,7 @@ export function DailyArcadeTab({
   onVaultUnlocked,
   onSaveArcadeResult,
   onOpenPlayer,
+  onEditProfile,
   onOpenSync,
   onToast,
   controlledActiveGameId,
@@ -159,6 +160,8 @@ export function DailyArcadeTab({
   onBoardGameFilterChange,
   controlledArchiveOpen,
   onArchiveOpenChange,
+  controlledPlayerCard,
+  onPlayerCardChange,
   hideDesktopNav = false,
   hideInPageNav = false,
   hideHubProgressRing = false,
@@ -179,7 +182,17 @@ export function DailyArcadeTab({
   const [internalArchiveOpen, setInternalArchiveOpen] = useState(false);
   const [vaultModalReason, setVaultModalReason] = useState(null);
   const [favoriteIds, setFavoriteIds] = useState(() => readFavoriteGames());
-  const [selectedPlayerCard, setSelectedPlayerCard] = useState(null);
+  const [internalSelectedPlayerCard, setInternalSelectedPlayerCard] =
+    useState(null);
+
+  const selectedPlayerCard =
+    controlledPlayerCard !== undefined
+      ? controlledPlayerCard
+      : internalSelectedPlayerCard;
+  const setSelectedPlayerCard = (val) => {
+    if (onPlayerCardChange) onPlayerCardChange(val);
+    else setInternalSelectedPlayerCard(val);
+  };
 
   const archivePickerOpen =
     controlledArchiveOpen !== undefined
@@ -492,6 +505,7 @@ export function DailyArcadeTab({
       completedTodayCount={completedToday}
       effectiveScope={effectiveScope}
       initialTab={selectedPlayerCard.initialTab || "today"}
+      onEditProfile={isPublicMode ? onEditProfile : undefined}
       onOpenSync={isPublicMode ? onOpenSync : undefined}
       onClose={() => setSelectedPlayerCard(null)}
     />

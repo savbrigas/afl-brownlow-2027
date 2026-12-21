@@ -36,6 +36,7 @@ import {
   readSyncTokenFromUrl,
   syncCloudAccount,
 } from "../lib/arcadeAccountSync";
+import { calcPlayerProgression } from "../lib/arcadeProgression";
 import { calcStreak } from "../lib/arcadeStreak";
 import { readChallengeFromUrl } from "../lib/arcadeShare";
 
@@ -293,7 +294,19 @@ export function StandaloneArcadeApp() {
   const [boardGameFilter, setBoardGameFilter] = useState("all");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [archivePickerOpen, setArchivePickerOpen] = useState(false);
+  const [selectedPlayerCard, setSelectedPlayerCard] = useState(null);
   const [todayKey] = useState(() => getMelbourneDateKey());
+
+  const myPlayerId = profile?.playerId || "";
+  const myCareerTier = useMemo(
+    () =>
+      myPlayerId
+        ? calcPlayerProgression(arcadeRows, myPlayerId, todayKey, {
+            scope: "public",
+          }).careerTier
+        : null,
+    [arcadeRows, myPlayerId, todayKey]
+  );
 
   const needsCleanRename = Boolean(
     profile?.nickname &&
@@ -720,9 +733,24 @@ export function StandaloneArcadeApp() {
               className="chip nf-profile-chip"
               onClick={() => {
                 hapticTap(6);
-                openProfileModal("profile");
+                if (profile?.playerId) {
+                  setSelectedPlayerCard({
+                    playerId: profile.playerId,
+                    nickname: profile.nickname,
+                    club: profile.club || "",
+                    isSupporter: Boolean(profile.isSupporter || vaultUnlocked),
+                    initialTab: "trophies",
+                  });
+                } else {
+                  openProfileModal("profile");
+                }
               }}
-              aria-label="Edit nickname, AFL club or device sync"
+              title={
+                profile?.playerId && myCareerTier
+                  ? `Open ${profile.nickname}'s Profile · Level ${myCareerTier.level} (${myCareerTier.current.name})`
+                  : "Set your nickname & AFL club"
+              }
+              aria-label="Open player profile and achievements"
             >
               {profile?.club ? (
                 <ClubBadge code={profile.club} showCode={false} />
@@ -735,6 +763,9 @@ export function StandaloneArcadeApp() {
                 {profile?.nickname || "Profile"}
                 {vaultUnlocked ? " ☕" : ""}
               </span>
+              {myCareerTier && (
+                <span className="nf-chip-lvl">Lv {myCareerTier.level}</span>
+              )}
             </button>
 
             {profile && (
@@ -802,6 +833,7 @@ export function StandaloneArcadeApp() {
               vaultUnlocked={vaultUnlocked}
               onVaultUnlocked={handleVaultUnlocked}
               onSaveArcadeResult={handleSaveArcadeResult}
+              onEditProfile={() => openProfileModal("profile")}
               onOpenSync={() => openProfileModal("sync")}
               onToast={addToast}
               controlledActiveGameId={activeGameId}
@@ -810,6 +842,8 @@ export function StandaloneArcadeApp() {
               onBoardGameFilterChange={setBoardGameFilter}
               controlledArchiveOpen={archivePickerOpen}
               onArchiveOpenChange={setArchivePickerOpen}
+              controlledPlayerCard={selectedPlayerCard}
+              onPlayerCardChange={setSelectedPlayerCard}
               hideInPageNav
               hideHubProgressRing
             />

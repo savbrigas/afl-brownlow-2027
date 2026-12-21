@@ -11,7 +11,6 @@ import {
   ACHIEVEMENT_TIERS,
   calcPlayerProgression,
   getLevelRoadmap,
-  xpRequiredForLevel,
 } from "../../lib/arcadeProgression";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
@@ -45,6 +44,7 @@ export function ArcadePlayerCardModal({
   completedTodayCount = 0,
   effectiveScope = "public",
   initialTab = "today",
+  onEditProfile,
   onOpenSync,
   onClose,
 }) {
@@ -143,9 +143,16 @@ export function ArcadePlayerCardModal({
 
   const tier = prog.careerTier;
   const filteredAchievements =
-    achCat === "all"
-      ? prog.achievements
-      : prog.achievements.filter((a) => a.cat === achCat);
+    achCat === "earned"
+      ? [...prog.achievements]
+          .filter((a) => a.unlockedTiers > 0)
+          .sort(
+            (a, b) =>
+              b.unlockedTiers - a.unlockedTiers || b.nextPct - a.nextPct
+          )
+      : achCat === "all"
+        ? prog.achievements
+        : prog.achievements.filter((a) => a.cat === achCat);
 
   return (
     <div
@@ -204,6 +211,20 @@ export function ArcadePlayerCardModal({
           </div>
 
           <div className="bar-group" style={{ gap: 6 }}>
+            {isMe && onEditProfile && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  hapticTap(5);
+                  onClose?.();
+                  onEditProfile();
+                }}
+                title="Edit nickname or favourite AFL club"
+              >
+                ✏️ Edit
+              </button>
+            )}
             {isMe && onOpenSync && (
               <button
                 type="button"
@@ -279,12 +300,6 @@ export function ArcadePlayerCardModal({
 
           {showRoadmap && (
             <div className="arc-roadmap-panel">
-              <div className="arc-roadmap-note">
-                Early levels fly by (<strong>Lvl 1 = {xpRequiredForLevel(1)} XP</strong>,{" "}
-                <strong>Lvl 2 = {xpRequiredForLevel(2)} XP</strong>,{" "}
-                <strong>Lvl 3 = {xpRequiredForLevel(3)} XP</strong>) and scale into
-                long-term prestige ranks. Unlocking achievement tiers awards bonus XP!
-              </div>
               <div className="arc-roadmap-grid">
                 {roadmap.map((r) => {
                   const reached = tier.level >= r.minLevel;
@@ -544,6 +559,20 @@ export function ArcadePlayerCardModal({
                   role="tablist"
                   aria-label="Achievement categories"
                 >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={achCat === "earned"}
+                    className={`arc-lb-filter-pill ${
+                      achCat === "earned" ? "active" : ""
+                    }`}
+                    onClick={() => {
+                      hapticTap(5);
+                      setAchCat("earned");
+                    }}
+                  >
+                    ✓ Earned ({prog.unlockedCount})
+                  </button>
                   {ACHIEVEMENT_CATEGORIES.map((c) => (
                     <button
                       key={c.id}
@@ -564,6 +593,11 @@ export function ArcadePlayerCardModal({
                 </div>
 
                 <div className="arc-ach-list">
+                  {filteredAchievements.length === 0 && (
+                    <div className="sub" style={{ fontSize: 12, padding: "8px 2px" }}>
+                      No achievements unlocked yet — finish a daily puzzle to earn your first badge!
+                    </div>
+                  )}
                   {filteredAchievements.map((a) => (
                     <div
                       key={a.id}

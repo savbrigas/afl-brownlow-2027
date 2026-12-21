@@ -3,6 +3,7 @@ import { CONFIG, clubName } from "../../data/config";
 import {
   WEEKLY_COUNTED_DAYS,
   calcPeriodLeaderboard,
+  calcPlayerProgression,
   calcWeeklyCompetitionSummary,
 } from "../../lib/arcadeProgression";
 import { hapticTap } from "../../lib/haptics";
@@ -144,6 +145,22 @@ export function ArcadeSubLeaderboard({
     myIndex >= TOP_LIMIT
       ? { row: filteredBoard[myIndex], rank: myIndex + 1 }
       : null;
+
+  const visibleTiers = useMemo(() => {
+    const map = {};
+    const rowsToCalc = pinnedMe ? [...topRows, pinnedMe.row] : topRows;
+    rowsToCalc.forEach((r) => {
+      if (r?.playerId && !map[r.playerId]) {
+        map[r.playerId] = calcPlayerProgression(
+          arcadeRows,
+          r.playerId,
+          todayKey,
+          { scope: effectiveScope }
+        ).careerTier;
+      }
+    });
+    return map;
+  }, [topRows, pinnedMe, arcadeRows, todayKey, effectiveScope]);
 
   const dailyLeader =
     canRevealToday && filteredBoard[0] && hasPlayedToday(filteredBoard[0])
@@ -290,6 +307,22 @@ export function ArcadeSubLeaderboard({
           >
             {row.club && <ClubBadge code={row.club} showCode={false} />}
             <span className="arc-lb-name">{row.nickname}</span>
+            {visibleTiers[row.playerId] && (
+              <span
+                className={`arc-lb-lvl ${
+                  visibleTiers[row.playerId].level >= 50
+                    ? "is-p4"
+                    : visibleTiers[row.playerId].level >= 25
+                      ? "is-p3"
+                      : visibleTiers[row.playerId].level >= 10
+                        ? "is-p2"
+                        : "is-p1"
+                }`}
+                title={`Level ${visibleTiers[row.playerId].level} · ${visibleTiers[row.playerId].current.name} (${visibleTiers[row.playerId].totalXp.toLocaleString()} XP)`}
+              >
+                Lv {visibleTiers[row.playerId].level}
+              </span>
+            )}
             {isReigningWeeklyChamp && (
               <span
                 className="arc-champ-flair"
