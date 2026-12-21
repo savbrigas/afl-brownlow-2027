@@ -1388,3 +1388,145 @@ export function calcPlayerProgression(
     achievementBonusXp,
   };
 }
+
+/**
+ * Computes exact before-vs-after XP, Level-Up, Rank-Up, itemized XP chips,
+ * and newly unlocked achievement tiers for a just-completed daily game.
+ */
+export function calcPostGameXpDelta(
+  rows = [],
+  {
+    playerProfile,
+    gameId,
+    dateKey,
+    todayKey,
+    result,
+    scope = "public",
+  } = {}
+) {
+  const pid = playerProfile?.playerId || "";
+  if (!pid || !gameId || !result || dateKey !== todayKey) {
+    return {
+      isArchive: dateKey !== todayKey,
+      xpEarned: 0,
+      items: [],
+      unlockedBadges: [],
+      leveledUp: false,
+      rankUp: false,
+      prevTier: null,
+      nextTier: null,
+    };
+  }
+
+  const beforeRows = (rows || []).filter(
+    (r) =>
+      !(
+        r?.player_id === pid &&
+        r?.game_id === gameId &&
+        r?.date_key === todayKey
+      )
+  );
+
+  const nextRow = {
+    player_id: pid,
+    nickname: playerProfile.nickname || "Player",
+    club: playerProfile.club || "",
+    is_crew: Boolean(playerProfile.isCrew),
+    is_supporter: Boolean(playerProfile.isSupporter && !playerProfile.isCrew),
+    game_id: gameId,
+    date_key: todayKey,
+    won: Boolean(result.won),
+    score: Number(result.score) || 0,
+    summary: String(result.summary || ""),
+  };
+
+  const prevProg = calcPlayerProgression(beforeRows, pid, todayKey, { scope });
+  const nextProg = calcPlayerProgression(
+    [...beforeRows, nextRow],
+    pid,
+    todayKey,
+    { scope }
+  );
+
+  const prevB = prevProg.xpBreakdown;
+  const nextB = nextProg.xpBreakdown;
+
+  const items = [];
+  const scoreDiff = Math.max(0, nextB.matchScoreXp - prevB.matchScoreXp);
+  const winDiff = Math.max(0, nextB.winBonusXp - prevB.winBonusXp);
+  const perfDiff = Math.max(0, nextB.perfectBonusXp - prevB.perfectBonusXp);
+  const sweepDiff = Math.max(0, nextB.cleanSweepXp - prevB.cleanSweepXp);
+  const badgeDiff = Math.max(0, nextB.achievementXp - prevB.achievementXp);
+
+  if (scoreDiff > 0) {
+    items.push({ id: "score", icon: "🏉", label: "Match Score", xp: scoreDiff });
+  }
+  if (winDiff > 0) {
+    items.push({ id: "win", icon: "✓", label: "Win Bonus", xp: winDiff });
+  }
+  if (perfDiff > 0) {
+    items.push({
+      id: "perfect",
+      icon: "💯",
+      label: "Perfect 100",
+      xp: perfDiff,
+    });
+  }
+  if (sweepDiff > 0) {
+    items.push({
+      id: "sweep",
+      icon: "🧹",
+      label: "12/12 Sweep",
+      xp: sweepDiff,
+    });
+  }
+  if (badgeDiff > 0) {
+    items.push({
+      id: "badge",
+      icon: "🎖️",
+      label: "Badge Bonus",
+      xp: badgeDiff,
+    });
+  }
+
+  const prevById = new Map(prevProg.achievements.map((a) => [a.id, a]));
+  const unlockedBadges = [];
+  nextProg.achievements.forEach((nextA) => {
+    const prevA = prevById.get(nextA.id);
+    const prevUnlocked = prevA ? prevA.unlockedTiers : 0;
+    if (nextA.unlockedTiers > prevUnlocked) {
+      const topIdx = nextA.unlockedTiers - 1;
+      const tierMeta = ACHIEVEMENT_TIERS[topIdx] || ACHIEVEMENT_TIERS[0];
+      const earnedXp = Math.max(
+        0,
+        nextA.bonusXpEarned - (prevA ? prevA.bonusXpEarned : 0)
+      );
+      unlockedBadges.push({
+        id: nextA.id,
+        icon: nextA.icon,
+        name: nextA.name,
+        desc: nextA.desc,
+        tier: nextA.tier,
+        tierLabel: `${tierMeta.label} ${tierMeta.short}`,
+        xpEarned: earnedXp,
+      });
+    }
+  });
+
+  const prevTier = prevProg.careerTier;
+  const nextTier = nextProg.careerTier;
+  const leveledUp = nextTier.level > prevTier.level;
+  const rankUp = nextTier.current.id !== prevTier.current.id;
+  const xpEarned = Math.max(0, nextTier.totalXp - prevTier.totalXp);
+
+  return {
+    isArchive: false,
+    xpEarned,
+    items,
+    unlockedBadges,
+    leveledUp,
+    rankUp,
+    prevTier,
+    nextTier,
+  };
+}

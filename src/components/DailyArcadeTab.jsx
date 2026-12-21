@@ -22,7 +22,10 @@ import {
   readLocalSyncMeta,
   syncCloudAccount,
 } from "../lib/arcadeAccountSync";
-import { calcPlayerProgression } from "../lib/arcadeProgression";
+import {
+  calcPlayerProgression,
+  calcPostGameXpDelta,
+} from "../lib/arcadeProgression";
 import {
   BMC_URL,
   BMC_VAULT_ITEM_URL,
@@ -31,6 +34,7 @@ import {
   saveArchiveResult,
 } from "../lib/arcadeService";
 import { hapticTap } from "../lib/haptics";
+import { ArcadeAchievementToast } from "./arcade/ArcadeAchievementToast";
 import {
   ArcadeArenaStage,
   ArcadeFeaturedHero,
@@ -171,6 +175,7 @@ export function DailyArcadeTab({
   const [dismissedHowTo, setDismissedHowTo] = useState({});
   const [statsGameId, setStatsGameId] = useState(null);
   const [postGamePopup, setPostGamePopup] = useState(null);
+  const [trophyBanner, setTrophyBanner] = useState(null);
   const [boardScope, setBoardScope] = useState(isPublicMode ? "public" : "crew");
   const [internalBoardGameFilter, setInternalBoardGameFilter] = useState("all");
   const [boardClubFilter, setBoardClubFilter] = useState("all");
@@ -373,6 +378,17 @@ export function DailyArcadeTab({
     onToast?.("☕ Supporter Vault unlocked! Full Past Days Archive & Practice Mode ready.");
   };
 
+  const openMyTrophies = () => {
+    if (!playerProfile?.playerId) return;
+    setSelectedPlayerCard({
+      playerId: playerProfile.playerId,
+      nickname: playerProfile.nickname || "You",
+      club: playerProfile.club || "",
+      isSupporter: Boolean(playerProfile.isSupporter || vaultUnlocked),
+      initialTab: "trophies",
+    });
+  };
+
   const handleCompleteForSelectedDate = async (gameId, result) => {
     if (isArchiveDay) {
       // Save Archive completions separately so Daily Leaderboard & streaks stay 100% fair
@@ -381,14 +397,38 @@ export function DailyArcadeTab({
       pushPrefsIfSynced();
       onToast?.(`Archive saved (${result.summary} · ${result.score} pts)`);
       window.setTimeout(() => {
-        setPostGamePopup({ gameId, result });
+        setPostGamePopup({
+          gameId,
+          result,
+          xpDelta: { isArchive: true },
+        });
       }, 450);
       return;
     }
     if (!playerProfile?.playerId || !onSaveArcadeResult) return;
+
+    const xpDelta = calcPostGameXpDelta(arcadeRows, {
+      playerProfile,
+      gameId,
+      dateKey: todayKey,
+      todayKey,
+      result,
+      scope: effectiveScope,
+    });
+
     await onSaveArcadeResult(playerProfile, gameId, todayKey, result);
+
+    if (xpDelta.unlockedBadges.length > 0 || xpDelta.leveledUp) {
+      const bid = Date.now();
+      hapticTap([12, 26, 16]);
+      setTrophyBanner({ ...xpDelta, id: bid });
+      window.setTimeout(() => {
+        setTrophyBanner((cur) => (cur?.id === bid ? null : cur));
+      }, 5200);
+    }
+
     window.setTimeout(() => {
-      setPostGamePopup({ gameId, result });
+      setPostGamePopup({ gameId, result, xpDelta });
     }, 450);
   };
 
@@ -508,6 +548,14 @@ export function DailyArcadeTab({
       onEditProfile={isPublicMode ? onEditProfile : undefined}
       onOpenSync={isPublicMode ? onOpenSync : undefined}
       onClose={() => setSelectedPlayerCard(null)}
+    />
+  ) : null;
+
+  const achievementToast = trophyBanner ? (
+    <ArcadeAchievementToast
+      banner={trophyBanner}
+      onOpenTrophies={openMyTrophies}
+      onDismiss={() => setTrophyBanner(null)}
     />
   ) : null;
 
@@ -965,6 +1013,7 @@ export function DailyArcadeTab({
         {howToModal}
         {gameStatsModal}
         {playerCardModal}
+        {achievementToast}
         {postGamePopup && postGamePopup.gameId === activeGameId && meta && (
           <ArcadePostGameModal
             gameMeta={meta}
@@ -979,11 +1028,13 @@ export function DailyArcadeTab({
               currentResult: postGamePopup.result,
               scope: effectiveScope,
             })}
+            xpDelta={postGamePopup.xpDelta || null}
             completedCount={completedCountForDate}
             totalGames={liveGames.length}
             nextGame={nextUnplayedGame}
             onPlayNext={openGame}
             onViewLeaderboard={() => handleNavLeaderboard("all")}
+            onOpenTrophies={openMyTrophies}
             onToast={onToast}
             playerName={playerName}
             onClose={() => setPostGamePopup(null)}
@@ -1443,6 +1494,7 @@ export function DailyArcadeTab({
       {vaultModal}
       {howToModal}
       {playerCardModal}
+      {achievementToast}
     </section>
   );
 }

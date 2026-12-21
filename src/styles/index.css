@@ -19261,3 +19261,269 @@ button.active .pill-cnt {
   opacity: 0.72;
   margin-top: 1px;
 }
+
+/* ============================================================================
+   Post-Game Animated XP Card, Level-Up Banner & Top Trophy-Unlock Notification
+   ============================================================================ */
+.arc-post-xp-card {
+  margin: 0 0 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--bd);
+  background: var(--bg2, rgba(148, 163, 184, 0.08));
+}
+.arc-post-xp-card.is-levelup {
+  border-color: rgba(245, 158, 11, 0.72);
+  background: linear-gradient(
+    135deg,
+    rgba(254, 243, 199, 0.55),
+    rgba(220, 252, 231, 0.38)
+  );
+}
+[data-theme="dark"] .arc-post-xp-card.is-levelup {
+  background: linear-gradient(
+    135deg,
+    rgba(245, 158, 11, 0.18),
+    rgba(22, 163, 74, 0.14)
+  );
+}
+.arc-post-lvlup-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #f59e0b, #d97706);
+  color: #ffffff;
+  font-size: 12px;
+  animation: arcPopIn 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.arc-post-newrank {
+  font-weight: 800;
+  font-size: 11.5px;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.arc-post-xp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.arc-post-xp-gain {
+  font-size: 17px;
+  font-weight: 900;
+  color: #15803d;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .arc-post-xp-gain {
+  color: #4ade80;
+}
+.arc-post-xp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.arc-post-xp-chip {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+}
+.arc-post-xp-track {
+  height: 8px;
+}
+.arc-post-xp-fill {
+  transition: width 780ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.arc-post-xp-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 11px;
+  opacity: 0.82;
+}
+.arc-post-podium-proj {
+  margin-top: 7px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  font-size: 11px;
+  text-align: center;
+}
+.arc-post-archive-note {
+  margin: 0 0 12px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  font-size: 11.5px;
+  text-align: center;
+  opacity: 0.82;
+}
+
+.arc-post-unlocked-wrap {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--bd);
+}
+.arc-post-unlocked-kicker {
+  font-size: 10.5px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #b45309;
+  margin-bottom: 6px;
+}
+[data-theme="dark"] .arc-post-unlocked-kicker {
+  color: #fbbf24;
+}
+.arc-post-unlocked-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.arc-post-unlocked-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: var(--sf);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  animation: arcPopIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.arc-post-unlocked-item:hover {
+  border-color: #f59e0b;
+}
+.arc-post-unl-ico {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.arc-post-unl-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.arc-post-unl-txt strong {
+  font-size: 12px;
+}
+.arc-post-unl-txt span {
+  font-size: 10px;
+  font-weight: 800;
+  opacity: 0.75;
+}
+
+/* Top Drop-Down Trophy Unlock Notification */
+.arc-trophy-toast-wrap {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10002;
+  width: min(92vw, 390px);
+  pointer-events: none;
+}
+.arc-trophy-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1.5px solid #f59e0b;
+  background: var(--sf);
+  color: var(--ink);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+  animation: arcSlideDownIn 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.arc-trophy-toast-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.arc-trophy-toast-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  background: rgba(245, 158, 11, 0.18);
+  flex-shrink: 0;
+}
+.arc-trophy-toast-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.arc-trophy-toast-kicker {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #b45309;
+}
+[data-theme="dark"] .arc-trophy-toast-kicker {
+  color: #fbbf24;
+}
+.arc-trophy-toast-title {
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.arc-trophy-toast-x {
+  background: none;
+  border: 0;
+  color: inherit;
+  opacity: 0.65;
+  font-size: 20px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+@keyframes arcPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes arcSlideDownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

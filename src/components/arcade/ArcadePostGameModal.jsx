@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { XP_REWARDS } from "../../lib/arcadeProgression";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { shareResult } from "../../lib/arcadeShare";
+import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
 import { MidnightCountdown } from "./ArcadeDailyWidgets";
 
 function shortPbValue(summary, score) {
   const s = String(summary || "").trim();
   if (!s) return `${score}`;
-  // Strip verbose parentheticals for the compact 4-box KPI cell (e.g. "93.5% (2,805/3,000)" -> "93.5%")
   const compact = s.replace(/\s*\([^)]*\)/g, "").trim();
   return compact.length <= 12 ? compact : `${score} pts`;
 }
@@ -18,16 +19,63 @@ export function ArcadePostGameModal({
   puzzleNum,
   userStats,
   comparison = null,
+  xpDelta = null,
   completedCount = 0,
   totalGames = 12,
   nextGame = null,
   onPlayNext,
   onViewLeaderboard,
+  onOpenTrophies,
   onToast,
   onClose,
   playerName = "",
 }) {
   const [copied, setCopied] = useState(false);
+  const [animXp, setAnimXp] = useState(0);
+  const [barWidth, setBarWidth] = useState(() =>
+    xpDelta?.leveledUp
+      ? 0
+      : xpDelta?.prevTier?.progressPct ?? xpDelta?.nextTier?.progressPct ?? 0
+  );
+
+  const targetXp = xpDelta?.xpEarned || 0;
+  const targetBarPct = xpDelta?.nextTier?.progressPct ?? 0;
+  const didLevelUp = Boolean(xpDelta?.leveledUp);
+
+  useEffect(() => {
+    if (!xpDelta || xpDelta.isArchive) return undefined;
+    let rafId = 0;
+    const startTs = performance.now();
+    const duration = 760;
+
+    if (didLevelUp) {
+      hapticTap([14, 28, 18]);
+      fireConfetti();
+    }
+
+    const tick = (now) => {
+      const t = Math.min(1, (now - startTs) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setAnimXp(Math.round(targetXp * eased));
+      if (t === 1) {
+        setBarWidth(targetBarPct);
+      }
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const barTimer = window.setTimeout(() => {
+      setBarWidth(targetBarPct);
+    }, 90);
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(barTimer);
+    };
+  }, [xpDelta, targetXp, targetBarPct, didLevelUp]);
+
   if (!gameMeta || !result) return null;
 
   const won = Boolean(result.won);
@@ -57,6 +105,25 @@ export function ArcadePostGameModal({
     comparison?.bestSummary || st.bestSummary,
     comparison?.bestScore ?? st.bestScore ?? score
   );
+
+  // Live Podium XP projection if currently Top 3 today with 2+ players
+  const projectedPodium =
+    !xpDelta?.isArchive &&
+    score > 0 &&
+    (comparison?.totalPlayersToday || 0) >= 2 &&
+    comparison?.dailyRank >= 1 &&
+    comparison?.dailyRank <= 3
+      ? {
+          rank: comparison.dailyRank,
+          medal:
+            comparison.dailyRank === 1
+              ? "🥇"
+              : comparison.dailyRank === 2
+                ? "🥈"
+                : "🥉",
+          xp: XP_REWARDS.dailyGamePodium[comparison.dailyRank - 1],
+        }
+      : null;
 
   const handleCopyShare = async () => {
     hapticTap(6);
@@ -122,6 +189,121 @@ export function ArcadePostGameModal({
             {completedCount}/{totalGames} completed today
           </p>
         </div>
+
+        {/* Satisfying Post-Game XP Summary, Level-Up Banner & Unlocked Achievements */}
+        {xpDelta && !xpDelta.isArchive && xpDelta.nextTier && (
+          <div
+            className={`arc-post-xp-card ${
+              xpDelta.leveledUp ? "is-levelup" : ""
+            }`}
+          >
+            {xpDelta.leveledUp && (
+              <div className="arc-post-lvlup-banner">
+                <span>
+                  🎉 <strong>LEVEL UP!</strong> LVL {xpDelta.prevTier?.level} &rarr;{" "}
+                  <strong>LVL {xpDelta.nextTier.level}</strong>
+                </span>
+                {xpDelta.rankUp && (
+                  <span className="arc-post-newrank">
+                    {xpDelta.nextTier.current.icon}{" "}
+                    {xpDelta.nextTier.current.name}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="arc-post-xp-head">
+              <div className="arc-lvl-cluster">
+                <span className="arc-lvl-pill">
+                  LVL {xpDelta.nextTier.level}
+                </span>
+                <strong style={{ fontSize: 12.5 }}>
+                  {xpDelta.nextTier.current.icon}{" "}
+                  {xpDelta.nextTier.current.name}
+                </strong>
+              </div>
+              <span className="arc-post-xp-gain">
+                +{animXp.toLocaleString()} XP
+              </span>
+            </div>
+
+            {xpDelta.items.length > 0 && (
+              <div className="arc-post-xp-chips">
+                {xpDelta.items.map((it) => (
+                  <span key={it.id} className="arc-post-xp-chip">
+                    {it.icon} +{it.xp} {it.label}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="arc-tier-track arc-post-xp-track" aria-hidden="true">
+              <div
+                className="arc-tier-fill arc-post-xp-fill"
+                style={{ width: `${barWidth}%` }}
+              />
+            </div>
+
+            <div className="arc-post-xp-foot">
+              <span>
+                <strong>{xpDelta.nextTier.totalXp.toLocaleString()} XP</strong>{" "}
+                total
+              </span>
+              <span>
+                {xpDelta.nextTier.xpToNextLevel.toLocaleString()} XP to{" "}
+                <strong>Lvl {xpDelta.nextTier.level + 1}</strong>
+              </span>
+            </div>
+
+            {projectedPodium && (
+              <div className="arc-post-podium-proj">
+                {projectedPodium.medal} Currently{" "}
+                <strong>#{projectedPodium.rank} Today</strong> · On track for{" "}
+                <strong>+{projectedPodium.xp} Podium XP</strong>
+              </div>
+            )}
+
+            {xpDelta.unlockedBadges.length > 0 && (
+              <div className="arc-post-unlocked-wrap">
+                <div className="arc-post-unlocked-kicker">
+                  🎖️ Achievement{xpDelta.unlockedBadges.length > 1 ? "s" : ""}{" "}
+                  Unlocked!
+                </div>
+                <div className="arc-post-unlocked-list">
+                  {xpDelta.unlockedBadges.map((b, idx) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      className={`arc-post-unlocked-item tier-${b.tier}`}
+                      style={{ animationDelay: `${idx * 90}ms` }}
+                      onClick={() => {
+                        hapticTap(6);
+                        onClose?.();
+                        onOpenTrophies?.();
+                      }}
+                    >
+                      <span className="arc-post-unl-ico" aria-hidden="true">
+                        {b.icon}
+                      </span>
+                      <div className="arc-post-unl-txt">
+                        <strong>{b.name}</strong>
+                        <span>{b.tierLabel}</span>
+                      </div>
+                      <span className="arc-xp-reward-tag">+{b.xpEarned} XP</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {xpDelta?.isArchive && (
+          <div className="arc-post-archive-note">
+            📅 Archive Replay · Play today&apos;s live daily puzzles to earn Career
+            XP &amp; podium bonuses.
+          </div>
+        )}
 
         {/* Daily Field Stack-Up & Previous PB Comparison */}
         {comparison && (
@@ -288,9 +470,10 @@ export function ArcadePostGameModal({
               onClick={() => {
                 hapticTap(5);
                 onClose?.();
+                onViewLeaderboard?.();
               }}
             >
-              Admire Board
+              Leaderboard
             </button>
           </div>
         </div>
