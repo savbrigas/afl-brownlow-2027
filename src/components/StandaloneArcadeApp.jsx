@@ -851,6 +851,19 @@ export function StandaloneArcadeApp() {
         )}
       </main>
 
+      <footer className="arc-legal-footer" role="contentinfo">
+        <div className="arc-legal-footer-in">
+          <strong>Independent Fan Project — Not Affiliated with the AFL</strong>
+          <span>
+            Footy Daily Arcade is an unofficial, fan-created trivia &amp;
+            statistics project and is not affiliated with, endorsed by, or
+            sponsored by the Australian Football League (AFL) or any AFL club.
+            Team names and historical match statistics are used solely for
+            descriptive trivia identification.
+          </span>
+        </div>
+      </footer>
+
       <ArcadeMobileDrawer
         open={drawerOpen}
         categories={ARCADE_CATEGORIES}

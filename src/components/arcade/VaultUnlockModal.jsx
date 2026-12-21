@@ -189,6 +189,16 @@ export function VaultUnlockModal({ reason = "archive", onUnlocked, onClose }) {
             </div>
           )}
         </div>
+
+        <div className="vault-legal-disclaimer" role="note">
+          <strong>Independent Fan Project — Not Affiliated with the AFL</strong>
+          <span>
+            Footy Daily Arcade is an unofficial, fan-made trivia project and is
+            not endorsed by, sponsored by, or affiliated with the Australian
+            Football League (AFL) or any AFL club. Supporter contributions help
+            cover independent hosting and development costs.
+          </span>
+        </div>
       </div>
     </div>
   );
