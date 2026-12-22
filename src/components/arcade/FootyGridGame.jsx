@@ -213,9 +213,19 @@ export function FootyGridGame({
     if (!data?.players?.length || !query.trim() || activeCell == null || isDone) {
       return [];
     }
-    const q = query.trim().toLowerCase();
+    const qTokens = query
+      .trim()
+      .toLowerCase()
+      .replace(/['’.()-]/g, "")
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!qTokens.length) return [];
     return data.players
-      .filter((pl) => !usedPlayers.has(pl[0]) && pl[0].toLowerCase().includes(q))
+      .filter((pl) => {
+        if (usedPlayers.has(pl[0])) return false;
+        const hay = pl[0].toLowerCase().replace(/['’.()-]/g, "");
+        return qTokens.every((tk) => hay.includes(tk));
+      })
       .slice(0, 8);
   }, [data, query, activeCell, isDone, usedPlayers]);
 

@@ -71,9 +71,27 @@ function loadFootydleData() {
   return dataPromise;
 }
 
-function compareGuess(guess, target) {
-  const [, gClub, gPrev, gNum, gAge, gGames, gGoals, gDebut, gRole] = guess;
-  const [, tClub, tPrev, tNum, tAge, tGames, tGoals, tDebut, tRole] = target;
+function getAgeOnDate(player, refDateKey) {
+  const dob = player?.[10];
+  if (typeof dob === "string" && dob.length >= 10) {
+    const [by, bm, bd] = dob.slice(0, 10).split("-").map(Number);
+    const refStr =
+      typeof refDateKey === "string" && refDateKey.length >= 10
+        ? refDateKey.slice(0, 10)
+        : new Date().toISOString().slice(0, 10);
+    const [ry, rm, rd] = refStr.split("-").map(Number);
+    if (by && ry) {
+      return ry - by - (rm < bm || (rm === bm && rd < bd) ? 1 : 0);
+    }
+  }
+  return player?.[4] ?? 0;
+}
+
+function compareGuess(guess, target, refDateKey) {
+  const [, gClub, gPrev, gNum, , gGames, gGoals, gDebut, gRole] = guess;
+  const [, tClub, tPrev, tNum, , tGames, tGoals, tDebut, tRole] = target;
+  const gAge = getAgeOnDate(guess, refDateKey);
+  const tAge = getAgeOnDate(target, refDateKey);
 
   const gState = CLUB_STATE[gClub] || "VIC";
   const tState = CLUB_STATE[tClub] || "VIC";
@@ -277,7 +295,7 @@ export function FootydleGame({
         .map((n) => byName[n])
         .filter(Boolean)
         .map((g) => {
-          const c = compareGuess(g, target);
+          const c = compareGuess(g, target, dateKey);
           return [
             c.club.tone,
             c.state.tone,
@@ -306,7 +324,7 @@ export function FootydleGame({
     if (!target) return;
     const num = getPuzzleNumber(dateKey);
     const rows = guessObjs.map((g) => {
-      const c = compareGuess(g, target);
+      const c = compareGuess(g, target, dateKey);
       return [
         c.club.tone,
         c.state.tone,
@@ -446,7 +464,7 @@ export function FootydleGame({
           </div>
 
           {guessObjs.map((g) => {
-            const cmp = compareGuess(g, target);
+            const cmp = compareGuess(g, target, dateKey);
             const isHit = g[0] === target[0];
             return (
               <div key={g[0]} className={`fd-grid fd-grid-9 fd-row ${isHit ? "is-hit" : ""}`}>
@@ -527,7 +545,7 @@ export function FootydleGame({
               </div>
               <div className="sub" style={{ fontSize: 12, marginTop: 3 }}>
                 {clubName(target[1])} ({CLUB_STATE[target[1]] || "VIC"}) · #{target[3]} ·{" "}
-                {target[8]} · Age {target[4]} · {target[5]} games · {target[6]} goals ·
+                {target[8]} · Age {getAgeOnDate(target, dateKey)} · {target[5]} games · {target[6]} goals ·
                 Debut {target[7]}
                 {target[2]?.length ? ` · Former: ${target[2].join(", ")}` : ""}
               </div>
