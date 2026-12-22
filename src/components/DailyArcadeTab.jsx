@@ -1041,6 +1041,17 @@ export function DailyArcadeTab({
               completedCount={completedCountForDate}
               totalGames={liveGames.length}
               nextGame={nextUnplayedGame}
+              arcadeRows={arcadeRows}
+              todayKey={effectiveDateKey}
+              playerProfile={playerProfile}
+              effectiveScope={effectiveScope}
+              boardScope={boardScope}
+              isPublicMode={isPublicMode}
+              myStatsByGame={myStatsByGame}
+              onSelectPlayer={(pl) => {
+                setPostGamePopup(null);
+                setSelectedPlayerCard(pl);
+              }}
               onPlayNext={openGame}
               onViewLeaderboard={() => handleNavLeaderboard("all")}
               onOpenTrophies={openMyTrophies}

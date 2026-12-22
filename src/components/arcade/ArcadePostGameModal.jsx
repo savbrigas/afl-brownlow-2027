@@ -5,6 +5,7 @@ import { shareResult } from "../../lib/arcadeShare";
 import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
 import { MidnightCountdown } from "./ArcadeDailyWidgets";
+import { ArcadeSubLeaderboard } from "./ArcadeSubLeaderboard";
 
 function shortPbValue(summary, score) {
   const s = String(summary || "").trim();
@@ -23,6 +24,14 @@ export function ArcadePostGameModal({
   completedCount = 0,
   totalGames = 12,
   nextGame = null,
+  arcadeRows = [],
+  todayKey = "",
+  playerProfile = null,
+  effectiveScope = "public",
+  boardScope = "public",
+  isPublicMode = true,
+  myStatsByGame = null,
+  onSelectPlayer,
   onPlayNext,
   onViewLeaderboard,
   onOpenTrophies,
@@ -30,6 +39,7 @@ export function ArcadePostGameModal({
   onClose,
   playerName = "",
 }) {
+  const [view, setView] = useState("summary");
   const [copied, setCopied] = useState(false);
   const [showXpDetail, setShowXpDetail] = useState(false);
   const [animXp, setAnimXp] = useState(0);
@@ -181,223 +191,331 @@ export function ArcadePostGameModal({
       }}
     >
       <div
-        className="mod mod-mob-sheet nyt-post-mod arc-post-clean"
+        className={`mod mod-mob-sheet nyt-post-mod arc-post-clean ${
+          view === "leaderboard" ? "arc-pg-lb-mod" : ""
+        }`}
         role="dialog"
         aria-modal="true"
-        aria-label={`${gameMeta.name} completed`}
+        aria-label={
+          view === "leaderboard"
+            ? `${gameMeta.name} daily leaderboard`
+            : `${gameMeta.name} completed`
+        }
       >
-        {/* 1. Compact Header */}
-        <div className="nyt-post-top">
-          <span className="nyt-howto-kicker">
-            {gameMeta.name} · #{puzzleNum}
-          </span>
-          <button
-            type="button"
-            className="nyt-howto-close"
-            onClick={() => {
-              hapticTap(5);
-              onClose?.();
-            }}
-            aria-label="Close"
-          >
-            &times;
-          </button>
-        </div>
-
-        <div className="arc-pg-hero">
-          <h2 className="arc-pg-title">{headline}</h2>
-          <div className="arc-pg-meta-row">
-            <span className={`nyt-post-badge ${won ? "is-won" : "is-lost"}`}>
-              {won ? "✓" : "•"} {result.summary ? `${shortResult} · ` : ""}
-              {score} pts
-            </span>
-            <span className="arc-pg-prog-txt">
-              {completedCount}/{totalGames} today
-            </span>
-          </div>
-        </div>
-
-        {/* 2. Unified 3-Stat Strip (Rank · Personal Best · Streak) */}
-        <div className="arc-pg-kpi-row">
-          <div className="arc-pg-kpi">
-            <span className="arc-pg-kpi-k">Today</span>
-            <strong className="arc-pg-kpi-v">{dailyRankText}</strong>
-            {dailyRankSub && <span className="arc-pg-kpi-s">{dailyRankSub}</span>}
-          </div>
-          <div className="arc-pg-kpi">
-            <span className="arc-pg-kpi-k">Best PB</span>
-            <strong className="arc-pg-kpi-v">{bestPbDisplay}</strong>
-            <span
-              className={`arc-pg-kpi-s ${
-                comparison?.pbStatus === "new_pb" ||
-                comparison?.pbStatus === "first"
-                  ? "is-good"
-                  : ""
-              }`}
-            >
-              {pbSub}
-            </span>
-          </div>
-          <div className="arc-pg-kpi">
-            <span className="arc-pg-kpi-k">Streak</span>
-            <strong className="arc-pg-kpi-v">{st.curStreak}</strong>
-            <span className="arc-pg-kpi-s">
-              {st.winPct}% · {st.played}g
-            </span>
-          </div>
-        </div>
-
-        {/* 3. Streamlined XP & Level Bar */}
-        {xpDelta && !xpDelta.isArchive && xpDelta.nextTier && (
-          <div
-            className={`arc-pg-xp ${xpDelta.leveledUp ? "is-levelup" : ""}`}
-          >
-            <div className="arc-pg-xp-top">
-              <div className="arc-pg-xp-lvl">
-                <span className="arc-lvl-pill">LVL {xpDelta.nextTier.level}</span>
-                <span className="arc-pg-rank-lbl">
-                  {xpDelta.nextTier.current.icon} {xpDelta.nextTier.current.name}
-                </span>
-                {xpDelta.leveledUp && (
-                  <span className="arc-pg-lvlup-tag">↑ LEVEL UP</span>
-                )}
-              </div>
+        {view === "leaderboard" ? (
+          <>
+            <div className="nyt-post-top">
               <button
                 type="button"
-                className="arc-pg-xp-btn"
+                className="arc-pg-back-btn"
                 onClick={() => {
                   hapticTap(5);
-                  setShowXpDetail((v) => !v);
+                  setView("summary");
                 }}
-                aria-expanded={showXpDetail}
-                title="Tap to see XP breakdown"
               >
-                +{animXp.toLocaleString()} XP{" "}
-                <span className="arc-pg-caret">{showXpDetail ? "▴" : "▾"}</span>
+                &larr; Summary
+              </button>
+              <button
+                type="button"
+                className="nyt-howto-close"
+                onClick={() => {
+                  hapticTap(5);
+                  onClose?.();
+                }}
+                aria-label="Close"
+              >
+                &times;
               </button>
             </div>
 
-            <div className="arc-tier-track arc-pg-track" aria-hidden="true">
-              <div
-                className="arc-tier-fill arc-post-xp-fill"
-                style={{ width: `${barWidth}%` }}
+            <div className="arc-pg-lb-head">
+              <h2 className="arc-pg-lb-title">
+                {gameMeta.icon} {gameMeta.name} · Today&apos;s Board
+              </h2>
+              <span className="arc-pg-prog-txt">
+                Puzzle #{puzzleNum} · Your result: {shortResult} ({score} pts)
+              </span>
+            </div>
+
+            <div className="arc-pg-lb-body">
+              <ArcadeSubLeaderboard
+                gameMeta={gameMeta}
+                arcadeRows={arcadeRows}
+                todayKey={todayKey}
+                playerProfile={playerProfile}
+                effectiveScope={effectiveScope}
+                boardScope={boardScope}
+                isPublicMode={isPublicMode}
+                iFinishedToday
+                myStatsByGame={myStatsByGame}
+                completedTodayCount={completedCount}
+                collapsible={false}
+                onSelectPlayer={onSelectPlayer}
               />
             </div>
 
-            <div className="arc-pg-xp-sub">
-              <span>
-                {xpDelta.nextTier.xpToNextLevel.toLocaleString()} XP to Lvl{" "}
-                {xpDelta.nextTier.level + 1}
-              </span>
-              {projectedPodium ? (
-                <span className="arc-pg-podium-txt">
-                  {projectedPodium.medal} +{projectedPodium.xp} Podium pace
-                </span>
+            <div className="nyt-post-actions" style={{ marginTop: 12 }}>
+              {nextGame ? (
+                <button
+                  type="button"
+                  className="btn nyt-pill-dark"
+                  onClick={() => {
+                    hapticTap(7);
+                    onClose?.();
+                    onPlayNext?.(nextGame.id);
+                  }}
+                >
+                  Play Next: {nextGame.name} &rarr;
+                </button>
               ) : (
-                <span>{xpDelta.nextTier.totalXp.toLocaleString()} total</span>
+                <button
+                  type="button"
+                  className="btn nyt-pill-dark"
+                  onClick={() => {
+                    hapticTap(7);
+                    onClose?.();
+                    onViewLeaderboard?.();
+                  }}
+                >
+                  All {totalGames} Complete · Overall Board &rarr;
+                </button>
               )}
+              <div className="nyt-post-sec-row">
+                <button
+                  type="button"
+                  className="btn nyt-pill-outline"
+                  onClick={handleCopyShare}
+                >
+                  {copied ? "✓ Copied!" : "Share Result"}
+                </button>
+                <button
+                  type="button"
+                  className="btn nyt-pill-outline"
+                  onClick={() => {
+                    hapticTap(5);
+                    setView("summary");
+                  }}
+                >
+                  &larr; Back to Summary
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* 1. Compact Header */}
+            <div className="nyt-post-top">
+              <span className="nyt-howto-kicker">
+                {gameMeta.name} · #{puzzleNum}
+              </span>
+              <button
+                type="button"
+                className="nyt-howto-close"
+                onClick={() => {
+                  hapticTap(5);
+                  onClose?.();
+                }}
+                aria-label="Close"
+              >
+                &times;
+              </button>
             </div>
 
-            {showXpDetail && xpDelta.items.length > 0 && (
-              <div className="arc-post-xp-chips" style={{ marginTop: 8 }}>
-                {xpDelta.items.map((it) => (
-                  <span key={it.id} className="arc-post-xp-chip">
-                    {it.icon} +{it.xp} {it.label}
+            <div className="arc-pg-hero">
+              <h2 className="arc-pg-title">{headline}</h2>
+              <div className="arc-pg-meta-row">
+                <span className={`nyt-post-badge ${won ? "is-won" : "is-lost"}`}>
+                  {won ? "✓" : "•"} {result.summary ? `${shortResult} · ` : ""}
+                  {score} pts
+                </span>
+                <span className="arc-pg-prog-txt">
+                  {completedCount}/{totalGames} today
+                </span>
+              </div>
+            </div>
+
+            {/* 2. Unified 3-Stat Strip (Rank · Personal Best · Streak) */}
+            <div className="arc-pg-kpi-row">
+              <div className="arc-pg-kpi">
+                <span className="arc-pg-kpi-k">Today</span>
+                <strong className="arc-pg-kpi-v">{dailyRankText}</strong>
+                {dailyRankSub && <span className="arc-pg-kpi-s">{dailyRankSub}</span>}
+              </div>
+              <div className="arc-pg-kpi">
+                <span className="arc-pg-kpi-k">Best PB</span>
+                <strong className="arc-pg-kpi-v">{bestPbDisplay}</strong>
+                <span
+                  className={`arc-pg-kpi-s ${
+                    comparison?.pbStatus === "new_pb" ||
+                    comparison?.pbStatus === "first"
+                      ? "is-good"
+                      : ""
+                  }`}
+                >
+                  {pbSub}
+                </span>
+              </div>
+              <div className="arc-pg-kpi">
+                <span className="arc-pg-kpi-k">Streak</span>
+                <strong className="arc-pg-kpi-v">{st.curStreak}</strong>
+                <span className="arc-pg-kpi-s">
+                  {st.winPct}% · {st.played}g
+                </span>
+              </div>
+            </div>
+
+            {/* 3. Streamlined XP & Level Bar */}
+            {xpDelta && !xpDelta.isArchive && xpDelta.nextTier && (
+              <div
+                className={`arc-pg-xp ${xpDelta.leveledUp ? "is-levelup" : ""}`}
+              >
+                <div className="arc-pg-xp-top">
+                  <div className="arc-pg-xp-lvl">
+                    <span className="arc-lvl-pill">LVL {xpDelta.nextTier.level}</span>
+                    <span className="arc-pg-rank-lbl">
+                      {xpDelta.nextTier.current.icon} {xpDelta.nextTier.current.name}
+                    </span>
+                    {xpDelta.leveledUp && (
+                      <span className="arc-pg-lvlup-tag">↑ LEVEL UP</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="arc-pg-xp-btn"
+                    onClick={() => {
+                      hapticTap(5);
+                      setShowXpDetail((v) => !v);
+                    }}
+                    aria-expanded={showXpDetail}
+                    title="Tap to see XP breakdown"
+                  >
+                    +{animXp.toLocaleString()} XP{" "}
+                    <span className="arc-pg-caret">{showXpDetail ? "▴" : "▾"}</span>
+                  </button>
+                </div>
+
+                <div className="arc-tier-track arc-pg-track" aria-hidden="true">
+                  <div
+                    className="arc-tier-fill arc-post-xp-fill"
+                    style={{ width: `${barWidth}%` }}
+                  />
+                </div>
+
+                <div className="arc-pg-xp-sub">
+                  <span>
+                    {xpDelta.nextTier.xpToNextLevel.toLocaleString()} XP to Lvl{" "}
+                    {xpDelta.nextTier.level + 1}
                   </span>
-                ))}
+                  {projectedPodium ? (
+                    <span className="arc-pg-podium-txt">
+                      {projectedPodium.medal} +{projectedPodium.xp} Podium pace
+                    </span>
+                  ) : (
+                    <span>{xpDelta.nextTier.totalXp.toLocaleString()} total</span>
+                  )}
+                </div>
+
+                {showXpDetail && xpDelta.items.length > 0 && (
+                  <div className="arc-post-xp-chips" style={{ marginTop: 8 }}>
+                    {xpDelta.items.map((it) => (
+                      <span key={it.id} className="arc-post-xp-chip">
+                        {it.icon} +{it.xp} {it.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {xpDelta.unlockedBadges.length > 0 && (
+                  <button
+                    type="button"
+                    className="arc-pg-badge-pill"
+                    onClick={() => {
+                      hapticTap(6);
+                      onClose?.();
+                      onOpenTrophies?.();
+                    }}
+                  >
+                    <span>
+                      🏅 Unlocked:{" "}
+                      <strong>
+                        {xpDelta.unlockedBadges[0].icon}{" "}
+                        {xpDelta.unlockedBadges[0].name}
+                      </strong>
+                      {xpDelta.unlockedBadges.length > 1
+                        ? ` +${xpDelta.unlockedBadges.length - 1} more`
+                        : ` (${xpDelta.unlockedBadges[0].tierLabel})`}
+                    </span>
+                    <span className="arc-pg-badge-cta">View &rarr;</span>
+                  </button>
+                )}
               </div>
             )}
 
-            {xpDelta.unlockedBadges.length > 0 && (
-              <button
-                type="button"
-                className="arc-pg-badge-pill"
-                onClick={() => {
-                  hapticTap(6);
-                  onClose?.();
-                  onOpenTrophies?.();
-                }}
-              >
-                <span>
-                  🏅 Unlocked:{" "}
-                  <strong>
-                    {xpDelta.unlockedBadges[0].icon}{" "}
-                    {xpDelta.unlockedBadges[0].name}
-                  </strong>
-                  {xpDelta.unlockedBadges.length > 1
-                    ? ` +${xpDelta.unlockedBadges.length - 1} more`
-                    : ` (${xpDelta.unlockedBadges[0].tierLabel})`}
-                </span>
-                <span className="arc-pg-badge-cta">View &rarr;</span>
-              </button>
+            {xpDelta?.isArchive && (
+              <div className="arc-post-archive-note">
+                📅 Archive Replay · Play today&apos;s live puzzles for Career XP.
+              </div>
             )}
-          </div>
+
+            {/* 4. Primary Actions (always visible above the fold) */}
+            <div className="nyt-post-actions" style={{ marginTop: 12 }}>
+              {nextGame ? (
+                <button
+                  type="button"
+                  className="btn nyt-pill-dark"
+                  onClick={() => {
+                    hapticTap(7);
+                    onClose?.();
+                    onPlayNext?.(nextGame.id);
+                  }}
+                >
+                  Play Next: {nextGame.name} &rarr;
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn nyt-pill-dark"
+                  onClick={() => {
+                    hapticTap(7);
+                    onClose?.();
+                    onViewLeaderboard?.();
+                  }}
+                >
+                  All {totalGames} Complete · Leaderboard &rarr;
+                </button>
+              )}
+
+              <div className="nyt-post-sec-row">
+                <button
+                  type="button"
+                  className="btn nyt-pill-outline"
+                  onClick={handleCopyShare}
+                >
+                  {copied ? "✓ Copied!" : "Share Result"}
+                </button>
+                <button
+                  type="button"
+                  className="btn nyt-pill-outline"
+                  onClick={() => {
+                    hapticTap(6);
+                    setView("leaderboard");
+                  }}
+                >
+                  Leaderboard
+                </button>
+              </div>
+            </div>
+
+            <div className="arc-pg-foot">
+              <MidnightCountdown prefix="Next puzzles in" />
+              {comparison?.dailyBest?.isNewBestDay && (
+                <span className="arc-pg-daybest-tag">
+                  🏆 New Best Day ({comparison.dailyBest.todayPts.toLocaleString()} pts)
+                </span>
+              )}
+            </div>
+          </>
         )}
-
-        {xpDelta?.isArchive && (
-          <div className="arc-post-archive-note">
-            📅 Archive Replay · Play today&apos;s live puzzles for Career XP.
-          </div>
-        )}
-
-        {/* 4. Primary Actions (always visible above the fold) */}
-        <div className="nyt-post-actions" style={{ marginTop: 12 }}>
-          {nextGame ? (
-            <button
-              type="button"
-              className="btn nyt-pill-dark"
-              onClick={() => {
-                hapticTap(7);
-                onClose?.();
-                onPlayNext?.(nextGame.id);
-              }}
-            >
-              Play Next: {nextGame.name} &rarr;
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn nyt-pill-dark"
-              onClick={() => {
-                hapticTap(7);
-                onClose?.();
-                onViewLeaderboard?.();
-              }}
-            >
-              All {totalGames} Complete · Leaderboard &rarr;
-            </button>
-          )}
-
-          <div className="nyt-post-sec-row">
-            <button
-              type="button"
-              className="btn nyt-pill-outline"
-              onClick={handleCopyShare}
-            >
-              {copied ? "✓ Copied!" : "Share Result"}
-            </button>
-            <button
-              type="button"
-              className="btn nyt-pill-outline"
-              onClick={() => {
-                hapticTap(5);
-                onClose?.();
-                onViewLeaderboard?.();
-              }}
-            >
-              Leaderboard
-            </button>
-          </div>
-        </div>
-
-        <div className="arc-pg-foot">
-          <MidnightCountdown prefix="Next puzzles in" />
-          {comparison?.dailyBest?.isNewBestDay && (
-            <span className="arc-pg-daybest-tag">
-              🏆 New Best Day ({comparison.dailyBest.todayPts.toLocaleString()} pts)
-            </span>
-          )}
-        </div>
       </div>
     </div>
   );

@@ -19753,3 +19753,36 @@ button.active .pill-cnt {
 [data-theme="dark"] .arc-pg-daybest-tag {
   color: #fbbf24;
 }
+
+/* Follow-up in-app daily game leaderboard view inside Post-Game Modal */
+.arc-pg-lb-mod {
+  max-width: 560px;
+}
+.arc-pg-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--bd);
+  background: var(--bg2);
+  color: var(--fg);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.arc-pg-lb-head {
+  margin: 4px 0 10px;
+}
+.arc-pg-lb-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -0.015em;
+}
+.arc-pg-lb-body {
+  max-height: min(56vh, 430px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
