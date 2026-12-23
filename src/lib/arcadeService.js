@@ -58,6 +58,7 @@ let autoPurgeTriggered = false;
 
 const PUBLIC_PROFILE_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_public_arcade_profile_v1`;
 const LOCAL_SCORES_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_rows_v1`;
+const MY_SCORES_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_my_arcade_rows_v1`;
 const VAULT_ACCESS_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_vault_v1`;
 const ARCHIVE_RESULTS_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_archive_v1`;
 export const DEFAULT_CREW_PIN = "1993";
@@ -272,8 +273,25 @@ function readLocalRows() {
   }
 }
 
+function readMyLocalRows() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MY_SCORES_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeMyLocalRows(rows) {
+  try {
+    localStorage.setItem(MY_SCORES_KEY, JSON.stringify((rows || []).slice(-600)));
+  } catch {
+    // ignore quota
+  }
+}
+
 export function readCachedArcadeRows() {
-  return readLocalRows();
+  return mergeArcadeRows(readMyLocalRows(), readLocalRows());
 }
 
 function writeLocalRows(rows) {
@@ -373,6 +391,8 @@ export function mergeArcadeRows(primary = [], secondary = []) {
  * with live Supabase Realtime enabled.
  */
 let inflightFetchScores = null;
+let reconcilingMissing = false;
+let scoreWriteChain = Promise.resolve();
 
 export const arcadeService = {
   fetchScores(legacyMap = null) {
@@ -421,12 +441,37 @@ export const arcadeService = {
     const modConfig = normalizeModerationConfig(remoteTheme.arcadeModeration);
     const remoteRows = unpackArcadeRowsMap(remoteTheme.arcadeRows);
     const remoteLegacy = flattenLegacyArcadeScores(remoteTheme.arcadeScores);
+    const myLocalRows = readMyLocalRows();
+    const remoteKeySet = new Set(remoteRows.map(rowKey));
+    const missingOwnRows = myLocalRows.filter((r) => {
+      if (!r?.player_id || !r?.game_id || !r?.date_key) return false;
+      if (remoteKeySet.has(rowKey(r))) return false;
+      return moderateRow(r, modConfig).action !== "remove";
+    });
     const mergedRaw = mergeArcadeRows(
-      remoteRows,
-      mergeArcadeRows(remoteLegacy, legacyRows)
+      missingOwnRows,
+      mergeArcadeRows(remoteRows, mergeArcadeRows(remoteLegacy, legacyRows))
     );
     const merged = sanitizeRowsWithModConfig(mergedRaw, modConfig);
     writeLocalRows(merged);
+
+    // Self-heal: if any of this device's saved scores were dropped by a concurrent write or offline hiccup,
+    // automatically re-sync them back to Supabase in the background.
+    if (missingOwnRows.length > 0 && !reconcilingMissing) {
+      reconcilingMissing = true;
+      if (typeof window !== "undefined") {
+        window.setTimeout(() => {
+          arcadeService
+            .syncMissingLocalRows(missingOwnRows)
+            .catch(() => {})
+            .finally(() => {
+              reconcilingMissing = false;
+            });
+        }, 450 + Math.floor(Math.random() * 450));
+      } else {
+        reconcilingMissing = false;
+      }
+    }
 
     // Auto-clean existing flagged usernames in Supabase once per session (deferred off critical launch path)
     const hasFlaggedInCloud = remoteRows.some(
@@ -621,6 +666,56 @@ export const arcadeService = {
     return clean;
   },
 
+  async syncMissingLocalRows(rowsToSync = []) {
+    if (!isSupabaseConfigured || !Array.isArray(rowsToSync) || rowsToSync.length === 0) {
+      return 0;
+    }
+    const run = async () => {
+      const { data: curRow, error: readErr } = await supabase
+        .from("app_settings")
+        .select("theme")
+        .eq("id", "global")
+        .maybeSingle();
+      if (readErr) return 0;
+
+      const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+      const modConfig = normalizeModerationConfig(baseTheme.arcadeModeration);
+      const prevMap =
+        baseTheme.arcadeRows && typeof baseTheme.arcadeRows === "object"
+          ? baseTheme.arcadeRows
+          : {};
+
+      const nextMap = { ...prevMap };
+      let added = 0;
+      rowsToSync.forEach((r) => {
+        if (!r?.player_id || !r?.game_id || !r?.date_key) return;
+        const k = rowKey(r);
+        if (nextMap[k]) return;
+        const mod = moderateRow(r, modConfig);
+        if (mod.action !== "remove" && mod.row) {
+          nextMap[k] = mod.row;
+          added += 1;
+        }
+      });
+      if (added === 0) return 0;
+
+      const { error: writeErr } = await supabase
+        .from("app_settings")
+        .upsert(
+          {
+            id: "global",
+            theme: { ...baseTheme, arcadeRows: nextMap },
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" }
+        );
+      if (writeErr) return 0;
+      return added;
+    };
+    scoreWriteChain = scoreWriteChain.then(run, run);
+    return scoreWriteChain;
+  },
+
   async saveScore(profile, gameId, dateKey, result) {
     if (!profile?.isCrew) {
       const check = validateUsername(profile?.nickname);
@@ -644,6 +739,8 @@ export const arcadeService = {
       updated_at: new Date().toISOString(),
     };
 
+    const nextMyRows = mergeArcadeRows([row], readMyLocalRows());
+    writeMyLocalRows(nextMyRows);
     const mergedLocal = mergeArcadeRows([row], readLocalRows());
     writeLocalRows(mergedLocal);
 
@@ -651,64 +748,96 @@ export const arcadeService = {
       return { row, tableReady: true };
     }
 
-    const { data: curRow, error: readErr } = await supabase
-      .from("app_settings")
-      .select("theme")
-      .eq("id", "global")
-      .maybeSingle();
-
-    if (readErr) {
-      throw new Error(readErr.message);
-    }
-
-    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
-    const modConfig = normalizeModerationConfig(baseTheme.arcadeModeration);
-    if (!profile?.isCrew) {
-      if (modConfig.bannedPlayerIds.includes(profile.playerId)) {
-        throw new Error("This account has been removed from public leaderboards.");
-      }
-      const cloudCheck = validateUsername(
-        profile.nickname,
-        modConfig.extraBlockedWords
+    const performWrite = async () => {
+      const myRowsForPlayer = readMyLocalRows().filter(
+        (r) => r.player_id === profile.playerId
       );
-      if (!cloudCheck.ok) {
-        throw new Error(cloudCheck.reason || "Nickname is not allowed.");
+      const targetKey = rowKey(row);
+      const MAX_ATTEMPTS = 3;
+
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+        const { data: curRow, error: readErr } = await supabase
+          .from("app_settings")
+          .select("theme")
+          .eq("id", "global")
+          .maybeSingle();
+
+        if (readErr) {
+          throw new Error(readErr.message);
+        }
+
+        const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+        const modConfig = normalizeModerationConfig(baseTheme.arcadeModeration);
+        if (!profile?.isCrew) {
+          if (modConfig.bannedPlayerIds.includes(profile.playerId)) {
+            throw new Error("This account has been removed from public leaderboards.");
+          }
+          const cloudCheck = validateUsername(
+            profile.nickname,
+            modConfig.extraBlockedWords
+          );
+          if (!cloudCheck.ok) {
+            throw new Error(cloudCheck.reason || "Nickname is not allowed.");
+          }
+        }
+
+        const prevMap =
+          baseTheme.arcadeRows && typeof baseTheme.arcadeRows === "object"
+            ? baseTheme.arcadeRows
+            : {};
+
+        // Self-heal: remove severe/banned rows and rename mild flagged rows to Footy Alter Egos
+        const nextMap = {};
+        Object.entries(prevMap).forEach(([k, r]) => {
+          const res = moderateRow(r, modConfig);
+          if (res.action !== "remove" && res.row) {
+            nextMap[k] = res.row;
+          }
+        });
+        // Also restore any of this player's own local rows that were dropped by earlier concurrent writes
+        myRowsForPlayer.forEach((mr) => {
+          const mk = rowKey(mr);
+          if (!nextMap[mk]) nextMap[mk] = mr;
+        });
+        nextMap[targetKey] = row;
+
+        const { error: writeErr } = await supabase
+          .from("app_settings")
+          .upsert(
+            {
+              id: "global",
+              theme: {
+                ...baseTheme,
+                arcadeRows: nextMap,
+              },
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "id" }
+          );
+
+        if (writeErr) {
+          throw new Error(writeErr.message);
+        }
+
+        // Verify our row wasn't clobbered by a concurrent writer from another player
+        await new Promise((res) =>
+          setTimeout(res, 280 + Math.floor(Math.random() * 260))
+        );
+        const { data: verifyRow } = await supabase
+          .from("app_settings")
+          .select("theme")
+          .eq("id", "global")
+          .maybeSingle();
+        if (verifyRow?.theme?.arcadeRows?.[targetKey]) {
+          break;
+        }
       }
-    }
+      return { row, tableReady: true };
+    };
 
-    const prevMap =
-      baseTheme.arcadeRows && typeof baseTheme.arcadeRows === "object"
-        ? baseTheme.arcadeRows
-        : {};
-
-    // Self-heal: remove severe/banned rows and rename mild flagged rows to Footy Alter Egos
-    const nextMap = {};
-    Object.entries(prevMap).forEach(([k, r]) => {
-      const res = moderateRow(r, modConfig);
-      if (res.action !== "remove" && res.row) {
-        nextMap[k] = res.row;
-      }
-    });
-    nextMap[rowKey(row)] = row;
-
-    const { error: writeErr } = await supabase
-      .from("app_settings")
-      .upsert(
-        {
-          id: "global",
-          theme: {
-            ...baseTheme,
-            arcadeRows: nextMap,
-          },
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" }
-      );
-
-    if (writeErr) {
-      throw new Error(writeErr.message);
-    }
-    return { row, tableReady: true };
+    const nextTask = scoreWriteChain.then(performWrite, performWrite);
+    scoreWriteChain = nextTask.catch(() => {});
+    return nextTask;
   },
 
   async updatePlayerProfileMeta(profile) {
@@ -719,17 +848,19 @@ export const arcadeService = {
       }
     }
     const isSup = Boolean(profile.isSupporter && !profile.isCrew);
-    const local = readLocalRows().map((r) =>
-      r.player_id === profile.playerId
-        ? {
-            ...r,
-            nickname: profile.nickname,
-            club: profile.club || "",
-            is_supporter: isSup || Boolean(r.is_supporter),
-          }
-        : r
-    );
-    writeLocalRows(local);
+    const updateMeta = (arr) =>
+      arr.map((r) =>
+        r.player_id === profile.playerId
+          ? {
+              ...r,
+              nickname: profile.nickname,
+              club: profile.club || "",
+              is_supporter: isSup || Boolean(r.is_supporter),
+            }
+          : r
+      );
+    writeMyLocalRows(updateMeta(readMyLocalRows()));
+    writeLocalRows(updateMeta(readLocalRows()));
 
     if (!isSupabaseConfigured) return;
 

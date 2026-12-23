@@ -197,10 +197,32 @@ export function DailyArcadeTab({
   const [boardScope, setBoardScope] = useState(isPublicMode ? "public" : "crew");
   const [internalBoardGameFilter, setInternalBoardGameFilter] = useState("all");
   const [boardClubFilter, setBoardClubFilter] = useState("all");
-  const [todayKey] = useState(() => getMelbourneDateKey());
+  const [todayKey, setTodayKey] = useState(() => getMelbourneDateKey());
   const [selectedDateKey, setSelectedDateKey] = useState(() =>
     getMelbourneDateKey()
   );
+
+  useEffect(() => {
+    const checkDate = () => {
+      const next = getMelbourneDateKey();
+      setTodayKey((prev) => {
+        if (prev === next) return prev;
+        setSelectedDateKey((sel) => (sel === prev ? next : sel));
+        return next;
+      });
+    };
+    const onVis = () => {
+      if (document.visibilityState === "visible") checkDate();
+    };
+    const id = window.setInterval(checkDate, 60000);
+    window.addEventListener("focus", checkDate);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", checkDate);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
   const [archiveMap, setArchiveMap] = useState(() => readArchiveResults());
   const [internalArchiveOpen, setInternalArchiveOpen] = useState(false);
   const [vaultModalReason, setVaultModalReason] = useState(null);

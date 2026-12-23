@@ -295,7 +295,25 @@ export function StandaloneArcadeApp() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [archivePickerOpen, setArchivePickerOpen] = useState(false);
   const [selectedPlayerCard, setSelectedPlayerCard] = useState(null);
-  const [todayKey] = useState(() => getMelbourneDateKey());
+  const [todayKey, setTodayKey] = useState(() => getMelbourneDateKey());
+
+  useEffect(() => {
+    const checkDate = () => {
+      const next = getMelbourneDateKey();
+      setTodayKey((prev) => (prev === next ? prev : next));
+    };
+    const onVis = () => {
+      if (document.visibilityState === "visible") checkDate();
+    };
+    const id = window.setInterval(checkDate, 60000);
+    window.addEventListener("focus", checkDate);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", checkDate);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
 
   const myPlayerId = profile?.playerId || "";
   const myCareerTier = useMemo(
