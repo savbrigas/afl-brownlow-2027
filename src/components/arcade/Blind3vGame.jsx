@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   calcPickOptionStats,
   mergeCrowdRowsWithSelf,
@@ -169,6 +169,31 @@ export function Blind3vGame({
       });
     }
   };
+
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (
+      mode !== "daily" ||
+      !deck.length ||
+      !isDone ||
+      todayResult ||
+      recoveredRef.current ||
+      dailyAnswers.length < deck.length
+    ) {
+      return;
+    }
+    recoveredRef.current = true;
+    const score = dailyAnswers.reduce((s, x) => s + (Number(x.pts) || 0), 0);
+    const exact = dailyAnswers.filter((x) => x.ok).length;
+    onCompleteDaily?.("blind3v", {
+      won: score >= 60,
+      score,
+      hits: exact,
+      summary: `${score}/100 (${exact}/5 3v)`,
+      answers: dailyAnswers,
+      picks: dailyAnswers.map((x) => x.pickedIdx),
+    });
+  }, [mode, deck.length, isDone, todayResult, dailyAnswers, onCompleteDaily]);
 
   const handleShare = async () => {
     const num = getPuzzleNumber(dateKey);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { shareResult } from "../../lib/arcadeShare";
 import { LADDER_PUZZLES } from "../../data/arcadeStatLadderData";
 import {
@@ -200,6 +200,49 @@ export function StatLadderGame({
       }
     }
   };
+
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (
+      isPractice ||
+      !isDone ||
+      todayResult ||
+      recoveredRef.current ||
+      attempts.length === 0
+    ) {
+      return;
+    }
+    recoveredRef.current = true;
+    const last = attempts[attempts.length - 1];
+    const evals = last?.evals || [];
+    const lastOrder = last?.order || order;
+    const isWin = evals.length === 5 && evals.every((e) => e.status === "exact");
+    const greens = evals.filter((e) => e.status === "exact").length;
+    const score = isWin
+      ? attempts.length === 1
+        ? 100
+        : attempts.length === 2
+          ? 80
+          : 60
+      : greens * 10;
+    const summary = isWin
+      ? `5/5 in ${attempts.length}/${MAX_TRIES}`
+      : `${greens}/5`;
+    const grid = attempts.map((a) => emojiForRow(a.evals)).join("\n");
+    const shareText = `AFL Stat Ladder #${puzzleNum}\n${puzzle.cat} (${summary})\n${grid}\nScore: ${score}/100`;
+    const hm = [0, 1, 2, 3, 4].map((rank) =>
+      lastOrder[rank] === rank ? 1 : 0
+    );
+    setSubmitted(true);
+    onCompleteDaily?.("statladder", {
+      won: isWin,
+      score,
+      summary,
+      guesses: attempts.length,
+      share: shareText,
+      hm,
+    });
+  }, [isPractice, isDone, todayResult, attempts, order, puzzle.cat, puzzleNum, onCompleteDaily]);
 
   const crowdHitStats = useMemo(() => {
     if (!isDone || isPractice) {

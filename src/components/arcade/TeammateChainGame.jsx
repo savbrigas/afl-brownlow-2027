@@ -179,6 +179,40 @@ export function TeammateChainGame({
     }
   };
 
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (
+      isPractice ||
+      !isDone ||
+      todayResult ||
+      recoveredRef.current ||
+      (!solved && !gaveUp)
+    ) {
+      return;
+    }
+    recoveredRef.current = true;
+    const didWin = Boolean(solved);
+    const totalHops = chain.length - 1;
+    const score = didWin
+      ? scoreTeammateChain(totalHops, puzzle.p, usedHint)
+      : 0;
+    const summary = didWin
+      ? `${totalHops} hop${totalHops === 1 ? "" : "s"} (Par ${puzzle.p})`
+      : `DNF (Par ${puzzle.p})`;
+    const icons = didWin
+      ? "🔗".repeat(totalHops) + (totalHops <= puzzle.p ? " ⭐" : "")
+      : "❌";
+    const shareText = `AFL Teammate Chain #${puzzleNum}\n${startPlayer.name} → ${endPlayer.name}\n${icons} ${summary}${usedHint ? " (Hint)" : ""}\nScore: ${score}/100`;
+    setSubmitted(true);
+    onCompleteDaily?.("teammatechain", {
+      won: didWin,
+      score,
+      summary,
+      hops: didWin ? totalHops : 0,
+      share: shareText,
+    });
+  }, [isPractice, isDone, todayResult, solved, gaveUp, chain.length, puzzle.p, usedHint, puzzleNum, startPlayer.name, endPlayer.name, onCompleteDaily]);
+
   const handlePickPlayer = (cand) => {
     if (isDone) return;
     setErrMsg("");

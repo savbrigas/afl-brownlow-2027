@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   calcPickOptionStats,
   mergeCrowdRowsWithSelf,
@@ -155,6 +155,31 @@ export function HigherLowerGame({
       }
     }, 950);
   };
+
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (
+      mode !== "daily" ||
+      !deck.length ||
+      !isDone ||
+      todayResult ||
+      recoveredRef.current ||
+      dailyAnswers.length < deck.length
+    ) {
+      return;
+    }
+    recoveredRef.current = true;
+    const hits = dailyAnswers.filter((x) => x.ok).length;
+    const score = Math.round((hits / Math.max(1, deck.length)) * 100);
+    onCompleteDaily?.(gameId, {
+      won: hits >= 6,
+      score,
+      hits,
+      summary: `${hits}/${deck.length}`,
+      answers: dailyAnswers,
+      picks: dailyAnswers.map((x) => x.side),
+    });
+  }, [mode, deck.length, isDone, todayResult, dailyAnswers, gameId, onCompleteDaily]);
 
   const handleShare = async () => {
     const num = getPuzzleNumber(dateKey);

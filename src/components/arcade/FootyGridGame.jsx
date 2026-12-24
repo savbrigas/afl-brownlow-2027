@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { clubName } from "../../data/config";
 import {
   calcGridCellStats,
@@ -242,6 +242,32 @@ export function FootyGridGame({
       gaveUp,
     });
   };
+
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (
+      mode !== "daily" ||
+      !puzzle ||
+      !isDone ||
+      todayResult ||
+      recoveredRef.current
+    ) {
+      return;
+    }
+    recoveredRef.current = true;
+    const cells = dailyState.cells || Array(9).fill(null);
+    const correct = cells.filter(Boolean).length;
+    const score = correct * 10 + (correct === 9 ? 10 : 0);
+    onCompleteDaily?.("grid", {
+      won: correct >= 5,
+      score,
+      correct,
+      summary: `${correct}/9`,
+      cells,
+      guessesUsed: Number(dailyState.guessesUsed) || 0,
+      gaveUp: Boolean(dailyState.gaveUp),
+    });
+  }, [mode, puzzle, isDone, todayResult, dailyState, onCompleteDaily]);
 
   const handlePickPlayer = (pl) => {
     if (!puzzle || activeCell == null || isDone) return;

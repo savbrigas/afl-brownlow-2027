@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { clubName } from "../../data/config";
 import { mergeCrowdRowsWithSelf } from "../../lib/arcadeCrowdStats";
 import {
@@ -164,6 +164,32 @@ export function UmpiresEyeGame({
       votes: [picks.v3, picks.v2, picks.v1],
     });
   };
+
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (
+      mode !== "daily" ||
+      !match ||
+      !isDone ||
+      todayResult ||
+      recoveredRef.current ||
+      !dailyState.locked
+    ) {
+      return;
+    }
+    recoveredRef.current = true;
+    const savedPicks = dailyState.picks || { v3: "", v2: "", v1: "" };
+    const scored = scorePicks(savedPicks, match[7]);
+    onCompleteDaily?.("umpireseye", {
+      won: scored.pts >= 50,
+      score: scored.pts,
+      exact: scored.exact,
+      onPodium: scored.onPodium,
+      summary: `${scored.exact}/3 exact (${scored.pts}pts)`,
+      picks: savedPicks,
+      votes: [savedPicks.v3, savedPicks.v2, savedPicks.v1],
+    });
+  }, [mode, match, isDone, todayResult, dailyState, onCompleteDaily]);
 
   const handleShare = async () => {
     if (!match) return;

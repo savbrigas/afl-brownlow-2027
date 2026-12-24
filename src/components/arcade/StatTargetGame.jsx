@@ -222,6 +222,47 @@ export function StatTargetGame({
     }
   };
 
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (
+      isPractice ||
+      !isDone ||
+      todayResult ||
+      recoveredRef.current ||
+      filledCount < 5
+    ) {
+      return;
+    }
+    recoveredRef.current = true;
+    const finalTotal = picks.reduce(
+      (s, pIdx) => s + (PARSED_PLAYERS[pIdx]?.stats?.[puzzle.m] || 0),
+      0
+    );
+    const res = scoreStatTarget(finalTotal, puzzle.t);
+    const pctStr = ((finalTotal / puzzle.t) * 100).toFixed(1);
+    const summary =
+      finalTotal > puzzle.t
+        ? `BUST (${finalTotal.toLocaleString()}/${puzzle.t.toLocaleString()})`
+        : `${pctStr}% (${finalTotal.toLocaleString()}/${puzzle.t.toLocaleString()})`;
+    const bars = picks
+      .map((pIdx) => {
+        const v = PARSED_PLAYERS[pIdx]?.stats?.[puzzle.m] || 0;
+        const share = v / puzzle.t;
+        return share >= 0.28 ? "🟧" : share >= 0.16 ? "🟩" : "🟦";
+      })
+      .join("");
+    const shareText = `AFL Stat Target #${puzzleNum}\n${modeMeta.label} — Target ${puzzle.t.toLocaleString()}\n${bars} ${summary}\nScore: ${res.score}/100`;
+    setSubmitted(true);
+    onCompleteDaily?.("stattarget", {
+      won: res.won,
+      score: res.score,
+      summary,
+      total: finalTotal,
+      target: puzzle.t,
+      share: shareText,
+    });
+  }, [isPractice, isDone, todayResult, filledCount, picks, puzzle, puzzleNum, modeMeta.label, onCompleteDaily]);
+
   const handleStartPractice = () => {
     if (!vaultUnlocked) {
       onRequireVault?.("practice");

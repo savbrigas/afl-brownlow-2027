@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { clubName } from "../../data/config";
 import { mergeCrowdRowsWithSelf } from "../../lib/arcadeCrowdStats";
 import {
@@ -319,6 +319,51 @@ export function FootydleGame({
       });
     }
   };
+
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (
+      mode !== "daily" ||
+      !target ||
+      !isDone ||
+      todayResult ||
+      recoveredRef.current ||
+      dailyGuesses.length === 0
+    ) {
+      return;
+    }
+    recoveredRef.current = true;
+    const solvedNow = dailyGuesses.includes(target[0]);
+    const score = solvedNow ? SCORE_BY_TRY[dailyGuesses.length - 1] || 40 : 0;
+    const rows = dailyGuesses
+      .map((n) => byName[n])
+      .filter(Boolean)
+      .map((g) => {
+        const c = compareGuess(g, target, dateKey);
+        return [
+          c.club.tone,
+          c.state.tone,
+          c.role.tone,
+          c.num.tone,
+          c.age.tone,
+          c.games.tone,
+          c.goals.tone,
+          c.debut.tone,
+        ]
+          .map(emojiForTone)
+          .join("");
+      });
+    onCompleteDaily?.("footydle", {
+      won: solvedNow,
+      score,
+      tries: dailyGuesses.length,
+      summary: solvedNow
+        ? `${dailyGuesses.length}/${MAX_GUESSES}`
+        : `X/${MAX_GUESSES}`,
+      guesses: dailyGuesses,
+      grid: rows,
+    });
+  }, [mode, target, isDone, todayResult, dailyGuesses, byName, dateKey, onCompleteDaily]);
 
   const handleShare = async () => {
     if (!target) return;

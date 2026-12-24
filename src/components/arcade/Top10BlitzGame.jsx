@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   calcHitMaskStats,
   mergeCrowdRowsWithSelf,
@@ -145,6 +145,38 @@ export function Top10BlitzGame({
       hm,
     });
   };
+
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (
+      mode !== "daily" ||
+      !prompt ||
+      !isDone ||
+      todayResult ||
+      recoveredRef.current
+    ) {
+      return;
+    }
+    recoveredRef.current = true;
+    const rows10 = (prompt.rows || []).slice(0, 10);
+    const valid = new Set((prompt.rows || []).map((r) => r[0]));
+    const guesses = dailyState.guesses || [];
+    const hits = Math.min(10, guesses.filter((g) => valid.has(g)).length);
+    const gotFirst = Boolean(
+      prompt.rows?.[0] && guesses.includes(prompt.rows[0][0])
+    );
+    const score = hits * 8 + (gotFirst ? 10 : 0) + (hits >= 10 ? 10 : 0);
+    const hm = rows10.map((r) => (guesses.includes(r[0]) ? 1 : 0));
+    onCompleteDaily?.("top10", {
+      won: hits >= 6,
+      score,
+      found: hits,
+      summary: `${hits}/10`,
+      guesses,
+      gaveUp: Boolean(dailyState.gaveUp),
+      hm,
+    });
+  }, [mode, prompt, isDone, todayResult, dailyState, onCompleteDaily]);
 
   const crowdHitStats = useMemo(() => {
     if (!isDone || mode !== "daily" || !prompt) {

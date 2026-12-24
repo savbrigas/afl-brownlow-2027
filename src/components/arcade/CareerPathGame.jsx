@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { clubName } from "../../data/config";
 import { mergeCrowdRowsWithSelf } from "../../lib/arcadeCrowdStats";
 import {
@@ -120,6 +120,32 @@ export function CareerPathGame({
       });
     }
   };
+
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (
+      mode !== "daily" ||
+      !answerName ||
+      !isDone ||
+      todayResult ||
+      recoveredRef.current ||
+      dailyGuesses.length === 0
+    ) {
+      return;
+    }
+    recoveredRef.current = true;
+    const solvedNow = dailyGuesses.includes(answerName);
+    const score = solvedNow ? SCORE_BY_CLUE[dailyGuesses.length - 1] || 20 : 0;
+    onCompleteDaily?.("careerpath", {
+      won: solvedNow,
+      score,
+      tries: dailyGuesses.length,
+      summary: solvedNow
+        ? `Clue ${dailyGuesses.length}/${MAX_CLUES}`
+        : `X/${MAX_CLUES}`,
+      guesses: dailyGuesses,
+    });
+  }, [mode, answerName, isDone, todayResult, dailyGuesses, onCompleteDaily]);
 
   const handleShare = async () => {
     const num = getPuzzleNumber(dateKey);
