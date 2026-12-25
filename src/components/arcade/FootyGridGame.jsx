@@ -40,6 +40,7 @@ const PUZZLE_FORMAT_META = {
   curveball: { label: "🎯 Curveball Grid", desc: "Clubs + Tough Stats & Curveball" },
   clubxclub: { label: "🔥 Pure Club × Club", desc: "All 9 squares are Club Crossovers" },
   wildcard: { label: "⚡ Wildcard Grid", desc: "Milestones & Curveballs on both axes" },
+  christmas: { label: "🎅 Christmas Special Grid", desc: "Have a Darren Jolly Christmas!" },
 };
 
 let cachedData = null;
@@ -76,6 +77,9 @@ function playerMatchesCrit(pl, critId, milestones) {
   if (critId.startsWith("c:")) {
     return pl[1].includes(critId.slice(2));
   }
+  if (!critId.includes(":")) {
+    return pl[1].includes(critId);
+  }
   switch (critId) {
     case "m:clubs3":
       return pl[1].length >= 3;
@@ -107,8 +111,8 @@ function playerMatchesCrit(pl, critId, milestones) {
 }
 
 function CritHeader({ critId, milestones }) {
-  if (critId.startsWith("c:")) {
-    const code = critId.slice(2);
+  if (critId.startsWith("c:") || !critId.includes(":")) {
+    const code = critId.startsWith("c:") ? critId.slice(2) : critId;
     return (
       <div className="fg-crit">
         <ClubBadge code={code} showCode={false} />
@@ -157,10 +161,26 @@ export function FootyGridGame({
       };
     }
     const draft = readArcadeDraft(currentSeat, "grid", dateKey);
+    const cells =
+      Array.isArray(draft?.cells) && draft.cells.length === 9
+        ? draft.cells
+        : Array(9).fill(null);
+    const filled = cells.filter(Boolean).length;
+    if (String(dateKey || "") === "2026-12-25" && draft && !draft.xmasFix) {
+      const refunded = {
+        cells,
+        guessesUsed: filled,
+        gaveUp: false,
+        xmasFix: true,
+      };
+      saveArcadeDraft(currentSeat, "grid", dateKey, refunded);
+      return refunded;
+    }
     return {
-      cells: Array.isArray(draft?.cells) ? draft.cells : Array(9).fill(null),
+      cells,
       guessesUsed: Number(draft?.guessesUsed) || 0,
       gaveUp: Boolean(draft?.gaveUp),
+      xmasFix: Boolean(draft?.xmasFix),
     };
   });
 

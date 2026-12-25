@@ -15,7 +15,7 @@ export const FESTIVE_GRID_BY_DATE = {
   "2026-12-25": {
     badge: "🎅 Darren Jolly Christmas Grid",
     puzzle: [
-      ["SYD", "COL", "MEL"],
+      ["c:SYD", "c:COL", "c:MEL"],
       ["m:gf", "m:g200", "x:fn_j"],
       "christmas",
     ],
@@ -23,7 +23,7 @@ export const FESTIVE_GRID_BY_DATE = {
   "2026-12-26": {
     badge: "🎁 Boxing Day Red & Gold Grid",
     puzzle: [
-      ["GCS", "STK", "ESS"],
+      ["c:GCS", "c:STK", "c:ESS"],
       ["m:multi", "x:sn_s", "x:sn_b"],
       "christmas",
     ],
@@ -31,7 +31,7 @@ export const FESTIVE_GRID_BY_DATE = {
   "2026-12-27": {
     badge: "❄️ Winter Holidays Grid",
     puzzle: [
-      ["SYD", "HAW", "RIC"],
+      ["c:SYD", "c:HAW", "c:RIC"],
       ["m:gf", "x:sn_c", "x:sn_m"],
       "christmas",
     ],
