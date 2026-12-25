@@ -282,8 +282,50 @@ export function hashSeed(str) {
   return h >>> 0;
 }
 
+const CYCLE_START_DATE = "2026-12-26";
+
+/**
+ * Deterministic zero-repeat permutation cycle:
+ * Shuffles [0..length-1] per cycle so no puzzle ever repeats until every
+ * puzzle in the pool has been played, and avoids repeating the boundary item
+ * across consecutive cycles.
+ */
+export function seededCycleIndex(dateKey, salt, length) {
+  if (!length || length <= 0) return 0;
+  if (length === 1) return 0;
+  const dayNum = Math.max(0, getPuzzleNumber(dateKey) - 1);
+  const cycle = Math.floor(dayNum / length);
+  const pos = dayNum % length;
+
+  const buildPerm = (cyc) => {
+    const arr = Array.from({ length }, (_, i) => i);
+    const rng = seededRandom(`${salt}::cycle_${cyc}::len_${length}`);
+    for (let i = length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  };
+
+  const perm = buildPerm(cycle);
+  if (pos === 0 && cycle > 0) {
+    const prevLast = buildPerm(cycle - 1)[length - 1];
+    if (perm[0] === prevLast) {
+      const swap = perm[0];
+      perm[0] = perm[1];
+      perm[1] = swap;
+    }
+  }
+  return perm[pos];
+}
+
 export function seededIndex(dateKey, salt, length) {
   if (!length || length <= 0) return 0;
+  if (String(dateKey || "") >= CYCLE_START_DATE) {
+    return seededCycleIndex(dateKey, salt, length);
+  }
   return hashSeed(`${dateKey}::${salt}`) % length;
 }
 

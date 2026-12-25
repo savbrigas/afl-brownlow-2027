@@ -45,7 +45,7 @@ export const FESTIVE_FOOTYDLE_BY_DATE = {
 };
 
 export const FESTIVE_TOP10_BY_DATE = {
-  "2026-12-25": { index: 68, label: "🎅 Santa Red & White Special" },
-  "2026-12-26": { index: 59, label: "🎁 Boxing Day Grand Final Special" },
-  "2026-12-27": { index: 63, label: "❄️ Winter White Special" },
+  "2026-12-25": { id: "gf_goals", label: "🎅 Christmas Grand Final Special" },
+  "2026-12-26": { id: "mcg_goals", label: "🎁 Boxing Day at the MCG Special" },
+  "2026-12-27": { id: "gf_disp", label: "❄️ Winter Finals Legends Special" },
 };

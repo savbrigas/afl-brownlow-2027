@@ -58,6 +58,9 @@ export function Top10BlitzGame({
       };
     }
     const draft = readArcadeDraft(currentSeat, "top10", dateKey);
+    if (String(dateKey || "") === "2026-12-25" && !draft?.promptId) {
+      return { guesses: [], gaveUp: false };
+    }
     return {
       guesses: Array.isArray(draft?.guesses) ? draft.guesses : [],
       gaveUp: Boolean(draft?.gaveUp),
@@ -83,10 +86,11 @@ export function Top10BlitzGame({
       return data.prompts[practiceIdx % data.prompts.length];
     }
     const festiveTop = FESTIVE_TOP10_BY_DATE[String(dateKey || "")];
-    if (festiveTop && data.prompts[festiveTop.index]) {
-      return data.prompts[festiveTop.index];
+    if (festiveTop?.id) {
+      const found = data.prompts.find((p) => p.id === festiveTop.id);
+      if (found) return found;
     }
-    const idx = seededIndex(dateKey, "top10_v1", data.prompts.length);
+    const idx = seededIndex(dateKey, "top10_v2", data.prompts.length);
     return data.prompts[idx];
   }, [data, mode, practiceIdx, dateKey]);
 
@@ -210,7 +214,7 @@ export function Top10BlitzGame({
       return;
     }
 
-    const nextState = { ...dailyState, guesses: nextGuesses };
+    const nextState = { ...dailyState, guesses: nextGuesses, promptId: prompt.id };
     setDailyState(nextState);
     saveArcadeDraft(currentSeat, "top10", dateKey, nextState);
 
@@ -227,7 +231,7 @@ export function Top10BlitzGame({
       setPracticeState((prev) => ({ ...prev, gaveUp: true }));
       return;
     }
-    const nextState = { ...dailyState, gaveUp: true };
+    const nextState = { ...dailyState, gaveUp: true, promptId: prompt?.id || "" };
     setDailyState(nextState);
     saveArcadeDraft(currentSeat, "top10", dateKey, nextState);
     finalizeDaily(nextState.guesses, true);
