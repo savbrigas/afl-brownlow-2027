@@ -33,6 +33,7 @@ import {
   saveArchiveResult,
 } from "../lib/arcadeService";
 import { hapticTap } from "../lib/haptics";
+import { FESTIVE_GREETING, isFestivePeriod } from "../lib/festiveTheme";
 import { ArcadeAchievementToast } from "./arcade/ArcadeAchievementToast";
 import {
   ArcadeArenaStage,
@@ -1127,9 +1128,31 @@ export function DailyArcadeTab({
     ? getResultForDate(featuredGame.id, effectiveDateKey)
     : null;
 
+  const festive = isFestivePeriod(todayKey);
+
   return (
     <section className="tab-pane arc-hub nyt-hub">
       {arcadeNavBar}
+
+      {festive && (
+        <div className="xmas-hub-banner" role="region" aria-label="Christmas Greeting">
+          <div className="xmas-hub-lights" aria-hidden="true" />
+          <div className="xmas-hub-in">
+            <span className="xmas-hub-ico" aria-hidden="true">
+              🎄
+            </span>
+            <div className="xmas-hub-txt">
+              <strong>{FESTIVE_GREETING}</strong>
+              <span>
+                ❄️ Special Christmas &amp; Holidays edition puzzles live Dec 25–27
+              </span>
+            </div>
+            <span className="xmas-hub-ico" aria-hidden="true">
+              🎅
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Top NYT-Games-Style Supporter Vault Payment Banner */}
       {isPublicMode && !hasVault && (

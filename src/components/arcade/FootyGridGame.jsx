@@ -13,6 +13,7 @@ import {
 import { shortPlayerName } from "../../lib/format";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { shareResult } from "../../lib/arcadeShare";
+import { FESTIVE_GRID_BY_DATE } from "../../lib/festiveTheme";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -180,7 +181,11 @@ export function FootyGridGame({
     };
   }, []);
 
+  const festiveGrid =
+    mode === "daily" ? FESTIVE_GRID_BY_DATE[String(dateKey || "")] || null : null;
+
   const puzzle = useMemo(() => {
+    if (festiveGrid) return festiveGrid.puzzle;
     if (!data?.puzzles?.length) return null;
     if (mode === "practice") {
       return data.puzzles[practiceIdx % data.puzzles.length];
@@ -194,7 +199,7 @@ export function FootyGridGame({
     }
     const idx = seededIndex(dateKey, "grid_v2", data.puzzles.length);
     return data.puzzles[idx];
-  }, [data, mode, practiceIdx, dateKey]);
+  }, [festiveGrid, data, mode, practiceIdx, dateKey]);
 
   const active = mode === "daily" ? dailyState : practiceState;
   const filledCount = active.cells.filter(Boolean).length;

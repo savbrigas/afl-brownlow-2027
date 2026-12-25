@@ -40,6 +40,7 @@ import {
 import { calcPlayerProgression } from "../lib/arcadeProgression";
 import { calcStreak } from "../lib/arcadeStreak";
 import { readChallengeFromUrl } from "../lib/arcadeShare";
+import { FESTIVE_GREETING, isFestivePeriod } from "../lib/festiveTheme";
 
 function PublicProfileModal({
   initialProfile,
@@ -670,8 +671,22 @@ export function StandaloneArcadeApp() {
     }
   };
 
+  const festive = isFestivePeriod(todayKey);
+
   return (
-    <div className="app-shell nyt-arcade-theme">
+    <div
+      className="app-shell nyt-arcade-theme"
+      data-festive={festive ? "christmas" : undefined}
+    >
+      {festive && (
+        <div className="xmas-snow" aria-hidden="true">
+          {Array.from({ length: 18 }, (_, i) => (
+            <span key={i} className={`xmas-flake f-${i + 1}`}>
+              ❄
+            </span>
+          ))}
+        </div>
+      )}
       <header className="app-header">
         <div className="app-header-in arc-header-in">
           <div className="nyt-header-left">
@@ -861,6 +876,11 @@ export function StandaloneArcadeApp() {
 
       <footer className="arc-legal-footer" role="contentinfo">
         <div className="arc-legal-footer-in">
+          {festive && (
+            <div className="xmas-footer-greet">
+              🎄❄️ {FESTIVE_GREETING} 🎅🎁
+            </div>
+          )}
           <strong>Independent Fan Project — Not Affiliated with the AFL</strong>
           <span>
             Footy Daily Arcade is an unofficial, fan-created trivia &amp;

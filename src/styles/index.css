@@ -19786,3 +19786,168 @@ button.active .pill-cnt {
   -webkit-overflow-scrolling: touch;
   padding-right: 2px;
 }
+
+/* ============================================================================
+   Festive Christmas & Winter Theme (auto-expires after Dec 27, 2026 AEDT)
+   ============================================================================ */
+.app-shell[data-festive="christmas"] {
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(186, 230, 253, 0.28), transparent 42%),
+    radial-gradient(circle at 88% 4%, rgba(254, 202, 202, 0.22), transparent 38%),
+    radial-gradient(circle at 50% 100%, rgba(167, 243, 208, 0.16), transparent 45%);
+}
+[data-theme="dark"] .app-shell[data-festive="christmas"] {
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.14), transparent 42%),
+    radial-gradient(circle at 88% 4%, rgba(239, 68, 68, 0.12), transparent 38%),
+    radial-gradient(circle at 50% 100%, rgba(16, 185, 129, 0.1), transparent 45%);
+}
+.app-shell[data-festive="christmas"] .app-header {
+  border-bottom: 2px solid rgba(220, 38, 38, 0.35);
+  box-shadow: 0 3px 16px rgba(14, 165, 233, 0.08);
+}
+
+/* Lightweight falling snowflakes overlay */
+.xmas-snow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 40;
+}
+.xmas-flake {
+  position: absolute;
+  top: -24px;
+  color: rgba(148, 197, 240, 0.65);
+  font-size: 13px;
+  user-select: none;
+  animation: xmasFall linear infinite;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.65);
+}
+[data-theme="dark"] .xmas-flake {
+  color: rgba(224, 242, 254, 0.55);
+}
+.xmas-flake.f-1  { left: 4%;  font-size: 11px; animation-duration: 12s; animation-delay: 0s; }
+.xmas-flake.f-2  { left: 10%; font-size: 15px; animation-duration: 15s; animation-delay: -3s; }
+.xmas-flake.f-3  { left: 16%; font-size: 10px; animation-duration: 11s; animation-delay: -6s; }
+.xmas-flake.f-4  { left: 22%; font-size: 14px; animation-duration: 14s; animation-delay: -2s; }
+.xmas-flake.f-5  { left: 28%; font-size: 12px; animation-duration: 16s; animation-delay: -8s; }
+.xmas-flake.f-6  { left: 34%; font-size: 16px; animation-duration: 13s; animation-delay: -4s; }
+.xmas-flake.f-7  { left: 40%; font-size: 11px; animation-duration: 15s; animation-delay: -10s; }
+.xmas-flake.f-8  { left: 46%; font-size: 13px; animation-duration: 12s; animation-delay: -1s; }
+.xmas-flake.f-9  { left: 52%; font-size: 15px; animation-duration: 17s; animation-delay: -7s; }
+.xmas-flake.f-10 { left: 58%; font-size: 10px; animation-duration: 11s; animation-delay: -5s; }
+.xmas-flake.f-11 { left: 64%; font-size: 14px; animation-duration: 14s; animation-delay: -9s; }
+.xmas-flake.f-12 { left: 70%; font-size: 12px; animation-duration: 13s; animation-delay: -2.5s; }
+.xmas-flake.f-13 { left: 76%; font-size: 16px; animation-duration: 16s; animation-delay: -11s; }
+.xmas-flake.f-14 { left: 82%; font-size: 11px; animation-duration: 12s; animation-delay: -4.5s; }
+.xmas-flake.f-15 { left: 88%; font-size: 14px; animation-duration: 15s; animation-delay: -6.5s; }
+.xmas-flake.f-16 { left: 93%; font-size: 12px; animation-duration: 11s; animation-delay: -1.5s; }
+.xmas-flake.f-17 { left: 19%; font-size: 12px; animation-duration: 18s; animation-delay: -13s; }
+.xmas-flake.f-18 { left: 79%; font-size: 13px; animation-duration: 17s; animation-delay: -8.5s; }
+
+@keyframes xmasFall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.85;
+  }
+  90% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(24px, 102vh, 0) rotate(240deg);
+    opacity: 0;
+  }
+}
+
+/* Festive Winter Hub Banner */
+.xmas-hub-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  margin-bottom: 14px;
+  background: linear-gradient(135deg, #0f3d2e 0%, #14532d 46%, #991b1b 100%);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 6px 20px rgba(15, 61, 46, 0.22);
+  color: #ffffff;
+}
+.xmas-hub-lights {
+  height: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    #ef4444 0 14px,
+    #fbbf24 14px 28px,
+    #22c55e 28px 42px,
+    #38bdf8 42px 56px
+  );
+  opacity: 0.9;
+}
+.xmas-hub-in {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 11px 16px;
+  text-align: center;
+}
+.xmas-hub-ico {
+  font-size: 22px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.xmas-hub-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.xmas-hub-txt strong {
+  font-size: 15.5px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  color: #fef3c7;
+}
+.xmas-hub-txt span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+/* Festive edition badge inside themed games */
+.xmas-game-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: linear-gradient(90deg, #166534, #b91c1c);
+  color: #fef3c7;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.xmas-pg-signoff {
+  font-weight: 800;
+  color: #b91c1c;
+}
+[data-theme="dark"] .xmas-pg-signoff {
+  color: #fca5a5;
+}
+.xmas-footer-greet {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #166534;
+  margin-bottom: 4px;
+}
+[data-theme="dark"] .xmas-footer-greet {
+  color: #86efac;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snow {
+    display: none;
+  }
+}

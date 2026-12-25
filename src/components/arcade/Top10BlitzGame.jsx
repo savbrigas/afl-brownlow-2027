@@ -11,6 +11,7 @@ import {
 } from "../../lib/arcadeEngine";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { shareResult } from "../../lib/arcadeShare";
+import { FESTIVE_TOP10_BY_DATE } from "../../lib/festiveTheme";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 
@@ -80,6 +81,10 @@ export function Top10BlitzGame({
     if (!data?.prompts?.length) return null;
     if (mode === "practice") {
       return data.prompts[practiceIdx % data.prompts.length];
+    }
+    const festiveTop = FESTIVE_TOP10_BY_DATE[String(dateKey || "")];
+    if (festiveTop && data.prompts[festiveTop.index]) {
+      return data.prompts[festiveTop.index];
     }
     const idx = seededIndex(dateKey, "top10_v1", data.prompts.length);
     return data.prompts[idx];

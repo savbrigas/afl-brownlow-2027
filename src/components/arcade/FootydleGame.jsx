@@ -9,6 +9,7 @@ import {
 } from "../../lib/arcadeEngine";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { shareResult } from "../../lib/arcadeShare";
+import { FESTIVE_FOOTYDLE_BY_DATE } from "../../lib/festiveTheme";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 import { StageDistributionCard } from "./ArcadeCrowdStats";
@@ -230,9 +231,13 @@ export function FootydleGame({
     if (mode === "practice") {
       return mysteryPool[practiceIdx % mysteryPool.length];
     }
+    const festivePick = FESTIVE_FOOTYDLE_BY_DATE[String(dateKey || "")];
+    if (festivePick && byName[festivePick.name]) {
+      return byName[festivePick.name];
+    }
     const idx = seededIndex(dateKey, "footydle_v1", mysteryPool.length);
     return mysteryPool[idx];
-  }, [mysteryPool, mode, practiceIdx, dateKey]);
+  }, [mysteryPool, byName, mode, practiceIdx, dateKey]);
 
   const activeGuesses = mode === "daily" ? dailyGuesses : practiceGuesses;
   const guessObjs = activeGuesses.map((n) => byName[n]).filter(Boolean);

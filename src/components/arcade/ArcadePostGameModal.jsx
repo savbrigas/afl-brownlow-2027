@@ -4,6 +4,7 @@ import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { shareResult } from "../../lib/arcadeShare";
 import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
+import { FESTIVE_GREETING, isFestivePeriod } from "../../lib/festiveTheme";
 import { MidnightCountdown } from "./ArcadeDailyWidgets";
 import { ArcadeSubLeaderboard } from "./ArcadeSubLeaderboard";
 
@@ -511,6 +512,11 @@ export function ArcadePostGameModal({
               {comparison?.dailyBest?.isNewBestDay && (
                 <span className="arc-pg-daybest-tag">
                   🏆 New Best Day ({comparison.dailyBest.todayPts.toLocaleString()} pts)
+                </span>
+              )}
+              {isFestivePeriod(todayKey) && (
+                <span className="xmas-pg-signoff">
+                  🎄 {FESTIVE_GREETING}
                 </span>
               )}
             </div>
