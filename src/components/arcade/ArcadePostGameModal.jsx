@@ -36,6 +36,7 @@ export function ArcadePostGameModal({
   onPlayNext,
   onViewLeaderboard,
   onOpenTrophies,
+  onReportBug,
   onToast,
   onClose,
   playerName = "",
@@ -518,6 +519,19 @@ export function ArcadePostGameModal({
                 <span className="xmas-pg-signoff">
                   🎄 {FESTIVE_GREETING}
                 </span>
+              )}
+              {onReportBug && (
+                <button
+                  type="button"
+                  className="arc-pg-bug-link"
+                  onClick={() => {
+                    hapticTap(5);
+                    onClose?.();
+                    onReportBug?.();
+                  }}
+                >
+                  Report a bug
+                </button>
               )}
             </div>
           </>

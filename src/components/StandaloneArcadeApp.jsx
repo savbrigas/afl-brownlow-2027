@@ -906,6 +906,7 @@ export function StandaloneArcadeApp() {
             onArchiveOpenChange={setArchivePickerOpen}
             controlledPlayerCard={selectedPlayerCard}
             onPlayerCardChange={setSelectedPlayerCard}
+            onReportBug={() => setFeedbackOpen(true)}
             hideInPageNav
             hideHubProgressRing
           />

@@ -185,6 +185,7 @@ export function DailyArcadeTab({
   onArchiveOpenChange,
   controlledPlayerCard,
   onPlayerCardChange,
+  onReportBug,
   hideDesktopNav = false,
   hideInPageNav = false,
   hideHubProgressRing = false,
@@ -1078,6 +1079,7 @@ export function DailyArcadeTab({
               onPlayNext={openGame}
               onViewLeaderboard={() => handleNavLeaderboard("all")}
               onOpenTrophies={openMyTrophies}
+              onReportBug={onReportBug}
               onToast={onToast}
               playerName={playerName}
               onClose={() => setPostGamePopup(null)}

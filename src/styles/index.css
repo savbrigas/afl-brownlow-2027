@@ -19980,3 +19980,20 @@ button.active .pill-cnt {
   text-align: center;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
+
+.arc-pg-bug-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 11px;
+  color: var(--mut);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.arc-pg-bug-link:hover {
+  color: var(--fg);
+  opacity: 1;
+}
