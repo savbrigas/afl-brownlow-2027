@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { CONFIG, DEFAULT_THEME, clubColor, clubName } from "../data/config";
 import {
   ARCADE_CATEGORIES,
@@ -41,6 +41,17 @@ import { calcPlayerProgression } from "../lib/arcadeProgression";
 import { calcStreak } from "../lib/arcadeStreak";
 import { readChallengeFromUrl } from "../lib/arcadeShare";
 import { FESTIVE_GREETING, isFestivePeriod } from "../lib/festiveTheme";
+
+const ArcadeFeedbackModal = lazy(() =>
+  import("./arcade/ArcadeFeedbackModal").then((m) => ({
+    default: m.ArcadeFeedbackModal,
+  }))
+);
+const ArcadeAdminInboxModal = lazy(() =>
+  import("./arcade/ArcadeAdminInboxModal").then((m) => ({
+    default: m.ArcadeAdminInboxModal,
+  }))
+);
 
 function PublicProfileModal({
   initialProfile,
@@ -296,6 +307,9 @@ export function StandaloneArcadeApp() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [archivePickerOpen, setArchivePickerOpen] = useState(false);
   const [selectedPlayerCard, setSelectedPlayerCard] = useState(null);
+  const [feedbackList, setFeedbackList] = useState([]);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [adminInboxOpen, setAdminInboxOpen] = useState(false);
   const [todayKey, setTodayKey] = useState(() => getMelbourneDateKey());
 
   useEffect(() => {
@@ -457,6 +471,9 @@ export function StandaloneArcadeApp() {
           setArcadeRows(res.rows || []);
           if (res.moderationConfig) {
             setModerationConfig(res.moderationConfig);
+          }
+          if (Array.isArray(res.feedback)) {
+            setFeedbackList(res.feedback);
           }
           // Hydrate cloud account prefs from the same fetchScores payload (zero extra DB query)
           if (!syncedCloudPrefsOnce && res.accounts) {
@@ -651,7 +668,7 @@ export function StandaloneArcadeApp() {
       player_id: enrichedProfile.playerId,
       nickname: enrichedProfile.nickname,
       club: enrichedProfile.club || "",
-      is_crew: false,
+      is_crew: Boolean(enrichedProfile.isCrew),
       is_supporter: Boolean(enrichedProfile.isSupporter),
       game_id: gameId,
       date_key: dateKey,
@@ -817,6 +834,27 @@ export function StandaloneArcadeApp() {
               </button>
             )}
 
+            {(profile?.playerId === "crew:Gunners" ||
+              profile?.nickname?.trim().toLowerCase() === "gunners") && (
+              <button
+                type="button"
+                className="refresh-btn nf-theme-btn arc-admin-inbox-btn"
+                onClick={() => {
+                  hapticTap(6);
+                  setAdminInboxOpen(true);
+                }}
+                aria-label="Open Gunners Admin Inbox"
+                title="Gunners Admin Inbox & Brownlow Account Link"
+              >
+                📬
+                {feedbackList.filter((f) => f.status !== "resolved").length > 0 && (
+                  <span className="arc-inbox-dot">
+                    {feedbackList.filter((f) => f.status !== "resolved").length}
+                  </span>
+                )}
+              </button>
+            )}
+
             {showCrewLink && (
               <a
                 href="/"
@@ -881,6 +919,34 @@ export function StandaloneArcadeApp() {
               🎄❄️ {FESTIVE_GREETING} 🎅🎁
             </div>
           )}
+          <div className="arc-footer-actions">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                hapticTap(6);
+                setFeedbackOpen(true);
+              }}
+            >
+              🐛 Report Bug / Feedback
+            </button>
+            {(profile?.playerId === "crew:Gunners" ||
+              profile?.nickname?.trim().toLowerCase() === "gunners") && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  hapticTap(6);
+                  setAdminInboxOpen(true);
+                }}
+              >
+                📬 Gunners Admin Inbox
+                {feedbackList.filter((f) => f.status !== "resolved").length > 0
+                  ? ` (${feedbackList.filter((f) => f.status !== "resolved").length})`
+                  : ""}
+              </button>
+            )}
+          </div>
           <strong>Independent Fan Project — Not Affiliated with the AFL</strong>
           <span>
             Footy Daily Arcade is an unofficial, fan-created trivia &amp;
@@ -891,6 +957,41 @@ export function StandaloneArcadeApp() {
           </span>
         </div>
       </footer>
+
+      {feedbackOpen && (
+        <Suspense fallback={null}>
+          <ArcadeFeedbackModal
+            profile={profile}
+            activeGameId={activeGameId}
+            dateKey={todayKey}
+            onToast={addToast}
+            onSubmitted={(nextList) => {
+              if (Array.isArray(nextList)) setFeedbackList(nextList);
+            }}
+            onClose={() => setFeedbackOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {adminInboxOpen && (
+        <Suspense fallback={null}>
+          <ArcadeAdminInboxModal
+            profile={profile}
+            feedbackList={feedbackList}
+            onFeedbackUpdated={(nextList) => {
+              if (Array.isArray(nextList)) setFeedbackList(nextList);
+            }}
+            onCrewLinked={(res) => {
+              if (res?.profile) setProfile(res.profile);
+              if (Array.isArray(res?.rows)) setArcadeRows(res.rows);
+              setVaultUnlocked(true);
+              setSyncRevision((n) => n + 1);
+            }}
+            onToast={addToast}
+            onClose={() => setAdminInboxOpen(false)}
+          />
+        </Suspense>
+      )}
 
       <ArcadeMobileDrawer
         open={drawerOpen}

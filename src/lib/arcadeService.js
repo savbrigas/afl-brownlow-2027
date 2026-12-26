@@ -213,13 +213,15 @@ export function readPublicArcadeProfile() {
   try {
     const raw = JSON.parse(localStorage.getItem(PUBLIC_PROFILE_KEY) || "null");
     if (raw && raw.playerId && raw.nickname) {
+      const pid = String(raw.playerId);
+      const isCrewId = pid.startsWith("crew:");
       return {
-        playerId: String(raw.playerId),
+        playerId: pid,
         nickname: String(raw.nickname).trim(),
         club: raw.club && CONFIG.CLUBS[raw.club] ? raw.club : "",
         darkMode: Boolean(raw.darkMode),
-        isSupporter: Boolean(raw.isSupporter) || readVaultAccess().unlocked,
-        isCrew: false,
+        isSupporter: Boolean(raw.isSupporter) || isCrewId || readVaultAccess().unlocked,
+        isCrew: Boolean(raw.isCrew || isCrewId),
       };
     }
   } catch {
@@ -234,17 +236,20 @@ export function savePublicArcadeProfile({
   club = "",
   darkMode = false,
   isSupporter = false,
+  isCrew = false,
   extraBlockedWords = [],
 }) {
-  const check = validateUsername(nickname, extraBlockedWords);
-  const safeName = check.ok ? check.cleaned : "Footy Fan";
+  const pid = playerId || generatePublicId();
+  const isCrewId = Boolean(isCrew || String(pid).startsWith("crew:"));
+  const check = isCrewId ? { ok: true, cleaned: String(nickname || "").trim() } : validateUsername(nickname, extraBlockedWords);
+  const safeName = check.ok && check.cleaned ? check.cleaned : "Footy Fan";
   const clean = {
-    playerId: playerId || generatePublicId(),
+    playerId: pid,
     nickname: safeName,
     club: club && CONFIG.CLUBS[club] ? club : "",
     darkMode: Boolean(darkMode),
-    isSupporter: Boolean(isSupporter) || readVaultAccess().unlocked,
-    isCrew: false,
+    isSupporter: Boolean(isSupporter) || isCrewId || readVaultAccess().unlocked,
+    isCrew: isCrewId,
   };
   try {
     localStorage.setItem(PUBLIC_PROFILE_KEY, JSON.stringify(clean));
@@ -499,6 +504,9 @@ export const arcadeService = {
       typeof remoteTheme.arcadeAccounts === "object"
         ? remoteTheme.arcadeAccounts
         : {};
+    const feedback = Array.isArray(remoteTheme.arcadeFeedback)
+      ? remoteTheme.arcadeFeedback
+      : [];
 
     return {
       rows: merged,
@@ -506,6 +514,7 @@ export const arcadeService = {
       vaultConfig: { supporters, vipCode },
       moderationConfig: modConfig,
       accounts,
+      feedback,
     };
   },
 
@@ -1106,6 +1115,264 @@ export const arcadeService = {
     if (writeErr) throw new Error(writeErr.message);
     writeLocalRows(unpackArcadeRowsMap(nextMap));
     return { moderationConfig: nextMod, removedCount, renamedCount };
+  },
+
+  async submitFeedback({
+    type = "bug",
+    gameId = "general",
+    message = "",
+    nickname = "Anonymous",
+    playerId = "",
+    dateKey = "",
+    device = "",
+  }) {
+    const cleanMsg = String(message || "").trim().slice(0, 600);
+    if (cleanMsg.length < 5) {
+      throw new Error("Please include a short description.");
+    }
+    const entry = {
+      id: `fb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      type: ["bug", "stat", "idea"].includes(type) ? type : "bug",
+      gameId: String(gameId || "general").slice(0, 32),
+      message: cleanMsg,
+      nickname: String(nickname || "Anonymous").trim().slice(0, 32),
+      playerId: String(playerId || "").slice(0, 64),
+      dateKey: String(dateKey || "").slice(0, 12),
+      device: String(device || "").slice(0, 20),
+      status: "open",
+      ts: new Date().toISOString(),
+    };
+    if (!isSupabaseConfigured) {
+      return { entry, feedback: [entry] };
+    }
+    const { data: curRow, error: readErr } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+    if (readErr) throw new Error(readErr.message);
+
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const prev = Array.isArray(baseTheme.arcadeFeedback)
+      ? baseTheme.arcadeFeedback
+      : [];
+    const next = [entry, ...prev].slice(0, 200);
+
+    const { error: writeErr } = await supabase
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: { ...baseTheme, arcadeFeedback: next },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    if (writeErr) throw new Error(writeErr.message);
+    return { entry, feedback: next };
+  },
+
+  async updateFeedbackStatus(id, status = "resolved") {
+    if (!isSupabaseConfigured || !id) return [];
+    const { data: curRow, error: readErr } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+    if (readErr) throw new Error(readErr.message);
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const prev = Array.isArray(baseTheme.arcadeFeedback)
+      ? baseTheme.arcadeFeedback
+      : [];
+    const next = prev.map((f) =>
+      f.id === id ? { ...f, status: status === "resolved" ? "resolved" : "open" } : f
+    );
+    const { error: writeErr } = await supabase
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: { ...baseTheme, arcadeFeedback: next },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    if (writeErr) throw new Error(writeErr.message);
+    return next;
+  },
+
+  async deleteFeedback(id) {
+    if (!isSupabaseConfigured || !id) return [];
+    const { data: curRow, error: readErr } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+    if (readErr) throw new Error(readErr.message);
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const prev = Array.isArray(baseTheme.arcadeFeedback)
+      ? baseTheme.arcadeFeedback
+      : [];
+    const next = prev.filter((f) => f.id !== id);
+    const { error: writeErr } = await supabase
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: { ...baseTheme, arcadeFeedback: next },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    if (writeErr) throw new Error(writeErr.message);
+    return next;
+  },
+
+  /**
+   * Unifies a public Arcade profile (e.g. pub:...) with a Brownlow Crew seat
+   * (e.g. crew:Gunners), merging all scores from both IDs (plus any legacy
+   * arcadeScores and any duplicate pub: rows with the exact same nickname)
+   * under crew:<seat> so the player has one unified identity across both sites.
+   */
+  async linkCrewAccount(publicProfile, crewSeat = "Gunners") {
+    const seat = String(crewSeat || "Gunners").trim();
+    const targetId = `crew:${seat}`;
+    const oldId = publicProfile?.playerId || "";
+    const seatLow = seat.toLowerCase();
+
+    const unifiedProfile = savePublicArcadeProfile({
+      playerId: targetId,
+      nickname: seat,
+      club: publicProfile?.club || "",
+      darkMode: Boolean(publicProfile?.darkMode),
+      isSupporter: true,
+      isCrew: true,
+    });
+    saveVaultAccess({
+      unlocked: true,
+      method: "crew",
+      label: `${seat} (Crew)`,
+    });
+
+    const migrateRow = (r) => ({
+      ...r,
+      player_id: targetId,
+      nickname: seat,
+      club: publicProfile?.club || r.club || "",
+      is_crew: true,
+      is_supporter: true,
+    });
+
+    const matchesGunners = (r) => {
+      if (!r?.player_id) return false;
+      if (r.player_id === targetId) return true;
+      if (oldId && r.player_id === oldId) return true;
+      if (
+        String(r.player_id).startsWith("pub:") &&
+        String(r.nickname || "").trim().toLowerCase() === seatLow
+      ) {
+        return true;
+      }
+      return false;
+    };
+
+    // Update local own rows immediately
+    const myLocalMigrated = [];
+    const seenLocal = new Map();
+    [...readMyLocalRows(), ...readLocalRows()].forEach((r) => {
+      if (!matchesGunners(r)) return;
+      const m = migrateRow(r);
+      const k = rowKey(m);
+      const prev = seenLocal.get(k);
+      if (!prev || (Number(m.score) || 0) >= (Number(prev.score) || 0)) {
+        seenLocal.set(k, m);
+      }
+    });
+    seenLocal.forEach((v) => myLocalMigrated.push(v));
+    writeMyLocalRows(myLocalMigrated);
+
+    if (!isSupabaseConfigured) {
+      const nextLocal = mergeArcadeRows(
+        myLocalMigrated,
+        readLocalRows().filter((r) => !matchesGunners(r))
+      );
+      writeLocalRows(nextLocal);
+      return {
+        profile: unifiedProfile,
+        rows: nextLocal,
+        mergedCount: myLocalMigrated.length,
+      };
+    }
+
+    const { data: curRow, error: readErr } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+    if (readErr) throw new Error(readErr.message);
+
+    const baseTheme = { ...DEFAULT_THEME, ...(curRow?.theme || {}) };
+    const prevMap =
+      baseTheme.arcadeRows && typeof baseTheme.arcadeRows === "object"
+        ? baseTheme.arcadeRows
+        : {};
+    const legacyRows = flattenLegacyArcadeScores(baseTheme.arcadeScores);
+
+    const nextMap = {};
+    let mergedCount = 0;
+
+    // 1. Copy all non-matching players untouched; collect matching rows into targetId
+    const targetBest = new Map();
+    Object.values(prevMap).forEach((r) => {
+      if (!r?.player_id || !r?.game_id || !r?.date_key) return;
+      if (matchesGunners(r)) {
+        const m = migrateRow(r);
+        const k = rowKey(m);
+        const prev = targetBest.get(k);
+        if (!prev || (Number(m.score) || 0) >= (Number(prev.score) || 0)) {
+          targetBest.set(k, m);
+        }
+      } else {
+        nextMap[rowKey(r)] = r;
+      }
+    });
+
+    // 2. Also include any legacy Brownlow crew:Gunners rows & local rows
+    [...legacyRows.filter(matchesGunners), ...myLocalMigrated].forEach((r) => {
+      const m = migrateRow(r);
+      const k = rowKey(m);
+      const prev = targetBest.get(k);
+      if (!prev || (Number(m.score) || 0) >= (Number(prev.score) || 0)) {
+        targetBest.set(k, m);
+      }
+    });
+
+    targetBest.forEach((v, k) => {
+      nextMap[k] = v;
+      mergedCount += 1;
+    });
+
+    const { error: writeErr } = await supabase
+      .from("app_settings")
+      .upsert(
+        {
+          id: "global",
+          theme: { ...baseTheme, arcadeRows: nextMap },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    if (writeErr) throw new Error(writeErr.message);
+
+    const allRows = unpackArcadeRowsMap(nextMap);
+    writeMyLocalRows(Array.from(targetBest.values()));
+    writeLocalRows(allRows);
+
+    return {
+      profile: unifiedProfile,
+      rows: allRows,
+      mergedCount,
+    };
   },
 
   subscribeScores(onChange) {
