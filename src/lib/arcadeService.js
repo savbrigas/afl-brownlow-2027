@@ -841,6 +841,27 @@ export const arcadeService = {
           break;
         }
       }
+      // Non-blocking Stage 4 progression pack sync hook (strictly gated server-side
+      // to allowlisted test users; returns silent no-op for live players).
+      if (typeof fetch === "function" && profile?.playerId) {
+        try {
+          fetch("/api/progression/sync-packs", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-arcade-player-id": profile.playerId,
+            },
+            body: JSON.stringify({
+              playerId: profile.playerId,
+              dateKey,
+              initializeBaseline: true,
+            }),
+          }).catch(() => {});
+        } catch {
+          // ignore network/environment errors so score saves are never interrupted
+        }
+      }
+
       return { row, tableReady: true };
     };
 

@@ -104,6 +104,7 @@ export async function saveCardProfileAtomic(
       pity: row.pity,
       unopened_packs: row.unopened_packs,
       collection: row.collection,
+      progression_meta: row.progression_meta,
       updated_at: row.updated_at,
     })
     .eq("player_id", row.player_id)
@@ -115,6 +116,9 @@ export async function saveCardProfileAtomic(
   }
   if (typeof guards.expectedDraftTokens === "number") {
     query = query.eq("draft_tokens", guards.expectedDraftTokens);
+  }
+  if (guards.requireLoyaltyUnclaimed) {
+    query = query.is("loyalty_grant_version", null);
   }
   if (
     typeof guards.requireUnownedCardId === "string" &&

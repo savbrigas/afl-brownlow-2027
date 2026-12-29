@@ -95,6 +95,37 @@ export function createDefaultCardProfile(
     },
     unopenedPacks: [],
     collection: {},
+    badges: [],
+    grantLedger: {
+      dailyPlay: {},
+      cleanSweep: {},
+      highestGrantedLevel: 0,
+      podiums: {},
+      achievementTiers: {},
+    },
+  };
+}
+
+function normalizeGrantLedger(rawLedger) {
+  const src = rawLedger && typeof rawLedger === "object" ? rawLedger : {};
+  const cleanBoolMap = (obj) => {
+    const out = {};
+    if (obj && typeof obj === "object") {
+      for (const [k, v] of Object.entries(obj)) {
+        if (k && v) out[String(k)] = true;
+      }
+    }
+    return out;
+  };
+  return {
+    dailyPlay: cleanBoolMap(src.dailyPlay),
+    cleanSweep: cleanBoolMap(src.cleanSweep),
+    highestGrantedLevel: Math.max(
+      0,
+      Math.floor(Number(src.highestGrantedLevel) || 0)
+    ),
+    podiums: cleanBoolMap(src.podiums),
+    achievementTiers: cleanBoolMap(src.achievementTiers),
   };
 }
 
@@ -172,6 +203,14 @@ export function normalizeCardProfile(
     }
   }
 
+  const badges = Array.isArray(raw.badges)
+    ? Array.from(
+        new Set(raw.badges.map((b) => String(b || "").trim()).filter(Boolean))
+      )
+    : [];
+
+  const grantLedger = normalizeGrantLedger(raw.grantLedger);
+
   return {
     playerId: base.playerId,
     season: base.season,
@@ -185,6 +224,8 @@ export function normalizeCardProfile(
     pity,
     unopenedPacks,
     collection,
+    badges,
+    grantLedger,
     ...(raw.updatedAt ? { updatedAt: String(raw.updatedAt) } : {}),
   };
 }
@@ -200,6 +241,10 @@ export function rowToCardProfile(
   if (!row || typeof row !== "object") {
     return createDefaultCardProfile(fallbackPlayerId, fallbackSeason);
   }
+  const meta =
+    row.progression_meta && typeof row.progression_meta === "object"
+      ? row.progression_meta
+      : {};
   return normalizeCardProfile(
     {
       playerId: row.player_id || fallbackPlayerId,
@@ -211,6 +256,8 @@ export function rowToCardProfile(
       pity: row.pity,
       unopenedPacks: row.unopened_packs,
       collection: row.collection,
+      badges: meta.badges,
+      grantLedger: meta.grantLedger,
       updatedAt: row.updated_at,
     },
     fallbackPlayerId,
@@ -233,6 +280,10 @@ export function cardProfileToRow(profile) {
     pity: norm.pity,
     unopened_packs: norm.unopenedPacks,
     collection: norm.collection,
+    progression_meta: {
+      badges: norm.badges,
+      grantLedger: norm.grantLedger,
+    },
     updated_at: new Date().toISOString(),
   };
 }

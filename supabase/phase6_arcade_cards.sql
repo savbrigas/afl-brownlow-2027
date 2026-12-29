@@ -14,10 +14,15 @@ create table if not exists public.arcade_card_collections (
   pity jsonb not null default '{"cardsSinceEpic":0,"cardsSinceLegendary":0}'::jsonb,
   unopened_packs jsonb not null default '[]'::jsonb,
   collection jsonb not null default '{}'::jsonb,
+  progression_meta jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   primary key (player_id, season)
 );
+
+-- Safe upgrade if table was already created during Stage 1
+alter table public.arcade_card_collections
+  add column if not exists progression_meta jsonb not null default '{}'::jsonb;
 
 create index if not exists idx_arcade_card_collections_player
   on public.arcade_card_collections (player_id);
