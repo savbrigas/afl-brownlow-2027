@@ -51,6 +51,7 @@ export function ClubBinderModal({
 
   const [activeTab, setActiveTab] = useState(initialTab); // binder | vault | shop | milestones
   const [viewMode, setViewMode] = useState("grid"); // grid | album (#11)
+  const [albumClubsExpanded, setAlbumClubsExpanded] = useState(false);
   const [clubSort, setClubSort] = useState("az"); // az | closest | missing (#14)
   const [albumSort, setAlbumSort] = useState("guernsey"); // guernsey | ovr (#11)
   const [selectedClub, setSelectedClub] = useState("ALL");
@@ -635,100 +636,135 @@ export function ClubBinderModal({
                   </div>
                 )}
 
-                {/* 18-Club Selector Tabs (with #12 Club Master trophy & #14 sorting) */}
-                <div
-                  className="binder-club-tabs"
-                  role="tablist"
-                  aria-label="AFL Clubs"
-                >
-                  {viewMode === "grid" && (
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={effectiveClub === "ALL"}
-                      className={`binder-club-tab ${
-                        effectiveClub === "ALL" ? "is-active" : ""
-                      }`}
-                      onClick={() => {
-                        hapticTap(4);
-                        setSelectedClub("ALL");
-                      }}
-                    >
-                      <div className="binder-club-tab-top">
-                        <span>ALL 18</span>
-                        <span>
-                          {completion.ownedUnique}/{completion.totalRoster}
-                        </span>
-                      </div>
-                      <div className="binder-club-mini-bar">
-                        <div
-                          className="binder-club-mini-fill"
-                          style={{
-                            width: `${Math.min(100, completion.completionPct || 0)}%`,
-                            background: "#2563eb",
-                          }}
-                        />
-                      </div>
-                    </button>
-                  )}
+                {/* Collapsible Club Selector Toggle in Album View */}
+                {viewMode === "album" && selectedClubBanner && (
+                  <button
+                    type="button"
+                    className="album-clubs-toggle"
+                    aria-expanded={albumClubsExpanded}
+                    onClick={() => {
+                      hapticTap(4);
+                      setAlbumClubsExpanded((v) => !v);
+                    }}
+                  >
+                    <span className="album-clubs-toggle-left">
+                      <span
+                        className="binder-club-dot"
+                        style={{ background: selectedClubBanner.swatch.primary }}
+                      />
+                      <span>
+                        {albumClubsExpanded ? "Hide Clubs" : "Jump to Club"}
+                      </span>
+                      <span className="album-clubs-toggle-meta">
+                        · {selectedClubBanner.swatch.name} (
+                        {selectedClubBanner.owned}/{selectedClubBanner.total})
+                      </span>
+                    </span>
+                    <span aria-hidden="true">
+                      {albumClubsExpanded ? "▴" : "▾"}
+                    </span>
+                  </button>
+                )}
 
-                  {sortedClubs.map((code) => {
-                    const sw = getClubSwatch(code);
-                    const cStat = completion.byClub?.[code] || {
-                      owned: 0,
-                      total: 0,
-                      pct: 0,
-                    };
-                    const isComplete = cStat.total > 0 && cStat.owned >= cStat.total;
-                    return (
+                {/* 18-Club Selector Tabs (with #12 Club Master trophy & #14 sorting) */}
+                {(viewMode === "grid" || albumClubsExpanded) && (
+                  <div
+                    className="binder-club-tabs"
+                    role="tablist"
+                    aria-label="AFL Clubs"
+                  >
+                    {viewMode === "grid" && (
                       <button
-                        key={code}
                         type="button"
                         role="tab"
-                        aria-selected={effectiveClub === code}
+                        aria-selected={effectiveClub === "ALL"}
                         className={`binder-club-tab ${
-                          effectiveClub === code ? "is-active" : ""
-                        } ${isComplete ? "is-complete" : ""}`}
+                          effectiveClub === "ALL" ? "is-active" : ""
+                        }`}
                         onClick={() => {
                           hapticTap(4);
-                          setSelectedClub(code);
+                          setSelectedClub("ALL");
                         }}
-                        title={`${sw.name}: ${cStat.owned} of ${cStat.total} (${cStat.pct}%)${
-                          isComplete ? " · 🏆 Club Master!" : ""
-                        }`}
                       >
                         <div className="binder-club-tab-top">
-                          <span
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 4,
-                            }}
-                          >
-                            <span
-                              className="binder-club-dot"
-                              style={{ background: sw.primary }}
-                            />
-                            {code}
-                            {isComplete && <span aria-label="Club Master">🏆</span>}
-                          </span>
+                          <span>ALL 18</span>
                           <span>
-                            {cStat.owned}/{cStat.total}
+                            {completion.ownedUnique}/{completion.totalRoster}
                           </span>
                         </div>
                         <div className="binder-club-mini-bar">
                           <div
                             className="binder-club-mini-fill"
                             style={{
-                              width: `${Math.min(100, cStat.pct || 0)}%`,
-                              background: isComplete ? "#f59e0b" : sw.primary,
+                              width: `${Math.min(100, completion.completionPct || 0)}%`,
+                              background: "#2563eb",
                             }}
                           />
                         </div>
                       </button>
-                    );
-                  })}
-                </div>
+                    )}
+
+                    {sortedClubs.map((code) => {
+                      const sw = getClubSwatch(code);
+                      const cStat = completion.byClub?.[code] || {
+                        owned: 0,
+                        total: 0,
+                        pct: 0,
+                      };
+                      const isComplete = cStat.total > 0 && cStat.owned >= cStat.total;
+                      return (
+                        <button
+                          key={code}
+                          type="button"
+                          role="tab"
+                          aria-selected={effectiveClub === code}
+                          className={`binder-club-tab ${
+                            effectiveClub === code ? "is-active" : ""
+                          } ${isComplete ? "is-complete" : ""}`}
+                          onClick={() => {
+                            hapticTap(4);
+                            setSelectedClub(code);
+                            if (viewMode === "album") {
+                              setAlbumClubsExpanded(false);
+                            }
+                          }}
+                          title={`${sw.name}: ${cStat.owned} of ${cStat.total} (${cStat.pct}%)${
+                            isComplete ? " · 🏆 Club Master!" : ""
+                          }`}
+                        >
+                          <div className="binder-club-tab-top">
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                              }}
+                            >
+                              <span
+                                className="binder-club-dot"
+                                style={{ background: sw.primary }}
+                              />
+                              {code}
+                              {isComplete && <span aria-label="Club Master">🏆</span>}
+                            </span>
+                            <span>
+                              {cStat.owned}/{cStat.total}
+                            </span>
+                          </div>
+                          <div className="binder-club-mini-bar">
+                            <div
+                              className="binder-club-mini-fill"
+                              style={{
+                                width: `${Math.min(100, cStat.pct || 0)}%`,
+                                background: isComplete ? "#f59e0b" : sw.primary,
+                              }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Club-Themed Guernsey Binder Banner (with #12 Club Master Ribbon) */}
                 {selectedClubBanner && (
