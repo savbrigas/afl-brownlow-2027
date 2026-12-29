@@ -44,6 +44,8 @@ import { calcPlayerProgression } from "../lib/arcadeProgression";
 import { calcStreak } from "../lib/arcadeStreak";
 import { readChallengeFromUrl } from "../lib/arcadeShare";
 import { FESTIVE_GREETING, isFestivePeriod } from "../lib/festiveTheme";
+import { fetchCardsSummary } from "../lib/cardsService";
+import { PackQueuePill } from "./cards/PackQueuePill";
 
 const ArcadeFeedbackModal = lazy(() =>
   import("./arcade/ArcadeFeedbackModal").then((m) => ({
@@ -53,6 +55,21 @@ const ArcadeFeedbackModal = lazy(() =>
 const ArcadeAdminInboxModal = lazy(() =>
   import("./arcade/ArcadeAdminInboxModal").then((m) => ({
     default: m.ArcadeAdminInboxModal,
+  }))
+);
+const FoundingCollectorModal = lazy(() =>
+  import("./cards/FoundingCollectorModal").then((m) => ({
+    default: m.FoundingCollectorModal,
+  }))
+);
+const PackOpeningTheatreModal = lazy(() =>
+  import("./cards/PackOpeningTheatreModal").then((m) => ({
+    default: m.PackOpeningTheatreModal,
+  }))
+);
+const ClubBinderModal = lazy(() =>
+  import("./cards/ClubBinderModal").then((m) => ({
+    default: m.ClubBinderModal,
   }))
 );
 
@@ -351,14 +368,85 @@ export function StandaloneArcadeApp() {
   }, []);
 
   const myPlayerId = profile?.playerId || "";
-  const myCareerTier = useMemo(
+  const myProgression = useMemo(
     () =>
       myPlayerId
         ? calcPlayerProgression(arcadeRows, myPlayerId, todayKey, {
             scope: "public",
-          }).careerTier
+          })
         : null,
     [arcadeRows, myPlayerId, todayKey]
+  );
+  const myCareerTier = myProgression?.careerTier || null;
+
+  // Phase 1 Player Cards state (strictly gated by server-side CARDS_FEATURE_ENABLED / testUserIds)
+  const [cardsEnabled, setCardsEnabled] = useState(false);
+  const [cardsSummary, setCardsSummary] = useState(null);
+  const [packTheatreOpen, setPackTheatreOpen] = useState(false);
+  const [binderOpen, setBinderOpen] = useState(false);
+  const [loyaltyDismissed, setLoyaltyDismissed] = useState(false);
+
+  const refreshCardsSummary = useCallback(async (pid) => {
+    const targetId = String(pid || "").trim();
+    if (!targetId) {
+      setCardsEnabled(false);
+      setCardsSummary(null);
+      return null;
+    }
+    const res = await fetchCardsSummary(targetId);
+    setCardsEnabled(Boolean(res.enabled));
+    setCardsSummary(res.enabled ? res.summary : null);
+    return res.enabled ? res.summary : null;
+  }, []);
+
+  useEffect(() => {
+    if (!myPlayerId) return undefined;
+    let active = true;
+    fetchCardsSummary(myPlayerId).then((res) => {
+      if (!active) return;
+      setCardsEnabled(Boolean(res.enabled));
+      setCardsSummary(res.enabled ? res.summary : null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [myPlayerId, syncRevision]);
+
+  const activeCardsEnabled = Boolean(myPlayerId && cardsEnabled);
+  const activeCardsSummary = myPlayerId ? cardsSummary : null;
+
+  const loyaltyHistory = useMemo(() => {
+    const seed = activeCardsSummary?.seedPreLaunchHistory;
+    if (seed && Number(seed.preLaunchXp) > 0) {
+      return {
+        preLaunchXp: seed.preLaunchXp,
+        level: seed.level,
+        podiums: seed.podiums || 0,
+        cleanSweeps: seed.cleanSweeps || 0,
+        achievements: Array.isArray(seed.achievements) ? seed.achievements : [],
+        favouriteClub: seed.favouriteClub || profile?.club || "",
+      };
+    }
+    if (!myProgression || !(myProgression.careerTier?.totalXp > 0)) return null;
+    return {
+      preLaunchXp: myProgression.careerTier.totalXp,
+      level: myProgression.careerTier.level,
+      podiums:
+        (myProgression.dailyOverallPodiums || 0) +
+        (myProgression.weeklyOverallPodiums || 0),
+      cleanSweeps: myProgression.cleanSweeps || 0,
+      achievements: myProgression.achievements || [],
+      favouriteClub: profile?.club || "",
+    };
+  }, [activeCardsSummary, myProgression, profile]);
+
+  const showLoyaltyModal = Boolean(
+    activeCardsEnabled &&
+      !loyaltyDismissed &&
+      activeCardsSummary &&
+      activeCardsSummary.loyaltyGrantVersion !== "cards_v1" &&
+      (activeCardsSummary.eligibleForLoyalty ||
+        (loyaltyHistory && loyaltyHistory.preLaunchXp > 0))
   );
 
   const needsCleanRename = Boolean(
@@ -703,6 +791,11 @@ export function StandaloneArcadeApp() {
       await arcadeService.saveScore(enrichedProfile, gameId, dateKey, result);
       if (result.won) fireConfetti();
       addToast(`Saved daily score (${result.summary} · ${result.score} pts)`);
+      if (cardsEnabled) {
+        window.setTimeout(() => {
+          refreshCardsSummary(enrichedProfile.playerId).catch(() => {});
+        }, 850);
+      }
     } catch (err) {
       addToast(err?.message || "Saved locally on this device");
     }
@@ -782,9 +875,27 @@ export function StandaloneArcadeApp() {
             onOpenGame={handleHeaderOpenGame}
             onOpenLeaderboard={handleHeaderOpenLeaderboard}
             onOpenArchive={handleHeaderOpenArchive}
+            onOpenCards={
+              activeCardsEnabled
+                ? () => {
+                    setBinderOpen(true);
+                    refreshCardsSummary(myPlayerId).catch(() => {});
+                  }
+                : undefined
+            }
           />
 
           <div className="header-actions nf-header-actions">
+            {activeCardsEnabled && (
+              <PackQueuePill
+                count={activeCardsSummary?.unopenedPacks?.length || 0}
+                onClick={() => {
+                  setPackTheatreOpen(true);
+                  refreshCardsSummary(myPlayerId).catch(() => {});
+                }}
+              />
+            )}
+
             <ArcadeStreakChip info={streakInfo} todayKey={todayKey} />
 
             <ArcadeFreeKickChip
@@ -1042,7 +1153,75 @@ export function StandaloneArcadeApp() {
         onToggleDark={handleToggleDark}
         onEditProfile={() => openProfileModal("profile")}
         onOpenSync={() => openProfileModal("sync")}
+        onOpenCards={
+          activeCardsEnabled
+            ? () => {
+                setBinderOpen(true);
+                refreshCardsSummary(myPlayerId).catch(() => {});
+              }
+            : undefined
+        }
+        onOpenPacks={
+          activeCardsEnabled
+            ? () => {
+                setPackTheatreOpen(true);
+                refreshCardsSummary(myPlayerId).catch(() => {});
+              }
+            : undefined
+        }
+        unopenedPackCount={activeCardsSummary?.unopenedPacks?.length || 0}
       />
+
+      {showLoyaltyModal && myPlayerId && (
+        <Suspense fallback={null}>
+          <FoundingCollectorModal
+            playerId={myPlayerId}
+            history={loyaltyHistory || {}}
+            onClaimed={() => {
+              refreshCardsSummary(myPlayerId).catch(() => {});
+            }}
+            onOpenPacks={() => {
+              setLoyaltyDismissed(true);
+              setPackTheatreOpen(true);
+              refreshCardsSummary(myPlayerId).catch(() => {});
+            }}
+            onClose={() => {
+              setLoyaltyDismissed(true);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {activeCardsEnabled && packTheatreOpen && myPlayerId && (
+        <Suspense fallback={null}>
+          <PackOpeningTheatreModal
+            playerId={myPlayerId}
+            summary={activeCardsSummary}
+            onPackOpened={() => {
+              refreshCardsSummary(myPlayerId).catch(() => {});
+            }}
+            onOpenBinder={() => {
+              setPackTheatreOpen(false);
+              setBinderOpen(true);
+              refreshCardsSummary(myPlayerId).catch(() => {});
+            }}
+            onClose={() => setPackTheatreOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {activeCardsEnabled && binderOpen && myPlayerId && (
+        <Suspense fallback={null}>
+          <ClubBinderModal
+            summary={activeCardsSummary}
+            onOpenPacks={() => {
+              setBinderOpen(false);
+              setPackTheatreOpen(true);
+            }}
+            onClose={() => setBinderOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {(profileOpen || needsCleanRename) && (
         <PublicProfileModal

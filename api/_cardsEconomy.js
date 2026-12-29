@@ -384,12 +384,19 @@ export function buildCollectionSummary(inputProfile, options = {}) {
   const completionPct =
     totalRoster > 0 ? Number(((ownedUnique / totalRoster) * 100).toFixed(2)) : 0;
 
+  const seedHistory = profile.seedPreLaunchHistory || null;
+  const eligibleForLoyalty =
+    profile.loyaltyGrantVersion !== "cards_v1" &&
+    Boolean(seedHistory && Number(seedHistory.preLaunchXp) > 0);
+
   return {
     season: profile.season,
     playerId: profile.playerId,
     draftTokens: profile.draftTokens,
     autoScrapDuplicates: profile.autoScrapDuplicates,
     loyaltyGrantVersion: profile.loyaltyGrantVersion,
+    eligibleForLoyalty,
+    ...(seedHistory ? { seedPreLaunchHistory: seedHistory } : {}),
     badges: profile.badges,
     pity: profile.pity,
     pinnedShowcase: profile.pinnedShowcase,

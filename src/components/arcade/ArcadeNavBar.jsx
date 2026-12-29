@@ -13,6 +13,7 @@ export function ArcadeNavBar({
   onOpenGame,
   onOpenLeaderboard,
   onOpenArchive,
+  onOpenCards,
 }) {
   const [openMenu, setOpenMenu] = useState(null); // "games" | "leaderboard" | category.id | null
   const navRef = useRef(null);
@@ -115,6 +116,20 @@ export function ArcadeNavBar({
                 }}
               >
                 <span>Archive</span>
+              </button>
+            )}
+
+            {onOpenCards && (
+              <button
+                type="button"
+                className="arc-nav-btn arc-nav-link"
+                onClick={() => {
+                  hapticTap(5);
+                  setOpenMenu(null);
+                  onOpenCards();
+                }}
+              >
+                <span>🃏 Cards</span>
               </button>
             )}
           </>

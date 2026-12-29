@@ -20,6 +20,9 @@ export function ArcadeMobileDrawer({
   onToggleDark,
   onEditProfile,
   onOpenSync,
+  onOpenCards,
+  onOpenPacks,
+  unopenedPackCount = 0,
 }) {
   const [lbExpanded, setLbExpanded] = useState(false);
 
@@ -128,6 +131,36 @@ export function ArcadeMobileDrawer({
                   </button>
                 ))}
               </div>
+            )}
+
+            {onOpenCards && (
+              <button
+                type="button"
+                className="nyt-drawer-item"
+                onClick={() => {
+                  hapticTap(6);
+                  onClose?.();
+                  onOpenCards();
+                }}
+              >
+                <span>📖 18-Club Card Binder</span>
+                <span className="nyt-drawer-meta">→</span>
+              </button>
+            )}
+
+            {onOpenPacks && unopenedPackCount > 0 && (
+              <button
+                type="button"
+                className="nyt-drawer-item"
+                onClick={() => {
+                  hapticTap(6);
+                  onClose?.();
+                  onOpenPacks();
+                }}
+              >
+                <span>🃏 Unopened Packs ({unopenedPackCount})</span>
+                <span className="nyt-drawer-meta">→</span>
+              </button>
             )}
           </div>
 
