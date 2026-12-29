@@ -8,6 +8,7 @@ import { CURRENT_CARDS_SEASON } from "./_cardsSchema.js";
 import { loadCardProfile, saveCardProfileAtomic } from "./_cardsStore.js";
 import { openPackOnProfile } from "./_packEngine.js";
 import {
+  buildCollectionSummary,
   buyClubPackOnProfile,
   craftCardOnProfile,
   scrapDuplicatesOnProfile,
@@ -429,20 +430,36 @@ async function handleLoyaltyClaim(req, res, body) {
     };
 
     if (history.preLaunchXp === undefined || history.preLaunchXp === null) {
-      const derived = await deriveUserArcadeStatsFromSupabase(
-        supabase,
-        gate.playerId
-      );
-      history = {
-        preLaunchXp: derived.totalXp,
-        level: history.level ?? derived.level,
-        podiums: history.podiums ?? derived.podiumsCount,
-        cleanSweeps: history.cleanSweeps ?? derived.cleanSweeps,
-        achievements: Array.isArray(history.achievements)
-          ? history.achievements
-          : [],
-        favouriteClub: history.favouriteClub || "",
-      };
+      if (profile.seedPreLaunchHistory?.preLaunchXp > 0) {
+        const seeded = profile.seedPreLaunchHistory;
+        history = {
+          preLaunchXp: seeded.preLaunchXp,
+          level: history.level ?? seeded.level,
+          podiums: history.podiums ?? seeded.podiums ?? 0,
+          cleanSweeps: history.cleanSweeps ?? seeded.cleanSweeps ?? 0,
+          achievements: Array.isArray(history.achievements)
+            ? history.achievements
+            : Array.isArray(seeded.achievements)
+              ? seeded.achievements
+              : [],
+          favouriteClub: history.favouriteClub || seeded.favouriteClub || "",
+        };
+      } else {
+        const derived = await deriveUserArcadeStatsFromSupabase(
+          supabase,
+          gate.playerId
+        );
+        history = {
+          preLaunchXp: derived.totalXp,
+          level: history.level ?? derived.level,
+          podiums: history.podiums ?? derived.podiumsCount,
+          cleanSweeps: history.cleanSweeps ?? derived.cleanSweeps,
+          achievements: Array.isArray(history.achievements)
+            ? history.achievements
+            : [],
+          favouriteClub: history.favouriteClub || "",
+        };
+      }
     }
 
     const outcome = claimLoyaltyOnProfile(profile, history);
@@ -599,39 +616,70 @@ async function handleProgressionSync(req, res, body) {
   }
 }
 
+async function handleSummary(req, res, body) {
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.userId || body?.playerId || req?.query?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+
+  const season = String(
+    req?.query?.season || body?.season || CURRENT_CARDS_SEASON
+  ).trim();
+
+  try {
+    const supabase = getServerSupabase();
+    const { profile } = await loadCardProfile(supabase, gate.playerId, season);
+    const summary = buildCollectionSummary(profile);
+    return res.status(200).json({
+      ok: true,
+      ...summary,
+    });
+  } catch (err) {
+    const status = Number(err?.status) || 500;
+    return res.status(status).json({
+      ok: false,
+      code: err?.code || "SUMMARY_ERROR",
+      error: err?.message || "Failed to load collection summary.",
+    });
+  }
+}
+
 const ACTION_ROUTES = {
-  "packs/open": handleOpenPack,
-  open: handleOpenPack,
-  "packs/buy-club": handleBuyClubPack,
-  "buy-club": handleBuyClubPack,
-  "collection/scrap": handleScrap,
-  scrap: handleScrap,
-  "collection/craft": handleCraft,
-  craft: handleCraft,
-  "collection/showcase": handleShowcase,
-  showcase: handleShowcase,
-  "loyalty/claim": handleLoyaltyClaim,
-  claim: handleLoyaltyClaim,
-  "progression/sync-packs": handleProgressionSync,
-  "sync-packs": handleProgressionSync,
+  summary: { handler: handleSummary, methods: ["GET", "POST"] },
+  "collection/summary": { handler: handleSummary, methods: ["GET", "POST"] },
+  "packs/open": { handler: handleOpenPack, methods: ["POST"] },
+  open: { handler: handleOpenPack, methods: ["POST"] },
+  "packs/buy-club": { handler: handleBuyClubPack, methods: ["POST"] },
+  "buy-club": { handler: handleBuyClubPack, methods: ["POST"] },
+  "collection/scrap": { handler: handleScrap, methods: ["POST"] },
+  scrap: { handler: handleScrap, methods: ["POST"] },
+  "collection/craft": { handler: handleCraft, methods: ["POST"] },
+  craft: { handler: handleCraft, methods: ["POST"] },
+  "collection/showcase": { handler: handleShowcase, methods: ["POST"] },
+  showcase: { handler: handleShowcase, methods: ["POST"] },
+  "loyalty/claim": { handler: handleLoyaltyClaim, methods: ["POST"] },
+  "loyalty-claim": { handler: handleLoyaltyClaim, methods: ["POST"] },
+  claim: { handler: handleLoyaltyClaim, methods: ["POST"] },
+  "progression/sync-packs": { handler: handleProgressionSync, methods: ["POST"] },
+  "sync-packs": { handler: handleProgressionSync, methods: ["POST"] },
 };
 
 export default async function handler(req, res) {
-  if (req.method !== "POST") {
-    return res.status(405).json({ ok: false, error: "Method not allowed" });
-  }
-
-  let body;
-  try {
-    body = parseJsonBody(req);
-  } catch {
-    return res.status(400).json({ ok: false, error: "Invalid JSON payload" });
+  let body = {};
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    try {
+      body = parseJsonBody(req);
+    } catch {
+      return res.status(400).json({ ok: false, error: "Invalid JSON payload" });
+    }
   }
 
   const action = resolveCardsAction(req, body);
-  const routeHandler = ACTION_ROUTES[action];
+  const route = ACTION_ROUTES[action];
 
-  if (!routeHandler) {
+  if (!route) {
     return res.status(404).json({
       ok: false,
       code: "UNKNOWN_CARDS_ACTION",
@@ -639,5 +687,9 @@ export default async function handler(req, res) {
     });
   }
 
-  return routeHandler(req, res, body);
+  if (!route.methods.includes(req.method)) {
+    return res.status(405).json({ ok: false, error: "Method not allowed" });
+  }
+
+  return route.handler(req, res, body);
 }

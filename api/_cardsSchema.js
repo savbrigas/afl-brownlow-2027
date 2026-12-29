@@ -210,6 +210,10 @@ export function normalizeCardProfile(
     : [];
 
   const grantLedger = normalizeGrantLedger(raw.grantLedger);
+  const seedPreLaunchHistory =
+    raw.seedPreLaunchHistory && typeof raw.seedPreLaunchHistory === "object"
+      ? raw.seedPreLaunchHistory
+      : null;
 
   return {
     playerId: base.playerId,
@@ -226,6 +230,7 @@ export function normalizeCardProfile(
     collection,
     badges,
     grantLedger,
+    ...(seedPreLaunchHistory ? { seedPreLaunchHistory } : {}),
     ...(raw.updatedAt ? { updatedAt: String(raw.updatedAt) } : {}),
   };
 }
@@ -258,6 +263,7 @@ export function rowToCardProfile(
       collection: row.collection,
       badges: meta.badges,
       grantLedger: meta.grantLedger,
+      seedPreLaunchHistory: meta.seedPreLaunchHistory,
       updatedAt: row.updated_at,
     },
     fallbackPlayerId,
@@ -270,6 +276,13 @@ export function rowToCardProfile(
  */
 export function cardProfileToRow(profile) {
   const norm = normalizeCardProfile(profile);
+  const progressionMeta = {
+    badges: norm.badges,
+    grantLedger: norm.grantLedger,
+    ...(norm.seedPreLaunchHistory
+      ? { seedPreLaunchHistory: norm.seedPreLaunchHistory }
+      : {}),
+  };
   return {
     player_id: norm.playerId,
     season: norm.season,
@@ -280,10 +293,7 @@ export function cardProfileToRow(profile) {
     pity: norm.pity,
     unopened_packs: norm.unopenedPacks,
     collection: norm.collection,
-    progression_meta: {
-      badges: norm.badges,
-      grantLedger: norm.grantLedger,
-    },
+    progression_meta: progressionMeta,
     updated_at: new Date().toISOString(),
   };
 }

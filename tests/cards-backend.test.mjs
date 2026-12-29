@@ -618,3 +618,96 @@ describe("Stage 4 — Progression Hooks, Daily Caps & Founding Collector Loyalty
     );
   });
 });
+
+describe("Stage 6 — Collection Summary & Test-User Seeding", () => {
+  it("blocks non-test users with 403 on GET /api/cards/summary", async () => {
+    const prevEnabled = process.env.CARDS_FEATURE_ENABLED;
+    const prevTestIds = process.env.CARDS_TEST_USER_IDS;
+    const prevPublic = process.env.CARDS_PUBLIC_ROLLOUT;
+    process.env.CARDS_FEATURE_ENABLED = "true";
+    process.env.CARDS_TEST_USER_IDS = "crew:Gunners";
+    process.env.CARDS_PUBLIC_ROLLOUT = "false";
+
+    try {
+      const res = makeMockRes();
+      await cardsHandler(
+        {
+          method: "GET",
+          query: { action: "summary" },
+          headers: { "x-arcade-player-id": "pub:live-player-999" },
+        },
+        res
+      );
+      assert.equal(res.statusCode, 403);
+      assert.equal(res.body.code, "CARDS_FEATURE_DISABLED");
+    } finally {
+      process.env.CARDS_FEATURE_ENABLED = prevEnabled ?? "";
+      process.env.CARDS_TEST_USER_IDS = prevTestIds ?? "";
+      process.env.CARDS_PUBLIC_ROLLOUT = prevPublic ?? "";
+    }
+  });
+
+  it("computes accurate overall, rarity, spareCount, and 18-club completion stats in summary", async () => {
+    const { buildCollectionSummary } = await import("../api/_cardsEconomy.js");
+    const c1 = roster.byRarity.common[0];
+    const c2 = roster.byRarity.legendary[0];
+
+    const profile = {
+      ...createDefaultCardProfile("crew:Gunners"),
+      draftTokens: 250,
+      pinnedShowcase: [c2.id],
+      collection: {
+        [c1.id]: {
+          totalPulled: 4,
+          spareCount: 3,
+          variant: "silver_foil",
+          firstPulledAt: "2026-12-29T00:00:00.000Z",
+        },
+        [c2.id]: {
+          totalPulled: 1,
+          spareCount: 0,
+          variant: "base",
+          firstPulledAt: "2026-12-29T00:00:00.000Z",
+        },
+      },
+    };
+
+    const summary = buildCollectionSummary(profile, { rosterIndex: roster });
+    assert.equal(summary.season, CURRENT_CARDS_SEASON);
+    assert.equal(summary.draftTokens, 250);
+    assert.equal(summary.completion.ownedUnique, 2);
+    assert.equal(summary.completion.totalRoster, roster.players.length);
+    assert.equal(summary.completion.totalSpareCount, 3);
+    assert.equal(summary.completion.totalScrapValue, 3 * SCRAP_TOKEN_VALUES.common);
+    assert.equal(summary.completion.byRarity.common.owned, 1);
+    assert.equal(summary.completion.byRarity.legendary.owned, 1);
+    assert.equal(Object.keys(summary.completion.byClub).length, 18);
+    assert.equal(summary.collection[c1.id].variant, "silver_foil");
+  });
+
+  it("builds valid Stage 6 seeded test profile with Lv 14 history, 250 tokens, and 5 starter packs", async () => {
+    const { buildSeededTestProfile } = await import("../scripts/seed-card-test-user.mjs");
+    const seeded = buildSeededTestProfile({
+      userId: "crew:Gunners",
+      clubId: "COL",
+      roster,
+    });
+    assert.equal(seeded.season, CURRENT_CARDS_SEASON);
+    assert.equal(seeded.draftTokens, 250);
+    assert.equal(seeded.autoScrapDuplicates, false);
+    assert.equal(seeded.loyaltyGrantVersion, null);
+    assert.equal(seeded.seedPreLaunchHistory.level, 14);
+    assert.equal(seeded.seedPreLaunchHistory.podiums, 1);
+    assert.equal(seeded.seedPreLaunchHistory.cleanSweeps, 1);
+    assert.equal(seeded.unopenedPacks.length, 5);
+    const packTypes = seeded.unopenedPacks.map((p) => `${p.size}_${p.tier}`);
+    assert.deepEqual(packTypes, [
+      "small_standard",
+      "large_standard",
+      "jumbo_gold",
+      "small_elite",
+      "small_club",
+    ]);
+    assert.equal(seeded.unopenedPacks[4].clubId, "COL");
+  });
+});

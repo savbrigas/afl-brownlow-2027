@@ -323,3 +323,86 @@ export function updateShowcaseOnProfile(inputProfile, params = {}) {
     pinnedShowcase: nextProfile.pinnedShowcase,
   };
 }
+
+/**
+ * Builds the full Stage 6 Collection Summary payload for GET /api/cards/summary:
+ *   - Core profile fields (season, draftTokens, autoScrapDuplicates, loyaltyGrantVersion, pity, pinnedShowcase, unopenedPacks, badges)
+ *   - Overall completion stats (unique owned / total 2027 roster, breakdown by rarity, total spareCount & scrap value)
+ *   - Per-club completion counts across all 18 AFL clubs
+ *   - Owned collection map (totalPulled, spareCount, variant, firstPulledAt)
+ */
+export function buildCollectionSummary(inputProfile, options = {}) {
+  const roster = options.rosterIndex || loadRosterIndex();
+  const profile = normalizeCardProfile(inputProfile);
+
+  const byRarity = {};
+  for (const r of RARITY_ORDER) {
+    byRarity[r] = {
+      owned: 0,
+      total: (roster.byRarity[r] || []).length,
+      spares: 0,
+    };
+  }
+
+  const sortedClubs = Array.from(roster.clubs).sort();
+  const byClub = {};
+  for (const club of sortedClubs) {
+    byClub[club] = { owned: 0, total: 0, pct: 0 };
+  }
+
+  let ownedUnique = 0;
+  let totalSpareCount = 0;
+  let totalScrapValue = 0;
+
+  for (const card of roster.players) {
+    if (byClub[card.club]) {
+      byClub[card.club].total += 1;
+    }
+    const entry = profile.collection[card.id];
+    if (entry && Number(entry.totalPulled) >= 1) {
+      ownedUnique += 1;
+      const spares = Math.max(0, Number(entry.spareCount) || 0);
+      totalSpareCount += spares;
+      totalScrapValue += spares * (SCRAP_TOKEN_VALUES[card.rarity] || 5);
+
+      if (byRarity[card.rarity]) {
+        byRarity[card.rarity].owned += 1;
+        byRarity[card.rarity].spares += spares;
+      }
+      if (byClub[card.club]) {
+        byClub[card.club].owned += 1;
+      }
+    }
+  }
+
+  for (const club of sortedClubs) {
+    const rec = byClub[club];
+    rec.pct = rec.total > 0 ? Number(((rec.owned / rec.total) * 100).toFixed(2)) : 0;
+  }
+
+  const totalRoster = roster.players.length;
+  const completionPct =
+    totalRoster > 0 ? Number(((ownedUnique / totalRoster) * 100).toFixed(2)) : 0;
+
+  return {
+    season: profile.season,
+    playerId: profile.playerId,
+    draftTokens: profile.draftTokens,
+    autoScrapDuplicates: profile.autoScrapDuplicates,
+    loyaltyGrantVersion: profile.loyaltyGrantVersion,
+    badges: profile.badges,
+    pity: profile.pity,
+    pinnedShowcase: profile.pinnedShowcase,
+    unopenedPacks: profile.unopenedPacks,
+    completion: {
+      ownedUnique,
+      totalRoster,
+      completionPct,
+      totalSpareCount,
+      totalScrapValue,
+      byRarity,
+      byClub,
+    },
+    collection: profile.collection,
+  };
+}
