@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 /**
- * Build script for src/data/afl_roster_2026.json
+ * Build script for src/data/afl_roster_2027.json
  *
- * Reuses existing AFL player datasets in the repo as the single source of truth
- * (zero hand-written player names):
- *   - src/data/arcadeFootydleData.js  (active roster: name, club, guernsey, pos, games, goals, age)
+ * Reuses existing 2027 AFL playing lists & stats datasets in the repo as the
+ * single source of truth (zero hand-written player names):
+ *   - src/data/players.js             (PLAYERS_BY_TEAM: official 2027 club lists)
+ *   - src/data/arcadeFootydleData.js  (guernsey, pos, games, goals, age, prevClubs)
+ *   - src/data/arcadeStatTargetData.js (2026 club column to detect 2026->2027 club movers)
  *   - src/data/breakoutBaseline.js    (2025–2026 form: g2526, avgBL2526, vpg2526, avgDi, avgCl, avgGl)
  *   - src/data/playerCareerBL.js      (career Brownlow profile: avgBL, peakBL, eliteCnt, strongCnt)
+ *
+ * Guernsey rules for 2027:
+ *   - New draftees / recruits without a confirmed number -> "TBA"
+ *   - Players who changed clubs between 2026 and 2027   -> "TBA" (until official 2027 numbers are set)
  *
  * Computes realistic, position-adjusted OVR ratings (55–94 max; 95–99 reserved for
  * future promo/special cards) and maps them into the 5 rarity tiers:
@@ -20,15 +26,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { PLAYERS_BY_TEAM } from "../src/data/players.js";
 import { FOOTYDLE_PLAYERS } from "../src/data/arcadeFootydleData.js";
+import { ST_PLAYERS } from "../src/data/arcadeStatTargetData.js";
 import { BREAKOUT_BASELINE } from "../src/data/breakoutBaseline.js";
 import { PLAYER_CAREER_BL } from "../src/data/playerCareerBL.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const OUTPUT_PATH = path.join(ROOT, "src", "data", "afl_roster_2026.json");
+const OUTPUT_PATH = path.join(ROOT, "src", "data", "afl_roster_2027.json");
 
-const SEASON = "2026";
+const SEASON = "2027";
 const MAX_BASE_OVR = 94;
 const MIN_BASE_OVR = 55;
 
@@ -88,26 +96,43 @@ function percentileMap(items, getVal) {
 }
 
 /**
- * Compute a position-fair raw talent score for every player using our existing
- * 2025–2026 baseline + career Brownlow match ratings + career games/goals.
+ * Build scored player records starting from the official 2027 playing lists
+ * (PLAYERS_BY_TEAM across all 18 AFL clubs).
  */
 function buildScoredPlayers() {
-  // Filter to official 18 AFL clubs (excludes TAS expansion placeholders)
-  const raw = FOOTYDLE_PLAYERS.filter((p) => OFFICIAL_18_CLUBS.has(p[1])).map(
-    (p) => {
-      const [
-        name,
-        club,
-        ,
-        guernsey,
-        age,
-        careerGames,
-        careerGoals,
-        debutYear,
-        pos,
-      ] = p;
+  const footydleMap = new Map(FOOTYDLE_PLAYERS.map((p) => [p[0], p]));
+  const club2026Map = new Map();
+  for (const row of ST_PLAYERS) {
+    if (typeof row[11] === "string" && row[11]) {
+      club2026Map.set(row[0], row[11]);
+    }
+  }
+
+  const raw = [];
+  for (const [club, list] of Object.entries(PLAYERS_BY_TEAM)) {
+    if (!OFFICIAL_18_CLUBS.has(club)) continue;
+    for (const name of list) {
+      const f = footydleMap.get(name) || null;
       const base = BREAKOUT_BASELINE[name] || null;
       const career = PLAYER_CAREER_BL[name] || null;
+      const prev2026Club = club2026Map.get(name) || "";
+
+      const rawJumper = f ? Number(f[3]) || 0 : 0;
+      const prevClubs = f && Array.isArray(f[2]) ? f[2] : [];
+      const changedClubFor2027 = Boolean(prev2026Club && prev2026Club !== club);
+      // Also flag players with previous clubs who didn't log a 2026 game at this club
+      // if their number isn't established yet
+      const isNewOrMoved =
+        rawJumper <= 0 ||
+        changedClubFor2027 ||
+        (!prev2026Club && prevClubs.length > 0 && (!f || (Number(f[5]) || 0) === 0));
+
+      const guernsey = isNewOrMoved ? "TBA" : rawJumper;
+      const pos = (f && f[8]) || "MID";
+      const age = f ? Number(f[4]) || 20 : 19;
+      const careerGames = f ? Number(f[5]) || 0 : 0;
+      const careerGoals = f ? Number(f[6]) || 0 : 0;
+      const debutYear = f ? Number(f[7]) || 2027 : 2027;
 
       const g2526 = base ? Number(base[0]) || 0 : 0;
       const avgBL2526 = base ? Number(base[1]) || 0 : 0;
@@ -128,8 +153,6 @@ function buildScoredPlayers() {
             (careerBLAvg || avgBL2526) * (0.85 - 0.65 * recWeight)
           : careerBLAvg * 0.78;
 
-      // Position-specific production signal so key defenders, forwards, and rucks
-      // are fairly compared against their positional peers rather than pure midfield disposals.
       let posSignal = effectiveBL;
       if (pos === "FWD") {
         posSignal =
@@ -149,28 +172,24 @@ function buildScoredPlayers() {
           vpg2526 * 20 +
           Math.min(careerGames, 220) * 0.04;
       } else {
-        // MID
-        posSignal =
-          effectiveBL * 0.72 +
-          vpg2526 * 20 +
-          avgDi2526 * 0.35;
+        posSignal = effectiveBL * 0.72 + vpg2526 * 20 + avgDi2526 * 0.35;
       }
 
-      // Reliability & proven AFL standing factor (prevents 1-game wonders from leaping stars)
       const expFactor =
         0.55 +
         0.25 * clamp(g2526 / 30, 0, 1) +
         0.2 * clamp(careerGames / 120, 0, 1);
 
-      return {
+      raw.push({
         name,
         club,
-        guernsey: Number(guernsey) || 0,
-        pos: pos || "MID",
-        age: Number(age) || 22,
-        careerGames: Number(careerGames) || 0,
-        careerGoals: Number(careerGoals) || 0,
-        debutYear: Number(debutYear) || 2026,
+        guernsey,
+        changedClubFor2027,
+        pos,
+        age,
+        careerGames,
+        careerGoals,
+        debutYear,
         g2526,
         avgBL2526,
         vpg2526,
@@ -180,11 +199,11 @@ function buildScoredPlayers() {
         strongCnt,
         effectiveBL,
         posSignal: posSignal * expFactor,
-      };
+      });
     }
-  );
+  }
 
-  // Compute within-position percentile so each role (MID/FWD/DEF/RUCK) has fair top-end representation
+  // Within-position percentile so DEF/FWD/RUCK/MID all have fair top-end representation
   const byPos = new Map();
   for (const pl of raw) {
     if (!byPos.has(pl.pos)) byPos.set(pl.pos, []);
@@ -199,13 +218,11 @@ function buildScoredPlayers() {
     }
   }
 
-  const globalBLPct = percentileMap(raw, (x) => x.effectiveBL * (0.6 + 0.4 * clamp(x.g2526 / 25, 0, 1)));
+  const globalBLPct = percentileMap(
+    raw,
+    (x) => x.effectiveBL * (0.6 + 0.4 * clamp(x.g2526 / 25, 0, 1))
+  );
 
-  // Final composite score blends:
-  //   45% positional percentile (fairness across DEF/FWD/RUCK/MID)
-  //   30% global Brownlow/rating percentile
-  //   15% superstar Brownlow vote / elite-game track record (separates true 92–94 Legendaries)
-  //   10% recent availability & career games
   for (const pl of raw) {
     const pPct = posPctMap.get(pl) ?? 0;
     const gPct = globalBLPct.get(pl) ?? 0;
@@ -216,9 +233,8 @@ function buildScoredPlayers() {
     const availSignal =
       clamp(pl.g2526 / 40, 0, 1) * 0.65 +
       clamp(pl.careerGames / 180, 0, 1) * 0.35;
-
-    // Slight age/games floor penalty for 0-game rookies so they naturally land in Common (55–64)
-    const rookiePenalty = pl.careerGames === 0 ? -0.18 : pl.careerGames < 10 ? -0.08 : 0;
+    const rookiePenalty =
+      pl.careerGames === 0 ? -0.18 : pl.careerGames < 10 ? -0.08 : 0;
 
     pl.composite =
       pPct * 0.45 +
@@ -244,7 +260,6 @@ function assignTiersAndOvr(sortedPlayers) {
   const targetRare = Math.round(total * 0.15); // ~15%
   const targetUncommon = Math.round(total * 0.25); // ~25%
 
-  // Partition purely by league-wide talent score (no per-club cap)
   const legendaryList = sortedPlayers.slice(0, targetLeg);
   const epicList = sortedPlayers.slice(targetLeg, targetLeg + targetEpic);
   const rareList = sortedPlayers.slice(
@@ -259,7 +274,6 @@ function assignTiersAndOvr(sortedPlayers) {
     targetLeg + targetEpic + targetRare + targetUncommon
   );
 
-  // Map each tier smoothly across its exact OVR range (highest composite -> top of range)
   const assignRange = (list, rarity, minOvr, maxOvr) => {
     const n = list.length;
     if (n === 0) return;
@@ -270,7 +284,6 @@ function assignTiersAndOvr(sortedPlayers) {
     list.forEach((pl, idx) => {
       let t;
       if (span > 1e-6) {
-        // Blend rank position and score position for smooth realistic spread
         const scoreT = (pl.composite - lo) / span;
         const rankT = n > 1 ? 1 - idx / (n - 1) : 1;
         t = scoreT * 0.65 + rankT * 0.35;
@@ -300,7 +313,6 @@ function buildRoster() {
   const scored = buildScoredPlayers();
   const rated = assignTiersAndOvr(scored);
 
-  // Generate unique, deterministic card IDs
   const idCounts = new Map();
   for (const pl of rated) {
     const baseId = makeBaseCardId(pl.name);
@@ -332,7 +344,6 @@ function buildRoster() {
     };
   });
 
-  // Sort output cleanly by club then descending OVR then name
   players.sort(
     (a, b) =>
       a.club.localeCompare(b.club) ||
@@ -343,9 +354,11 @@ function buildRoster() {
   const byRarity = { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0 };
   const byClub = {};
   const legByClub = {};
+  let tbaCount = 0;
   for (const p of players) {
     byRarity[p.rarity] = (byRarity[p.rarity] || 0) + 1;
     byClub[p.club] = (byClub[p.club] || 0) + 1;
+    if (p.guernsey === "TBA") tbaCount += 1;
     if (p.rarity === "legendary") {
       legByClub[p.club] = (legByClub[p.club] || 0) + 1;
     }
@@ -357,15 +370,15 @@ function buildRoster() {
     maxBaseOvr: MAX_BASE_OVR,
     totalPlayers: players.length,
     clubCount: Object.keys(byClub).length,
+    tbaGuernseyCount: tbaCount,
     rarityCounts: byRarity,
     players,
   };
 
   fs.writeFileSync(OUTPUT_PATH, `${JSON.stringify(output, null, 2)}\n`, "utf8");
 
-  // Print verification report
   console.log(
-    `Generated ${OUTPUT_PATH} (${players.length} players across ${output.clubCount} clubs)`
+    `Generated ${OUTPUT_PATH} (${players.length} players across ${output.clubCount} clubs, ${tbaCount} TBA guernseys)`
   );
   for (const r of ["legendary", "epic", "rare", "uncommon", "common"]) {
     const cnt = byRarity[r];
@@ -375,10 +388,11 @@ function buildRoster() {
   const legs = players
     .filter((p) => p.rarity === "legendary")
     .sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
-  console.log("\nLegendaries (92–94, max 2/club):");
+  console.log("\n2027 Legendaries (92–94, no per-club cap):");
   for (const p of legs) {
+    const gStr = p.guernsey === "TBA" ? "TBA" : `#${String(p.guernsey).padStart(2)}`;
     console.log(
-      `  ${String(p.ovr).padStart(2)} OVR | ${p.club} #${String(p.guernsey).padStart(2)} | ${p.pos.padEnd(4)} | ${p.name} (${p.id})`
+      `  ${String(p.ovr).padStart(2)} OVR | ${p.club} ${gStr.padStart(3)} | ${p.pos.padEnd(4)} | ${p.name} (${p.id})`
     );
   }
   console.log("\nLegendaries per club:", legByClub);

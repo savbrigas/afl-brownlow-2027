@@ -1,12 +1,12 @@
 -- Phase 6: AFL Player Cards & Pack Opening System (Season-Versioned Collection Schema)
 -- Run once in the Supabase SQL Editor before enabling Stage 2+ endpoints.
 --
--- Keyed by (player_id, season) so future seasons (e.g. '2027') launch as fresh albums
--- while preserving '2026' as a read-only legacy binder without further migrations.
+-- Keyed by (player_id, season) so future seasons (e.g. '2028') launch as fresh albums
+-- while preserving '2027' as a read-only legacy binder without further migrations.
 
 create table if not exists public.arcade_card_collections (
   player_id text not null,
-  season text not null default '2026',
+  season text not null default '2027',
   draft_tokens integer not null default 0 check (draft_tokens >= 0),
   auto_scrap_duplicates boolean not null default false,
   loyalty_grant_version text default null,

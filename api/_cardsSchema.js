@@ -40,7 +40,7 @@
  * @property {string} [updatedAt]
  */
 
-export const CURRENT_CARDS_SEASON = "2026";
+export const CURRENT_CARDS_SEASON = "2027";
 export const MAX_PINNED_SHOWCASE = 3;
 
 export const CARD_RARITIES = Object.freeze([
