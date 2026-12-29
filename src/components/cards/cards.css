@@ -1827,4 +1827,41 @@
   opacity: 0.72;
 }
 
+/* 2-Step Returning Player Launch Intro */
+.loyalty-hero.is-intro {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #1d4ed8 100%);
+}
+.loyalty-intro-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.loyalty-intro-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.1));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.2));
+}
+.loyalty-intro-ico {
+  font-size: 18px;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+.loyalty-intro-item strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+.loyalty-intro-item p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.38;
+  opacity: 0.84;
+}
+
+
 

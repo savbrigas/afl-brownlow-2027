@@ -21,6 +21,7 @@ export function FoundingCollectorModal({
   onOpenPacks,
   onClose,
 }) {
+  const [step, setStep] = useState("intro"); // intro | bonus
   const [claiming, setClaiming] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
@@ -67,13 +68,27 @@ export function FoundingCollectorModal({
         style={{ width: "min(520px, 95vw)" }}
         role="dialog"
         aria-modal="true"
-        aria-label="Founding Collector Loyalty Reward"
+        aria-label={
+          step === "intro" && !result
+            ? "New Mode: 2027 Player Cards"
+            : "Founding Collector Loyalty Reward"
+        }
       >
         <div className="mod-head">
           <div>
-            <div className="arc-kicker">2027 PLAYER CARDS LAUNCH</div>
+            <div className="arc-kicker">
+              {result
+                ? "2027 PLAYER CARDS"
+                : step === "intro"
+                  ? "NEW MODE · 1 OF 2"
+                  : "FOUNDING BONUS · 2 OF 2"}
+            </div>
             <h2 style={{ margin: "2px 0 0", fontSize: 19, fontWeight: 900 }}>
-              Founding Collector Reward
+              {result
+                ? "Bundle Claimed!"
+                : step === "intro"
+                  ? "Player Cards & Packs Have Arrived"
+                  : "Founding Collector Reward"}
             </h2>
           </div>
           <button
@@ -87,26 +102,85 @@ export function FoundingCollectorModal({
           </button>
         </div>
 
-        <div className="loyalty-hero">
-          <div className="loyalty-badge-pill">🏅 Founding Collector</div>
-          <h3 style={{ margin: "10px 0 4px", fontSize: 20, fontWeight: 900 }}>
-            {result
-              ? `Bundle Claimed (${result.tierBand})!`
-              : "Thanks for playing before launch!"}
-          </h3>
-          <p style={{ margin: 0, fontSize: 13, opacity: 0.92 }}>
-            {result
-              ? `${result.grantedPacks.length} packs added to your queue${
-                  result.tokensGranted > 0
-                    ? ` + ${result.tokensGranted} Draft Tokens`
-                    : ""
-                }.`
-              : "Your pre-launch XP, podiums, and clean sweeps unlock an exclusive Founding Collector starter bundle."}
-          </p>
-        </div>
-
-        {!result ? (
+        {/* STEP 1: Concise New Mode Intro */}
+        {!result && step === "intro" && (
           <>
+            <div className="loyalty-hero is-intro">
+              <div className="loyalty-badge-pill">🃏 Season 2027 · 897 Players</div>
+              <h3 style={{ margin: "9px 0 4px", fontSize: 19, fontWeight: 900 }}>
+                Collect all 18 AFL clubs — just by playing.
+              </h3>
+              <p style={{ margin: 0, fontSize: 12.5, opacity: 0.92 }}>
+                Every game you play in Footy Daily Arcade now earns sealed Player
+                Card Packs and Draft Tokens.
+              </p>
+            </div>
+
+            <div className="loyalty-intro-list">
+              <div className="loyalty-intro-item">
+                <span className="loyalty-intro-ico" aria-hidden="true">📦</span>
+                <div>
+                  <strong>Play &amp; Earn Packs</strong>
+                  <p>
+                    Finish 3+ daily games, hit a 12-for-12 sweep, level up, or
+                    podium to earn Standard, Gold &amp; Elite packs.
+                  </p>
+                </div>
+              </div>
+              <div className="loyalty-intro-item">
+                <span className="loyalty-intro-ico" aria-hidden="true">✨</span>
+                <div>
+                  <strong>Build Your 18-Club Binder</strong>
+                  <p>
+                    Duplicates upgrade cards to <strong>Silver Foil</strong> (3+)
+                    &amp; <strong>Gold Holo</strong> (6+), or scrap for Draft
+                    Tokens to buy Club Packs &amp; craft missing stars.
+                  </p>
+                </div>
+              </div>
+              <div className="loyalty-intro-item">
+                <span className="loyalty-intro-ico" aria-hidden="true">⭐</span>
+                <div>
+                  <strong>Pin Your Showcase</strong>
+                  <p>
+                    Display your 3 favourite cards right on your player profile.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button type="button" className="btn" onClick={onClose}>
+                Later
+              </button>
+              <button
+                type="button"
+                className="btn btn-p"
+                onClick={() => {
+                  hapticTap(8);
+                  setStep("bonus");
+                }}
+              >
+                See My Founding Bonus &rarr;
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* STEP 2: Founding Collector Bonus Claim */}
+        {!result && step === "bonus" && (
+          <>
+            <div className="loyalty-hero">
+              <div className="loyalty-badge-pill">🏅 Founding Collector</div>
+              <h3 style={{ margin: "10px 0 4px", fontSize: 19, fontWeight: 900 }}>
+                Thanks for playing before launch!
+              </h3>
+              <p style={{ margin: 0, fontSize: 12.5, opacity: 0.92 }}>
+                Your pre-launch XP, podiums, and clean sweeps unlock an exclusive
+                Founding Collector starter bundle.
+              </p>
+            </div>
+
             <div className="loyalty-list">
               <div className="loyalty-row">
                 <span>
@@ -136,14 +210,17 @@ export function FoundingCollectorModal({
               </div>
             )}
 
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", gap: 8, justifyContent: "space-between" }}>
               <button
                 type="button"
                 className="btn"
-                onClick={onClose}
+                onClick={() => {
+                  hapticTap(4);
+                  setStep("intro");
+                }}
                 disabled={claiming}
               >
-                Later
+                &larr; Back
               </button>
               <button
                 type="button"
@@ -155,8 +232,25 @@ export function FoundingCollectorModal({
               </button>
             </div>
           </>
-        ) : (
+        )}
+
+        {/* STEP 3: Claimed Summary -> Open Packs */}
+        {result && (
           <>
+            <div className="loyalty-hero">
+              <div className="loyalty-badge-pill">🏅 Founding Collector</div>
+              <h3 style={{ margin: "10px 0 4px", fontSize: 19, fontWeight: 900 }}>
+                Bundle Claimed ({result.tierBand})!
+              </h3>
+              <p style={{ margin: 0, fontSize: 12.5, opacity: 0.92 }}>
+                {result.grantedPacks.length} packs added to your queue
+                {result.tokensGranted > 0
+                  ? ` + ${result.tokensGranted} Draft Tokens`
+                  : ""}
+                .
+              </p>
+            </div>
+
             <div className="loyalty-list">
               {result.grantedPacks.map((p) => {
                 const tMeta = PACK_TIER_META[p.tier] || PACK_TIER_META.standard;
