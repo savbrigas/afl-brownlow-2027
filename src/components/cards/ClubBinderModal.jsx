@@ -6,6 +6,7 @@ import {
   RARITY_META,
   RARITY_ORDER,
   getClubSwatch,
+  getCompletedClubsCount,
 } from "../../lib/cardsService";
 import { hapticTap } from "../../lib/haptics";
 import { GuernseyPattern } from "../ClubBadge";
@@ -19,11 +20,18 @@ import "./cards.css";
 
 const RARITY_RANK = Object.fromEntries(RARITY_ORDER.map((r, i) => [r, i]));
 
+function parseGuernseySort(g) {
+  const n = Number(String(g || "").replace(/^#/, ""));
+  return Number.isFinite(n) && n > 0 ? n : 999;
+}
+
 /**
- * Phase 1 + Phase 2 + Phase 3 — 2027 AFL Cards Hub:
- *   - 📖 18-Club Binder (club guernsey banner, owned card inspector, tap-to-craft, showcase picker)
+ * 2027 AFL Cards Hub:
+ *   - 📖 18-Club Binder (Grid & #11 Page-Flip Album mode, #12 Club Master trophy,
+ *     #13 Prestige/Variant filter, #14 Club sorting, owned Card Inspector, tap-to-craft)
  *   - ♻️ Duplicate Vault (POST /api/cards/scrap)
  *   - 🛒 Club Pack Token Shop (POST /api/cards/buy-club)
+ *   - 🏆 Collector Milestones (#20 progress tracker)
  */
 export function ClubBinderModal({
   playerId,
@@ -41,9 +49,13 @@ export function ClubBinderModal({
     return Array.from(set).sort();
   }, [rosterPlayers]);
 
-  const [activeTab, setActiveTab] = useState(initialTab); // binder | vault | shop
+  const [activeTab, setActiveTab] = useState(initialTab); // binder | vault | shop | milestones
+  const [viewMode, setViewMode] = useState("grid"); // grid | album (#11)
+  const [clubSort, setClubSort] = useState("az"); // az | closest | missing (#14)
+  const [albumSort, setAlbumSort] = useState("guernsey"); // guernsey | ovr (#11)
   const [selectedClub, setSelectedClub] = useState("ALL");
   const [rarityFilter, setRarityFilter] = useState("all");
+  const [variantFilter, setVariantFilter] = useState("all"); // all | silver_foil | gold_holo (#13)
   const [ownedFilter, setOwnedFilter] = useState("all"); // all | owned | missing
   const [search, setSearch] = useState("");
   const [craftTarget, setCraftTarget] = useState(null);
@@ -66,29 +78,79 @@ export function ClubBinderModal({
   }, [craftTarget, inspectTarget, showcasePickerOpen, onClose]);
 
   const collection = useMemo(() => summary?.collection || {}, [summary]);
-  const completion = summary?.completion || {
-    ownedUnique: 0,
-    totalRoster: rosterPlayers.length,
-    completionPct: 0,
-    totalSpareCount: 0,
-    byRarity: {},
-    byClub: {},
-  };
+  const completion = useMemo(
+    () =>
+      summary?.completion || {
+        ownedUnique: 0,
+        totalRoster: rosterPlayers.length,
+        completionPct: 0,
+        totalSpareCount: 0,
+        byRarity: {},
+        byClub: {},
+      },
+    [summary, rosterPlayers.length]
+  );
+
   const draftTokens = summary?.draftTokens ?? 0;
   const unopenedCount = summary?.unopenedPacks?.length || 0;
   const totalSpares = completion.totalSpareCount ?? 0;
+  const isFoundingUser =
+    summary?.loyaltyGrantVersion === "cards_v1" ||
+    Boolean(summary?.badges?.includes("founding_collector"));
+
+  // #14 — Sort 18 clubs by A-Z, Closest to 100%, or Most Missing
+  const sortedClubs = useMemo(() => {
+    const list = [...clubs];
+    if (clubSort === "closest") {
+      list.sort((a, b) => {
+        const sa = completion.byClub?.[a] || { pct: 0, owned: 0, total: 1 };
+        const sb = completion.byClub?.[b] || { pct: 0, owned: 0, total: 1 };
+        // Put incomplete clubs closest to 100% first, then 100% completed clubs
+        const aDone = sa.owned >= sa.total && sa.total > 0 ? 1 : 0;
+        const bDone = sb.owned >= sb.total && sb.total > 0 ? 1 : 0;
+        if (aDone !== bDone) return aDone - bDone;
+        return (sb.pct || 0) - (sa.pct || 0) || a.localeCompare(b);
+      });
+    } else if (clubSort === "missing") {
+      list.sort((a, b) => {
+        const sa = completion.byClub?.[a] || { owned: 0, total: 0 };
+        const sb = completion.byClub?.[b] || { owned: 0, total: 0 };
+        const missA = Math.max(0, sa.total - sa.owned);
+        const missB = Math.max(0, sb.total - sb.owned);
+        return missB - missA || a.localeCompare(b);
+      });
+    }
+    return list;
+  }, [clubs, clubSort, completion.byClub]);
+
+  const effectiveClub =
+    viewMode === "album" && selectedClub === "ALL"
+      ? sortedClubs[0] || "COL"
+      : selectedClub;
+
+  const albumClubIndex = sortedClubs.indexOf(effectiveClub);
+
+  const stepAlbumClub = (delta) => {
+    if (!sortedClubs.length) return;
+    hapticTap(6);
+    const cur = albumClubIndex >= 0 ? albumClubIndex : 0;
+    const next = (cur + delta + sortedClubs.length) % sortedClubs.length;
+    setSelectedClub(sortedClubs[next]);
+  };
 
   const filteredPlayers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rosterPlayers
       .filter((p) => {
-        if (selectedClub !== "ALL" && p.club !== selectedClub) return false;
+        if (effectiveClub !== "ALL" && p.club !== effectiveClub) return false;
         if (rarityFilter !== "all" && p.rarity !== rarityFilter) return false;
-        const isOwned = Boolean(
-          collection[p.id] && collection[p.id].totalPulled >= 1
-        );
+        const entry = collection[p.id];
+        const isOwned = Boolean(entry && entry.totalPulled >= 1);
         if (ownedFilter === "owned" && !isOwned) return false;
         if (ownedFilter === "missing" && isOwned) return false;
+        if (variantFilter !== "all") {
+          if (!isOwned || entry.variant !== variantFilter) return false;
+        }
         if (
           q &&
           !p.name.toLowerCase().includes(q) &&
@@ -99,6 +161,12 @@ export function ClubBinderModal({
         return true;
       })
       .sort((a, b) => {
+        if (viewMode === "album" && albumSort === "guernsey") {
+          return (
+            parseGuernseySort(a.guernsey) - parseGuernseySort(b.guernsey) ||
+            (b.ovr || 0) - (a.ovr || 0)
+          );
+        }
         const ownedA = collection[a.id]?.totalPulled >= 1 ? 1 : 0;
         const ownedB = collection[b.id]?.totalPulled >= 1 ? 1 : 0;
         if (ownedB !== ownedA) return ownedB - ownedA;
@@ -107,11 +175,21 @@ export function ClubBinderModal({
         if (rDiff !== 0) return rDiff;
         return (b.ovr || 0) - (a.ovr || 0) || a.name.localeCompare(b.name);
       });
-  }, [rosterPlayers, collection, ownedFilter, rarityFilter, search, selectedClub]);
+  }, [
+    rosterPlayers,
+    effectiveClub,
+    rarityFilter,
+    collection,
+    ownedFilter,
+    variantFilter,
+    search,
+    viewMode,
+    albumSort,
+  ]);
 
   const selectedClubBanner = useMemo(() => {
-    if (selectedClub === "ALL") return null;
-    const clubPlayers = rosterPlayers.filter((p) => p.club === selectedClub);
+    if (effectiveClub === "ALL") return null;
+    const clubPlayers = rosterPlayers.filter((p) => p.club === effectiveClub);
     const byRarity = {};
     for (const r of RARITY_ORDER) byRarity[r] = { owned: 0, total: 0 };
     const lockedLegendaries = [];
@@ -119,7 +197,9 @@ export function ClubBinderModal({
 
     for (const p of clubPlayers) {
       if (byRarity[p.rarity]) byRarity[p.rarity].total += 1;
-      const isOwned = Boolean(collection[p.id] && collection[p.id].totalPulled >= 1);
+      const isOwned = Boolean(
+        collection[p.id] && collection[p.id].totalPulled >= 1
+      );
       if (isOwned) {
         owned += 1;
         if (byRarity[p.rarity]) byRarity[p.rarity].owned += 1;
@@ -129,22 +209,111 @@ export function ClubBinderModal({
     }
     const total = clubPlayers.length;
     return {
-      code: selectedClub,
-      swatch: getClubSwatch(selectedClub),
+      code: effectiveClub,
+      swatch: getClubSwatch(effectiveClub),
       owned,
       total,
+      isComplete: total > 0 && owned >= total,
       pct: total > 0 ? Number(((owned / total) * 100).toFixed(1)) : 0,
       byRarity,
       lockedLegendaries,
     };
-  }, [selectedClub, rosterPlayers, collection]);
+  }, [effectiveClub, rosterPlayers, collection]);
+
+  // #20 — Collector Milestones data
+  const collectorMilestones = useMemo(() => {
+    let silverFoilCount = 0;
+    let goldHoloCount = 0;
+    for (const entry of Object.values(collection)) {
+      if (!entry || entry.totalPulled < 1) continue;
+      if (entry.variant === "silver_foil") silverFoilCount += 1;
+      if (entry.variant === "gold_holo") goldHoloCount += 1;
+    }
+    const completedClubs = getCompletedClubsCount(completion.byClub);
+    const ownedUnique = completion.ownedUnique || 0;
+    const totalRoster = completion.totalRoster || rosterPlayers.length || 897;
+
+    return [
+      {
+        id: "c100",
+        icon: "🃏",
+        title: "Century Collector",
+        desc: "Collect 100 unique 2027 AFL players",
+        value: ownedUnique,
+        target: 100,
+      },
+      {
+        id: "c250",
+        icon: "📘",
+        title: "Quarter-Season Album",
+        desc: "Collect 250 unique 2027 AFL players",
+        value: ownedUnique,
+        target: 250,
+      },
+      {
+        id: "c500",
+        icon: "🔥",
+        title: "Half-League Specialist",
+        desc: "Collect 500 unique 2027 AFL players",
+        value: ownedUnique,
+        target: 500,
+      },
+      {
+        id: "full",
+        icon: "💎",
+        title: "2027 Full Album Master",
+        desc: `Complete all ${totalRoster} players in the 2027 list`,
+        value: ownedUnique,
+        target: totalRoster,
+      },
+      {
+        id: "foil",
+        icon: "✨",
+        title: "First Silver Foil",
+        desc: "Pull any player 3+ times to unlock Silver Foil",
+        value: silverFoilCount + goldHoloCount,
+        target: 1,
+      },
+      {
+        id: "holo",
+        icon: "🌟",
+        title: "First Gold Holo",
+        desc: "Pull any player 6+ times to unlock Gold Holo",
+        value: goldHoloCount,
+        target: 1,
+      },
+      {
+        id: "club1",
+        icon: "🏆",
+        title: "First Club Master",
+        desc: "Reach 100% completion on any AFL club",
+        value: completedClubs,
+        target: 1,
+      },
+      {
+        id: "club18",
+        icon: "👑",
+        title: "18-Club Dynasty",
+        desc: "Reach 100% completion across all 18 AFL clubs",
+        value: completedClubs,
+        target: 18,
+      },
+    ];
+  }, [collection, completion, rosterPlayers.length]);
 
   return createPortal(
     <>
       <div
         className="bd bd-mob-sheet"
         onClick={(e) => {
-          if (e.target === e.currentTarget && !craftTarget) onClose?.();
+          if (
+            e.target === e.currentTarget &&
+            !craftTarget &&
+            !inspectTarget &&
+            !showcasePickerOpen
+          ) {
+            onClose?.();
+          }
         }}
       >
         <div
@@ -163,10 +332,20 @@ export function ClubBinderModal({
                   ? "Duplicate Vault"
                   : activeTab === "shop"
                     ? "Club Pack Token Shop"
-                    : "18-Club Player Binder"}
+                    : activeTab === "milestones"
+                      ? "Collector Milestones"
+                      : "18-Club Player Binder"}
               </h2>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+                justifyContent: "flex-end",
+              }}
+            >
               <span
                 className="cards-token-pill"
                 title="Live Draft Token balance"
@@ -208,7 +387,7 @@ export function ClubBinderModal({
             </div>
           </div>
 
-          {/* Phase 2 Hub Navigation Tabs */}
+          {/* Hub Navigation Tabs */}
           <div className="cards-hub-tabs" role="tablist" aria-label="Cards sections">
             <button
               type="button"
@@ -252,6 +431,24 @@ export function ClubBinderModal({
             >
               <span>🛒 Token Shop</span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "milestones"}
+              className={`cards-hub-tab ${
+                activeTab === "milestones" ? "is-active" : ""
+              }`}
+              onClick={() => {
+                hapticTap(5);
+                setActiveTab("milestones");
+              }}
+            >
+              <span>🏆 Milestones</span>
+              <span className="cards-hub-tab-badge">
+                {collectorMilestones.filter((m) => m.value >= m.target).length}/
+                {collectorMilestones.length}
+              </span>
+            </button>
           </div>
 
           <div className="cards-modal-body">
@@ -273,29 +470,116 @@ export function ClubBinderModal({
                 onOpenPacks={onOpenPacks}
                 onToast={onToast}
               />
+            ) : activeTab === "milestones" ? (
+              /* #20 — Collector Milestones View */
+              <div className="milestones-grid">
+                {collectorMilestones.map((m) => {
+                  const pct = Math.min(
+                    100,
+                    Math.round((m.value / Math.max(1, m.target)) * 100)
+                  );
+                  const done = m.value >= m.target;
+                  return (
+                    <div
+                      key={m.id}
+                      className={`milestone-card ${done ? "is-done" : ""}`}
+                    >
+                      <div className="milestone-top">
+                        <span>
+                          {m.icon} <strong>{m.title}</strong>
+                        </span>
+                        <span style={{ fontSize: 12, fontWeight: 900 }}>
+                          {done
+                            ? "✅ Done"
+                            : `${Math.min(m.value, m.target)}/${m.target}`}
+                        </span>
+                      </div>
+                      <div className="sub" style={{ fontSize: 12, marginTop: 3 }}>
+                        {m.desc}
+                      </div>
+                      <div className="binder-progress-bar" style={{ marginTop: 8 }}>
+                        <div
+                          className="binder-progress-fill"
+                          style={{
+                            width: `${pct}%`,
+                            background: done
+                              ? "linear-gradient(90deg, #16a34a, #22c55e)"
+                              : undefined,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <>
-                {/* Overall Completion Header */}
-                <div style={{ marginBottom: 14 }}>
+                {/* Overall Completion Header + Grid / Album Mode Toggle (#11) */}
+                <div style={{ marginBottom: 12 }}>
                   <div
                     style={{
                       display: "flex",
                       flexWrap: "wrap",
-                      alignItems: "baseline",
+                      alignItems: "center",
                       justifyContent: "space-between",
                       gap: 8,
                     }}
                   >
-                    <strong style={{ fontSize: 15 }}>
-                      Overall Collection: {completion.ownedUnique} /{" "}
-                      {completion.totalRoster} ({completion.completionPct}%)
-                    </strong>
-                    <span className="sub" style={{ fontSize: 12 }}>
-                      Tap any locked player to Direct Craft
-                      {summary?.badges?.includes("founding_collector")
-                        ? " · 🏅 Founding Collector"
-                        : ""}
-                    </span>
+                    <div>
+                      <strong style={{ fontSize: 15 }}>
+                        Overall Collection: {completion.ownedUnique} /{" "}
+                        {completion.totalRoster} ({completion.completionPct}%)
+                      </strong>
+                      <div className="sub" style={{ fontSize: 11.5 }}>
+                        Tap owned cards to inspect · Tap locked cards to Direct Craft
+                        {isFoundingUser ? " · 🏅 Founding Collector" : ""}
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <div className="seg" role="group" aria-label="Binder view mode">
+                        <button
+                          type="button"
+                          className={viewMode === "grid" ? "active" : ""}
+                          onClick={() => {
+                            hapticTap(4);
+                            setViewMode("grid");
+                          }}
+                        >
+                          ⊞ Grid
+                        </button>
+                        <button
+                          type="button"
+                          className={viewMode === "album" ? "active" : ""}
+                          onClick={() => {
+                            hapticTap(4);
+                            setViewMode("album");
+                            if (selectedClub === "ALL" && sortedClubs[0]) {
+                              setSelectedClub(sortedClubs[0]);
+                            }
+                          }}
+                        >
+                          📖 Album
+                        </button>
+                      </div>
+
+                      {/* #14 — Club Sort Control */}
+                      <select
+                        className="inp"
+                        style={{
+                          width: "auto",
+                          padding: "4px 8px",
+                          fontSize: 11.5,
+                        }}
+                        value={clubSort}
+                        onChange={(e) => setClubSort(e.target.value)}
+                        aria-label="Sort clubs"
+                      >
+                        <option value="az">Clubs: A–Z</option>
+                        <option value="closest">Clubs: Closest to 100%</option>
+                        <option value="missing">Clubs: Most Missing</option>
+                      </select>
+                    </div>
                   </div>
                   <div className="binder-progress-bar">
                     <div
@@ -307,105 +591,118 @@ export function ClubBinderModal({
                   </div>
                 </div>
 
-                {/* Rarity Breakdown Chips */}
-                <div className="cards-stats-strip">
-                  {[...RARITY_ORDER].reverse().map((r) => {
-                    const rMeta = RARITY_META[r];
-                    const stat = completion.byRarity?.[r] || {
-                      owned: 0,
-                      total: 0,
-                    };
-                    return (
-                      <button
-                        key={r}
-                        type="button"
-                        className="cards-stat-chip"
-                        style={{
-                          cursor: "pointer",
-                          borderColor:
-                            rarityFilter === r ? rMeta.color : undefined,
-                        }}
-                        onClick={() => {
-                          hapticTap(4);
-                          setRarityFilter((prev) => (prev === r ? "all" : r));
-                        }}
-                      >
-                        <span
-                          className="binder-club-dot"
-                          style={{ background: rMeta.color }}
-                        />
-                        <span>{rMeta.label}:</span>
-                        <strong>
-                          {stat.owned}/{stat.total}
-                        </strong>
-                      </button>
-                    );
-                  })}
-                </div>
+                {/* #11 — Album Page-Flip Bar */}
+                {viewMode === "album" && selectedClubBanner && (
+                  <div className="album-nav-bar">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => stepAlbumClub(-1)}
+                    >
+                      ← Prev Club
+                    </button>
+                    <div style={{ textAlign: "center" }}>
+                      <strong style={{ fontSize: 13.5 }}>
+                        Page {albumClubIndex + 1} of {sortedClubs.length} ·{" "}
+                        {selectedClubBanner.swatch.name}
+                      </strong>
+                      <div style={{ marginTop: 4 }}>
+                        <div className="seg" style={{ display: "inline-flex" }}>
+                          <button
+                            type="button"
+                            className={albumSort === "guernsey" ? "active" : ""}
+                            onClick={() => setAlbumSort("guernsey")}
+                          >
+                            # Guernsey
+                          </button>
+                          <button
+                            type="button"
+                            className={albumSort === "ovr" ? "active" : ""}
+                            onClick={() => setAlbumSort("ovr")}
+                          >
+                            OVR
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => stepAlbumClub(1)}
+                    >
+                      Next Club →
+                    </button>
+                  </div>
+                )}
 
-                {/* 18-Club Selector Tabs */}
+                {/* 18-Club Selector Tabs (with #12 Club Master trophy & #14 sorting) */}
                 <div
                   className="binder-club-tabs"
                   role="tablist"
                   aria-label="AFL Clubs"
                 >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={selectedClub === "ALL"}
-                    className={`binder-club-tab ${
-                      selectedClub === "ALL" ? "is-active" : ""
-                    }`}
-                    onClick={() => {
-                      hapticTap(4);
-                      setSelectedClub("ALL");
-                    }}
-                  >
-                    <div className="binder-club-tab-top">
-                      <span>ALL 18</span>
-                      <span>
-                        {completion.ownedUnique}/{completion.totalRoster}
-                      </span>
-                    </div>
-                    <div className="binder-club-mini-bar">
-                      <div
-                        className="binder-club-mini-fill"
-                        style={{
-                          width: `${Math.min(100, completion.completionPct || 0)}%`,
-                          background: "#2563eb",
-                        }}
-                      />
-                    </div>
-                  </button>
+                  {viewMode === "grid" && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={effectiveClub === "ALL"}
+                      className={`binder-club-tab ${
+                        effectiveClub === "ALL" ? "is-active" : ""
+                      }`}
+                      onClick={() => {
+                        hapticTap(4);
+                        setSelectedClub("ALL");
+                      }}
+                    >
+                      <div className="binder-club-tab-top">
+                        <span>ALL 18</span>
+                        <span>
+                          {completion.ownedUnique}/{completion.totalRoster}
+                        </span>
+                      </div>
+                      <div className="binder-club-mini-bar">
+                        <div
+                          className="binder-club-mini-fill"
+                          style={{
+                            width: `${Math.min(100, completion.completionPct || 0)}%`,
+                            background: "#2563eb",
+                          }}
+                        />
+                      </div>
+                    </button>
+                  )}
 
-                  {clubs.map((code) => {
+                  {sortedClubs.map((code) => {
                     const sw = getClubSwatch(code);
                     const cStat = completion.byClub?.[code] || {
                       owned: 0,
                       total: 0,
                       pct: 0,
                     };
+                    const isComplete = cStat.total > 0 && cStat.owned >= cStat.total;
                     return (
                       <button
                         key={code}
                         type="button"
                         role="tab"
-                        aria-selected={selectedClub === code}
+                        aria-selected={effectiveClub === code}
                         className={`binder-club-tab ${
-                          selectedClub === code ? "is-active" : ""
-                        }`}
+                          effectiveClub === code ? "is-active" : ""
+                        } ${isComplete ? "is-complete" : ""}`}
                         onClick={() => {
                           hapticTap(4);
                           setSelectedClub(code);
                         }}
-                        title={`${sw.name}: ${cStat.owned} of ${cStat.total} (${cStat.pct}%)`}
+                        title={`${sw.name}: ${cStat.owned} of ${cStat.total} (${cStat.pct}%)${
+                          isComplete ? " · 🏆 Club Master!" : ""
+                        }`}
                       >
                         <div className="binder-club-tab-top">
                           <span
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
-                              gap: 5,
+                              gap: 4,
                             }}
                           >
                             <span
@@ -413,6 +710,7 @@ export function ClubBinderModal({
                               style={{ background: sw.primary }}
                             />
                             {code}
+                            {isComplete && <span aria-label="Club Master">🏆</span>}
                           </span>
                           <span>
                             {cStat.owned}/{cStat.total}
@@ -423,7 +721,7 @@ export function ClubBinderModal({
                             className="binder-club-mini-fill"
                             style={{
                               width: `${Math.min(100, cStat.pct || 0)}%`,
-                              background: sw.primary,
+                              background: isComplete ? "#f59e0b" : sw.primary,
                             }}
                           />
                         </div>
@@ -432,7 +730,7 @@ export function ClubBinderModal({
                   })}
                 </div>
 
-                {/* Club-Themed Guernsey Binder Banner */}
+                {/* Club-Themed Guernsey Binder Banner (with #12 Club Master Ribbon) */}
                 {selectedClubBanner && (
                   <div className="club-binder-banner">
                     <svg
@@ -449,14 +747,21 @@ export function ClubBinderModal({
                         style={{
                           display: "flex",
                           flexWrap: "wrap",
-                          alignItems: "baseline",
+                          alignItems: "center",
                           justifyContent: "space-between",
                           gap: 8,
                         }}
                       >
-                        <strong style={{ fontSize: 16 }}>
-                          {selectedClubBanner.swatch.name} ({selectedClubBanner.code})
-                        </strong>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <strong style={{ fontSize: 16 }}>
+                            {selectedClubBanner.swatch.name} ({selectedClubBanner.code})
+                          </strong>
+                          {selectedClubBanner.isComplete && (
+                            <span className="club-master-ribbon">
+                              🏆 CLUB MASTER
+                            </span>
+                          )}
+                        </div>
                         <span style={{ fontSize: 13, fontWeight: 800 }}>
                           {selectedClubBanner.owned} / {selectedClubBanner.total}{" "}
                           Owned ({selectedClubBanner.pct}%)
@@ -516,7 +821,7 @@ export function ClubBinderModal({
                   </div>
                 )}
 
-                {/* Filters */}
+                {/* Filters (+ #13 Prestige / Variant Filter) */}
                 <div className="binder-filters">
                   <div className="seg">
                     {[
@@ -542,7 +847,7 @@ export function ClubBinderModal({
                     className="inp"
                     style={{
                       width: "auto",
-                      minWidth: 130,
+                      minWidth: 120,
                       padding: "6px 10px",
                       fontSize: 12.5,
                     }}
@@ -558,12 +863,29 @@ export function ClubBinderModal({
                     ))}
                   </select>
 
+                  <select
+                    className="inp"
+                    style={{
+                      width: "auto",
+                      minWidth: 130,
+                      padding: "6px 10px",
+                      fontSize: 12.5,
+                    }}
+                    value={variantFilter}
+                    onChange={(e) => setVariantFilter(e.target.value)}
+                    aria-label="Filter by prestige variant"
+                  >
+                    <option value="all">All Variants</option>
+                    <option value="silver_foil">✨ Silver Foil</option>
+                    <option value="gold_holo">🌟 Gold Holo</option>
+                  </select>
+
                   <input
                     type="search"
                     className="inp"
                     style={{
                       flex: 1,
-                      minWidth: 160,
+                      minWidth: 140,
                       padding: "6px 10px",
                       fontSize: 12.5,
                     }}
@@ -629,6 +951,7 @@ export function ClubBinderModal({
           card={inspectTarget}
           entry={collection[inspectTarget.id]}
           pinnedShowcase={summary?.pinnedShowcase || []}
+          isFounding={isFoundingUser}
           onShowcaseUpdated={onSummaryChanged}
           onToast={onToast}
           onClose={() => setInspectTarget(null)}

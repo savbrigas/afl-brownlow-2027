@@ -1199,9 +1199,380 @@
   .pcard.is-silver-foil::after,
   .pcard.is-gold-holo::after,
   .pcard.is-rarity-epic::before,
-  .pcard.is-rarity-legendary::before {
+  .pcard.is-rarity-legendary::before,
+  .inspector-flip-inner,
+  .sealed-pack-pouch,
+  .walkout-overlay {
     animation: none !important;
     transition: none !important;
     transform: none !important;
   }
 }
+
+/* ============================================================================
+   Batch Upgrades (#1,#2,#3,#5,#6,#8,#11,#12,#16,#17,#20)
+   ============================================================================ */
+
+/* #1 — Position-specific subtle watermark motif behind guernsey */
+.pcard-pos-motif {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  color: rgba(15, 23, 42, 0.1);
+  pointer-events: none;
+  z-index: 0;
+}
+.pcard-guernsey-art.is-lg .pcard-pos-motif {
+  width: 104px;
+  height: 104px;
+}
+.pcard-guernsey-svg {
+  position: relative;
+  z-index: 1;
+}
+.pcard-jersey-num {
+  z-index: 2;
+}
+
+/* #2 — Rarity-specific card shapes (Epic chamfered corners, Legendary notched shield-top) */
+.pcard.is-rarity-epic:not(.is-locked) {
+  border-radius: 6px 16px 6px 16px;
+}
+.pcard.is-rarity-legendary:not(.is-locked) {
+  border-radius: 18px 18px 10px 10px;
+  clip-path: polygon(0 6px, 12% 0, 88% 0, 100% 6px, 100% 100%, 0 100%);
+}
+
+/* #5 — Season 2027 · S1 & FOUNDING stamps */
+.pcard-series-stamp {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  opacity: 0.6;
+}
+.pcard-founding-stamp {
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #78350f, #d97706);
+  color: #fef3c7;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+}
+
+/* #3 — Interactive 180-deg Card Back Flip inside CardInspectorModal */
+.inspector-flip-scene {
+  width: 244px;
+  min-height: 332px;
+  perspective: 900px;
+  cursor: pointer;
+}
+.inspector-flip-inner {
+  position: relative;
+  width: 100%;
+  min-height: 332px;
+  transform-style: preserve-3d;
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.inspector-flip-scene.is-flipped .inspector-flip-inner {
+  transform: rotateY(180deg);
+}
+.inspector-flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.inspector-flip-face.is-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  border-radius: 16px;
+  border: 2.5px solid #94a3b8;
+  background: #0f172a;
+  color: #f8fafc;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.inspector-back-banner {
+  position: relative;
+  border-radius: 10px;
+  padding: 12px;
+  overflow: hidden;
+  color: #ffffff;
+}
+.inspector-back-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12px;
+}
+.inspector-back-stats > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+.inspector-back-stats span {
+  opacity: 0.72;
+}
+
+/* #6 — Sealed Pack Tear-Strip Interaction */
+.pack-tear-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 12px 24px;
+}
+.sealed-pack-pouch {
+  width: min(290px, 86vw);
+  min-height: 360px;
+  border-radius: 18px;
+  color: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  touch-action: pan-y;
+  transition: transform 220ms ease, opacity 220ms ease;
+}
+.sealed-pack-pouch:hover {
+  transform: translateY(-3px) scale(1.015);
+}
+.sealed-pack-pouch.is-tearing {
+  transform: scale(1.08) translateY(-10px);
+  opacity: 0;
+}
+.sealed-tear-strip {
+  padding: 11px 12px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: rgba(15, 23, 42, 0.38);
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.65);
+}
+.sealed-pouch-body {
+  flex: 1;
+  padding: 24px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+}
+.sealed-pouch-tier {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  opacity: 0.88;
+}
+.sealed-pouch-title {
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.sealed-pouch-sub {
+  font-size: 12.5px;
+  opacity: 0.92;
+  margin-top: 4px;
+}
+
+/* #8 — Epic / Legendary Walkout Spotlight Banner */
+.walkout-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  border: 0;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+  animation: walkoutFlash 950ms ease-out forwards;
+}
+.walkout-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(15, 23, 42, 0.68) 0%,
+    rgba(15, 23, 42, 0.94) 100%
+  );
+}
+.walkout-content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  color: #ffffff;
+}
+.walkout-kicker {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #fde68a;
+  margin-bottom: 8px;
+}
+.walkout-meta {
+  font-size: 15px;
+  font-weight: 700;
+  opacity: 0.92;
+}
+.walkout-name {
+  font-size: clamp(26px, 5vw, 42px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  margin-top: 6px;
+}
+@keyframes walkoutFlash {
+  0% { opacity: 0; transform: scale(1.06); }
+  14% { opacity: 1; transform: scale(1); }
+  85% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.98); }
+}
+
+/* #11 — Album Page-Flip Bar */
+.album-nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.12));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.24));
+}
+
+/* #12 — Club Master Trophy Ribbon */
+.binder-club-tab.is-complete {
+  border-color: rgba(245, 158, 11, 0.7);
+}
+.club-master-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #b45309, #fbbf24);
+  color: #0f172a;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
+/* #17 — How to Earn Packs Checklist */
+.earn-checklist {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.1));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.earn-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+/* #20 — Collector Milestones Grid */
+.milestones-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.milestone-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.1));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+}
+.milestone-card.is-done {
+  border-color: rgba(22, 163, 74, 0.55);
+  background: rgba(22, 163, 74, 0.09);
+}
+.milestone-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+/* #16 — Post-Game Pack Ready Banner */
+.arc-pg-pack-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(245, 158, 11, 0.55);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.16), rgba(245, 158, 11, 0.08));
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+.arc-pg-pack-banner:hover {
+  transform: translateY(-1px);
+}
+.arc-pg-pack-banner:active {
+  transform: scale(0.99);
+}
+.arc-pg-pack-banner-ico {
+  font-size: 20px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.arc-pg-pack-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.arc-pg-pack-banner-copy strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #b45309;
+}
+@media (prefers-color-scheme: dark) {
+  .arc-pg-pack-banner-copy strong {
+    color: #fbbf24;
+  }
+}
+.arc-pg-pack-banner-copy span {
+  font-size: 11.5px;
+  opacity: 0.8;
+}
+.arc-pg-pack-banner-arrow {
+  font-size: 16px;
+  font-weight: 800;
+  color: #d97706;
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arc-pg-pack-banner {
+    transition: none;
+  }
+  .arc-pg-pack-banner:hover,
+  .arc-pg-pack-banner:active {
+    transform: none;
+  }
+}
+

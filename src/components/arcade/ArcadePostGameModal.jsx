@@ -40,6 +40,8 @@ export function ArcadePostGameModal({
   onToast,
   onClose,
   playerName = "",
+  unopenedPackCount = 0,
+  onOpenPacks,
 }) {
   const [view, setView] = useState("summary");
   const [copied, setCopied] = useState(false);
@@ -484,6 +486,29 @@ export function ArcadePostGameModal({
                   }}
                 >
                   All {totalGames} Complete · Leaderboard &rarr;
+                </button>
+              )}
+
+              {onOpenPacks && unopenedPackCount > 0 && (
+                <button
+                  type="button"
+                  className="btn arc-pg-pack-banner"
+                  onClick={() => {
+                    hapticTap(10);
+                    onClose?.();
+                    onOpenPacks();
+                  }}
+                >
+                  <span className="arc-pg-pack-banner-ico" aria-hidden="true">🃏</span>
+                  <span className="arc-pg-pack-banner-copy">
+                    <strong>
+                      {unopenedPackCount === 1
+                        ? "Pack Ready to Rip!"
+                        : `${unopenedPackCount} Unopened Packs Ready!`}
+                    </strong>
+                    <span>Open in Pack Theatre</span>
+                  </span>
+                  <span className="arc-pg-pack-banner-arrow" aria-hidden="true">&rarr;</span>
                 </button>
               )}
 

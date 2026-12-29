@@ -10,7 +10,7 @@ const CLUB_CODE_ALIASES = {
   WB: "WBD",
 };
 
-export function normalizeClubCode(code) {
+function normalizeClubCode(code) {
   const up = String(code || "").trim().toUpperCase();
   return CLUB_CODE_ALIASES[up] || up;
 }

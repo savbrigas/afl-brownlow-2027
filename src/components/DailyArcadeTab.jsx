@@ -202,6 +202,7 @@ export function DailyArcadeTab({
   cardsSummary = null,
   cardsFlairByPlayer = null,
   onOpenCardsBinder,
+  onOpenPacks,
   onCardsSummaryChanged,
   hideDesktopNav = false,
   hideInPageNav = false,
@@ -1238,6 +1239,10 @@ export function DailyArcadeTab({
               onReportBug={onReportBug}
               onToast={onToast}
               playerName={playerName}
+              unopenedPackCount={
+                cardsEnabled ? cardsSummary?.unopenedPacks?.length || 0 : 0
+              }
+              onOpenPacks={cardsEnabled ? onOpenPacks : undefined}
               onClose={() => setPostGamePopup(null)}
             />
           </Suspense>

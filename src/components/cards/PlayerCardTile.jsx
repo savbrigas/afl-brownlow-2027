@@ -10,8 +10,72 @@ const VARIANT_LABELS = {
 };
 
 /**
- * IP-safe Collectible AFL Player Card (FUT-style layout + club guernsey centrepiece).
- * Reuses GuernseyPattern & JUMPER_PATH from ClubBadge.jsx; GPU-only 3D tilt & glare.
+ * #1 — Subtle position-specific SVG silhouette watermark behind the guernsey.
+ */
+function PositionMotif({ pos = "" }) {
+  const p = String(pos || "").toUpperCase();
+  if (p.includes("FWD")) {
+    // Goalposts motif
+    return (
+      <svg viewBox="0 0 64 64" className="pcard-pos-motif" aria-hidden="true">
+        <path
+          d="M14 54 V24 M25 54 V10 M39 54 V10 M50 54 V24 M10 54 H54"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (p.includes("DEF")) {
+    // Defender shield motif
+    return (
+      <svg viewBox="0 0 64 64" className="pcard-pos-motif" aria-hidden="true">
+        <path
+          d="M32 8 L52 16 V32 C52 45 43 52 32 57 C21 52 12 45 12 32 V16 Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+        />
+      </svg>
+    );
+  }
+  if (p.includes("RUC")) {
+    // Ruck aerial tap chevrons
+    return (
+      <svg viewBox="0 0 64 64" className="pcard-pos-motif" aria-hidden="true">
+        <path
+          d="M16 44 L32 28 L48 44 M16 30 L32 14 L48 30"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  // MID / default: midfield compass/engine ring
+  return (
+    <svg viewBox="0 0 64 64" className="pcard-pos-motif" aria-hidden="true">
+      <circle cx="32" cy="32" r="20" fill="none" stroke="currentColor" strokeWidth="2.8" />
+      <path
+        d="M32 8 V18 M32 46 V56 M8 32 H18 M46 32 H56"
+        stroke="currentColor"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * IP-safe Collectible AFL Player Card:
+ * - #1 Position-specific background motif (MID / FWD / DEF / RUC)
+ * - #2 Rarity-specific card shapes (notched Legendary crown, chamfered Epic, chrome Rare)
+ * - #5 Season 2027 · S1 stamp & optional FOUNDING watermark
+ * - Reuses GuernseyPattern & JUMPER_PATH from ClubBadge.jsx; GPU-only 3D tilt & glare.
  */
 export function PlayerCardTile({
   card,
@@ -25,9 +89,12 @@ export function PlayerCardTile({
   onInspectClick = null,
   size = "md",
   revealAnim = "",
+  isFounding = false,
+  tiltRef = null,
 }) {
   const clipId = useId();
-  const cardRef = useRef(null);
+  const localRef = useRef(null);
+  const cardRef = tiltRef || localRef;
 
   const rarityKey = card?.rarity || "common";
   const rarity = RARITY_META[rarityKey] || RARITY_META.common;
@@ -45,7 +112,7 @@ export function PlayerCardTile({
     if (!rect.width || !rect.height) return;
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
-    const rx = (0.5 - py) * 14; // -7deg..+7deg
+    const rx = (0.5 - py) * 14;
     const ry = (px - 0.5) * 14;
     el.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
     el.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
@@ -64,6 +131,7 @@ export function PlayerCardTile({
 
   const guernseySvg = (locked = false) => (
     <div className={`pcard-guernsey-art ${size === "lg" ? "is-lg" : ""}`}>
+      {!locked && <PositionMotif pos={card?.pos} />}
       <svg
         viewBox="0 0 24 24"
         className="pcard-guernsey-svg"
@@ -205,15 +273,22 @@ export function PlayerCardTile({
           <strong>{card.ovr}</strong>
           <span>{card.pos || "AFL"}</span>
         </div>
-        <span
-          className="pcard-club-tag"
-          style={{ background: swatch.primary, color: "#ffffff" }}
-        >
-          {card.club}
-        </span>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
+          <span
+            className="pcard-club-tag"
+            style={{ background: swatch.primary, color: "#ffffff" }}
+          >
+            {card.club}
+          </span>
+          {isFounding && (
+            <span className="pcard-founding-stamp" title="Founding Collector Edition">
+              FOUNDING
+            </span>
+          )}
+        </div>
       </div>
 
-      {/* Club Guernsey Artwork Centrepiece */}
+      {/* Club Guernsey Artwork Centrepiece + Position Motif */}
       {guernseySvg(false)}
 
       <div className="pcard-body">
@@ -231,9 +306,10 @@ export function PlayerCardTile({
 
         <div className="pcard-footer">
           <span>{VARIANT_LABELS[variant] || "Base"}</span>
+          <span className="pcard-series-stamp">2027 · S1</span>
           <span>
             ×{totalPulled}
-            {spareCount > 0 ? ` (${spareCount} spare)` : ""}
+            {spareCount > 0 ? ` (${spareCount}s)` : ""}
           </span>
         </div>
       </div>

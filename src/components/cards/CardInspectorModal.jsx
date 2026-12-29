@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   RARITY_META,
@@ -6,6 +6,7 @@ import {
   updatePinnedShowcase,
 } from "../../lib/cardsService";
 import { hapticTap } from "../../lib/haptics";
+import { GuernseyPattern } from "../ClubBadge";
 import { PlayerCardTile } from "./PlayerCardTile";
 import "./cards.css";
 
@@ -44,21 +45,24 @@ function getPrestigeProgress(totalPulled = 1) {
 }
 
 /**
- * Zoomed Card Inspector Modal for owned cards in the 18-Club Binder.
- * Displays an enlarged 3D-tilt PlayerCardTile, firstPulledAt, prestige progress bar,
- * and a 1-click Pin / Unpin to Showcase toggle (POST /api/cards/showcase).
+ * Zoomed Card Inspector Modal (#3 Interactive Card Back Flip + #4 Mobile Gyroscope Tilt).
+ * Displays an enlarged 3D-tilt PlayerCardTile, tap-to-flip 180° Card Back with full pull stats,
+ * prestige progress bar, and a 1-click Pin / Unpin to Showcase toggle.
  */
 export function CardInspectorModal({
   playerId,
   card,
   entry,
   pinnedShowcase = [],
+  isFounding = false,
   onShowcaseUpdated,
   onToast,
   onClose,
 }) {
+  const [flipped, setFlipped] = useState(false);
   const [savingPin, setSavingPin] = useState(false);
   const [error, setError] = useState("");
+  const tiltRef = useRef(null);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -68,6 +72,33 @@ export function CardInspectorModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [savingPin, onClose]);
 
+  // #4 — Lightweight mobile gyroscope tilt for Foil/Holo shimmer (respects prefers-reduced-motion)
+  useEffect(() => {
+    if (typeof window === "undefined" || !("DeviceOrientationEvent" in window)) {
+      return undefined;
+    }
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduced) return undefined;
+
+    const onOrient = (e) => {
+      const el = tiltRef.current;
+      if (!el || flipped) return;
+      const beta = typeof e.beta === "number" ? e.beta : 0; // front/back tilt
+      const gamma = typeof e.gamma === "number" ? e.gamma : 0; // left/right tilt
+      const rx = Math.max(-10, Math.min(10, (beta - 45) * 0.25));
+      const ry = Math.max(-10, Math.min(10, gamma * 0.3));
+      const gx = Math.max(10, Math.min(90, 50 + gamma * 1.2));
+      const gy = Math.max(10, Math.min(90, 50 + (beta - 45) * 0.9));
+      el.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
+      el.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
+      el.style.setProperty("--gx", `${Math.round(gx)}%`);
+      el.style.setProperty("--gy", `${Math.round(gy)}%`);
+    };
+
+    window.addEventListener("deviceorientation", onOrient, { passive: true });
+    return () => window.removeEventListener("deviceorientation", onOrient);
+  }, [flipped]);
+
   if (!card || !entry) return null;
 
   const sw = getClubSwatch(card.club);
@@ -75,6 +106,10 @@ export function CardInspectorModal({
   const prestige = getPrestigeProgress(entry.totalPulled);
   const isPinned = pinnedShowcase.includes(card.id);
   const showcaseFull = !isPinned && pinnedShowcase.length >= 3;
+  const guernseyDisplay =
+    card?.guernsey && String(card.guernsey).toUpperCase() !== "TBA"
+      ? `#${card.guernsey}`
+      : "TBA";
 
   const handleTogglePin = async () => {
     if (savingPin || showcaseFull) return;
@@ -123,26 +158,118 @@ export function CardInspectorModal({
               {card.name}
             </h2>
           </div>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={onClose}
-            disabled={savingPin}
-            aria-label="Close"
-          >
-            &times;
-          </button>
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                hapticTap(5);
+                setFlipped((v) => !v);
+              }}
+              aria-pressed={flipped}
+            >
+              🔄 {flipped ? "Front" : "Flip Back"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={onClose}
+              disabled={savingPin}
+              aria-label="Close"
+            >
+              &times;
+            </button>
+          </div>
         </div>
 
+        {/* #3 — Interactive 180° Flip Card Stage */}
         <div className="inspector-card-stage">
-          <PlayerCardTile
-            card={card}
-            owned
-            variant={entry.variant || "base"}
-            totalPulled={entry.totalPulled || 1}
-            spareCount={entry.spareCount || 0}
-            size="lg"
-          />
+          <div
+            className={`inspector-flip-scene ${flipped ? "is-flipped" : ""}`}
+            onClick={() => {
+              hapticTap(5);
+              setFlipped((v) => !v);
+            }}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setFlipped((v) => !v);
+              }
+            }}
+            aria-label={flipped ? "Flip card to front" : "Flip card to back"}
+          >
+            <div className="inspector-flip-inner">
+              <div className="inspector-flip-face is-front">
+                <PlayerCardTile
+                  card={card}
+                  owned
+                  variant={entry.variant || "base"}
+                  totalPulled={entry.totalPulled || 1}
+                  spareCount={entry.spareCount || 0}
+                  isFounding={isFounding}
+                  size="lg"
+                  tiltRef={tiltRef}
+                />
+              </div>
+
+              <div
+                className="inspector-flip-face is-back"
+                style={{ borderColor: rarity.border }}
+              >
+                <div className="inspector-back-banner">
+                  <svg
+                    viewBox="0 0 24 24"
+                    preserveAspectRatio="none"
+                    className="club-binder-banner-bg"
+                    aria-hidden="true"
+                  >
+                    <GuernseyPattern code={card.club} />
+                  </svg>
+                  <div className="club-binder-banner-scrim" aria-hidden="true" />
+                  <div style={{ position: "relative", zIndex: 1 }}>
+                    <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: "0.08em", opacity: 0.85 }}>
+                      FOOTY DAILY ARCADE · 2027 SERIES 1
+                    </div>
+                    <div style={{ fontSize: 16, fontWeight: 900, marginTop: 2 }}>
+                      {card.name}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="inspector-back-stats">
+                  <div>
+                    <span>Club</span>
+                    <strong>{sw.name} ({card.club})</strong>
+                  </div>
+                  <div>
+                    <span>Guernsey / Pos</span>
+                    <strong>{guernseyDisplay} · {card.pos || "AFL"}</strong>
+                  </div>
+                  <div>
+                    <span>Rating / Rarity</span>
+                    <strong>{card.ovr} OVR · {rarity.label}</strong>
+                  </div>
+                  <div>
+                    <span>First Pulled</span>
+                    <strong>{formatPulledDate(entry.firstPulledAt)}</strong>
+                  </div>
+                  <div>
+                    <span>Lifetime Pulls</span>
+                    <strong>×{entry.totalPulled || 1} ({entry.spareCount || 0} spare)</strong>
+                  </div>
+                  <div>
+                    <span>Prestige</span>
+                    <strong>{prestige.nextLabel}</strong>
+                  </div>
+                </div>
+                <div style={{ fontSize: 10.5, opacity: 0.7, textAlign: "center", marginTop: "auto" }}>
+                  Tap card to flip back to front
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Prestige Progress Bar */}
@@ -176,52 +303,45 @@ export function CardInspectorModal({
           </div>
         </div>
 
-        <div className="loyalty-list" style={{ marginTop: 10 }}>
-          <div className="loyalty-row">
-            <span>First Pulled</span>
-            <strong>{formatPulledDate(entry.firstPulledAt)}</strong>
-          </div>
-          <div className="loyalty-row">
-            <span>Lifetime Pulls / Vault Spares</span>
-            <strong>
-              ×{entry.totalPulled || 1} pulled · {entry.spareCount || 0} spare
-            </strong>
-          </div>
-        </div>
-
         {error && (
-          <div className="err" style={{ marginBottom: 10 }}>
+          <div className="err" style={{ margin: "10px 0" }}>
             {error}
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
+        <div
+          style={{
+            display: "flex",
+            gap: 8,
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginTop: 12,
+          }}
+        >
           <span className="sub" style={{ fontSize: 11.5 }}>
             Showcase: {pinnedShowcase.length}/3 pinned
           </span>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              type="button"
-              className={`btn btn-sm ${isPinned ? "" : "btn-p"}`}
-              disabled={savingPin || showcaseFull}
-              onClick={handleTogglePin}
-              title={
-                showcaseFull
-                  ? "Showcase is full (3/3) — unpin another card first"
-                  : isPinned
-                    ? "Remove from your Profile Showcase"
-                    : "Pin to your Profile Showcase"
-              }
-            >
-              {savingPin
-                ? "Saving..."
+          <button
+            type="button"
+            className={`btn btn-sm ${isPinned ? "" : "btn-p"}`}
+            disabled={savingPin || showcaseFull}
+            onClick={handleTogglePin}
+            title={
+              showcaseFull
+                ? "Showcase is full (3/3) — unpin another card first"
                 : isPinned
-                  ? "★ Unpin from Showcase"
-                  : showcaseFull
-                    ? "Showcase Full (3/3)"
-                    : "⭐ Pin to Showcase"}
-            </button>
-          </div>
+                  ? "Remove from your Profile Showcase"
+                  : "Pin to your Profile Showcase"
+            }
+          >
+            {savingPin
+              ? "Saving..."
+              : isPinned
+                ? "★ Unpin from Showcase"
+                : showcaseFull
+                  ? "Showcase Full (3/3)"
+                  : "⭐ Pin to Showcase"}
+          </button>
         </div>
       </div>
     </div>,

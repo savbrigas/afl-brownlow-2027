@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   PACK_SIZE_META,
@@ -10,65 +10,145 @@ import {
 } from "../../lib/cardsService";
 import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
+import { GuernseyPattern } from "../ClubBadge";
 import { PlayerCardTile } from "./PlayerCardTile";
 import "./cards.css";
 
+function nextLevelMilestoneHint(level = 0) {
+  const nextLv = Math.max(1, Math.floor(Number(level) || 0) + 1);
+  if (nextLv % 25 === 0) return `Lv ${nextLv} → Jumbo Elite Pack 👑`;
+  if (nextLv % 10 === 0) return `Lv ${nextLv} → Jumbo Gold Pack ✨`;
+  if (nextLv % 5 === 0) return `Lv ${nextLv} → Large Gold Pack ✨`;
+  return `Lv ${nextLv} → Small Standard Pack 📦`;
+}
+
 /**
- * Phase 1 + Polish — Pack Queue & Pack-Opening Theatre.
- * - Larger desktop modal (up to 1160px) so 3-, 6-, and 10-card spreads breathe cleanly
- * - Pre-flip labels: "Common Player" ... "Legendary Player"
- * - Snappy ~200ms flips for Common/Uncommon/Rare; brief ~400ms burst for Epic/Legendary
- * - Keyboard shortcuts: Space = flip next card, R = Reveal All
- * - Compact Pity Counter & "Open Next Pack" directly on the summary bar
+ * Pack Queue & Pack-Opening Theatre:
+ * - #6 Physical "Tear / Rip" sealed pack interaction (tap or swipe tear-strip)
+ * - #8 Walkout spotlight banner for Epic & Legendary hits (click-to-skip)
+ * - #17 Live "How to Earn Packs" checklist drawer & empty-queue guide
+ * - Space to flip next card, R for Reveal All, snappy 200ms/400ms flips
  */
 export function PackOpeningTheatreModal({
   playerId,
   summary,
+  completedTodayCount = 0,
+  currentLevel = 0,
   onPackOpened,
   onOpenBinder,
   onClose,
 }) {
+  const [stagedPack, setStagedPack] = useState(null);
+  const [tearing, setTearing] = useState(false);
   const [openingPackId, setOpeningPackId] = useState("");
   const [error, setError] = useState("");
   const [activeReveal, setActiveReveal] = useState(null);
   const [flippedSet, setFlippedSet] = useState(() => new Set());
+  const [walkoutCard, setWalkoutCard] = useState(null);
+  const [showEarnGuide, setShowEarnGuide] = useState(false);
+
+  const swipeStartX = useRef(null);
+  const walkoutTimer = useRef(null);
 
   const unopenedPacks = summary?.unopenedPacks || [];
 
-  const handleFlipCard = useCallback((slotIdx, card) => {
-    setFlippedSet((prev) => {
-      if (prev.has(slotIdx)) return prev;
-      hapticTap(card.rarity === "legendary" || card.rarity === "epic" ? 16 : 6);
-      if (card.rarity === "legendary" || card.rarity === "epic") {
-        fireConfetti();
-      }
-      const next = new Set(prev);
-      next.add(slotIdx);
-      return next;
-    });
+  const triggerWalkout = useCallback((card) => {
+    if (!card || (card.rarity !== "epic" && card.rarity !== "legendary")) return;
+    if (walkoutTimer.current) window.clearTimeout(walkoutTimer.current);
+    setWalkoutCard(card);
+    walkoutTimer.current = window.setTimeout(() => {
+      setWalkoutCard(null);
+    }, 950);
   }, []);
+
+  useEffect(
+    () => () => {
+      if (walkoutTimer.current) window.clearTimeout(walkoutTimer.current);
+    },
+    []
+  );
+
+  const handleFlipCard = useCallback(
+    (slotIdx, card) => {
+      setFlippedSet((prev) => {
+        if (prev.has(slotIdx)) return prev;
+        const isHigh = card.rarity === "legendary" || card.rarity === "epic";
+        hapticTap(isHigh ? 16 : 6);
+        if (isHigh) {
+          fireConfetti();
+          triggerWalkout(card);
+        }
+        const next = new Set(prev);
+        next.add(slotIdx);
+        return next;
+      });
+    },
+    [triggerWalkout]
+  );
 
   const handleRevealAll = useCallback(() => {
     if (!activeReveal?.cards?.length) return;
     hapticTap(12);
-    const hasHit = activeReveal.cards.some(
-      (c) => c.rarity === "legendary" || c.rarity === "epic"
-    );
-    if (hasHit) fireConfetti();
+    const bestHit =
+      activeReveal.cards.find((c) => c.rarity === "legendary") ||
+      activeReveal.cards.find((c) => c.rarity === "epic") ||
+      null;
+    if (bestHit) {
+      fireConfetti();
+      triggerWalkout(bestHit);
+    }
     setFlippedSet(new Set(activeReveal.cards.map((_, i) => i)));
-  }, [activeReveal]);
+  }, [activeReveal, triggerWalkout]);
 
-  // Keyboard shortcuts: Escape to close, Space = flip next card, R = Reveal All
+  const executeRipPack = useCallback(
+    async (pack) => {
+      if (!pack || openingPackId) return;
+      setTearing(true);
+      setOpeningPackId(pack.packId);
+      setError("");
+      hapticTap([10, 20, 14]);
+      try {
+        const [data] = await Promise.all([
+          openQueuedPack(playerId, pack.packId, {
+            clubId: pack.clubId || "",
+          }),
+          new Promise((r) => window.setTimeout(r, 230)),
+        ]);
+        setStagedPack(null);
+        setTearing(false);
+        setActiveReveal(data);
+        setFlippedSet(new Set());
+        onPackOpened?.(data);
+      } catch (err) {
+        setTearing(false);
+        setError(err?.message || "Failed to open pack. Please refresh and retry.");
+      } finally {
+        setOpeningPackId("");
+      }
+    },
+    [openingPackId, playerId, onPackOpened]
+  );
+
+  // Keyboard shortcuts: Escape to close, Space = flip next card (or tear staged pack), R = Reveal All
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape" && !openingPackId) {
+        if (walkoutCard) {
+          setWalkoutCard(null);
+          return;
+        }
         onClose?.();
         return;
       }
-      if (!activeReveal?.cards?.length) return;
       if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
         return;
       }
+      if (stagedPack && !activeReveal && e.code === "Space") {
+        e.preventDefault();
+        executeRipPack(stagedPack);
+        return;
+      }
+      if (!activeReveal?.cards?.length) return;
       if (e.code === "Space") {
         e.preventDefault();
         const nextIdx = activeReveal.cards.findIndex((_, i) => !flippedSet.has(i));
@@ -85,30 +165,14 @@ export function PackOpeningTheatreModal({
   }, [
     openingPackId,
     onClose,
+    walkoutCard,
+    stagedPack,
     activeReveal,
     flippedSet,
+    executeRipPack,
     handleFlipCard,
     handleRevealAll,
   ]);
-
-  const handleRipPack = async (pack) => {
-    if (openingPackId) return;
-    setOpeningPackId(pack.packId);
-    setError("");
-    hapticTap(12);
-    try {
-      const data = await openQueuedPack(playerId, pack.packId, {
-        clubId: pack.clubId || "",
-      });
-      setActiveReveal(data);
-      setFlippedSet(new Set());
-      onPackOpened?.(data);
-    } catch (err) {
-      setError(err?.message || "Failed to open pack. Please refresh and retry.");
-    } finally {
-      setOpeningPackId("");
-    }
-  };
 
   const allRevealed =
     activeReveal &&
@@ -121,6 +185,47 @@ export function PackOpeningTheatreModal({
       : activeReveal?.cards?.length >= 6
         ? "is-large"
         : "is-small";
+
+  const isFoundingPack = String(activeReveal?.openedPack?.source || "").startsWith(
+    "loyalty_"
+  );
+
+  const earnChecklist = (
+    <div className="earn-checklist">
+      <div style={{ fontSize: 12.5, fontWeight: 900, marginBottom: 8 }}>
+        📋 Today&apos;s Pack Checklist
+      </div>
+      <div className="earn-check-row">
+        <span>
+          {completedTodayCount >= 3 ? "✅" : "○"} <strong>Daily Play</strong> (
+          {Math.min(3, completedTodayCount)}/3 games today)
+        </span>
+        <span className="sub">Small Standard (max 1/day)</span>
+      </div>
+      <div className="earn-check-row">
+        <span>
+          {completedTodayCount >= 12 ? "✅" : "○"}{" "}
+          <strong>12-for-12 Clean Sweep</strong> (
+          {Math.min(12, completedTodayCount)}/12 games)
+        </span>
+        <span className="sub">Large Standard (max 1/day)</span>
+      </div>
+      <div className="earn-check-row">
+        <span>
+          ⬆️ <strong>Next Level-Up</strong>
+        </span>
+        <span className="sub">{nextLevelMilestoneHint(currentLevel)}</span>
+      </div>
+      <div className="earn-check-row">
+        <span>
+          🏆 <strong>Podiums &amp; Achievements</strong>
+        </span>
+        <span className="sub">
+          Daily/Weekly Top 3 &amp; Tier 3–5 Badges → Gold / Elite Packs
+        </span>
+      </div>
+    </div>
+  );
 
   return createPortal(
     <div
@@ -135,22 +240,78 @@ export function PackOpeningTheatreModal({
         aria-modal="true"
         aria-label="Pack Opening Theatre"
       >
+        {/* #8 — Epic / Legendary Walkout Spotlight Banner (click to skip) */}
+        {walkoutCard && (
+          <button
+            type="button"
+            className={`walkout-overlay is-${walkoutCard.rarity}`}
+            onClick={() => setWalkoutCard(null)}
+            aria-label="Dismiss walkout spotlight"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              preserveAspectRatio="none"
+              className="club-binder-banner-bg"
+              aria-hidden="true"
+            >
+              <GuernseyPattern code={walkoutCard.club} />
+            </svg>
+            <div className="walkout-scrim" aria-hidden="true" />
+            <div className="walkout-content">
+              <div className="walkout-kicker">
+                {walkoutCard.rarity === "legendary"
+                  ? "👑 LEGENDARY WALKOUT"
+                  : "⚡ EPIC WALKOUT"}
+              </div>
+              <div className="walkout-meta">
+                {getClubSwatch(walkoutCard.club).name} · {walkoutCard.pos || "AFL"} ·{" "}
+                <strong>{walkoutCard.ovr} OVR</strong>
+              </div>
+              <div className="walkout-name">{walkoutCard.name}</div>
+            </div>
+          </button>
+        )}
+
         <div className="cards-modal-head">
           <div>
             <div className="arc-kicker">2027 AFL PLAYER CARDS</div>
             <h2 style={{ margin: "2px 0 0", fontSize: 19, fontWeight: 900 }}>
-              {activeReveal ? "Pack Reveal Theatre" : "Unopened Pack Queue"}
+              {activeReveal
+                ? "Pack Reveal Theatre"
+                : stagedPack
+                  ? "Tear Open Your Pack"
+                  : "Unopened Pack Queue"}
             </h2>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              flexWrap: "wrap",
+              justifyContent: "flex-end",
+            }}
+          >
             <span className="cards-pity-pill" title="Card-based pity protection">
               Epic+ Pity: <strong>{summary?.pity?.cardsSinceEpic ?? 0}/25</strong>
               <span>•</span>
-              Legendary: <strong>{summary?.pity?.cardsSinceLegendary ?? 0}/85</strong>
+              Legendary:{" "}
+              <strong>{summary?.pity?.cardsSinceLegendary ?? 0}/85</strong>
             </span>
             <span className="cards-token-pill">
               🪙 {(summary?.draftTokens ?? 0).toLocaleString()}
             </span>
+            <button
+              type="button"
+              className={`btn btn-sm ${showEarnGuide ? "btn-p" : ""}`}
+              onClick={() => {
+                hapticTap(5);
+                setShowEarnGuide((v) => !v);
+              }}
+              aria-expanded={showEarnGuide}
+            >
+              ? How to Earn
+            </button>
             {onOpenBinder && (
               <button
                 type="button"
@@ -176,13 +337,102 @@ export function PackOpeningTheatreModal({
         </div>
 
         <div className="cards-modal-body">
+          {showEarnGuide && <div style={{ marginBottom: 14 }}>{earnChecklist}</div>}
+
           {error && (
             <div className="err" style={{ marginBottom: 12 }}>
               {error}
             </div>
           )}
 
-          {activeReveal ? (
+          {/* #6 — Sealed Pack Tear-Strip Stage */}
+          {stagedPack && !activeReveal ? (
+            <div className="pack-tear-stage">
+              {(() => {
+                const tMeta =
+                  PACK_TIER_META[stagedPack.tier] || PACK_TIER_META.standard;
+                const sMeta =
+                  PACK_SIZE_META[stagedPack.size] || PACK_SIZE_META.small;
+                const clubInfo = stagedPack.clubId
+                  ? getClubSwatch(stagedPack.clubId)
+                  : null;
+                const bg =
+                  stagedPack.tier === "club" && clubInfo
+                    ? `linear-gradient(145deg, ${clubInfo.primary} 0%, ${clubInfo.stripe} 100%)`
+                    : tMeta.gradient;
+
+                return (
+                  <>
+                    <div
+                      className={`sealed-pack-pouch ${tearing ? "is-tearing" : ""}`}
+                      style={{ background: bg }}
+                      onPointerDown={(e) => {
+                        swipeStartX.current = e.clientX;
+                      }}
+                      onPointerUp={(e) => {
+                        if (tearing) return;
+                        const dx =
+                          swipeStartX.current != null
+                            ? Math.abs(e.clientX - swipeStartX.current)
+                            : 0;
+                        swipeStartX.current = null;
+                        if (dx >= 28 || dx < 12) {
+                          executeRipPack(stagedPack);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          executeRipPack(stagedPack);
+                        }
+                      }}
+                      aria-label={`Tear open ${sMeta.label} ${tMeta.label}`}
+                    >
+                      <div className="sealed-tear-strip">
+                        <span>✂️ TAP OR SWIPE TO TEAR OPEN</span>
+                      </div>
+                      <div className="sealed-pouch-body">
+                        <div style={{ fontSize: 44 }} aria-hidden="true">
+                          {tMeta.icon}
+                        </div>
+                        <div className="sealed-pouch-tier">
+                          2027 SERIES 1 · {sMeta.cards} CARDS
+                        </div>
+                        <div className="sealed-pouch-title">
+                          {sMeta.label} {tMeta.label}
+                          {clubInfo ? ` · ${clubInfo.name}` : ""}
+                        </div>
+                        <div className="sealed-pouch-sub">
+                          {getPackGuaranteeText(stagedPack.tier, stagedPack.size)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={Boolean(openingPackId)}
+                        onClick={() => setStagedPack(null)}
+                      >
+                        ← Back to Queue
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-p btn-sm"
+                        disabled={Boolean(openingPackId)}
+                        onClick={() => executeRipPack(stagedPack)}
+                      >
+                        {openingPackId ? "Ripping..." : "⚡ Tear Open Now (Space)"}
+                      </button>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          ) : activeReveal ? (
             <div>
               <div
                 style={{
@@ -277,6 +527,7 @@ export function PackOpeningTheatreModal({
                       variant={card.variant || "base"}
                       totalPulled={card.totalPulled || 1}
                       spareCount={card.spareCount || 0}
+                      isFounding={isFoundingPack}
                       revealAnim={isHighHit ? "is-flip-burst" : "is-flip-snap"}
                       revealMeta={{
                         isNew: card.isNew,
@@ -313,7 +564,7 @@ export function PackOpeningTheatreModal({
                       <button
                         type="button"
                         className="btn btn-p btn-sm"
-                        onClick={() => handleRipPack(unopenedPacks[0])}
+                        onClick={() => executeRipPack(unopenedPacks[0])}
                         disabled={Boolean(openingPackId)}
                       >
                         {openingPackId
@@ -335,27 +586,30 @@ export function PackOpeningTheatreModal({
               )}
             </div>
           ) : unopenedPacks.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "36px 12px" }}>
-              <div style={{ fontSize: 38, marginBottom: 8 }}>🃏</div>
-              <h3 style={{ margin: "0 0 6px", fontSize: 17, fontWeight: 900 }}>
-                No Unopened Packs in Queue
-              </h3>
-              <p
-                className="sub"
-                style={{ maxWidth: 420, margin: "0 auto 16px", fontSize: 13 }}
-              >
-                Complete 3+ daily games, pull off a 12-for-12 Clean Sweep, level
-                up, or land a podium to earn fresh 2027 Player Card packs!
-              </p>
-              {onOpenBinder && (
-                <button
-                  type="button"
-                  className="btn btn-p"
-                  onClick={onOpenBinder}
+            <div style={{ padding: "12px 0" }}>
+              <div style={{ textAlign: "center", padding: "16px 12px 20px" }}>
+                <div style={{ fontSize: 36, marginBottom: 6 }}>🃏</div>
+                <h3 style={{ margin: "0 0 6px", fontSize: 17, fontWeight: 900 }}>
+                  No Unopened Packs in Queue
+                </h3>
+                <p
+                  className="sub"
+                  style={{ maxWidth: 440, margin: "0 auto 14px", fontSize: 13 }}
                 >
-                  📖 Browse 18-Club Binder
-                </button>
-              )}
+                  Complete daily games, hit level milestones, or visit the Token
+                  Shop to stock up on 2027 Player Card packs!
+                </p>
+                {onOpenBinder && (
+                  <button
+                    type="button"
+                    className="btn btn-p btn-sm"
+                    onClick={onOpenBinder}
+                  >
+                    📖 Browse 18-Club Binder
+                  </button>
+                )}
+              </div>
+              {!showEarnGuide && earnChecklist}
             </div>
           ) : (
             <div className="pack-queue-grid">
@@ -364,7 +618,6 @@ export function PackOpeningTheatreModal({
                   PACK_TIER_META[pack.tier] || PACK_TIER_META.standard;
                 const sMeta = PACK_SIZE_META[pack.size] || PACK_SIZE_META.small;
                 const clubInfo = pack.clubId ? getClubSwatch(pack.clubId) : null;
-                const isOpening = openingPackId === pack.packId;
                 return (
                   <div
                     key={pack.packId}
@@ -392,10 +645,13 @@ export function PackOpeningTheatreModal({
                     <button
                       type="button"
                       className="pack-rip-btn"
-                      onClick={() => handleRipPack(pack)}
+                      onClick={() => {
+                        hapticTap(8);
+                        setStagedPack(pack);
+                      }}
                       disabled={Boolean(openingPackId)}
                     >
-                      {isOpening ? "Ripping Pack..." : "⚡ Rip Pack"}
+                      ✂️ Rip Pack
                     </button>
                   </div>
                 );

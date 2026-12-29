@@ -1067,6 +1067,14 @@ export function StandaloneArcadeApp() {
                   }
                 : undefined
             }
+            onOpenPacks={
+              activeCardsEnabled
+                ? () => {
+                    setPackTheatreOpen(true);
+                    refreshCardsSummary(myPlayerId).catch(() => {});
+                  }
+                : undefined
+            }
             onCardsSummaryChanged={() => refreshCardsSummary(myPlayerId)}
             hideInPageNav
             hideHubProgressRing
@@ -1188,7 +1196,6 @@ export function StandaloneArcadeApp() {
               }
             : undefined
         }
-        unopenedPackCount={activeCardsSummary?.unopenedPacks?.length || 0}
       />
 
       {showLoyaltyModal && myPlayerId && (
@@ -1216,6 +1223,8 @@ export function StandaloneArcadeApp() {
           <PackOpeningTheatreModal
             playerId={myPlayerId}
             summary={activeCardsSummary}
+            completedTodayCount={completedTodaySet.size}
+            currentLevel={myCareerTier?.level || 0}
             onPackOpened={() => {
               refreshCardsSummary(myPlayerId).catch(() => {});
             }}
