@@ -223,7 +223,7 @@ export function PlayerCardTile({
     <Wrapper
       ref={cardRef}
       type={inspectable ? "button" : undefined}
-      className={`pcard pcard-tilt is-rarity-${rarityKey} ${variantClass} ${
+      className={`pcard is-owned pcard-tilt is-rarity-${rarityKey} ${variantClass} ${
         size === "lg" ? "is-lg" : ""
       } ${inspectable ? "is-inspectable" : ""} ${revealAnim}`.trim()}
       style={{
