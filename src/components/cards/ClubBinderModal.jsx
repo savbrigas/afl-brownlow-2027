@@ -1071,11 +1071,13 @@ export function ClubBinderModal({
 
       {inspectTarget && collection[inspectTarget.id] && (
         <CardInspectorModal
+          key={inspectTarget.id}
           playerId={playerId}
           card={inspectTarget}
           entry={collection[inspectTarget.id]}
           pinnedShowcase={summary?.pinnedShowcase || []}
           isFounding={isFoundingUser}
+          communityOwnership={summary?.communityOwnership || null}
           onPrev={() => stepInspectCard(-1)}
           onNext={() => stepInspectCard(1)}
           currentIndex={inspectIndex}
@@ -1091,6 +1093,7 @@ export function ClubBinderModal({
           playerId={playerId}
           card={craftTarget}
           draftTokens={draftTokens}
+          communityOwnership={summary?.communityOwnership || null}
           onCrafted={async (res) => {
             await onSummaryChanged?.(res);
             onToast?.(

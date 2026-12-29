@@ -2186,6 +2186,37 @@
   letter-spacing: 0.01em;
 }
 
+/* Community Ownership Scarcity Pill in Card Inspector */
+.inspector-ownership-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.1));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.24));
+  font-size: 12px;
+  font-weight: 700;
+}
+.inspector-ownership-pill.is-exclusive {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #b45309;
+}
+[data-theme="dark"] .inspector-ownership-pill {
+  background: #111b2e;
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #e2e8f0;
+}
+[data-theme="dark"] .inspector-ownership-pill.is-exclusive {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+}
+
+
 
 
 

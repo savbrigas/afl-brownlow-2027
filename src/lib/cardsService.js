@@ -402,3 +402,46 @@ export function getCollectionFlair(summary) {
     tierLabel,
   };
 }
+
+/**
+ * Formats community ownership percentage for a single card ("X% of other users own this").
+ */
+export function formatCommunityOwnership(
+  communityOwnership,
+  cardId,
+  isOwned = true
+) {
+  const otherCollectors = Number(communityOwnership?.otherCollectors) || 0;
+  if (otherCollectors <= 0) {
+    return {
+      hasOthers: false,
+      pct: null,
+      otherCount: 0,
+      otherCollectors: 0,
+      label: isOwned
+        ? "Only you own this so far"
+        : "No other users own this yet",
+      shortLabel: isOwned ? "Only you so far" : "0% of others",
+    };
+  }
+  const otherCount = Math.max(
+    0,
+    Number(communityOwnership?.counts?.[cardId]) || 0
+  );
+  const rawPct = (otherCount / otherCollectors) * 100;
+  const pct = Math.round(rawPct);
+  const pctStr = otherCount > 0 && rawPct < 1 ? "<1%" : `${pct}%`;
+
+  return {
+    hasOthers: true,
+    pct,
+    otherCount,
+    otherCollectors,
+    label:
+      otherCount === 0
+        ? "0% of other users own this"
+        : `${pctStr} of other users own this`,
+    shortLabel: `${pctStr} of others`,
+  };
+}
+

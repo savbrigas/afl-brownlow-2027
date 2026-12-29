@@ -5,7 +5,11 @@ import {
   requireCardsFeatureAccess,
 } from "./_cardsFeatureGate.js";
 import { CURRENT_CARDS_SEASON } from "./_cardsSchema.js";
-import { loadCardProfile, saveCardProfileAtomic } from "./_cardsStore.js";
+import {
+  loadCardProfile,
+  loadCommunityOwnershipStats,
+  saveCardProfileAtomic,
+} from "./_cardsStore.js";
 import { openPackOnProfile } from "./_packEngine.js";
 import {
   buildCollectionSummary,
@@ -635,9 +639,20 @@ async function handleSummary(req, res, body) {
     const supabase = getServerSupabase();
     const { profile } = await loadCardProfile(supabase, gate.playerId, season);
     const summary = buildCollectionSummary(profile);
+    let communityOwnership = { otherCollectors: 0, counts: {} };
+    try {
+      communityOwnership = await loadCommunityOwnershipStats(
+        supabase,
+        season,
+        gate.playerId
+      );
+    } catch {
+      // Non-fatal: summary still loads cleanly if ownership aggregation fails
+    }
     return res.status(200).json({
       ok: true,
       ...summary,
+      communityOwnership,
     });
   } catch (err) {
     const status = Number(err?.status) || 500;

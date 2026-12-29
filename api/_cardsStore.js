@@ -296,3 +296,90 @@ export async function saveCardProfileAtomic(
     updatedAt: data[0]?.updated_at || row.updated_at,
   };
 }
+
+const OWNERSHIP_CACHE_TTL_MS = 60 * 1000;
+const ownershipCacheBySeason = new Map();
+
+async function fetchAllSeasonCollections(supabase, season) {
+  const ssn = String(season || CURRENT_CARDS_SEASON).trim();
+  const cached = ownershipCacheBySeason.get(ssn);
+  if (cached && Date.now() - cached.fetchedAt < OWNERSHIP_CACHE_TTL_MS) {
+    return cached.rows;
+  }
+
+  let rows = [];
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("player_id, collection")
+    .eq("season", ssn);
+
+  if (error) {
+    if (!isTablePermissionOrMissingError(error)) {
+      throw new Error(`Failed to load community ownership: ${error.message}`);
+    }
+    const { data: settingsRow, error: fbErr } = await supabase
+      .from(FALLBACK_SETTINGS_TABLE)
+      .select("theme")
+      .eq("id", FALLBACK_SETTINGS_ID)
+      .maybeSingle();
+    if (fbErr) {
+      throw new Error(`Failed to load fallback ownership: ${fbErr.message}`);
+    }
+    const map =
+      settingsRow?.theme &&
+      typeof settingsRow.theme[FALLBACK_THEME_KEY] === "object"
+        ? settingsRow.theme[FALLBACK_THEME_KEY]
+        : {};
+    rows = Object.values(map)
+      .filter((r) => r && String(r.season || CURRENT_CARDS_SEASON) === ssn)
+      .map((r) => ({
+        player_id: r.player_id,
+        collection: r.collection,
+      }));
+  } else {
+    rows = Array.isArray(data) ? data : [];
+  }
+
+  ownershipCacheBySeason.set(ssn, { fetchedAt: Date.now(), rows });
+  return rows;
+}
+
+/**
+ * Computes how many *other* active collectors own each cardId for a given season.
+ * Returns { otherCollectors, counts } so the UI can display "X% of other users own this".
+ */
+export async function loadCommunityOwnershipStats(
+  supabase,
+  season = CURRENT_CARDS_SEASON,
+  excludePlayerId = ""
+) {
+  const exclude = String(excludePlayerId || "").trim().toLowerCase();
+  const rows = await fetchAllSeasonCollections(supabase, season);
+
+  let otherCollectors = 0;
+  const counts = {};
+
+  for (const row of rows) {
+    const pid = String(row?.player_id || "").trim().toLowerCase();
+    if (!pid || (exclude && pid === exclude)) continue;
+    const col =
+      row?.collection && typeof row.collection === "object"
+        ? row.collection
+        : null;
+    if (!col) continue;
+
+    let ownsAtLeastOne = false;
+    for (const [cardId, entry] of Object.entries(col)) {
+      if (entry && Number(entry.totalPulled) >= 1) {
+        ownsAtLeastOne = true;
+        counts[cardId] = (counts[cardId] || 0) + 1;
+      }
+    }
+    if (ownsAtLeastOne) {
+      otherCollectors += 1;
+    }
+  }
+
+  return { otherCollectors, counts };
+}
+

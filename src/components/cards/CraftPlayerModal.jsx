@@ -4,6 +4,7 @@ import {
   CRAFT_TOKEN_COSTS,
   RARITY_META,
   craftPlayerCard,
+  formatCommunityOwnership,
   getClubSwatch,
 } from "../../lib/cardsService";
 import { fireConfetti } from "../../lib/confetti";
@@ -18,6 +19,7 @@ export function CraftPlayerModal({
   playerId,
   card,
   draftTokens = 0,
+  communityOwnership = null,
   onCrafted,
   onClose,
 }) {
@@ -38,6 +40,7 @@ export function CraftPlayerModal({
   const sw = getClubSwatch(card.club);
   const cost = CRAFT_TOKEN_COSTS[card.rarity] || 75;
   const canAfford = draftTokens >= cost;
+  const ownership = formatCommunityOwnership(communityOwnership, card.id, false);
   const deficit = Math.max(0, cost - draftTokens);
 
   const handleCraft = async () => {
@@ -111,6 +114,10 @@ export function CraftPlayerModal({
             <strong>
               {rarity.label} · {card.ovr} OVR
             </strong>
+          </div>
+          <div className="loyalty-row">
+            <span>Community</span>
+            <strong>👥 {ownership.label}</strong>
           </div>
           <div className="loyalty-row">
             <span>Craft Cost</span>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   RARITY_META,
+  formatCommunityOwnership,
   getClubSwatch,
   updatePinnedShowcase,
 } from "../../lib/cardsService";
@@ -47,7 +48,7 @@ function getPrestigeProgress(totalPulled = 1) {
 /**
  * Zoomed Card Inspector Modal (#3 Interactive Card Back Flip + #4 Mobile Gyroscope Tilt).
  * Displays an enlarged 3D-tilt PlayerCardTile, tap-to-flip 180° Card Back with full pull stats,
- * prestige progress bar, and a 1-click Pin / Unpin to Showcase toggle.
+ * community ownership scarcity ("X% of other users own this"), prestige bar, and Showcase toggle.
  */
 export function CardInspectorModal({
   playerId,
@@ -55,6 +56,7 @@ export function CardInspectorModal({
   entry,
   pinnedShowcase = [],
   isFounding = false,
+  communityOwnership = null,
   onPrev,
   onNext,
   currentIndex = -1,
@@ -69,12 +71,6 @@ export function CardInspectorModal({
   const tiltRef = useRef(null);
   const touchStartXRef = useRef(null);
   const canNavigate = totalCount > 1 && Boolean(onPrev || onNext);
-
-  // Reset flip state when stepping to a different card
-  useEffect(() => {
-    setFlipped(false);
-    setError("");
-  }, [card?.id]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -126,6 +122,7 @@ export function CardInspectorModal({
   const sw = getClubSwatch(card.club);
   const rarity = RARITY_META[card.rarity] || RARITY_META.common;
   const prestige = getPrestigeProgress(entry.totalPulled);
+  const ownership = formatCommunityOwnership(communityOwnership, card.id, true);
   const isPinned = pinnedShowcase.includes(card.id);
   const showcaseFull = !isPinned && pinnedShowcase.length >= 3;
   const guernseyDisplay =
@@ -315,11 +312,11 @@ export function CardInspectorModal({
                   </div>
                   <div>
                     <span>Lifetime Pulls</span>
-                    <strong>×{entry.totalPulled || 1} ({entry.spareCount || 0} spare)</strong>
+                    <strong>×{entry.totalPulled || 1}</strong>
                   </div>
                   <div>
-                    <span>Prestige</span>
-                    <strong>{prestige.nextLabel}</strong>
+                    <span>Community</span>
+                    <strong>{ownership.shortLabel}</strong>
                   </div>
                 </div>
                 <div style={{ fontSize: 10.5, opacity: 0.7, textAlign: "center", marginTop: "auto" }}>
@@ -343,6 +340,23 @@ export function CardInspectorModal({
             >
               ›
             </button>
+          )}
+        </div>
+
+        {/* Community Ownership Scarcity Stat */}
+        <div
+          className={`inspector-ownership-pill ${
+            !ownership.hasOthers || ownership.otherCount === 0 ? "is-exclusive" : ""
+          }`}
+        >
+          <span>
+            {!ownership.hasOthers || ownership.otherCount === 0 ? "💎" : "👥"}{" "}
+            {ownership.label}
+          </span>
+          {ownership.hasOthers && (
+            <span className="sub" style={{ fontSize: 11 }}>
+              {ownership.otherCount}/{ownership.otherCollectors} collectors
+            </span>
           )}
         </div>
 
