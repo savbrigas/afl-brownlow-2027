@@ -492,9 +492,9 @@ export function ClubBinderModal({
         </div>
       </div>
 
-      {/* Hub Navigation Tabs */}
+      {/* Prominent 4-Column Sub-Menu Navigation (no horizontal scroll on mobile) */}
       <div
-        className={`cards-hub-tabs ${fullPage ? "is-fullpage" : ""}`}
+        className={`cards-hub-tabs ${fullPage ? "is-fullpage is-tile-grid" : ""}`}
         role="tablist"
         aria-label="My Collection sections"
       >
@@ -502,24 +502,27 @@ export function ClubBinderModal({
           type="button"
           role="tab"
           aria-selected={activeTab === "binder"}
-          className={`cards-hub-tab ${activeTab === "binder" ? "is-active" : ""}`}
+          className={`cards-hub-tab ${fullPage ? "is-tile" : ""} ${
+            activeTab === "binder" ? "is-active" : ""
+          }`}
           onClick={() => {
             hapticTap(5);
             setActiveTab("binder");
           }}
         >
-          <span>📖 18-Club Binder</span>
+          <span className="cards-hub-tab-ico" aria-hidden="true">📖</span>
+          <span className="cards-hub-tab-lbl">
+            {fullPage ? "Binder" : "18-Club Binder"}
+          </span>
           <span className="cards-hub-tab-badge">
             {completion.ownedUnique}/{completion.totalRoster}
           </span>
           {newCardIds.size > 0 && (
             <span
-              className="cards-new-dot-pill"
+              className="cards-new-dot-corner"
               title={`${newCardIds.size} new card${newCardIds.size === 1 ? "" : "s"} pulled since last visit`}
-            >
-              <span className="cards-new-dot" aria-hidden="true" />
-              +{newCardIds.size} NEW
-            </span>
+              aria-label={`${newCardIds.size} new cards`}
+            />
           )}
         </button>
         {fullPage && (
@@ -527,37 +530,52 @@ export function ClubBinderModal({
             type="button"
             role="tab"
             aria-selected={activeTab === "packs"}
-            className={`cards-hub-tab ${activeTab === "packs" ? "is-active" : ""}`}
+            className={`cards-hub-tab is-tile ${
+              activeTab === "packs" ? "is-active" : ""
+            }`}
             onClick={() => {
               hapticTap(5);
               setActiveTab("packs");
             }}
           >
-            <span>🃏 Packs</span>
-            {unopenedCount > 0 && (
-              <span className="cards-hub-tab-badge is-packs-hot">
-                {unopenedCount}
-              </span>
-            )}
+            <span className="cards-hub-tab-ico" aria-hidden="true">🃏</span>
+            <span className="cards-hub-tab-lbl">Packs</span>
+            <span
+              className={`cards-hub-tab-badge ${
+                unopenedCount > 0 ? "is-packs-hot" : ""
+              }`}
+            >
+              {unopenedCount > 0 ? `${unopenedCount} Ready` : "Queue"}
+            </span>
           </button>
         )}
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === "shop"}
-          className={`cards-hub-tab ${activeTab === "shop" ? "is-active" : ""}`}
+          className={`cards-hub-tab ${fullPage ? "is-tile" : ""} ${
+            activeTab === "shop" ? "is-active" : ""
+          }`}
           onClick={() => {
             hapticTap(5);
             setActiveTab("shop");
           }}
         >
-          <span>🛒 Token Shop</span>
+          <span className="cards-hub-tab-ico" aria-hidden="true">🛒</span>
+          <span className="cards-hub-tab-lbl">
+            {fullPage ? "Shop" : "Token Shop"}
+          </span>
+          {fullPage && (
+            <span className="cards-hub-tab-badge">
+              🪙 {draftTokens.toLocaleString()}
+            </span>
+          )}
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === "milestones"}
-          className={`cards-hub-tab ${
+          className={`cards-hub-tab ${fullPage ? "is-tile" : ""} ${
             activeTab === "milestones" ? "is-active" : ""
           }`}
           onClick={() => {
@@ -565,7 +583,8 @@ export function ClubBinderModal({
             setActiveTab("milestones");
           }}
         >
-          <span>🏆 Milestones</span>
+          <span className="cards-hub-tab-ico" aria-hidden="true">🏆</span>
+          <span className="cards-hub-tab-lbl">Milestones</span>
           <span className="cards-hub-tab-badge">
             {collectorMilestones.filter((m) => m.value >= m.target).length}/
             {collectorMilestones.length}

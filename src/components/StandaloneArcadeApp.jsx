@@ -948,22 +948,18 @@ export function StandaloneArcadeApp() {
             onOpenGame={handleHeaderOpenGame}
             onOpenLeaderboard={handleHeaderOpenLeaderboard}
             onOpenArchive={handleHeaderOpenArchive}
-            onOpenCards={
-              activeCardsEnabled
-                ? () => {
-                    navigateToCollection("binder");
-                    refreshCardsSummary(myPlayerId).catch(() => {});
-                  }
-                : undefined
-            }
           />
 
           <div className="header-actions nf-header-actions">
             {activeCardsEnabled && (
               <PackQueuePill
                 count={activeCardsSummary?.unopenedPacks?.length || 0}
+                active={Boolean(collectionView.active)}
                 onClick={() => {
-                  navigateToCollection("packs");
+                  const hasPacks = (activeCardsSummary?.unopenedPacks?.length || 0) > 0;
+                  navigateToCollection(
+                    hasPacks && !collectionView.active ? "packs" : "binder"
+                  );
                   refreshCardsSummary(myPlayerId).catch(() => {});
                 }}
               />
