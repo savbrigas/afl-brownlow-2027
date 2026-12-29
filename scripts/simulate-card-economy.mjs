@@ -416,7 +416,11 @@ for (const size of SIZES) {
   const avgReturn = returned / N;
   const cost = CLUB_PACK_TOKEN_COSTS[size];
   const net = avgReturn - cost;
-  const flag = net >= 0 ? "⚠ POSITIVE-EV LOOP (EXPLOITABLE)" : "OK (token sink)";
+  const sinkPct = ((cost - avgReturn) / cost) * 100;
+  const flag =
+    net >= 0
+      ? "⚠ POSITIVE-EV LOOP (EXPLOITABLE)"
+      : `OK (${sinkPct.toFixed(1)}% net sink)`;
   console.log(
     `  ${pad(size, 6)} | Cost: ${pad(cost, 3, "right")} | Avg Dupe Return: ${pad(avgReturn.toFixed(1), 5, "right")} | Net: ${pad((net >= 0 ? "+" : "") + net.toFixed(1), 6, "right")} | ${flag}`
   );
