@@ -126,8 +126,7 @@ export function CraftPlayerModal({
         </div>
 
         <p className="sub" style={{ fontSize: 11.5, margin: "0 0 12px" }}>
-          Adds {card.name} directly to your 2027 Binder as a Base card. Direct
-          crafting leaves your pack pity counters untouched.
+          Adds {card.name} directly to your 2027 Binder as a Base card.
         </p>
 
         {error && (

@@ -292,12 +292,6 @@ export function PackOpeningTheatreModal({
               justifyContent: "flex-end",
             }}
           >
-            <span className="cards-pity-pill" title="Card-based pity protection">
-              Epic+ Pity: <strong>{summary?.pity?.cardsSinceEpic ?? 0}/25</strong>
-              <span>•</span>
-              Legendary:{" "}
-              <strong>{summary?.pity?.cardsSinceLegendary ?? 0}/85</strong>
-            </span>
             <span className="cards-token-pill">
               🪙 {(summary?.draftTokens ?? 0).toLocaleString()}
             </span>
@@ -534,7 +528,6 @@ export function PackOpeningTheatreModal({
                         isDuplicate: card.isDuplicate,
                         autoScrappedTokens: card.autoScrappedTokens,
                         upgradedVariant: card.upgradedVariant,
-                        pityTriggered: card.pityTriggered,
                       }}
                     />
                   );

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GuernseyPattern, JUMPER_PATH } from "../ClubBadge";
 import {
   CLUB_PACK_ODDS,
   CLUB_PACK_TOKEN_COSTS,
@@ -10,6 +11,12 @@ import {
 import { hapticTap } from "../../lib/haptics";
 
 const SHOP_SIZES = ["small", "large", "jumbo"];
+
+const SIZE_TIER_ACCENT = {
+  small: { label: "3 CARDS", badgeBg: "rgba(15, 23, 42, 0.45)" },
+  large: { label: "6 CARDS", badgeBg: "rgba(37, 99, 235, 0.65)" },
+  jumbo: { label: "10 CARDS", badgeBg: "rgba(217, 119, 6, 0.78)" },
+};
 
 /**
  * Phase 2 — Club Pack Token Shop UI (POST /api/cards/buy-club).
@@ -94,30 +101,14 @@ export function TokenShopView({
         </div>
       )}
 
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-          marginBottom: 8,
-        }}
-      >
-        <div>
-          <strong style={{ fontSize: 14 }}>
-            1. Choose an AFL Club (100% players from that club)
-          </strong>
-          <div className="sub" style={{ fontSize: 12 }}>
-            Selected: <strong>{sw.name} ({selectedClub})</strong> ·{" "}
-            {clubStat.owned}/{clubStat.total} owned ({clubStat.pct}%)
-          </div>
+      <div style={{ marginBottom: 8 }}>
+        <strong style={{ fontSize: 14 }}>
+          1. Choose an AFL Club (100% players from that club)
+        </strong>
+        <div className="sub" style={{ fontSize: 12 }}>
+          Selected: <strong>{sw.name} ({selectedClub})</strong> ·{" "}
+          {clubStat.owned}/{clubStat.total} owned ({clubStat.pct}%)
         </div>
-        <span className="cards-pity-pill" title="Current card-based pity counters">
-          Epic+ Pity: <strong>{summary?.pity?.cardsSinceEpic ?? 0}/25</strong>
-          <span>•</span>
-          Legendary: <strong>{summary?.pity?.cardsSinceLegendary ?? 0}/85</strong>
-        </span>
       </div>
 
       {/* 18-Club Selector Grid */}
@@ -171,56 +162,107 @@ export function TokenShopView({
         </strong>
       </div>
 
-      <div className="shop-pack-grid">
+      <div className="shop-pack-stack">
         {SHOP_SIZES.map((size) => {
           const cost = CLUB_PACK_TOKEN_COSTS[size];
           const sMeta = PACK_SIZE_META[size];
+          const accent = SIZE_TIER_ACCENT[size];
           const canAfford = draftTokens >= cost;
           const deficit = Math.max(0, cost - draftTokens);
           const isBuying = buyingSize === size;
+          const clipId = `shop-pack-j-${selectedClub}-${size}`;
+
           return (
             <div
               key={size}
-              className="pack-tile"
+              className={`shop-foil-pack is-size-${size}`}
               style={{
-                background: `linear-gradient(135deg, ${sw.primary} 0%, ${sw.stripe} 100%)`,
+                "--pack-c1": sw.primary,
+                "--pack-c2": sw.stripe || sw.primary,
               }}
             >
-              <div className="pack-tile-head">
-                <span>🛡️ {selectedClub} Club Pack</span>
-                <span>{sMeta.cards} Cards</span>
+              {/* Physical mini foil pack sleeve */}
+              <div className="shop-foil-sleeve" aria-hidden="true">
+                <span className="shop-foil-crimp is-top" />
+                <svg
+                  className="shop-foil-jumper"
+                  viewBox="0 0 100 100"
+                  width="36"
+                  height="36"
+                >
+                  <defs>
+                    <clipPath id={clipId}>
+                      <path d={JUMPER_PATH} />
+                    </clipPath>
+                  </defs>
+                  <g clipPath={`url(#${clipId})`}>
+                    <GuernseyPattern code={selectedClub} />
+                  </g>
+                  <path
+                    d={JUMPER_PATH}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.55)"
+                    strokeWidth="2.5"
+                  />
+                </svg>
+                <span
+                  className="shop-foil-count"
+                  style={{ background: accent.badgeBg }}
+                >
+                  {sMeta.cards}
+                </span>
+                <span className="shop-foil-crimp is-bottom" />
               </div>
-              <div className="pack-tile-title">
-                {sMeta.label} {sw.name} Pack
+
+              {/* Pack Info */}
+              <div className="shop-foil-body">
+                <div className="shop-foil-meta">
+                  <span className="shop-foil-club-pill">{selectedClub} CLUB</span>
+                  <span className="shop-foil-cards-pill">{accent.label}</span>
+                </div>
+                <div className="shop-foil-title">
+                  {sMeta.label} {sw.name} Pack
+                </div>
+                <div className="shop-foil-sub">
+                  {getPackGuaranteeText("club", size)}
+                </div>
               </div>
-              <div className="pack-tile-sub">
-                {getPackGuaranteeText("club", size)}
+
+              {/* Compact uniform action CTA */}
+              <div className="shop-foil-cta">
+                <button
+                  type="button"
+                  className={`shop-foil-buy-btn ${canAfford ? "is-ready" : "is-locked"}`}
+                  disabled={!canAfford || Boolean(buyingSize)}
+                  onClick={() => handleBuy(size)}
+                >
+                  {isBuying ? (
+                    <span>Buying...</span>
+                  ) : canAfford ? (
+                    <>
+                      <strong>Buy</strong>
+                      <span>{cost}🪙</span>
+                    </>
+                  ) : (
+                    <>
+                      <strong>{cost}🪙</strong>
+                      <small>Need {deficit} more</small>
+                    </>
+                  )}
+                </button>
               </div>
-              <button
-                type="button"
-                className="pack-rip-btn"
-                disabled={!canAfford || Boolean(buyingSize)}
-                onClick={() => handleBuy(size)}
-              >
-                {isBuying
-                  ? "Purchasing..."
-                  : canAfford
-                    ? `Buy · ${cost}🪙`
-                    : `Need ${deficit} more 🪙 (${cost}🪙)`}
-              </button>
             </div>
           );
         })}
       </div>
 
-      {/* Transparent Odds Disclosure */}
+      {/* Club Pack Odds */}
       <div className="shop-odds-box">
-        <strong>Transparent Club Pack Odds (per base slot):</strong>{" "}
+        <strong>Club Pack Odds (per base slot):</strong>{" "}
         Common {CLUB_PACK_ODDS.common}% · Uncommon {CLUB_PACK_ODDS.uncommon}% ·
         Rare {CLUB_PACK_ODDS.rare}% · Epic {CLUB_PACK_ODDS.epic}% · Legendary{" "}
         {CLUB_PACK_ODDS.legendary}%. Every card is guaranteed to be a 2027{" "}
-        <strong>{sw.name}</strong> player and increments your Epic (25) &amp;
-        Legendary (85) pity counters.
+        <strong>{sw.name}</strong> player.
       </div>
     </div>
   );

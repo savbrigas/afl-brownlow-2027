@@ -259,11 +259,6 @@ export function PlayerCardTile({
           {revealMeta.upgradedVariant === "gold_holo" && (
             <span className="pcard-tag is-upgrade">GOLD HOLO UNLOCKED!</span>
           )}
-          {revealMeta.pityTriggered && (
-            <span className="pcard-tag is-pity">
-              ⚡ {revealMeta.pityTriggered.toUpperCase()} PITY
-            </span>
-          )}
         </div>
       )}
 
