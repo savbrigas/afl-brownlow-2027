@@ -9,16 +9,25 @@
  * Leaving CARDS_FEATURE_ENABLED unset/false keeps all live players completely unaffected.
  */
 
-function parseBoolEnv(val) {
-  const s = String(val || "")
+const DEFAULT_TEST_USER_IDS = "crew:Gunners";
+
+function parseBoolEnv(val, defaultValue = false) {
+  if (val === undefined || val === null || String(val).trim() === "") {
+    return defaultValue;
+  }
+  const s = String(val)
     .trim()
     .toLowerCase();
   return s === "true" || s === "1" || s === "yes";
 }
 
-function parseAllowlistEnv(val) {
+function parseAllowlistEnv(val, fallback = DEFAULT_TEST_USER_IDS) {
+  const raw =
+    val === undefined || val === null || String(val).trim() === ""
+      ? fallback
+      : String(val);
   return new Set(
-    String(val || "")
+    raw
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
@@ -26,9 +35,12 @@ function parseAllowlistEnv(val) {
 }
 
 export function getCardsFeatureConfig(env = process.env) {
-  const enabled = parseBoolEnv(env?.CARDS_FEATURE_ENABLED);
-  const publicRollout = parseBoolEnv(env?.CARDS_PUBLIC_ROLLOUT);
-  const testUserIds = parseAllowlistEnv(env?.CARDS_TEST_USER_IDS);
+  const enabled = parseBoolEnv(env?.CARDS_FEATURE_ENABLED, true);
+  const publicRollout = parseBoolEnv(env?.CARDS_PUBLIC_ROLLOUT, false);
+  const testUserIds = parseAllowlistEnv(
+    env?.CARDS_TEST_USER_IDS,
+    DEFAULT_TEST_USER_IDS
+  );
   return {
     enabled,
     publicRollout,
