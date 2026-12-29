@@ -403,7 +403,7 @@ export function openPackOnProfile(inputProfile, pack, options = {}) {
         upgradedVariant = variant;
       }
       if (autoScrap) {
-        autoScrappedTokens = SCRAP_TOKEN_VALUES[actualRarity] || 5;
+        autoScrappedTokens = SCRAP_TOKEN_VALUES[card.rarity || actualRarity] || 5;
         draftTokens += autoScrappedTokens;
         autoScrappedTokensTotal += autoScrappedTokens;
         spareCount = existing.spareCount;

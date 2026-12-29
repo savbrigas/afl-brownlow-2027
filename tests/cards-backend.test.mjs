@@ -1,0 +1,620 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  CURRENT_CARDS_SEASON,
+  createDefaultCardProfile,
+  variantForTotalPulled,
+} from "../api/_cardsSchema.js";
+import {
+  RARITY_ORDER,
+  SCRAP_TOKEN_VALUES,
+  PITY_EPIC_THRESHOLD,
+  PITY_LEGENDARY_THRESHOLD,
+  loadRosterIndex,
+  openPackOnProfile,
+} from "../api/_packEngine.js";
+import {
+  CLUB_PACK_TOKEN_COSTS,
+  CRAFT_TOKEN_COSTS,
+  scrapDuplicatesOnProfile,
+  buyClubPackOnProfile,
+  craftCardOnProfile,
+  updateShowcaseOnProfile,
+} from "../api/_cardsEconomy.js";
+import {
+  LOYALTY_GRANT_VERSION,
+  FOUNDING_COLLECTOR_BADGE,
+  getMelbourneDateKey,
+  resolvePackSpec,
+  getLevelUpPackReward,
+  applyProgressionGrantsOnProfile,
+  grantPack,
+  claimLoyaltyOnProfile,
+} from "../api/_cardsProgression.js";
+import { saveCardProfileAtomic } from "../api/_cardsStore.js";
+import cardsHandler, { resolveCardsAction } from "../api/cards.js";
+
+const roster = loadRosterIndex();
+
+function makeMockRes() {
+  const res = {
+    statusCode: 0,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+  };
+  return res;
+}
+
+function makePack(overrides = {}) {
+  return {
+    packId: overrides.packId || "pack_test_1",
+    tier: overrides.tier || "standard",
+    size: overrides.size || "small",
+    ...(overrides.clubId ? { clubId: overrides.clubId } : {}),
+    grantedAt: "2026-12-29T00:00:00.000Z",
+    source: overrides.source || "unit_test",
+  };
+}
+
+function rarityRank(r) {
+  return RARITY_ORDER.indexOf(r);
+}
+
+describe("Stage 1 — 2027 Roster & Feature Gate / Live-Player Safety", () => {
+  it("loads afl_roster_2027.json with 18 AFL clubs and OVR capped at 94", () => {
+    assert.equal(roster.season, CURRENT_CARDS_SEASON);
+    assert.equal(roster.clubs.size, 18);
+    assert.ok(roster.players.length >= 800, "Expected full 2027 AFL roster");
+    const maxOvr = Math.max(...roster.players.map((p) => p.ovr));
+    assert.ok(maxOvr <= 94, `Expected max OVR <= 94, got ${maxOvr}`);
+  });
+
+  it("blocks non-test users with 403 on all gated /api/cards/* endpoints", async () => {
+    const prevEnabled = process.env.CARDS_FEATURE_ENABLED;
+    const prevTestIds = process.env.CARDS_TEST_USER_IDS;
+    const prevPublic = process.env.CARDS_PUBLIC_ROLLOUT;
+    process.env.CARDS_FEATURE_ENABLED = "true";
+    process.env.CARDS_TEST_USER_IDS = "crew:Gunners";
+    process.env.CARDS_PUBLIC_ROLLOUT = "false";
+
+    try {
+      const gatedActions = [
+        "packs/open",
+        "packs/buy-club",
+        "collection/scrap",
+        "collection/craft",
+        "collection/showcase",
+        "loyalty/claim",
+      ];
+      for (const action of gatedActions) {
+        const res = makeMockRes();
+        await cardsHandler(
+          {
+            method: "POST",
+            query: { action },
+            headers: { "x-arcade-player-id": "pub:live-player-999" },
+            body: {},
+          },
+          res
+        );
+        assert.equal(res.statusCode, 403, `Expected 403 for ${action}`);
+        assert.equal(res.body.code, "CARDS_FEATURE_DISABLED");
+      }
+    } finally {
+      process.env.CARDS_FEATURE_ENABLED = prevEnabled ?? "";
+      process.env.CARDS_TEST_USER_IDS = prevTestIds ?? "";
+      process.env.CARDS_PUBLIC_ROLLOUT = prevPublic ?? "";
+    }
+  });
+
+  it("silently no-ops grantPack and progression/sync-packs for non-test users without throwing", async () => {
+    const resGrant = await grantPack(
+      "pub:live-player-999",
+      { tier: "standard", size: "small", source: "daily_play" },
+      {
+        env: {
+          CARDS_FEATURE_ENABLED: "true",
+          CARDS_TEST_USER_IDS: "crew:Gunners",
+          CARDS_PUBLIC_ROLLOUT: "false",
+        },
+      }
+    );
+    assert.equal(resGrant.ok, true);
+    assert.equal(resGrant.skipped, true);
+    assert.equal(resGrant.granted, false);
+    assert.equal(resGrant.pack, null);
+
+    const resHttp = makeMockRes();
+    await cardsHandler(
+      {
+        method: "POST",
+        query: { action: "progression/sync-packs" },
+        headers: { "x-arcade-player-id": "pub:live-player-999" },
+        body: {},
+      },
+      resHttp
+    );
+    assert.equal(resHttp.statusCode, 200);
+    assert.equal(resHttp.body.ok, true);
+    assert.equal(resHttp.body.skipped, true);
+  });
+
+  it("resolves consolidated /api/cards router actions and rejects invalid methods/actions", async () => {
+    assert.equal(resolveCardsAction({ query: { action: "packs/open" } }), "packs/open");
+    assert.equal(
+      resolveCardsAction({ query: { action: ["collection", "craft"] } }),
+      "collection/craft"
+    );
+    assert.equal(resolveCardsAction({ url: "/api/cards/loyalty/claim?v=1" }), "loyalty/claim");
+
+    const r405 = makeMockRes();
+    await cardsHandler({ method: "GET", query: { action: "packs/open" } }, r405);
+    assert.equal(r405.statusCode, 405);
+
+    const r404 = makeMockRes();
+    await cardsHandler({ method: "POST", query: { action: "invalid/route" }, body: {} }, r404);
+    assert.equal(r404.statusCode, 404);
+    assert.equal(r404.body.code, "UNKNOWN_CARDS_ACTION");
+  });
+});
+
+describe("Stage 2 — Pack Opening Engine, Guarantees, Club Packs & Pity Timer", () => {
+  it("enforces exact card counts (3/6/10) and guaranteed final slots across all tiers and sizes", () => {
+    // Force worst-case RNG (0.0001 -> always picks lowest eligible rarity)
+    const minRng = () => 0.0001;
+
+    const matrix = [
+      { tier: "standard", size: "small", count: 3, guarantees: {} },
+      { tier: "club", size: "small", count: 3, clubId: "COL", guarantees: {} },
+      { tier: "gold", size: "small", count: 3, guarantees: { 2: "rare" } },
+      { tier: "elite", size: "small", count: 3, guarantees: { 2: "epic" } },
+      { tier: "standard", size: "large", count: 6, guarantees: { 5: "uncommon" } },
+      { tier: "club", size: "large", count: 6, clubId: "CAR", guarantees: { 5: "uncommon" } },
+      { tier: "gold", size: "large", count: 6, guarantees: { 5: "rare" } },
+      { tier: "elite", size: "large", count: 6, guarantees: { 5: "epic" } },
+      { tier: "standard", size: "jumbo", count: 10, guarantees: { 8: "rare", 9: "rare" } },
+      { tier: "club", size: "jumbo", count: 10, clubId: "SYD", guarantees: { 8: "rare", 9: "rare" } },
+      { tier: "gold", size: "jumbo", count: 10, guarantees: { 8: "rare", 9: "epic" } },
+      { tier: "elite", size: "jumbo", count: 10, guarantees: { 8: "epic", 9: "epic" } },
+    ];
+
+    for (const tc of matrix) {
+      const pack = makePack({
+        packId: `p_${tc.tier}_${tc.size}`,
+        tier: tc.tier,
+        size: tc.size,
+        clubId: tc.clubId,
+      });
+      const profile = {
+        ...createDefaultCardProfile("crew:Gunners"),
+        unopenedPacks: [pack],
+      };
+
+      const out = openPackOnProfile(profile, pack, { rng: minRng, rosterIndex: roster });
+      assert.equal(out.cards.length, tc.count, `Card count mismatch for ${tc.tier}/${tc.size}`);
+
+      for (const [idxStr, minRarity] of Object.entries(tc.guarantees)) {
+        const card = out.cards[Number(idxStr)];
+        assert.ok(
+          rarityRank(card.rarity) >= rarityRank(minRarity),
+          `Expected slot #${Number(idxStr) + 1} of ${tc.tier}/${tc.size} >= ${minRarity}, got ${card.rarity}`
+        );
+      }
+    }
+
+    // Also verify Elite Jumbo #10 grants Legendary when RNG rolls inside the 20% window (>= 0.80)
+    const eliteJumbo = makePack({ packId: "p_ej_leg", tier: "elite", size: "jumbo" });
+    const ejProfile = {
+      ...createDefaultCardProfile("crew:Gunners"),
+      unopenedPacks: [eliteJumbo],
+    };
+    const ejOut = openPackOnProfile(ejProfile, eliteJumbo, {
+      rng: () => 0.95,
+      rosterIndex: roster,
+    });
+    assert.equal(ejOut.cards[9].rarity, "legendary");
+  });
+
+  it("returns 100% players from the specified clubId for Club Packs", () => {
+    for (const clubId of Array.from(roster.clubs).slice(0, 4)) {
+      const pack = makePack({ packId: `club_${clubId}`, tier: "club", size: "jumbo", clubId });
+      const profile = {
+        ...createDefaultCardProfile("crew:Gunners"),
+        unopenedPacks: [pack],
+      };
+      const out = openPackOnProfile(profile, pack, { rosterIndex: roster });
+      assert.equal(out.cards.length, 10);
+      for (const c of out.cards) {
+        assert.equal(c.club, clubId, `Expected club ${clubId}, got ${c.club} (${c.name})`);
+      }
+    }
+  });
+
+  it("consumes packId atomically and rejects opening the same packId twice", async () => {
+    const pack = makePack({ packId: "pack_once_only", tier: "standard", size: "small" });
+    const profile = {
+      ...createDefaultCardProfile("crew:Gunners"),
+      unopenedPacks: [pack],
+    };
+
+    const first = openPackOnProfile(profile, pack, { rosterIndex: roster });
+    assert.equal(first.nextProfile.unopenedPacks.length, 0);
+
+    // Second open on updated profile must fail because packId was consumed
+    assert.equal(
+      first.nextProfile.unopenedPacks.some((p) => p.packId === pack.packId),
+      false
+    );
+
+    // Verify optimistic-concurrency conflict guard in saveCardProfileAtomic
+    const mockSupabaseConflict = {
+      from() {
+        return {
+          update() { return this; },
+          eq() { return this; },
+          gte() { return this; },
+          is() { return this; },
+          async select() {
+            // 0 rows updated => concurrent modification / already consumed
+            return { data: [], error: null };
+          },
+        };
+      },
+    };
+    const saveRes = await saveCardProfileAtomic(
+      mockSupabaseConflict,
+      first.nextProfile,
+      "2026-12-29T00:00:00.000Z"
+    );
+    assert.equal(saveRes.ok, false);
+    assert.equal(saveRes.conflict, true);
+  });
+
+  it("forces Epic+ at 25 cards (resetting cardsSinceEpic) and Legendary at 85 cards (resetting both)", () => {
+    const minRng = () => 0.0001; // would always roll Common without pity
+
+    // Epic pity at card #25
+    const epicPack = makePack({ packId: "p_epic_pity", tier: "standard", size: "small" });
+    const nearEpicProfile = {
+      ...createDefaultCardProfile("crew:Gunners"),
+      pity: { cardsSinceEpic: PITY_EPIC_THRESHOLD - 1, cardsSinceLegendary: 24 },
+      unopenedPacks: [epicPack],
+    };
+    const epicOut = openPackOnProfile(nearEpicProfile, epicPack, {
+      rng: minRng,
+      rosterIndex: roster,
+    });
+    assert.ok(
+      rarityRank(epicOut.cards[0].rarity) >= rarityRank("epic"),
+      `Expected Epic+ on 25th card, got ${epicOut.cards[0].rarity}`
+    );
+    assert.equal(epicOut.cards[0].pityTriggered, "epic");
+    // Cards 2 & 3 in this 3-card pack roll Common -> cardsSinceEpic should now be 2
+    assert.equal(epicOut.nextProfile.pity.cardsSinceEpic, 2);
+    assert.equal(epicOut.nextProfile.pity.cardsSinceLegendary, 27);
+
+    // Legendary pity at card #85 (resets BOTH counters)
+    const legPack = makePack({ packId: "p_leg_pity", tier: "standard", size: "small" });
+    const nearLegProfile = {
+      ...createDefaultCardProfile("crew:Gunners"),
+      pity: { cardsSinceEpic: 14, cardsSinceLegendary: PITY_LEGENDARY_THRESHOLD - 1 },
+      unopenedPacks: [legPack],
+    };
+    const legOut = openPackOnProfile(nearLegProfile, legPack, {
+      rng: minRng,
+      rosterIndex: roster,
+    });
+    assert.equal(legOut.cards[0].rarity, "legendary");
+    assert.equal(legOut.cards[0].pityTriggered, "legendary");
+    // After card #1 resets both to 0, cards #2 and #3 increment both to 2
+    assert.equal(legOut.nextProfile.pity.cardsSinceEpic, 2);
+    assert.equal(legOut.nextProfile.pity.cardsSinceLegendary, 2);
+  });
+});
+
+describe("Stage 3 — Duplicates, Prestige, Vault, Shop, Crafting & Showcase", () => {
+  it("upgrades variant to silver_foil at 3+ and gold_holo at 6+, and manual scrap preserves both", () => {
+    assert.equal(variantForTotalPulled(1), "base");
+    assert.equal(variantForTotalPulled(2), "base");
+    assert.equal(variantForTotalPulled(3), "silver_foil");
+    assert.equal(variantForTotalPulled(5), "silver_foil");
+    assert.equal(variantForTotalPulled(6), "gold_holo");
+
+    const sampleCommon = roster.byRarity.common[0];
+    const sampleRare = roster.byRarity.rare[0];
+
+    const profile = {
+      ...createDefaultCardProfile("crew:Gunners"),
+      collection: {
+        [sampleCommon.id]: {
+          totalPulled: 3,
+          spareCount: 2,
+          variant: "silver_foil",
+          firstPulledAt: "2026-12-29T00:00:00.000Z",
+        },
+        [sampleRare.id]: {
+          totalPulled: 6,
+          spareCount: 5,
+          variant: "gold_holo",
+          firstPulledAt: "2026-12-29T00:00:00.000Z",
+        },
+      },
+    };
+
+    const scraped = scrapDuplicatesOnProfile(profile, { mode: "all" }, { rosterIndex: roster });
+    const expectedTokens = 2 * SCRAP_TOKEN_VALUES.common + 5 * SCRAP_TOKEN_VALUES.rare;
+    assert.equal(scraped.tokensEarned, expectedTokens);
+    assert.equal(scraped.nextProfile.collection[sampleCommon.id].spareCount, 0);
+    assert.equal(scraped.nextProfile.collection[sampleCommon.id].totalPulled, 3);
+    assert.equal(scraped.nextProfile.collection[sampleCommon.id].variant, "silver_foil");
+    assert.equal(scraped.nextProfile.collection[sampleRare.id].spareCount, 0);
+    assert.equal(scraped.nextProfile.collection[sampleRare.id].totalPulled, 6);
+    assert.equal(scraped.nextProfile.collection[sampleRare.id].variant, "gold_holo");
+
+    // Scrapping an empty vault cleanly returns tokensEarned: 0
+    const emptyScrap = scrapDuplicatesOnProfile(
+      scraped.nextProfile,
+      { mode: "all" },
+      { rosterIndex: roster }
+    );
+    assert.equal(emptyScrap.tokensEarned, 0);
+    assert.equal(emptyScrap.scrappedSpares, 0);
+  });
+
+  it("credits exact Draft Tokens (5/15/40/120/300) immediately when autoScrapDuplicates is enabled", () => {
+    for (const rarity of RARITY_ORDER) {
+      const card = roster.byRarity[rarity][0];
+      const miniRoster = {
+        ...roster,
+        byRarity: {
+          common: [card],
+          uncommon: [card],
+          rare: [card],
+          epic: [card],
+          legendary: [card],
+        },
+      };
+      const pack = makePack({ packId: `auto_${rarity}`, tier: "standard", size: "small" });
+      const profile = {
+        ...createDefaultCardProfile("crew:Gunners"),
+        autoScrapDuplicates: true,
+        unopenedPacks: [pack],
+        collection: {
+          [card.id]: {
+            totalPulled: 1,
+            spareCount: 0,
+            variant: "base",
+            firstPulledAt: "2026-12-29T00:00:00.000Z",
+          },
+        },
+      };
+
+      const out = openPackOnProfile(profile, pack, { rosterIndex: miniRoster });
+      // All 3 cards in the pack are duplicates of `card`
+      assert.equal(out.summary.autoScrappedTokensTotal, 3 * SCRAP_TOKEN_VALUES[rarity]);
+      assert.equal(out.nextProfile.draftTokens, 3 * SCRAP_TOKEN_VALUES[rarity]);
+      assert.equal(out.nextProfile.collection[card.id].spareCount, 0);
+      assert.equal(out.nextProfile.collection[card.id].totalPulled, 4);
+      assert.equal(out.nextProfile.collection[card.id].variant, "silver_foil");
+    }
+  });
+
+  it("validates buy-club and craft (tokens, invalid IDs, already owned) and leaves pity untouched on craft", () => {
+    const baseProfile = {
+      ...createDefaultCardProfile("crew:Gunners"),
+      draftTokens: 100,
+      pity: { cardsSinceEpic: 17, cardsSinceLegendary: 63 },
+    };
+
+    // buy-club validations
+    assert.throws(
+      () => buyClubPackOnProfile(baseProfile, { size: "large", clubId: "COL" }, { rosterIndex: roster }),
+      (e) => e.status === 400 && e.code === "INSUFFICIENT_TOKENS"
+    );
+    assert.throws(
+      () => buyClubPackOnProfile(baseProfile, { size: "small", clubId: "FAKE" }, { rosterIndex: roster }),
+      (e) => e.status === 400 && e.code === "INVALID_CLUB_ID"
+    );
+    assert.throws(
+      () => buyClubPackOnProfile(baseProfile, { size: "mega", clubId: "COL" }, { rosterIndex: roster }),
+      (e) => e.status === 400 && e.code === "INVALID_PACK_SIZE"
+    );
+
+    const bought = buyClubPackOnProfile(
+      baseProfile,
+      { size: "small", clubId: "COL" },
+      { rosterIndex: roster }
+    );
+    assert.equal(bought.tokensSpent, CLUB_PACK_TOKEN_COSTS.small);
+    assert.equal(bought.draftTokens, 100 - CLUB_PACK_TOKEN_COSTS.small);
+    assert.equal(bought.pack.tier, "club");
+    assert.equal(bought.pack.clubId, "COL");
+
+    // craft validations
+    const legCard = roster.byRarity.legendary[0];
+    const commonCard = roster.byRarity.common[0];
+
+    assert.throws(
+      () => craftCardOnProfile(baseProfile, { cardId: "afl_2027_nonexistent" }, { rosterIndex: roster }),
+      (e) => e.status === 404 && e.code === "CARD_NOT_FOUND"
+    );
+    assert.throws(
+      () => craftCardOnProfile(baseProfile, { cardId: legCard.id }, { rosterIndex: roster }),
+      (e) => e.status === 400 && e.code === "INSUFFICIENT_TOKENS"
+    );
+
+    const crafted = craftCardOnProfile(baseProfile, { cardId: commonCard.id }, { rosterIndex: roster });
+    assert.equal(crafted.tokensSpent, CRAFT_TOKEN_COSTS.common);
+    assert.equal(crafted.draftTokens, 100 - CRAFT_TOKEN_COSTS.common);
+    // Pity counters MUST remain untouched by direct crafting
+    assert.deepEqual(crafted.nextProfile.pity, { cardsSinceEpic: 17, cardsSinceLegendary: 63 });
+
+    // Crafting an already-owned player must fail with 409
+    assert.throws(
+      () => craftCardOnProfile(crafted.nextProfile, { cardId: commonCard.id }, { rosterIndex: roster }),
+      (e) => e.status === 409 && e.code === "ALREADY_OWNED"
+    );
+  });
+
+  it("enforces showcase rules: allows [], rejects >3, unowned, and deduplicates duplicate playerIds", () => {
+    const [c1, c2, c3, c4] = roster.players.slice(0, 4);
+    const ownedEntry = {
+      totalPulled: 1,
+      spareCount: 0,
+      variant: "base",
+      firstPulledAt: "2026-12-29T00:00:00.000Z",
+    };
+    const profile = {
+      ...createDefaultCardProfile("crew:Gunners"),
+      collection: {
+        [c1.id]: ownedEntry,
+        [c2.id]: ownedEntry,
+        [c3.id]: ownedEntry,
+      },
+    };
+
+    // Allows []
+    const cleared = updateShowcaseOnProfile(profile, { playerIds: [] });
+    assert.deepEqual(cleared.pinnedShowcase, []);
+
+    // Allows 3 owned unique IDs
+    const valid3 = updateShowcaseOnProfile(profile, { playerIds: [c1.id, c2.id, c3.id] });
+    assert.deepEqual(valid3.pinnedShowcase, [c1.id, c2.id, c3.id]);
+
+    // Rejects length > 3
+    assert.throws(
+      () => updateShowcaseOnProfile(profile, { playerIds: [c1.id, c2.id, c3.id, c4.id] }),
+      (e) => e.status === 400 && e.code === "SHOWCASE_LIMIT_EXCEEDED"
+    );
+
+    // Rejects unowned player
+    assert.throws(
+      () => updateShowcaseOnProfile(profile, { playerIds: [c1.id, c4.id] }),
+      (e) => e.status === 400 && e.code === "CARD_NOT_OWNED"
+    );
+
+    // Deduplicates duplicate playerIds cleanly
+    const deduped = updateShowcaseOnProfile(profile, { playerIds: [c1.id, c1.id, c2.id] });
+    assert.deepEqual(deduped.pinnedShowcase, [c1.id, c2.id]);
+  });
+});
+
+describe("Stage 4 — Progression Hooks, Daily Caps & Founding Collector Loyalty", () => {
+  it("awards every crossed level on multi-level jumps with correct divisibility precedence", () => {
+    assert.deepEqual(getLevelUpPackReward(50), { tier: "elite", size: "jumbo" });
+    assert.deepEqual(getLevelUpPackReward(25), { tier: "elite", size: "jumbo" });
+    assert.deepEqual(getLevelUpPackReward(10), { tier: "gold", size: "jumbo" });
+    assert.deepEqual(getLevelUpPackReward(5), { tier: "gold", size: "large" });
+    assert.deepEqual(getLevelUpPackReward(9), { tier: "standard", size: "small" });
+
+    // Multi-level jump Lv 9 -> Lv 11 crosses Lv 10 (jumbo gold) and Lv 11 (small standard)
+    const jump = applyProgressionGrantsOnProfile(createDefaultCardProfile("crew:Gunners"), {
+      oldLevel: 9,
+      newLevel: 11,
+    });
+    assert.equal(jump.grantedPacks.length, 2);
+    assert.equal(jump.grantedPacks[0].tier, "gold");
+    assert.equal(jump.grantedPacks[0].size, "jumbo");
+    assert.equal(jump.grantedPacks[1].tier, "standard");
+    assert.equal(jump.grantedPacks[1].size, "small");
+
+    // Replaying the same jump grants nothing
+    const replay = applyProgressionGrantsOnProfile(jump.nextProfile, {
+      oldLevel: 9,
+      newLevel: 11,
+    });
+    assert.equal(replay.grantedPacks.length, 0);
+  });
+
+  it("enforces Daily Play and 12-for-12 Clean Sweep max 1/day per Melbourne YYYY-MM-DD key", () => {
+    const melbKey = getMelbourneDateKey(new Date("2026-12-29T02:00:00.000Z"));
+    assert.equal(melbKey, "2026-12-29");
+
+    const p0 = createDefaultCardProfile("crew:Gunners");
+    const first = applyProgressionGrantsOnProfile(p0, {
+      dateKey: melbKey,
+      gamesCompletedToday: 3,
+    });
+    assert.equal(first.grantedPacks.length, 1);
+    assert.equal(first.grantedPacks[0].tier, "standard");
+    assert.equal(first.grantedPacks[0].size, "small");
+
+    // Same day repeat -> 0
+    const repeat = applyProgressionGrantsOnProfile(first.nextProfile, {
+      dateKey: melbKey,
+      gamesCompletedToday: 6,
+    });
+    assert.equal(repeat.grantedPacks.length, 0);
+
+    // Same day 12-for-12 -> 1 large standard
+    const sweep = applyProgressionGrantsOnProfile(repeat.nextProfile, {
+      dateKey: melbKey,
+      gamesCompletedToday: 12,
+    });
+    assert.equal(sweep.grantedPacks.length, 1);
+    assert.equal(sweep.grantedPacks[0].size, "large");
+
+    // Same day repeat 12-for-12 -> 0
+    const sweepRepeat = applyProgressionGrantsOnProfile(sweep.nextProfile, {
+      dateKey: melbKey,
+      gamesCompletedToday: 12,
+    });
+    assert.equal(sweepRepeat.grantedPacks.length, 0);
+
+    // Next Melbourne day -> grants fresh Daily Play pack
+    const nextDay = applyProgressionGrantsOnProfile(sweepRepeat.nextProfile, {
+      dateKey: "2026-12-30",
+      gamesCompletedToday: 3,
+    });
+    assert.equal(nextDay.grantedPacks.length, 1);
+  });
+
+  it("falls back club pack with invalid/missing clubId cleanly to standard of same size", () => {
+    const fb = resolvePackSpec({ tier: "club", size: "jumbo", clubId: "", source: "test" });
+    assert.equal(fb.tier, "standard");
+    assert.equal(fb.size, "jumbo");
+    assert.equal(fb.clubId, undefined);
+  });
+
+  it("enforces loyalty-claim preLaunchXp > 0, generic packs, kickers, badge, and strict idempotency", () => {
+    // Rejects preLaunchXp === 0
+    assert.throws(
+      () => claimLoyaltyOnProfile(createDefaultCardProfile("crew:Gunners"), { preLaunchXp: 0 }),
+      (e) => e.status === 400 && e.code === "NO_PRELAUNCH_XP"
+    );
+
+    // Grants generic packs + kickers + badge cleanly
+    const claimed = claimLoyaltyOnProfile(createDefaultCardProfile("crew:Gunners"), {
+      preLaunchXp: 50000,
+      level: 50,
+      podiums: 4,
+      cleanSweeps: 2,
+      achievements: [{ id: "crowns", unlockedTiers: 4 }],
+    });
+    assert.equal(claimed.loyaltyGrantVersion, LOYALTY_GRANT_VERSION);
+    assert.equal(claimed.tierBand, "Lv 50+");
+    assert.equal(claimed.grantedPacks.length, 5);
+    assert.equal(claimed.grantedPacks.every((p) => p.tier !== "club"), true);
+    assert.equal(claimed.tokensGranted, 325); // 250 bundle + 75 Trophy Hunter
+    assert.deepEqual(claimed.kickers, {
+      podiumVeteran: true,
+      cleanSweep: true,
+      trophyHunter: true,
+    });
+    assert.ok(claimed.badges.includes(FOUNDING_COLLECTOR_BADGE));
+
+    // Strictly idempotent: second claim fails with 409
+    assert.throws(
+      () => claimLoyaltyOnProfile(claimed.nextProfile, { preLaunchXp: 50000, level: 50 }),
+      (e) => e.status === 409 && e.code === "LOYALTY_ALREADY_CLAIMED"
+    );
+  });
+});
