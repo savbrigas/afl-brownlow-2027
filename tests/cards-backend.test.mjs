@@ -428,13 +428,15 @@ describe("Stage 3 — Duplicates, Prestige, Vault, Shop, Crafting & Showcase", (
       (e) => e.status === 400 && e.code === "INVALID_PACK_SIZE"
     );
 
+    assert.deepEqual(CLUB_PACK_TOKEN_COSTS, { small: 80, large: 165, jumbo: 335 });
+
     const bought = buyClubPackOnProfile(
       baseProfile,
       { size: "small", clubId: "COL" },
       { rosterIndex: roster }
     );
-    assert.equal(bought.tokensSpent, CLUB_PACK_TOKEN_COSTS.small);
-    assert.equal(bought.draftTokens, 100 - CLUB_PACK_TOKEN_COSTS.small);
+    assert.equal(bought.tokensSpent, 80);
+    assert.equal(bought.draftTokens, 20);
     assert.equal(bought.pack.tier, "club");
     assert.equal(bought.pack.clubId, "COL");
 

@@ -15,9 +15,9 @@ import {
  */
 
 export const CLUB_PACK_TOKEN_COSTS = Object.freeze({
-  small: 75,
-  large: 140,
-  jumbo: 230,
+  small: 80,
+  large: 165,
+  jumbo: 335,
 });
 
 export const CRAFT_TOKEN_COSTS = Object.freeze({
@@ -130,7 +130,7 @@ export function scrapDuplicatesOnProfile(inputProfile, params = {}, options = {}
 
 /**
  * Club Pack Token Shop purchase:
- *   small: 75 | large: 140 | jumbo: 230 Draft Tokens
+ *   small: 80 | large: 165 | jumbo: 335 Draft Tokens
  */
 export function buyClubPackOnProfile(inputProfile, params = {}, options = {}) {
   const roster = options.rosterIndex || loadRosterIndex();

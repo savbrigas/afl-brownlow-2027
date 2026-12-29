@@ -279,8 +279,8 @@ for (let week = 1; week <= WEEKS; week += 1) {
   openAllUnopenedPacks(false);
 
   // Spend surplus Draft Tokens on targeted Jumbo Club Packs during Weeks 1–14
-  // (capped at max 2/week so the simulation reflects normal player spending rather
-  // than exploiting the positive-EV Jumbo Club Pack scrap loop flagged in Part 3).
+  // (up to 2/week while clubs still have > 8 missing cards), then bank tokens
+  // in Weeks 15–19 for Direct Crafting cleanup.
   if (week <= 14) {
     let boughtThisWeek = 0;
     while (player.draftTokens >= CLUB_PACK_TOKEN_COSTS.jumbo && boughtThisWeek < 2) {
