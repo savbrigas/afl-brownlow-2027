@@ -138,16 +138,16 @@ const HOWTO_CONTENT = {
     ],
   },
   statladder: {
-    goal: "Rank 5 stars from #1 Highest to #5 Lowest in 3 tries.",
+    goal: "Rank 6 stars from #1 Highest to #6 Lowest in 3 tries.",
     bullets: [
-      "Tap two players to swap them (or use ▲ / ▼ arrows), then hit Lock In.",
-      "Exact green spots lock in place automatically for your next try!",
-      "Solve on Try 1 = 100 pts, Try 2 = 80 pts, Try 3 = 60 pts.",
+      "Tap two players to swap (or use ▲ / ▼), then hit Lock In.",
+      "Exact green spots lock in place — no ↑/↓ direction arrows!",
+      "Need an anchor? Use your 1× Stat Peek (-15 pts) to reveal one player's exact stat.",
     ],
     examples: [
-      { tone: "green", tile: "#1 ✓", desc: "Exact rank — locked in for the next try." },
-      { tone: "yellow", tile: "↑ 1", desc: "Off by 1 spot — arrow shows which way to move." },
-      { tone: "gray", tile: "↓ 2+", desc: "2 or more spots away — follow the arrow." },
+      { tone: "green", tile: "#1 ✓", desc: "Exact rank — locked in for your next try." },
+      { tone: "yellow", tile: "±1", desc: "Off by 1 spot (no direction given)." },
+      { tone: "gray", tile: "2+", desc: "2 or more spots away from their true rank." },
     ],
   },
 };

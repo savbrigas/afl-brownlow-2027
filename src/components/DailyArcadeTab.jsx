@@ -8,10 +8,12 @@ import {
   calcPostGameComparison,
   calcUserStatsFromRows,
   getMelbourneDateKey,
+  getPendingGameUpdate,
   getPuzzleNumber,
   getRecentDateKeys,
   getTodayRowsForGame,
   hasSeenHowTo,
+  markGameUpdateSeen,
   markSeenHowTo,
   readFavoriteGames,
   saveFavoriteGames,
@@ -65,6 +67,11 @@ const ArcadePostGameModal = lazy(() =>
 );
 const HowToPlayModal = lazy(() =>
   import("./arcade/HowToPlayModal").then((m) => ({ default: m.HowToPlayModal }))
+);
+const GameUpdateModal = lazy(() =>
+  import("./arcade/GameUpdateModal").then((m) => ({
+    default: m.GameUpdateModal,
+  }))
 );
 const VaultUnlockModal = lazy(() =>
   import("./arcade/VaultUnlockModal").then((m) => ({
@@ -193,6 +200,7 @@ export function DailyArcadeTab({
   const [internalActiveGameId, setInternalActiveGameId] = useState(null);
   const [manualHowToId, setManualHowToId] = useState(null);
   const [dismissedHowTo, setDismissedHowTo] = useState({});
+  const [dismissedUpdates, setDismissedUpdates] = useState({});
   const [statsGameId, setStatsGameId] = useState(null);
   const [postGamePopup, setPostGamePopup] = useState(null);
   const [trophyBanner, setTrophyBanner] = useState(null);
@@ -562,11 +570,33 @@ export function DailyArcadeTab({
     </Suspense>
   ) : null;
 
+  const pendingGameUpdate =
+    activeGameId && !effectiveHowToId && !dismissedUpdates[activeGameId]
+      ? getPendingGameUpdate(activeGameId)
+      : null;
+
+  const closeGameUpdate = () => {
+    if (activeGameId && pendingGameUpdate) {
+      markGameUpdateSeen(activeGameId, pendingGameUpdate.version);
+      setDismissedUpdates((prev) => ({ ...prev, [activeGameId]: true }));
+    }
+  };
+
   const howToModal = effectiveHowToId ? (
     <Suspense fallback={null}>
       <HowToPlayModal
         gameMeta={ARCADE_GAMES.find((g) => g.id === effectiveHowToId) || null}
         onClose={closeHowTo}
+      />
+    </Suspense>
+  ) : null;
+
+  const gameUpdateModal = pendingGameUpdate ? (
+    <Suspense fallback={null}>
+      <GameUpdateModal
+        gameMeta={ARCADE_GAMES.find((g) => g.id === activeGameId) || null}
+        updateInfo={pendingGameUpdate}
+        onClose={closeGameUpdate}
       />
     </Suspense>
   ) : null;
@@ -1043,6 +1073,7 @@ export function DailyArcadeTab({
 
         {vaultModal}
         {howToModal}
+        {gameUpdateModal}
         {gameStatsModal}
         {playerCardModal}
         {achievementToast}

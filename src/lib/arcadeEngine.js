@@ -187,20 +187,57 @@ export const ARCADE_GAMES = [
     id: "statladder",
     num: 12,
     name: "Stat Ladder",
-    short: "Rank 5",
+    short: "Rank 6",
     cat: "AFL Stats",
     subCat: "stats",
     icon: "🪜",
     maxPts: 100,
     live: true,
     wave: 4,
-    shortDesc: "Rank 5 stars highest to lowest.",
-    tagline: "Rank 5 stars from highest to lowest on today's stat in 3 tries with Wordle-style rank feedback.",
+    shortDesc: "Rank 6 stars highest to lowest.",
+    tagline: "Rank 6 stars highest to lowest in 3 tries — Wordle-style hints (no direction arrows) & 1 optional Stat Peek (-15 pts).",
   },
 ];
 
 const DRAFT_KEY_PREFIX = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_draft_`;
 const HOWTO_SEEN_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_howto_seen_v1`;
+const GAME_UPDATES_SEEN_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_game_updates_v1`;
+
+/**
+ * Per-game "What's New" update notices shown ONCE to existing players
+ * (players who already saw the game's How-To before the update).
+ * Bump `version` to notify existing players of future game overhauls.
+ */
+export const GAME_UPDATES = {
+  statladder: {
+    version: "v2",
+    badge: "STAT LADDER 2.0",
+    title: "Stat Ladder Just Got Deeper!",
+    subtitle: "We've upgraded the challenge so it tests real footy IQ:",
+    bullets: [
+      {
+        icon: "6️⃣",
+        title: "Expanded to 6 Players",
+        desc: "Now 6 stars per ladder (720 combinations instead of 120) with tighter stat margins.",
+      },
+      {
+        icon: "🎯",
+        title: "No Direction Arrows",
+        desc: "Hints now show 🟩 exact spot, 🟨 off by 1, or ⬜ 2+ away — without giving away ↑/↓ direction.",
+      },
+      {
+        icon: "📊",
+        title: "20 Deeper Categories",
+        desc: "Added Career Per-Game Averages, Finals Legends, Single-Season Peaks & 2026 battles.",
+      },
+      {
+        icon: "👁️",
+        title: "1× Optional Stat Peek (-15 pts)",
+        desc: "Tap 'Peek 1 Stat' to reveal one player's exact number as an anchor — or go blind for the full 100 pts.",
+      },
+    ],
+  },
+};
 
 export function hasSeenHowTo(gameId) {
   if (!gameId) return true;
@@ -212,6 +249,34 @@ export function hasSeenHowTo(gameId) {
   }
 }
 
+export function getPendingGameUpdate(gameId) {
+  if (!gameId) return null;
+  const upd = GAME_UPDATES[gameId];
+  if (!upd) return null;
+  // Brand-new players see the updated How-To modal instead (no double popup)
+  if (!hasSeenHowTo(gameId)) return null;
+  try {
+    const seen = JSON.parse(localStorage.getItem(GAME_UPDATES_SEEN_KEY) || "{}");
+    if (seen && seen[gameId] === upd.version) return null;
+  } catch {
+    // ignore
+  }
+  return upd;
+}
+
+export function markGameUpdateSeen(gameId, version = null) {
+  if (!gameId) return;
+  const ver = version || GAME_UPDATES[gameId]?.version;
+  if (!ver) return;
+  try {
+    const raw = JSON.parse(localStorage.getItem(GAME_UPDATES_SEEN_KEY) || "{}");
+    const next = raw && typeof raw === "object" ? { ...raw, [gameId]: ver } : { [gameId]: ver };
+    localStorage.setItem(GAME_UPDATES_SEEN_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage error
+  }
+}
+
 export function markSeenHowTo(gameId) {
   if (!gameId) return;
   try {
@@ -220,6 +285,10 @@ export function markSeenHowTo(gameId) {
     localStorage.setItem(HOWTO_SEEN_KEY, JSON.stringify(next));
   } catch {
     // ignore storage error
+  }
+  // New users who just read the updated How-To don't also need the What's New popup
+  if (GAME_UPDATES[gameId]) {
+    markGameUpdateSeen(gameId, GAME_UPDATES[gameId].version);
   }
 }
 
