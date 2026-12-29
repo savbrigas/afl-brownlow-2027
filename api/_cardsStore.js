@@ -45,17 +45,34 @@ export async function loadCardProfile(
   };
 }
 
+function nextMonotonicIso(expectedUpdatedAt) {
+  const nowMs = Date.now();
+  const prevMs = expectedUpdatedAt ? Date.parse(expectedUpdatedAt) : NaN;
+  const targetMs = Number.isFinite(prevMs) ? Math.max(nowMs, prevMs + 1) : nowMs;
+  return new Date(targetMs).toISOString();
+}
+
 /**
  * Atomically persists an updated card collection profile using optimistic concurrency
- * on `updated_at` so two simultaneous requests (e.g. double-tapping Open Pack) can
- * never consume the same pack twice.
+ * on `updated_at` plus optional DB-level WHERE guards so concurrent requests can never
+ * double-credit tokens, push draft_tokens negative, or craft/open the same item twice.
+ *
+ * @param {any} supabase
+ * @param {import("./_cardsSchema.js").UserCardCollectionProfile} profile
+ * @param {string | null} expectedUpdatedAt
+ * @param {Object} [guards]
+ * @param {number} [guards.minDraftTokens] - Enforces `draft_tokens >= minDraftTokens` in SQL WHERE
+ * @param {number} [guards.expectedDraftTokens] - Enforces exact `draft_tokens` match in SQL WHERE
+ * @param {string} [guards.requireUnownedCardId] - Enforces `collection->>cardId IS NULL` in SQL WHERE
  */
 export async function saveCardProfileAtomic(
   supabase,
   profile,
-  expectedUpdatedAt
+  expectedUpdatedAt,
+  guards = {}
 ) {
   const row = cardProfileToRow(profile);
+  row.updated_at = nextMonotonicIso(expectedUpdatedAt);
 
   if (!expectedUpdatedAt) {
     const { data, error } = await supabase
@@ -70,10 +87,14 @@ export async function saveCardProfileAtomic(
       }
       throw new Error(`Failed to create card collection: ${error.message}`);
     }
-    return { ok: true, conflict: false, updatedAt: data?.updated_at || row.updated_at };
+    return {
+      ok: true,
+      conflict: false,
+      updatedAt: data?.updated_at || row.updated_at,
+    };
   }
 
-  const { data, error } = await supabase
+  let query = supabase
     .from(TABLE)
     .update({
       draft_tokens: row.draft_tokens,
@@ -87,8 +108,22 @@ export async function saveCardProfileAtomic(
     })
     .eq("player_id", row.player_id)
     .eq("season", row.season)
-    .eq("updated_at", expectedUpdatedAt)
-    .select("updated_at");
+    .eq("updated_at", expectedUpdatedAt);
+
+  if (typeof guards.minDraftTokens === "number") {
+    query = query.gte("draft_tokens", guards.minDraftTokens);
+  }
+  if (typeof guards.expectedDraftTokens === "number") {
+    query = query.eq("draft_tokens", guards.expectedDraftTokens);
+  }
+  if (
+    typeof guards.requireUnownedCardId === "string" &&
+    /^[a-z0-9_]+$/i.test(guards.requireUnownedCardId)
+  ) {
+    query = query.is(`collection->>${guards.requireUnownedCardId}`, null);
+  }
+
+  const { data, error } = await query.select("updated_at");
 
   if (error) {
     throw new Error(`Failed to save card collection: ${error.message}`);

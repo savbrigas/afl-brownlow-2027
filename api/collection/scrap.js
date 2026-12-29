@@ -62,10 +62,26 @@ export default async function handler(req, res) {
       autoScrapDuplicates: body?.autoScrapDuplicates,
     });
 
+    // Empty vault fast-path: return 200 OK cleanly with tokensEarned: 0 without an unnecessary DB write
+    if (outcome.mode !== "toggle_auto_scrap" && outcome.scrappedSpares === 0) {
+      return res.status(200).json({
+        ok: true,
+        season: profile.season,
+        mode: outcome.mode,
+        ...(outcome.rarity ? { rarity: outcome.rarity } : {}),
+        tokensEarned: 0,
+        scrappedSpares: 0,
+        scrappedCards: 0,
+        draftTokens: profile.draftTokens,
+        autoScrapDuplicates: profile.autoScrapDuplicates,
+      });
+    }
+
     const saved = await saveCardProfileAtomic(
       supabase,
       outcome.nextProfile,
-      rawUpdatedAt
+      rawUpdatedAt,
+      { expectedDraftTokens: profile.draftTokens }
     );
 
     if (saved.conflict) {

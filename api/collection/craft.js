@@ -67,7 +67,12 @@ export default async function handler(req, res) {
     const saved = await saveCardProfileAtomic(
       supabase,
       outcome.nextProfile,
-      rawUpdatedAt
+      rawUpdatedAt,
+      {
+        minDraftTokens: outcome.tokensSpent,
+        expectedDraftTokens: profile.draftTokens,
+        requireUnownedCardId: outcome.card.id,
+      }
     );
 
     if (saved.conflict) {

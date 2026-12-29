@@ -262,7 +262,10 @@ export function craftCardOnProfile(inputProfile, params = {}, options = {}) {
 
 /**
  * Profile Top-3 Pinned Showcase:
- *   Validates up to 3 unique card IDs, all owned in collection.
+ *   - Rejects arrays with length > 3
+ *   - Allows [] to clear the showcase
+ *   - Deduplicates repeated playerIds cleanly
+ *   - Verifies every playerId is owned in collection with totalPulled >= 1
  */
 export function updateShowcaseOnProfile(inputProfile, params = {}) {
   const profile = normalizeCardProfile(inputProfile);
@@ -276,10 +279,7 @@ export function updateShowcaseOnProfile(inputProfile, params = {}) {
     );
   }
 
-  const cleaned = rawIds.map((id) => String(id || "").trim()).filter(Boolean);
-  const unique = Array.from(new Set(cleaned));
-
-  if (unique.length > MAX_PINNED_SHOWCASE) {
+  if (rawIds.length > MAX_PINNED_SHOWCASE) {
     throw makeHttpError(
       400,
       "SHOWCASE_LIMIT_EXCEEDED",
@@ -287,7 +287,24 @@ export function updateShowcaseOnProfile(inputProfile, params = {}) {
     );
   }
 
-  const unowned = unique.filter((id) => !profile.collection[id]);
+  const cleaned = [];
+  for (const item of rawIds) {
+    if (typeof item !== "string" || !item.trim()) {
+      throw makeHttpError(
+        400,
+        "INVALID_SHOWCASE_ITEM",
+        "Every showcase entry must be a non-empty playerId string."
+      );
+    }
+    cleaned.push(item.trim());
+  }
+
+  const unique = Array.from(new Set(cleaned));
+
+  const unowned = unique.filter((id) => {
+    const entry = profile.collection[id];
+    return !entry || Number(entry.totalPulled) < 1;
+  });
   if (unowned.length > 0) {
     throw makeHttpError(
       400,
