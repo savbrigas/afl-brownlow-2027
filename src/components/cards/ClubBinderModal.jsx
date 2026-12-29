@@ -82,6 +82,7 @@ export function ClubBinderModal({
   controlledTab = null,
   onTabChange,
   fullPage = false,
+  onBackToArcade,
   jumpClubRequest = null,
   onActiveClubChange,
   completedTodayCount = 0,
