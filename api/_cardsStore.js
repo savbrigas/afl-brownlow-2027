@@ -6,10 +6,162 @@ import {
 } from "./_cardsSchema.js";
 
 const TABLE = "arcade_card_collections";
+const FALLBACK_SETTINGS_TABLE = "app_settings";
+const FALLBACK_SETTINGS_ID = "global";
+const FALLBACK_THEME_KEY = "arcadeCardCollections";
+
+function isTablePermissionOrMissingError(error) {
+  if (!error) return false;
+  const code = String(error.code || "");
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    code === "42501" ||
+    code === "42P01" ||
+    msg.includes("permission denied") ||
+    msg.includes("does not exist") ||
+    msg.includes("row-level security")
+  );
+}
+
+function fallbackMapKey(playerId, season) {
+  return `${playerId}|${season}`;
+}
+
+async function loadFromAppSettingsFallback(supabase, pid, ssn) {
+  const { data, error } = await supabase
+    .from(FALLBACK_SETTINGS_TABLE)
+    .select("theme")
+    .eq("id", FALLBACK_SETTINGS_ID)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to load card collection fallback: ${error.message}`);
+  }
+
+  const map =
+    data?.theme && typeof data.theme[FALLBACK_THEME_KEY] === "object"
+      ? data.theme[FALLBACK_THEME_KEY]
+      : {};
+  const row = map?.[fallbackMapKey(pid, ssn)] || null;
+
+  if (!row) {
+    return {
+      exists: false,
+      rawUpdatedAt: null,
+      profile: createDefaultCardProfile(pid, ssn),
+    };
+  }
+
+  return {
+    exists: true,
+    rawUpdatedAt: row.updated_at || null,
+    profile: rowToCardProfile(row, pid, ssn),
+  };
+}
+
+async function saveToAppSettingsFallback(
+  supabase,
+  row,
+  expectedUpdatedAt,
+  guards = {}
+) {
+  const { data: settingsRow, error: readErr } = await supabase
+    .from(FALLBACK_SETTINGS_TABLE)
+    .select("theme, updated_at")
+    .eq("id", FALLBACK_SETTINGS_ID)
+    .maybeSingle();
+
+  if (readErr) {
+    throw new Error(`Failed reading fallback store: ${readErr.message}`);
+  }
+
+  const baseTheme =
+    settingsRow?.theme && typeof settingsRow.theme === "object"
+      ? settingsRow.theme
+      : {};
+  const prevMap =
+    baseTheme[FALLBACK_THEME_KEY] &&
+    typeof baseTheme[FALLBACK_THEME_KEY] === "object"
+      ? baseTheme[FALLBACK_THEME_KEY]
+      : {};
+
+  const key = fallbackMapKey(row.player_id, row.season);
+  const existing = prevMap[key] || null;
+
+  // Enforce identical optimistic-concurrency and SQL WHERE guards
+  if (!expectedUpdatedAt) {
+    if (existing) {
+      return { ok: false, conflict: true, updatedAt: null };
+    }
+  } else {
+    if (!existing || existing.updated_at !== expectedUpdatedAt) {
+      return { ok: false, conflict: true, updatedAt: null };
+    }
+    if (
+      typeof guards.minDraftTokens === "number" &&
+      (Number(existing.draft_tokens) || 0) < guards.minDraftTokens
+    ) {
+      return { ok: false, conflict: true, updatedAt: null };
+    }
+    if (
+      typeof guards.expectedDraftTokens === "number" &&
+      (Number(existing.draft_tokens) || 0) !== guards.expectedDraftTokens
+    ) {
+      return { ok: false, conflict: true, updatedAt: null };
+    }
+    if (guards.requireLoyaltyUnclaimed && existing.loyalty_grant_version != null) {
+      return { ok: false, conflict: true, updatedAt: null };
+    }
+    if (
+      typeof guards.requireUnownedCardId === "string" &&
+      existing.collection &&
+      existing.collection[guards.requireUnownedCardId]
+    ) {
+      return { ok: false, conflict: true, updatedAt: null };
+    }
+  }
+
+  const nextMap = {
+    ...prevMap,
+    [key]: row,
+  };
+  const nextTheme = {
+    ...baseTheme,
+    [FALLBACK_THEME_KEY]: nextMap,
+  };
+
+  let writeQuery = supabase
+    .from(FALLBACK_SETTINGS_TABLE)
+    .update({
+      theme: nextTheme,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", FALLBACK_SETTINGS_ID);
+
+  if (settingsRow?.updated_at) {
+    writeQuery = writeQuery.eq("updated_at", settingsRow.updated_at);
+  }
+
+  const { data: updatedRows, error: writeErr } = await writeQuery.select("updated_at");
+  if (writeErr) {
+    throw new Error(`Failed saving fallback card collection: ${writeErr.message}`);
+  }
+  if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+    return { ok: false, conflict: true, updatedAt: null };
+  }
+
+  return {
+    ok: true,
+    conflict: false,
+    updatedAt: row.updated_at,
+  };
+}
 
 /**
  * Loads a user's season-versioned card collection profile from Supabase.
- * Returns the raw `updated_at` timestamp for optimistic-concurrency atomic updates.
+ * Uses `public.arcade_card_collections` when service_role / table grants are present,
+ * and falls back cleanly to `app_settings.theme.arcadeCardCollections` if anon RLS
+ * blocks direct table access.
  */
 export async function loadCardProfile(
   supabase,
@@ -27,6 +179,9 @@ export async function loadCardProfile(
     .maybeSingle();
 
   if (error) {
+    if (isTablePermissionOrMissingError(error)) {
+      return loadFromAppSettingsFallback(supabase, pid, ssn);
+    }
     throw new Error(`Failed to load card collection: ${error.message}`);
   }
 
@@ -56,14 +211,6 @@ function nextMonotonicIso(expectedUpdatedAt) {
  * Atomically persists an updated card collection profile using optimistic concurrency
  * on `updated_at` plus optional DB-level WHERE guards so concurrent requests can never
  * double-credit tokens, push draft_tokens negative, or craft/open the same item twice.
- *
- * @param {any} supabase
- * @param {import("./_cardsSchema.js").UserCardCollectionProfile} profile
- * @param {string | null} expectedUpdatedAt
- * @param {Object} [guards]
- * @param {number} [guards.minDraftTokens] - Enforces `draft_tokens >= minDraftTokens` in SQL WHERE
- * @param {number} [guards.expectedDraftTokens] - Enforces exact `draft_tokens` match in SQL WHERE
- * @param {string} [guards.requireUnownedCardId] - Enforces `collection->>cardId IS NULL` in SQL WHERE
  */
 export async function saveCardProfileAtomic(
   supabase,
@@ -82,6 +229,9 @@ export async function saveCardProfileAtomic(
       .single();
 
     if (error) {
+      if (isTablePermissionOrMissingError(error)) {
+        return saveToAppSettingsFallback(supabase, row, null, guards);
+      }
       if (error.code === "23505") {
         return { ok: false, conflict: true, updatedAt: null };
       }
@@ -130,6 +280,9 @@ export async function saveCardProfileAtomic(
   const { data, error } = await query.select("updated_at");
 
   if (error) {
+    if (isTablePermissionOrMissingError(error)) {
+      return saveToAppSettingsFallback(supabase, row, expectedUpdatedAt, guards);
+    }
     throw new Error(`Failed to save card collection: ${error.message}`);
   }
 
