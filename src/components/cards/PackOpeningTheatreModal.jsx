@@ -547,7 +547,7 @@ export function PackOpeningTheatreModal({
                         {" "}
                         ·{" "}
                         <strong>
-                          +{activeReveal.summary.autoScrappedTokensTotal} Tokens
+                          +{activeReveal.summary.autoScrappedTokensTotal} 🪙
                         </strong>
                       </span>
                     )}

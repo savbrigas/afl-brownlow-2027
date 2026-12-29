@@ -248,10 +248,10 @@ export function PlayerCardTile({
         <div className="pcard-badge-row">
           {revealMeta.isNew && <span className="pcard-tag is-new">NEW!</span>}
           {revealMeta.isDuplicate && (
-            <span className="pcard-tag is-dupe">
+            <span className="pcard-tag is-dupe is-dupe-coin">
               {revealMeta.autoScrappedTokens > 0
-                ? `+${revealMeta.autoScrappedTokens} Tokens`
-                : "Vault +1"}
+                ? `+${revealMeta.autoScrappedTokens} 🪙`
+                : "Duplicate"}
             </span>
           )}
           {revealMeta.upgradedVariant === "silver_foil" && (

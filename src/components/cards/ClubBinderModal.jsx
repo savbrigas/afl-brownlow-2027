@@ -12,7 +12,6 @@ import { hapticTap } from "../../lib/haptics";
 import { GuernseyPattern } from "../ClubBadge";
 import { CardInspectorModal } from "./CardInspectorModal";
 import { CraftPlayerModal } from "./CraftPlayerModal";
-import { DuplicateVaultView } from "./DuplicateVaultView";
 import { PlayerCardTile } from "./PlayerCardTile";
 import { ShowcasePickerModal } from "./ShowcasePickerModal";
 import { TokenShopView } from "./TokenShopView";
@@ -29,7 +28,6 @@ function parseGuernseySort(g) {
  * 2027 AFL Cards Hub:
  *   - 📖 18-Club Binder (Grid & #11 Page-Flip Album mode, #12 Club Master trophy,
  *     #13 Prestige/Variant filter, #14 Club sorting, owned Card Inspector, tap-to-craft)
- *   - ♻️ Duplicate Vault (POST /api/cards/scrap)
  *   - 🛒 Club Pack Token Shop (POST /api/cards/buy-club)
  *   - 🏆 Collector Milestones (#20 progress tracker)
  */
@@ -49,7 +47,9 @@ export function ClubBinderModal({
     return Array.from(set).sort();
   }, [rosterPlayers]);
 
-  const [activeTab, setActiveTab] = useState(initialTab); // binder | vault | shop | milestones
+  const [activeTab, setActiveTab] = useState(
+    initialTab === "vault" ? "binder" : initialTab
+  ); // binder | shop | milestones
   const [viewMode, setViewMode] = useState("grid"); // grid | album (#11)
   const [albumClubsExpanded, setAlbumClubsExpanded] = useState(false);
   const [clubSort, setClubSort] = useState("az"); // az | closest | missing (#14)
@@ -136,7 +136,6 @@ export function ClubBinderModal({
 
   const draftTokens = summary?.draftTokens ?? 0;
   const unopenedCount = summary?.unopenedPacks?.length || 0;
-  const totalSpares = completion.totalSpareCount ?? 0;
   const isFoundingUser =
     summary?.loyaltyGrantVersion === "cards_v1" ||
     Boolean(summary?.badges?.includes("founding_collector"));
@@ -407,13 +406,11 @@ export function ClubBinderModal({
                 SEASON {summary?.season || "2027"} PLAYER CARDS
               </div>
               <h2 style={{ margin: "2px 0 0", fontSize: 19, fontWeight: 900 }}>
-                {activeTab === "vault"
-                  ? "Duplicate Vault"
-                  : activeTab === "shop"
-                    ? "Club Pack Token Shop"
-                    : activeTab === "milestones"
-                      ? "Collector Milestones"
-                      : "18-Club Player Binder"}
+                {activeTab === "shop"
+                  ? "Club Pack Token Shop"
+                  : activeTab === "milestones"
+                    ? "Collector Milestones"
+                    : "18-Club Player Binder"}
               </h2>
             </div>
             <div
@@ -495,21 +492,6 @@ export function ClubBinderModal({
             <button
               type="button"
               role="tab"
-              aria-selected={activeTab === "vault"}
-              className={`cards-hub-tab ${activeTab === "vault" ? "is-active" : ""}`}
-              onClick={() => {
-                hapticTap(5);
-                setActiveTab("vault");
-              }}
-            >
-              <span>♻️ Duplicate Vault</span>
-              {totalSpares > 0 && (
-                <span className="cards-hub-tab-badge">{totalSpares}</span>
-              )}
-            </button>
-            <button
-              type="button"
-              role="tab"
               aria-selected={activeTab === "shop"}
               className={`cards-hub-tab ${activeTab === "shop" ? "is-active" : ""}`}
               onClick={() => {
@@ -540,15 +522,7 @@ export function ClubBinderModal({
           </div>
 
           <div className="cards-modal-body">
-            {activeTab === "vault" ? (
-              <DuplicateVaultView
-                playerId={playerId}
-                summary={summary}
-                rosterPlayers={rosterPlayers}
-                onUpdated={onSummaryChanged}
-                onToast={onToast}
-              />
-            ) : activeTab === "shop" ? (
+            {activeTab === "shop" ? (
               <TokenShopView
                 playerId={playerId}
                 summary={summary}

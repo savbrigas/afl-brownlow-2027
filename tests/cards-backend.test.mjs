@@ -718,7 +718,7 @@ describe("Stage 6 — Collection Summary & Test-User Seeding", () => {
     });
     assert.equal(seeded.season, CURRENT_CARDS_SEASON);
     assert.equal(seeded.draftTokens, 250);
-    assert.equal(seeded.autoScrapDuplicates, false);
+    assert.equal(seeded.autoScrapDuplicates, true);
     assert.equal(seeded.loyaltyGrantVersion, null);
     assert.equal(seeded.seedPreLaunchHistory.level, 14);
     assert.equal(seeded.seedPreLaunchHistory.podiums, 1);

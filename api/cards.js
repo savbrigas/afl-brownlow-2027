@@ -119,7 +119,10 @@ async function handleOpenPack(req, res, body) {
       });
     }
 
-    const outcome = openPackOnProfile(profile, targetPack, { selectedClubId });
+    const effectiveProfile = { ...profile, autoScrapDuplicates: true };
+    const outcome = openPackOnProfile(effectiveProfile, targetPack, {
+      selectedClubId,
+    });
 
     const saved = await saveCardProfileAtomic(
       supabase,

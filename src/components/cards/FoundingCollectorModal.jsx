@@ -133,8 +133,9 @@ export function FoundingCollectorModal({
                   <strong>Build Your 18-Club Binder</strong>
                   <p>
                     Duplicates upgrade cards to <strong>Silver Foil</strong> (3+)
-                    &amp; <strong>Gold Holo</strong> (6+), or scrap for Draft
-                    Tokens to buy Club Packs &amp; craft missing stars.
+                    &amp; <strong>Gold Holo</strong> (6+) and auto-convert into{" "}
+                    <strong>+🪙 Draft Tokens</strong> for Club Packs &amp;
+                    crafting.
                   </p>
                 </div>
               </div>

@@ -86,7 +86,7 @@ export function createDefaultCardProfile(
     playerId: String(playerId || "").trim(),
     season: String(season || CURRENT_CARDS_SEASON),
     draftTokens: 0,
-    autoScrapDuplicates: false,
+    autoScrapDuplicates: true,
     loyaltyGrantVersion: null,
     pinnedShowcase: [],
     pity: {
@@ -226,7 +226,8 @@ export function normalizeCardProfile(
     playerId: base.playerId,
     season: base.season,
     draftTokens: Math.max(0, Math.floor(Number(raw.draftTokens) || 0)),
-    autoScrapDuplicates: Boolean(raw.autoScrapDuplicates),
+    autoScrapDuplicates:
+      raw.autoScrapDuplicates == null ? true : Boolean(raw.autoScrapDuplicates),
     loyaltyGrantVersion:
       raw.loyaltyGrantVersion != null && String(raw.loyaltyGrantVersion).trim()
         ? String(raw.loyaltyGrantVersion).trim()

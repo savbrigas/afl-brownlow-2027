@@ -85,7 +85,7 @@ export function buildSeededTestProfile({
   return {
     ...base,
     draftTokens: 250,
-    autoScrapDuplicates: false,
+    autoScrapDuplicates: true,
     loyaltyGrantVersion: null,
     pinnedShowcase: [],
     pity: {
