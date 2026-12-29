@@ -34,6 +34,7 @@ export function PackOpeningTheatreModal({
   summary,
   completedTodayCount = 0,
   currentLevel = 0,
+  embedded = false,
   onPackOpened,
   onOpenBinder,
   onClose,
@@ -227,97 +228,104 @@ export function PackOpeningTheatreModal({
     </div>
   );
 
-  return createPortal(
+  const theatreInner = (
     <div
-      className="bd bd-mob-sheet"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !openingPackId) onClose?.();
-      }}
+      className={
+        embedded
+          ? "collection-embedded-packs"
+          : "mod mod-mob-sheet cards-modal-wide cards-theatre-modal"
+      }
+      role={embedded ? "region" : "dialog"}
+      aria-modal={embedded ? undefined : "true"}
+      aria-label="My Collection Pack Theatre"
     >
-      <div
-        className="mod mod-mob-sheet cards-modal-wide cards-theatre-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Pack Opening Theatre"
-      >
-        {/* #8 — Epic / Legendary Walkout Spotlight Banner (click to skip) */}
-        {walkoutCard && (
-          <button
-            type="button"
-            className={`walkout-overlay is-${walkoutCard.rarity}`}
-            onClick={() => setWalkoutCard(null)}
-            aria-label="Dismiss walkout spotlight"
+      {/* #8 — Epic / Legendary Walkout Spotlight Banner (click to skip) */}
+      {walkoutCard && (
+        <button
+          type="button"
+          className={`walkout-overlay is-${walkoutCard.rarity}`}
+          onClick={() => setWalkoutCard(null)}
+          aria-label="Dismiss walkout spotlight"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            preserveAspectRatio="none"
+            className="club-binder-banner-bg"
+            aria-hidden="true"
           >
-            <svg
-              viewBox="0 0 24 24"
-              preserveAspectRatio="none"
-              className="club-binder-banner-bg"
-              aria-hidden="true"
-            >
-              <GuernseyPattern code={walkoutCard.club} />
-            </svg>
-            <div className="walkout-scrim" aria-hidden="true" />
-            <div className="walkout-content">
-              <div className="walkout-kicker">
-                {walkoutCard.rarity === "legendary"
-                  ? "👑 LEGENDARY WALKOUT"
-                  : "⚡ EPIC WALKOUT"}
-              </div>
-              <div className="walkout-meta">
-                {getClubSwatch(walkoutCard.club).name} · {walkoutCard.pos || "AFL"} ·{" "}
-                <strong>{walkoutCard.ovr} OVR</strong>
-              </div>
-              <div className="walkout-name">{walkoutCard.name}</div>
+            <GuernseyPattern code={walkoutCard.club} />
+          </svg>
+          <div className="walkout-scrim" aria-hidden="true" />
+          <div className="walkout-content">
+            <div className="walkout-kicker">
+              {walkoutCard.rarity === "legendary"
+                ? "👑 LEGENDARY WALKOUT"
+                : "⚡ EPIC WALKOUT"}
             </div>
-          </button>
-        )}
-
-        <div className="cards-modal-head">
-          <div>
-            <div className="arc-kicker">2027 AFL PLAYER CARDS</div>
-            <h2 style={{ margin: "2px 0 0", fontSize: 19, fontWeight: 900 }}>
-              {activeReveal
-                ? "Pack Reveal Theatre"
-                : stagedPack
-                  ? "Tear Open Your Pack"
-                  : "Unopened Pack Queue"}
-            </h2>
+            <div className="walkout-meta">
+              {getClubSwatch(walkoutCard.club).name} · {walkoutCard.pos || "AFL"} ·{" "}
+              <strong>{walkoutCard.ovr} OVR</strong>
+            </div>
+            <div className="walkout-name">{walkoutCard.name}</div>
           </div>
-          <div
+        </button>
+      )}
+
+      <div className={embedded ? "collection-packs-subhead" : "cards-modal-head"}>
+        <div>
+          {!embedded && <div className="arc-kicker">MY COLLECTION · 2027</div>}
+          <h2
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              flexWrap: "wrap",
-              justifyContent: "flex-end",
+              margin: embedded ? 0 : "2px 0 0",
+              fontSize: embedded ? 17 : 19,
+              fontWeight: 900,
             }}
           >
+            {activeReveal
+              ? "Pack Reveal Theatre"
+              : stagedPack
+                ? "Tear Open Your Pack"
+                : "Unopened Pack Queue"}
+          </h2>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            flexWrap: "wrap",
+            justifyContent: "flex-end",
+          }}
+        >
+          {!embedded && (
             <span className="cards-token-pill">
               🪙 {(summary?.draftTokens ?? 0).toLocaleString()}
             </span>
+          )}
+          <button
+            type="button"
+            className={`btn btn-sm ${showEarnGuide ? "btn-p" : ""}`}
+            onClick={() => {
+              hapticTap(5);
+              setShowEarnGuide((v) => !v);
+            }}
+            aria-expanded={showEarnGuide}
+          >
+            ? How to Earn
+          </button>
+          {!embedded && onOpenBinder && (
             <button
               type="button"
-              className={`btn btn-sm ${showEarnGuide ? "btn-p" : ""}`}
+              className="btn btn-sm"
               onClick={() => {
-                hapticTap(5);
-                setShowEarnGuide((v) => !v);
+                hapticTap(6);
+                onOpenBinder();
               }}
-              aria-expanded={showEarnGuide}
             >
-              ? How to Earn
+              📖 My Collection
             </button>
-            {onOpenBinder && (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  hapticTap(6);
-                  onOpenBinder();
-                }}
-              >
-                📖 18-Club Binder
-              </button>
-            )}
+          )}
+          {!embedded && (
             <button
               type="button"
               className="btn btn-sm"
@@ -327,11 +335,12 @@ export function PackOpeningTheatreModal({
             >
               &times;
             </button>
-          </div>
+          )}
         </div>
+      </div>
 
-        <div className="cards-modal-body">
-          {showEarnGuide && <div style={{ marginBottom: 14 }}>{earnChecklist}</div>}
+      <div className={embedded ? "collection-packs-body" : "cards-modal-body"}>
+        {showEarnGuide && <div style={{ marginBottom: 14 }}>{earnChecklist}</div>}
 
           {error && (
             <div className="err" style={{ marginBottom: 12 }}>
@@ -653,6 +662,18 @@ export function PackOpeningTheatreModal({
           )}
         </div>
       </div>
+  );
+
+  if (embedded) return theatreInner;
+
+  return createPortal(
+    <div
+      className="bd bd-mob-sheet"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !openingPackId) onClose?.();
+      }}
+    >
+      {theatreInner}
     </div>,
     document.body
   );

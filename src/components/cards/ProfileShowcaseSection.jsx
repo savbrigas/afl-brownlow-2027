@@ -60,7 +60,7 @@ export function ProfileShowcaseSection({
                 hapticTap(6);
                 onOpenBinder?.();
               }}
-              title="Open 2027 18-Club Card Binder"
+              title="Open My Collection"
             >
               <span>
                 📖 {flair.ownedUnique}/{flair.totalRoster} ({flair.completionPct}%)

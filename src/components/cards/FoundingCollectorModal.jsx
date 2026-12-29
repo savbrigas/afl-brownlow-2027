@@ -87,7 +87,7 @@ export function FoundingCollectorModal({
               {result
                 ? "Bundle Claimed!"
                 : step === "intro"
-                  ? "Player Cards & Packs Have Arrived"
+                  ? "Introducing My Collection"
                   : "Founding Collector Reward"}
             </h2>
           </div>

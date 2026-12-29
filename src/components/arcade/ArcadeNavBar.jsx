@@ -14,6 +14,7 @@ export function ArcadeNavBar({
   onOpenLeaderboard,
   onOpenArchive,
   onOpenCards,
+  isCollectionActive = false,
 }) {
   const [openMenu, setOpenMenu] = useState(null); // "games" | "leaderboard" | category.id | null
   const navRef = useRef(null);
@@ -122,14 +123,14 @@ export function ArcadeNavBar({
             {onOpenCards && (
               <button
                 type="button"
-                className="arc-nav-btn arc-nav-link"
+                className={`arc-nav-btn arc-nav-link ${isCollectionActive ? "is-current" : ""}`}
                 onClick={() => {
                   hapticTap(5);
                   setOpenMenu(null);
                   onOpenCards();
                 }}
               >
-                <span>🃏 Cards</span>
+                <span>🃏 My Collection</span>
               </button>
             )}
           </>

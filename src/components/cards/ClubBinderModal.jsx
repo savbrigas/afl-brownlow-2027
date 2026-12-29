@@ -12,6 +12,7 @@ import { hapticTap } from "../../lib/haptics";
 import { GuernseyPattern } from "../ClubBadge";
 import { CardInspectorModal } from "./CardInspectorModal";
 import { CraftPlayerModal } from "./CraftPlayerModal";
+import { PackOpeningTheatreModal } from "./PackOpeningTheatreModal";
 import { PlayerCardTile } from "./PlayerCardTile";
 import { ShowcasePickerModal } from "./ShowcasePickerModal";
 import { TokenShopView } from "./TokenShopView";
@@ -25,17 +26,25 @@ function parseGuernseySort(g) {
 }
 
 /**
- * 2027 AFL Cards Hub:
- *   - 📖 18-Club Binder (Grid & #11 Page-Flip Album mode, #12 Club Master trophy,
- *     #13 Prestige/Variant filter, #14 Club sorting, owned Card Inspector, tap-to-craft)
+ * 2027 AFL "My Collection" Hub (supports both full-page standalone mode at /my-collection
+ * and modal fallback):
+ *   - 📖 18-Club Binder (Grid & Page-Flip Album mode, Club Master trophy,
+ *     Prestige/Variant filter, Position chips, Search, owned Card Inspector, tap-to-craft)
+ *   - 🃏 Packs (inline Pack Queue & Pack-Opening Theatre)
  *   - 🛒 Club Pack Token Shop (POST /api/cards/buy-club)
- *   - 🏆 Collector Milestones (#20 progress tracker)
+ *   - 🏆 Collector Milestones
  */
 export function ClubBinderModal({
   playerId,
   summary,
   defaultClub = "",
   initialTab = "binder",
+  controlledTab = null,
+  onTabChange,
+  fullPage = false,
+  onBackToArcade,
+  completedTodayCount = 0,
+  currentLevel = 0,
   onSummaryChanged,
   onOpenPacks,
   onToast,
@@ -47,9 +56,15 @@ export function ClubBinderModal({
     return Array.from(set).sort();
   }, [rosterPlayers]);
 
-  const [activeTab, setActiveTab] = useState(
+  const [internalTab, setInternalTab] = useState(
     initialTab === "vault" ? "binder" : initialTab
-  ); // binder | shop | milestones
+  ); // binder | packs | shop | milestones
+  const activeTab =
+    controlledTab && controlledTab !== "vault" ? controlledTab : internalTab;
+  const setActiveTab = (next) => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
   const [viewMode, setViewMode] = useState("grid"); // grid | album (#11)
   const [albumClubsExpanded, setAlbumClubsExpanded] = useState(false);
   const [clubSort, setClubSort] = useState("az"); // az | closest | missing (#14)
@@ -93,6 +108,7 @@ export function ClubBinderModal({
   }, [seenStorageKey]);
 
   useEffect(() => {
+    if (fullPage) return undefined;
     const onKey = (e) => {
       if (
         e.key === "Escape" &&
@@ -105,7 +121,7 @@ export function ClubBinderModal({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [craftTarget, inspectTarget, showcasePickerOpen, onClose]);
+  }, [fullPage, craftTarget, inspectTarget, showcasePickerOpen, onClose]);
 
   const collection = useMemo(() => summary?.collection || {}, [summary]);
   const newCardIds = useMemo(() => {
@@ -379,160 +395,210 @@ export function ClubBinderModal({
     ];
   }, [collection, completion, rosterPlayers.length]);
 
-  return createPortal(
-    <>
-      <div
-        className="bd bd-mob-sheet"
-        onClick={(e) => {
-          if (
-            e.target === e.currentTarget &&
-            !craftTarget &&
-            !inspectTarget &&
-            !showcasePickerOpen
-          ) {
-            onClose?.();
-          }
-        }}
-      >
+  const hubContent = (
+    <div
+      className={
+        fullPage
+          ? "collection-page-shell"
+          : "mod mod-mob-sheet cards-modal-wide"
+      }
+      role={fullPage ? "region" : "dialog"}
+      aria-modal={fullPage ? undefined : "true"}
+      aria-label="My Collection — 2027 AFL Player Cards"
+    >
+      <div className={fullPage ? "collection-page-head" : "cards-modal-head"}>
+        <div>
+          {fullPage && onBackToArcade && (
+            <button
+              type="button"
+              className="collection-back-link"
+              onClick={() => {
+                hapticTap(5);
+                onBackToArcade();
+              }}
+            >
+              &larr; Back to Daily Games
+            </button>
+          )}
+          <div className="arc-kicker">
+            MY COLLECTION · SEASON {summary?.season || "2027"}
+          </div>
+          <h1
+            style={{
+              margin: "2px 0 0",
+              fontSize: fullPage ? 24 : 19,
+              fontWeight: 900,
+              lineHeight: 1.15,
+            }}
+          >
+            {activeTab === "packs"
+              ? "My Collection · Packs"
+              : activeTab === "shop"
+                ? "My Collection · Token Shop"
+                : activeTab === "milestones"
+                  ? "My Collection · Milestones"
+                  : "My Collection"}
+          </h1>
+        </div>
         <div
-          className="mod mod-mob-sheet cards-modal-wide"
-          role="dialog"
-          aria-modal="true"
-          aria-label="2027 AFL Player Cards Hub"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            flexWrap: "wrap",
+            justifyContent: "flex-end",
+          }}
         >
-          <div className="cards-modal-head">
-            <div>
-              <div className="arc-kicker">
-                SEASON {summary?.season || "2027"} PLAYER CARDS
-              </div>
-              <h2 style={{ margin: "2px 0 0", fontSize: 19, fontWeight: 900 }}>
-                {activeTab === "shop"
-                  ? "Club Pack Token Shop"
-                  : activeTab === "milestones"
-                    ? "Collector Milestones"
-                    : "18-Club Player Binder"}
-              </h2>
-            </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                flexWrap: "wrap",
-                justifyContent: "flex-end",
+          <span
+            className="cards-token-pill"
+            title="Live Draft Token balance"
+            aria-label={`${draftTokens} Draft Tokens`}
+          >
+            🪙 {draftTokens.toLocaleString()}
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              hapticTap(6);
+              setShowcasePickerOpen(true);
+            }}
+            title="Pin up to 3 favourite cards to your profile showcase"
+          >
+            ⭐ Showcase ({(summary?.pinnedShowcase || []).length}/3)
+          </button>
+          {!fullPage && onOpenPacks && (
+            <button
+              type="button"
+              className={`btn btn-sm ${unopenedCount > 0 ? "btn-p" : ""}`}
+              onClick={() => {
+                hapticTap(6);
+                onOpenPacks();
               }}
             >
-              <span
-                className="cards-token-pill"
-                title="Live Draft Token balance"
-                aria-label={`${draftTokens} Draft Tokens`}
-              >
-                🪙 {draftTokens.toLocaleString()}
-              </span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  hapticTap(6);
-                  setShowcasePickerOpen(true);
-                }}
-                title="Pin up to 3 favourite cards to your profile showcase"
-              >
-                ⭐ Showcase ({(summary?.pinnedShowcase || []).length}/3)
-              </button>
-              {onOpenPacks && (
-                <button
-                  type="button"
-                  className={`btn btn-sm ${unopenedCount > 0 ? "btn-p" : ""}`}
-                  onClick={() => {
-                    hapticTap(6);
-                    onOpenPacks();
-                  }}
-                >
-                  🃏 Packs{unopenedCount > 0 ? ` (${unopenedCount})` : ""}
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={onClose}
-                aria-label="Close"
-              >
-                &times;
-              </button>
-            </div>
-          </div>
+              🃏 Packs{unopenedCount > 0 ? ` (${unopenedCount})` : ""}
+            </button>
+          )}
+          {!fullPage && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={onClose}
+              aria-label="Close"
+            >
+              &times;
+            </button>
+          )}
+        </div>
+      </div>
 
-          {/* Hub Navigation Tabs */}
-          <div className="cards-hub-tabs" role="tablist" aria-label="Cards sections">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "binder"}
-              className={`cards-hub-tab ${activeTab === "binder" ? "is-active" : ""}`}
-              onClick={() => {
-                hapticTap(5);
-                setActiveTab("binder");
-              }}
+      {/* Hub Navigation Tabs */}
+      <div
+        className={`cards-hub-tabs ${fullPage ? "is-fullpage" : ""}`}
+        role="tablist"
+        aria-label="My Collection sections"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "binder"}
+          className={`cards-hub-tab ${activeTab === "binder" ? "is-active" : ""}`}
+          onClick={() => {
+            hapticTap(5);
+            setActiveTab("binder");
+          }}
+        >
+          <span>📖 18-Club Binder</span>
+          <span className="cards-hub-tab-badge">
+            {completion.ownedUnique}/{completion.totalRoster}
+          </span>
+          {newCardIds.size > 0 && (
+            <span
+              className="cards-new-dot-pill"
+              title={`${newCardIds.size} new card${newCardIds.size === 1 ? "" : "s"} pulled since last visit`}
             >
-              <span>📖 18-Club Binder</span>
-              <span className="cards-hub-tab-badge">
-                {completion.ownedUnique}/{completion.totalRoster}
+              <span className="cards-new-dot" aria-hidden="true" />
+              +{newCardIds.size} NEW
+            </span>
+          )}
+        </button>
+        {fullPage && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "packs"}
+            className={`cards-hub-tab ${activeTab === "packs" ? "is-active" : ""}`}
+            onClick={() => {
+              hapticTap(5);
+              setActiveTab("packs");
+            }}
+          >
+            <span>🃏 Packs</span>
+            {unopenedCount > 0 && (
+              <span className="cards-hub-tab-badge is-packs-hot">
+                {unopenedCount}
               </span>
-              {newCardIds.size > 0 && (
-                <span
-                  className="cards-new-dot-pill"
-                  title={`${newCardIds.size} new card${newCardIds.size === 1 ? "" : "s"} pulled since last visit`}
-                >
-                  <span className="cards-new-dot" aria-hidden="true" />
-                  +{newCardIds.size} NEW
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "shop"}
-              className={`cards-hub-tab ${activeTab === "shop" ? "is-active" : ""}`}
-              onClick={() => {
-                hapticTap(5);
-                setActiveTab("shop");
-              }}
-            >
-              <span>🛒 Token Shop</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "milestones"}
-              className={`cards-hub-tab ${
-                activeTab === "milestones" ? "is-active" : ""
-              }`}
-              onClick={() => {
-                hapticTap(5);
-                setActiveTab("milestones");
-              }}
-            >
-              <span>🏆 Milestones</span>
-              <span className="cards-hub-tab-badge">
-                {collectorMilestones.filter((m) => m.value >= m.target).length}/
-                {collectorMilestones.length}
-              </span>
-            </button>
-          </div>
+            )}
+          </button>
+        )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "shop"}
+          className={`cards-hub-tab ${activeTab === "shop" ? "is-active" : ""}`}
+          onClick={() => {
+            hapticTap(5);
+            setActiveTab("shop");
+          }}
+        >
+          <span>🛒 Token Shop</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "milestones"}
+          className={`cards-hub-tab ${
+            activeTab === "milestones" ? "is-active" : ""
+          }`}
+          onClick={() => {
+            hapticTap(5);
+            setActiveTab("milestones");
+          }}
+        >
+          <span>🏆 Milestones</span>
+          <span className="cards-hub-tab-badge">
+            {collectorMilestones.filter((m) => m.value >= m.target).length}/
+            {collectorMilestones.length}
+          </span>
+        </button>
+      </div>
 
-          <div className="cards-modal-body">
-            {activeTab === "shop" ? (
-              <TokenShopView
-                playerId={playerId}
-                summary={summary}
-                clubs={clubs}
-                defaultClub={defaultClub}
-                onPurchased={onSummaryChanged}
-                onOpenPacks={onOpenPacks}
-                onToast={onToast}
-              />
-            ) : activeTab === "milestones" ? (
+      <div className={fullPage ? "collection-page-body" : "cards-modal-body"}>
+        {activeTab === "packs" && fullPage ? (
+          <PackOpeningTheatreModal
+            playerId={playerId}
+            summary={summary}
+            completedTodayCount={completedTodayCount}
+            currentLevel={currentLevel}
+            embedded
+            onPackOpened={() => {
+              onSummaryChanged?.();
+            }}
+            onOpenBinder={() => setActiveTab("binder")}
+          />
+        ) : activeTab === "shop" ? (
+          <TokenShopView
+            playerId={playerId}
+            summary={summary}
+            clubs={clubs}
+            defaultClub={defaultClub}
+            onPurchased={onSummaryChanged}
+            onOpenPacks={
+              fullPage ? () => setActiveTab("packs") : onOpenPacks
+            }
+            onToast={onToast}
+          />
+        ) : activeTab === "milestones" ? (
               /* #20 — Collector Milestones View */
               <div className="milestones-grid">
                 {collectorMilestones.map((m) => {
@@ -1065,10 +1131,12 @@ export function ClubBinderModal({
                 )}
               </>
             )}
-          </div>
-        </div>
       </div>
+    </div>
+  );
 
+  const subModals = (
+    <>
       {inspectTarget && collection[inspectTarget.id] && (
         <CardInspectorModal
           key={inspectTarget.id}
@@ -1119,6 +1187,36 @@ export function ClubBinderModal({
           onClose={() => setShowcasePickerOpen(false)}
         />
       )}
+    </>
+  );
+
+  if (fullPage) {
+    return (
+      <>
+        {hubContent}
+        {subModals}
+      </>
+    );
+  }
+
+  return createPortal(
+    <>
+      <div
+        className="bd bd-mob-sheet"
+        onClick={(e) => {
+          if (
+            e.target === e.currentTarget &&
+            !craftTarget &&
+            !inspectTarget &&
+            !showcasePickerOpen
+          ) {
+            onClose?.();
+          }
+        }}
+      >
+        {hubContent}
+      </div>
+      {subModals}
     </>,
     document.body
   );

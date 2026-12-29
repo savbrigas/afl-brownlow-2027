@@ -506,7 +506,7 @@ export function ArcadePostGameModal({
                         ? "Pack Ready to Rip!"
                         : `${unopenedPackCount} Unopened Packs Ready!`}
                     </strong>
-                    <span>Open in Pack Theatre</span>
+                    <span>Open in My Collection</span>
                   </span>
                   <span className="arc-pg-pack-banner-arrow" aria-hidden="true">&rarr;</span>
                 </button>

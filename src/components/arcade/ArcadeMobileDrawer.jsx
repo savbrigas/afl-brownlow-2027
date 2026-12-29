@@ -22,6 +22,7 @@ export function ArcadeMobileDrawer({
   onOpenSync,
   onOpenCards,
   onOpenPacks,
+  isCollectionActive = false,
   unopenedPackCount = 0,
 }) {
   const [lbExpanded, setLbExpanded] = useState(false);
@@ -136,14 +137,14 @@ export function ArcadeMobileDrawer({
             {onOpenCards && (
               <button
                 type="button"
-                className="nyt-drawer-item"
+                className={`nyt-drawer-item ${isCollectionActive ? "is-active" : ""}`}
                 onClick={() => {
                   hapticTap(6);
                   onClose?.();
                   onOpenCards();
                 }}
               >
-                <span>📖 18-Club Card Binder</span>
+                <span>🃏 My Collection</span>
                 <span className="nyt-drawer-meta">→</span>
               </button>
             )}

@@ -62,16 +62,27 @@ const FoundingCollectorModal = lazy(() =>
     default: m.FoundingCollectorModal,
   }))
 );
-const PackOpeningTheatreModal = lazy(() =>
-  import("./cards/PackOpeningTheatreModal").then((m) => ({
-    default: m.PackOpeningTheatreModal,
-  }))
-);
 const ClubBinderModal = lazy(() =>
   import("./cards/ClubBinderModal").then((m) => ({
     default: m.ClubBinderModal,
   }))
 );
+
+function parseCollectionRoute(pathname) {
+  const clean = String(pathname || "")
+    .replace(/\/+$/, "")
+    .toLowerCase();
+  const match = clean.match(/^\/(?:my-collection|cards)(?:\/(packs|shop|milestones))?$/);
+  if (!match) return { active: false, tab: "binder" };
+  return { active: true, tab: match[1] || "binder" };
+}
+
+function collectionPathForTab(tab) {
+  if (tab === "packs") return "/my-collection/packs";
+  if (tab === "shop") return "/my-collection/shop";
+  if (tab === "milestones") return "/my-collection/milestones";
+  return "/my-collection";
+}
 
 function PublicProfileModal({
   initialProfile,
@@ -379,12 +390,69 @@ export function StandaloneArcadeApp() {
   );
   const myCareerTier = myProgression?.careerTier || null;
 
-  // Phase 1 Player Cards state (strictly gated by server-side CARDS_FEATURE_ENABLED / testUserIds)
+  // My Collection standalone mode state (strictly gated by server-side CARDS_FEATURE_ENABLED / testUserIds)
   const [cardsEnabled, setCardsEnabled] = useState(false);
   const [cardsSummary, setCardsSummary] = useState(null);
-  const [packTheatreOpen, setPackTheatreOpen] = useState(false);
-  const [binderOpen, setBinderOpen] = useState(false);
+  const [collectionView, setCollectionView] = useState(() =>
+    typeof window !== "undefined"
+      ? parseCollectionRoute(window.location.pathname)
+      : { active: false, tab: "binder" }
+  );
   const [loyaltyDismissed, setLoyaltyDismissed] = useState(false);
+
+  const navigateToCollection = useCallback((tab = "binder") => {
+    const safeTab = ["binder", "packs", "shop", "milestones"].includes(tab)
+      ? tab
+      : "binder";
+    setCollectionView({ active: true, tab: safeTab });
+    if (typeof window !== "undefined") {
+      const targetPath = collectionPathForTab(safeTab);
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ collection: safeTab }, "", targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  const exitCollection = useCallback(() => {
+    setCollectionView((prev) =>
+      prev.active ? { active: false, tab: prev.tab } : prev
+    );
+    if (typeof window !== "undefined") {
+      const cur = parseCollectionRoute(window.location.pathname);
+      if (cur.active) {
+        window.history.pushState({}, "", "/");
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onPopState = () => {
+      setCollectionView(parseCollectionRoute(window.location.pathname));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (cardsEnabled && collectionView.active) {
+      const sub =
+        collectionView.tab === "packs"
+          ? "Packs"
+          : collectionView.tab === "shop"
+            ? "Token Shop"
+            : collectionView.tab === "milestones"
+              ? "Milestones"
+              : "";
+      document.title = sub
+        ? `My Collection · ${sub} — Footy Daily Arcade`
+        : "My Collection — Footy Daily Arcade";
+    } else {
+      document.title = "Footy Daily Arcade — 12 Daily AFL Puzzles";
+    }
+  }, [cardsEnabled, collectionView]);
 
   const refreshCardsSummary = useCallback(async (pid) => {
     const targetId = String(pid || "").trim();
@@ -496,18 +564,21 @@ export function StandaloneArcadeApp() {
 
   const handleHeaderHome = () => {
     hapticTap(5);
+    exitCollection();
     setActiveGameId(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleHeaderOpenGame = (gid) => {
     hapticTap(6);
+    exitCollection();
     setActiveGameId(gid);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleHeaderOpenLeaderboard = (filterId) => {
     hapticTap(6);
+    exitCollection();
     setBoardGameFilter(filterId || "all");
     setActiveGameId(null);
     window.setTimeout(() => {
@@ -518,6 +589,7 @@ export function StandaloneArcadeApp() {
 
   const handleHeaderOpenArchive = () => {
     hapticTap(6);
+    exitCollection();
     setActiveGameId(null);
     if (vaultUnlocked) setArchivePickerOpen((v) => !v);
     window.setTimeout(() => {
@@ -871,6 +943,7 @@ export function StandaloneArcadeApp() {
             activeGameId={activeGameId}
             boardGameFilter={boardGameFilter}
             completedIds={completedTodaySet}
+            isCollectionActive={Boolean(activeCardsEnabled && collectionView.active)}
             onHome={handleHeaderHome}
             onOpenGame={handleHeaderOpenGame}
             onOpenLeaderboard={handleHeaderOpenLeaderboard}
@@ -878,7 +951,7 @@ export function StandaloneArcadeApp() {
             onOpenCards={
               activeCardsEnabled
                 ? () => {
-                    setBinderOpen(true);
+                    navigateToCollection("binder");
                     refreshCardsSummary(myPlayerId).catch(() => {});
                   }
                 : undefined
@@ -890,7 +963,7 @@ export function StandaloneArcadeApp() {
               <PackQueuePill
                 count={activeCardsSummary?.unopenedPacks?.length || 0}
                 onClick={() => {
-                  setPackTheatreOpen(true);
+                  navigateToCollection("packs");
                   refreshCardsSummary(myPlayerId).catch(() => {});
                 }}
               />
@@ -1019,66 +1092,95 @@ export function StandaloneArcadeApp() {
           />
         )}
         <ErrorBoundary>
-          <DailyArcadeTab
-            key={`arcade-tab-${syncRevision}`}
-            playerProfile={
-              profile || {
-                playerId: "pub:guest",
-                nickname: "Guest",
-                club: "",
-                isSupporter: vaultUnlocked,
-                isCrew: false,
+          {activeCardsEnabled && collectionView.active && myPlayerId ? (
+            <Suspense
+              fallback={
+                <div className="sub" style={{ textAlign: "center", padding: "48px 0" }}>
+                  Loading My Collection...
+                </div>
               }
-            }
-            arcadeRows={arcadeRows}
-            isPublicMode
-            vaultUnlocked={vaultUnlocked}
-            onVaultUnlocked={handleVaultUnlocked}
-            onSaveArcadeResult={handleSaveArcadeResult}
-            onEditProfile={() => openProfileModal("profile")}
-            onOpenSync={() => openProfileModal("sync")}
-            onToast={addToast}
-            controlledActiveGameId={activeGameId}
-            onActiveGameIdChange={setActiveGameId}
-            controlledBoardGameFilter={boardGameFilter}
-            onBoardGameFilterChange={setBoardGameFilter}
-            controlledArchiveOpen={archivePickerOpen}
-            onArchiveOpenChange={setArchivePickerOpen}
-            controlledPlayerCard={selectedPlayerCard}
-            onPlayerCardChange={setSelectedPlayerCard}
-            onReportBug={() => setFeedbackOpen(true)}
-            freeKickAvailable={freeKickAvailable}
-            onUseFreeKick={handleUseFreeKick}
-            cardsEnabled={activeCardsEnabled}
-            cardsSummary={activeCardsSummary}
-            cardsFlairByPlayer={
-              activeCardsEnabled && activeCardsSummary && myPlayerId
-                ? (() => {
-                    const f = getCollectionFlair(activeCardsSummary);
-                    return f ? { [myPlayerId]: f } : null;
-                  })()
-                : null
-            }
-            onOpenCardsBinder={
-              activeCardsEnabled
-                ? () => {
-                    setBinderOpen(true);
-                    refreshCardsSummary(myPlayerId).catch(() => {});
-                  }
-                : undefined
-            }
-            onOpenPacks={
-              activeCardsEnabled
-                ? () => {
-                    setPackTheatreOpen(true);
-                    refreshCardsSummary(myPlayerId).catch(() => {});
-                  }
-                : undefined
-            }
-            onCardsSummaryChanged={() => refreshCardsSummary(myPlayerId)}
-            hideInPageNav
-            hideHubProgressRing
-          />
+            >
+              <ClubBinderModal
+                playerId={myPlayerId}
+                summary={activeCardsSummary}
+                defaultClub={profile?.club || ""}
+                controlledTab={collectionView.tab}
+                onTabChange={(nextTab) => {
+                  navigateToCollection(nextTab);
+                  refreshCardsSummary(myPlayerId).catch(() => {});
+                }}
+                fullPage
+                onBackToArcade={exitCollection}
+                completedTodayCount={completedTodaySet.size}
+                currentLevel={myCareerTier?.level || 0}
+                onSummaryChanged={() => refreshCardsSummary(myPlayerId)}
+                onOpenPacks={() => navigateToCollection("packs")}
+                onToast={addToast}
+                onClose={exitCollection}
+              />
+            </Suspense>
+          ) : (
+            <DailyArcadeTab
+              key={`arcade-tab-${syncRevision}`}
+              playerProfile={
+                profile || {
+                  playerId: "pub:guest",
+                  nickname: "Guest",
+                  club: "",
+                  isSupporter: vaultUnlocked,
+                  isCrew: false,
+                }
+              }
+              arcadeRows={arcadeRows}
+              isPublicMode
+              vaultUnlocked={vaultUnlocked}
+              onVaultUnlocked={handleVaultUnlocked}
+              onSaveArcadeResult={handleSaveArcadeResult}
+              onEditProfile={() => openProfileModal("profile")}
+              onOpenSync={() => openProfileModal("sync")}
+              onToast={addToast}
+              controlledActiveGameId={activeGameId}
+              onActiveGameIdChange={setActiveGameId}
+              controlledBoardGameFilter={boardGameFilter}
+              onBoardGameFilterChange={setBoardGameFilter}
+              controlledArchiveOpen={archivePickerOpen}
+              onArchiveOpenChange={setArchivePickerOpen}
+              controlledPlayerCard={selectedPlayerCard}
+              onPlayerCardChange={setSelectedPlayerCard}
+              onReportBug={() => setFeedbackOpen(true)}
+              freeKickAvailable={freeKickAvailable}
+              onUseFreeKick={handleUseFreeKick}
+              cardsEnabled={activeCardsEnabled}
+              cardsSummary={activeCardsSummary}
+              cardsFlairByPlayer={
+                activeCardsEnabled && activeCardsSummary && myPlayerId
+                  ? (() => {
+                      const f = getCollectionFlair(activeCardsSummary);
+                      return f ? { [myPlayerId]: f } : null;
+                    })()
+                  : null
+              }
+              onOpenCardsBinder={
+                activeCardsEnabled
+                  ? () => {
+                      navigateToCollection("binder");
+                      refreshCardsSummary(myPlayerId).catch(() => {});
+                    }
+                  : undefined
+              }
+              onOpenPacks={
+                activeCardsEnabled
+                  ? () => {
+                      navigateToCollection("packs");
+                      refreshCardsSummary(myPlayerId).catch(() => {});
+                    }
+                  : undefined
+              }
+              onCardsSummaryChanged={() => refreshCardsSummary(myPlayerId)}
+              hideInPageNav
+              hideHubProgressRing
+            />
+          )}
         </ErrorBoundary>
       </main>
 
@@ -1183,7 +1285,7 @@ export function StandaloneArcadeApp() {
         onOpenCards={
           activeCardsEnabled
             ? () => {
-                setBinderOpen(true);
+                navigateToCollection("binder");
                 refreshCardsSummary(myPlayerId).catch(() => {});
               }
             : undefined
@@ -1191,11 +1293,13 @@ export function StandaloneArcadeApp() {
         onOpenPacks={
           activeCardsEnabled
             ? () => {
-                setPackTheatreOpen(true);
+                navigateToCollection("packs");
                 refreshCardsSummary(myPlayerId).catch(() => {});
               }
             : undefined
         }
+        isCollectionActive={Boolean(activeCardsEnabled && collectionView.active)}
+        unopenedPackCount={activeCardsSummary?.unopenedPacks?.length || 0}
       />
 
       {showLoyaltyModal && myPlayerId && (
@@ -1208,49 +1312,12 @@ export function StandaloneArcadeApp() {
             }}
             onOpenPacks={() => {
               setLoyaltyDismissed(true);
-              setPackTheatreOpen(true);
+              navigateToCollection("packs");
               refreshCardsSummary(myPlayerId).catch(() => {});
             }}
             onClose={() => {
               setLoyaltyDismissed(true);
             }}
-          />
-        </Suspense>
-      )}
-
-      {activeCardsEnabled && packTheatreOpen && myPlayerId && (
-        <Suspense fallback={null}>
-          <PackOpeningTheatreModal
-            playerId={myPlayerId}
-            summary={activeCardsSummary}
-            completedTodayCount={completedTodaySet.size}
-            currentLevel={myCareerTier?.level || 0}
-            onPackOpened={() => {
-              refreshCardsSummary(myPlayerId).catch(() => {});
-            }}
-            onOpenBinder={() => {
-              setPackTheatreOpen(false);
-              setBinderOpen(true);
-              refreshCardsSummary(myPlayerId).catch(() => {});
-            }}
-            onClose={() => setPackTheatreOpen(false)}
-          />
-        </Suspense>
-      )}
-
-      {activeCardsEnabled && binderOpen && myPlayerId && (
-        <Suspense fallback={null}>
-          <ClubBinderModal
-            playerId={myPlayerId}
-            summary={activeCardsSummary}
-            defaultClub={profile?.club || ""}
-            onSummaryChanged={() => refreshCardsSummary(myPlayerId)}
-            onOpenPacks={() => {
-              setBinderOpen(false);
-              setPackTheatreOpen(true);
-            }}
-            onToast={addToast}
-            onClose={() => setBinderOpen(false)}
           />
         </Suspense>
       )}
