@@ -13,6 +13,7 @@ import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { shareResult } from "../../lib/arcadeShare";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+import { FreeKickPrompt } from "./FreeKickPrompt";
 
 const ROUND_COUNT = 10;
 
@@ -45,16 +46,24 @@ export function HigherLowerGame({
   onCompleteDaily,
   vaultUnlocked = true,
   onRequireVault,
+  freeKickAvailable = false,
+  onUseFreeKick,
   onToast,
 }) {
   const [cards, setCards] = useState(null);
   const [mode, setMode] = useState("daily");
   const [practiceSeed, setPracticeSeed] = useState(1);
+  const [pendingMulligan, setPendingMulligan] = useState(false);
 
   const [dailyAnswers, setDailyAnswers] = useState(() => {
     if (Array.isArray(todayResult?.answers)) return todayResult.answers;
     const draft = readArcadeDraft(currentSeat, gameId, dateKey);
     return Array.isArray(draft?.answers) ? draft.answers : [];
+  });
+  const [usedFreeKick, setUsedFreeKick] = useState(() => {
+    if (todayResult?.usedFreeKick) return true;
+    const draft = readArcadeDraft(currentSeat, gameId, dateKey);
+    return Boolean(draft?.usedFreeKick);
   });
   const [practiceAnswers, setPracticeAnswers] = useState([]);
   const [revealPause, setRevealPause] = useState(null); // { idx, pickedSide, correct }
@@ -98,8 +107,9 @@ export function HigherLowerGame({
 
   const curIdx = activeAnswers.length;
   const isDone =
-    (deck.length > 0 && curIdx >= deck.length) ||
-    (mode === "daily" && Boolean(todayResult));
+    !pendingMulligan &&
+    ((deck.length > 0 && curIdx >= deck.length) ||
+      (mode === "daily" && Boolean(todayResult)));
 
   const correctCount = activeAnswers.filter((a) => a.ok).length;
 
@@ -121,8 +131,23 @@ export function HigherLowerGame({
     return calcPickOptionStats(merged, deck.length, ["A", "B"]);
   }, [mode, deck.length, todayResult, activeAnswers, todayCrowdRows, currentPlayerId]);
 
+  const finalizeHigherLower = (answersArr, fkUsed) => {
+    const hits = answersArr.filter((x) => x.ok).length;
+    const score = Math.round((hits / Math.max(1, deck.length)) * 100);
+    const baseSummary = `${hits}/${deck.length}`;
+    onCompleteDaily?.(gameId, {
+      won: hits >= 6,
+      score,
+      hits,
+      summary: fkUsed ? `${baseSummary} ❤️` : baseSummary,
+      usedFreeKick: Boolean(fkUsed),
+      answers: answersArr,
+      picks: answersArr.map((x) => x.side),
+    });
+  };
+
   const handlePick = (side) => {
-    if (isDone || revealPause || !deck[curIdx]) return;
+    if (isDone || pendingMulligan || revealPause || !deck[curIdx]) return;
     const card = deck[curIdx];
     const [, , optA, optB] = card;
     const winner = optA[3] >= optB[3] ? "A" : "B";
@@ -139,21 +164,49 @@ export function HigherLowerGame({
         return;
       }
       setDailyAnswers(next);
-      saveArcadeDraft(currentSeat, gameId, dateKey, { answers: next });
+      saveArcadeDraft(currentSeat, gameId, dateKey, {
+        answers: next,
+        usedFreeKick,
+      });
 
       if (next.length >= deck.length) {
         const hits = next.filter((x) => x.ok).length;
-        const score = Math.round((hits / Math.max(1, deck.length)) * 100);
-        onCompleteDaily?.(gameId, {
-          won: hits >= 6,
-          score,
-          hits,
-          summary: `${hits}/${deck.length}`,
-          answers: next,
-          picks: next.map((x) => x.side),
-        });
+        if (
+          hits < deck.length &&
+          freeKickAvailable &&
+          !usedFreeKick &&
+          !todayResult
+        ) {
+          setPendingMulligan(true);
+        } else {
+          finalizeHigherLower(next, usedFreeKick);
+        }
       }
     }, 950);
+  };
+
+  const handleAcceptMulligan = () => {
+    onUseFreeKick?.(gameId);
+    const next = dailyAnswers.map((a) => ({ ...a }));
+    const wrongIdx = next.findLastIndex((a) => !a.ok);
+    if (wrongIdx >= 0 && deck[wrongIdx]) {
+      const winner = deck[wrongIdx][2][3] >= deck[wrongIdx][3][3] ? "A" : "B";
+      next[wrongIdx] = { side: winner, ok: true, mulligan: true };
+    }
+    setUsedFreeKick(true);
+    setDailyAnswers(next);
+    saveArcadeDraft(currentSeat, gameId, dateKey, {
+      answers: next,
+      usedFreeKick: true,
+    });
+    setPendingMulligan(false);
+    onToast?.("❤️ Free Kick Mulligan applied! +10 pts added.");
+    finalizeHigherLower(next, true);
+  };
+
+  const handleDeclineMulligan = () => {
+    setPendingMulligan(false);
+    finalizeHigherLower(dailyAnswers, usedFreeKick);
   };
 
   const recoveredRef = useRef(false);
@@ -162,6 +215,7 @@ export function HigherLowerGame({
       mode !== "daily" ||
       !deck.length ||
       !isDone ||
+      pendingMulligan ||
       todayResult ||
       recoveredRef.current ||
       dailyAnswers.length < deck.length
@@ -171,20 +225,23 @@ export function HigherLowerGame({
     recoveredRef.current = true;
     const hits = dailyAnswers.filter((x) => x.ok).length;
     const score = Math.round((hits / Math.max(1, deck.length)) * 100);
+    const baseSummary = `${hits}/${deck.length}`;
     onCompleteDaily?.(gameId, {
       won: hits >= 6,
       score,
       hits,
-      summary: `${hits}/${deck.length}`,
+      summary: usedFreeKick ? `${baseSummary} ❤️` : baseSummary,
+      usedFreeKick: Boolean(usedFreeKick),
       answers: dailyAnswers,
       picks: dailyAnswers.map((x) => x.side),
     });
-  }, [mode, deck.length, isDone, todayResult, dailyAnswers, gameId, onCompleteDaily]);
+  }, [mode, deck.length, isDone, pendingMulligan, todayResult, dailyAnswers, usedFreeKick, gameId, onCompleteDaily]);
 
   const handleShare = async () => {
     const num = getPuzzleNumber(dateKey);
     const emojis = activeAnswers.map((a) => (a.ok ? "🟩" : "🟥")).join("");
-    const text = `${icon} ${title} #${num} (${currentSeat}) — ${correctCount}/${deck.length}\n${emojis}\nPlay: ${getArcadeShareUrl()}`;
+    const heart = usedFreeKick ? " ❤️" : "";
+    const text = `${icon} ${title} #${num} (${currentSeat}) — ${correctCount}/${deck.length}${heart}\n${emojis}\nPlay: ${getArcadeShareUrl()}`;
     await shareResult(text, {
       gameId: gameId,
       score: todayResult?.score,
@@ -276,8 +333,20 @@ export function HigherLowerGame({
         })}
       </div>
 
+      {/* Daily Free Kick 1-Wrong-Answer Mulligan Prompt */}
+      {pendingMulligan && (
+        <FreeKickPrompt
+          title={`Finished ${correctCount}/${deck.length}!`}
+          description={`Use today's 1× Daily Free Kick for a 1-wrong-answer Mulligan to boost your score to ${Math.min(deck.length, correctCount + 1)}/${deck.length} (+10 pts)?`}
+          acceptLabel="❤️ Apply Mulligan (+10)"
+          declineLabel={`Keep ${correctCount}/${deck.length}`}
+          onAccept={handleAcceptMulligan}
+          onDecline={handleDeclineMulligan}
+        />
+      )}
+
       {/* Active Matchup Card */}
-      {!isDone && activeCard && (
+      {!isDone && !pendingMulligan && activeCard && (
         <div className="card hl-stage">
           <div className="hl-prompt-bar">
             <span className="arc-kicker">

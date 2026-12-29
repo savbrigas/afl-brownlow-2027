@@ -85,11 +85,12 @@ export function ArcadeFreeKickChip({
                     🛡️
                   </span>
                   <div className="arc-upd-txt">
-                    <strong>Last-Chance Saver</strong>
+                    <strong>Asks Before Spending</strong>
                     <span>
-                      Triggers automatically if you&apos;re about to run out of
-                      guesses, miss your final clue, or bust on Club #5 in Stat
-                      Target.
+                      Never used automatically — a prompt pops up whenever
+                      you&apos;re out of guesses, bust in Stat Target, or miss a
+                      question in Hi/Lo, so you decide whether to use it or save
+                      it.
                     </span>
                   </div>
                 </div>
@@ -100,8 +101,8 @@ export function ArcadeFreeKickChip({
                   <div className="arc-upd-txt">
                     <strong>1× Per Melbourne Day</strong>
                     <span>
-                      Spend it on any daily game for +1 bonus try or an undo —
-                      or decline to save it for another game today.
+                      Use your 1 daily life for +1 bonus guess/try, a Stat
+                      Target bust undo, or a 1-wrong-answer Mulligan in Hi/Lo.
                     </span>
                   </div>
                 </div>

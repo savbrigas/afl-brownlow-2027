@@ -946,6 +946,8 @@ export function DailyArcadeTab({
                     onCompleteDaily={handleCompleteForSelectedDate}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
+                    freeKickAvailable={dailyFreeKickReady}
+                    onUseFreeKick={onUseFreeKick}
                     onToast={onToast}
                   />
                 )}
@@ -1031,6 +1033,8 @@ export function DailyArcadeTab({
                     onCompleteDaily={handleCompleteForSelectedDate}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
+                    freeKickAvailable={dailyFreeKickReady}
+                    onUseFreeKick={onUseFreeKick}
                     onToast={onToast}
                   />
                 )}
