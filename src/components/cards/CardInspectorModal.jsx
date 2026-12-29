@@ -126,9 +126,10 @@ export function CardInspectorModal({
   const isPinned = pinnedShowcase.includes(card.id);
   const showcaseFull = !isPinned && pinnedShowcase.length >= 3;
   const guernseyDisplay =
-    card?.guernsey && String(card.guernsey).toUpperCase() !== "TBA"
+    card?.guernsey &&
+    !["TBA", "TBC"].includes(String(card.guernsey).toUpperCase())
       ? `#${card.guernsey}`
-      : "TBA";
+      : "TBC";
 
   const handleTogglePin = async () => {
     if (savingPin || showcaseFull) return;

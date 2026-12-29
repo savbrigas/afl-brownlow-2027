@@ -11,8 +11,8 @@
  *   - src/data/playerCareerBL.js      (career Brownlow profile: avgBL, peakBL, eliteCnt, strongCnt)
  *
  * Guernsey rules for 2027:
- *   - New draftees / recruits without a confirmed number -> "TBA"
- *   - Players who changed clubs between 2026 and 2027   -> "TBA" (until official 2027 numbers are set)
+ *   - New draftees / recruits without a confirmed number -> "TBC"
+ *   - Players who changed clubs between 2026 and 2027   -> "TBC" (until official 2027 numbers are set)
  *
  * Computes realistic, position-adjusted OVR ratings (55–94 max; 95–99 reserved for
  * future promo/special cards) and maps them into the 5 rarity tiers:
@@ -127,7 +127,7 @@ function buildScoredPlayers() {
         changedClubFor2027 ||
         (!prev2026Club && prevClubs.length > 0 && (!f || (Number(f[5]) || 0) === 0));
 
-      const guernsey = isNewOrMoved ? "TBA" : rawJumper;
+      const guernsey = isNewOrMoved ? "TBC" : rawJumper;
       const pos = (f && f[8]) || "MID";
       const age = f ? Number(f[4]) || 20 : 19;
       const careerGames = f ? Number(f[5]) || 0 : 0;
@@ -354,11 +354,11 @@ function buildRoster() {
   const byRarity = { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0 };
   const byClub = {};
   const legByClub = {};
-  let tbaCount = 0;
+  let tbcCount = 0;
   for (const p of players) {
     byRarity[p.rarity] = (byRarity[p.rarity] || 0) + 1;
     byClub[p.club] = (byClub[p.club] || 0) + 1;
-    if (p.guernsey === "TBA") tbaCount += 1;
+    if (p.guernsey === "TBC") tbcCount += 1;
     if (p.rarity === "legendary") {
       legByClub[p.club] = (legByClub[p.club] || 0) + 1;
     }
@@ -370,7 +370,7 @@ function buildRoster() {
     maxBaseOvr: MAX_BASE_OVR,
     totalPlayers: players.length,
     clubCount: Object.keys(byClub).length,
-    tbaGuernseyCount: tbaCount,
+    tbcGuernseyCount: tbcCount,
     rarityCounts: byRarity,
     players,
   };
@@ -378,7 +378,7 @@ function buildRoster() {
   fs.writeFileSync(OUTPUT_PATH, `${JSON.stringify(output, null, 2)}\n`, "utf8");
 
   console.log(
-    `Generated ${OUTPUT_PATH} (${players.length} players across ${output.clubCount} clubs, ${tbaCount} TBA guernseys)`
+    `Generated ${OUTPUT_PATH} (${players.length} players across ${output.clubCount} clubs, ${tbcCount} TBC guernseys)`
   );
   for (const r of ["legendary", "epic", "rare", "uncommon", "common"]) {
     const cnt = byRarity[r];
@@ -390,7 +390,7 @@ function buildRoster() {
     .sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
   console.log("\n2027 Legendaries (92–94, no per-club cap):");
   for (const p of legs) {
-    const gStr = p.guernsey === "TBA" ? "TBA" : `#${String(p.guernsey).padStart(2)}`;
+    const gStr = p.guernsey === "TBC" ? "TBC" : `#${String(p.guernsey).padStart(2)}`;
     console.log(
       `  ${String(p.ovr).padStart(2)} OVR | ${p.club} ${gStr.padStart(3)} | ${p.pos.padEnd(4)} | ${p.name} (${p.id})`
     );

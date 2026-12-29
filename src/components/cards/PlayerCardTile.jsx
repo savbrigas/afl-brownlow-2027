@@ -101,10 +101,11 @@ export function PlayerCardTile({
   const rarity = RARITY_META[rarityKey] || RARITY_META.common;
   const swatch = getClubSwatch(card?.club);
   const rawNum =
-    card?.guernsey && String(card.guernsey).toUpperCase() !== "TBA"
+    card?.guernsey &&
+    !["TBA", "TBC"].includes(String(card.guernsey).toUpperCase())
       ? String(card.guernsey).replace(/^#/, "")
-      : "TBA";
-  const isTba = rawNum === "TBA";
+      : "TBC";
+  const isTba = rawNum === "TBC";
 
   const handleMouseMove = (e) => {
     const el = cardRef.current;
@@ -156,7 +157,7 @@ export function PlayerCardTile({
       </svg>
       <span
         className={`pcard-jersey-num ${isTba ? "is-tba" : ""}`}
-        aria-label={isTba ? "Guernsey number TBA" : `Guernsey number ${rawNum}`}
+        aria-label={isTba ? "Guernsey number TBC" : `Guernsey number ${rawNum}`}
       >
         {rawNum}
       </span>

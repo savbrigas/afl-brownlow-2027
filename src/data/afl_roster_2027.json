@@ -4,7 +4,7 @@
   "maxBaseOvr": 94,
   "totalPlayers": 897,
   "clubCount": 18,
-  "tbaGuernseyCount": 206,
+  "tbcGuernseyCount": 206,
   "rarityCounts": {
     "common": 450,
     "uncommon": 224,
@@ -161,7 +161,7 @@
       "id": "afl_2027_cunningham_harry",
       "name": "Harry Cunningham",
       "club": "ADE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 76,
       "rarity": "uncommon"
@@ -359,7 +359,7 @@
       "id": "afl_2027_templeton_cody",
       "name": "Cody Templeton",
       "club": "ADE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 55,
       "rarity": "common"
@@ -368,7 +368,7 @@
       "id": "afl_2027_cotton_indy",
       "name": "Indy Cotton",
       "club": "ADE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 55,
       "rarity": "common"
@@ -377,7 +377,7 @@
       "id": "afl_2027_williams_kobe",
       "name": "Kobe Williams",
       "club": "ADE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 55,
       "rarity": "common"
@@ -386,7 +386,7 @@
       "id": "afl_2027_marsh_mitch",
       "name": "Mitch Marsh",
       "club": "ADE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 55,
       "rarity": "common"
@@ -395,7 +395,7 @@
       "id": "afl_2027_tassone_sam",
       "name": "Sam Tassone",
       "club": "ADE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 55,
       "rarity": "common"
@@ -404,7 +404,7 @@
       "id": "afl_2027_krasna_toby",
       "name": "Toby Krasna",
       "club": "ADE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 55,
       "rarity": "common"
@@ -413,7 +413,7 @@
       "id": "afl_2027_welsh_tyler",
       "name": "Tyler Welsh",
       "club": "ADE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 55,
       "rarity": "common"
@@ -422,7 +422,7 @@
       "id": "afl_2027_ladbrook_xavier",
       "name": "Xavier Ladbrook",
       "club": "ADE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 55,
       "rarity": "common"
@@ -737,7 +737,7 @@
       "id": "afl_2027_parker_kai",
       "name": "Kai Parker",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -746,7 +746,7 @@
       "id": "afl_2027_evans_koby",
       "name": "Koby Evans",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -755,7 +755,7 @@
       "id": "afl_2027_edwards_kodah",
       "name": "Kodah Edwards",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -764,7 +764,7 @@
       "id": "afl_2027_lloyd_luke",
       "name": "Luke Lloyd",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -773,7 +773,7 @@
       "id": "afl_2027_torrent_reece",
       "name": "Reece Torrent",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -782,7 +782,7 @@
       "id": "afl_2027_hayes_tai",
       "name": "Tai Hayes",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -791,7 +791,7 @@
       "id": "afl_2027_spencer_archie",
       "name": "Archie Spencer",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 55,
       "rarity": "common"
@@ -800,7 +800,7 @@
       "id": "afl_2027_van_dyk_archie",
       "name": "Archie Van Dyk",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 55,
       "rarity": "common"
@@ -809,7 +809,7 @@
       "id": "afl_2027_murphy_ben",
       "name": "Ben Murphy",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 55,
       "rarity": "common"
@@ -818,7 +818,7 @@
       "id": "afl_2027_phillips_jackson",
       "name": "Jackson Phillips",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 55,
       "rarity": "common"
@@ -827,7 +827,7 @@
       "id": "afl_2027_edwards_josh",
       "name": "Josh Edwards",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 55,
       "rarity": "common"
@@ -836,7 +836,7 @@
       "id": "afl_2027_byrne_noah",
       "name": "Noah Byrne",
       "club": "BRL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 55,
       "rarity": "common"
@@ -872,7 +872,7 @@
       "id": "afl_2027_whitfield_lachie",
       "name": "Lachie Whitfield",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 88,
       "rarity": "epic"
@@ -1043,7 +1043,7 @@
       "id": "afl_2027_amartey_joel",
       "name": "Joel Amartey",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 74,
       "rarity": "uncommon"
@@ -1223,7 +1223,7 @@
       "id": "afl_2027_camporeale_ben",
       "name": "Ben Camporeale",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -1232,7 +1232,7 @@
       "id": "afl_2027_walker_cody",
       "name": "Cody Walker",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -1241,7 +1241,7 @@
       "id": "afl_2027_charleson_harry",
       "name": "Harry Charleson",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -1250,7 +1250,7 @@
       "id": "afl_2027_watkins_jackson",
       "name": "Jackson Watkins",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -1259,7 +1259,7 @@
       "id": "afl_2027_duffy_matt",
       "name": "Matt Duffy",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -1268,7 +1268,7 @@
       "id": "afl_2027_carroll_matthew",
       "name": "Matthew Carroll",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -1277,7 +1277,7 @@
       "id": "afl_2027_monahan_rob",
       "name": "Rob Monahan",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -1286,7 +1286,7 @@
       "id": "afl_2027_herbert_ethan",
       "name": "Ethan Herbert",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 55,
       "rarity": "common"
@@ -1295,7 +1295,7 @@
       "id": "afl_2027_spawton_guy_harvey",
       "name": "Harvey Spawton-Guy",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 55,
       "rarity": "common"
@@ -1304,7 +1304,7 @@
       "id": "afl_2027_leach_jai",
       "name": "Jai Leach",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 55,
       "rarity": "common"
@@ -1313,7 +1313,7 @@
       "id": "afl_2027_prasad_marcus",
       "name": "Marcus Prasad",
       "club": "CAR",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 55,
       "rarity": "common"
@@ -1331,7 +1331,7 @@
       "id": "afl_2027_neale_lachie",
       "name": "Lachie Neale",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 93,
       "rarity": "legendary"
@@ -1412,7 +1412,7 @@
       "id": "afl_2027_hogan_jesse",
       "name": "Jesse Hogan",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 82,
       "rarity": "rare"
@@ -1574,7 +1574,7 @@
       "id": "afl_2027_sullivan_lachie",
       "name": "Lachie Sullivan",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 66,
       "rarity": "common"
@@ -1682,7 +1682,7 @@
       "id": "afl_2027_saxena_jai",
       "name": "Jai Saxena",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -1691,7 +1691,7 @@
       "id": "afl_2027_knapp_jordan",
       "name": "Jordan Knapp",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -1700,7 +1700,7 @@
       "id": "afl_2027_prindable_tyan",
       "name": "Tyan Prindable",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -1709,7 +1709,7 @@
       "id": "afl_2027_hayes_william",
       "name": "William Hayes",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -1718,7 +1718,7 @@
       "id": "afl_2027_mccarthy_zac",
       "name": "Zac McCarthy",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -1727,7 +1727,7 @@
       "id": "afl_2027_condon_alex",
       "name": "Alex Condon",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -1736,7 +1736,7 @@
       "id": "afl_2027_kennedy_gus",
       "name": "Gus Kennedy",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -1745,7 +1745,7 @@
       "id": "afl_2027_coe_harrison",
       "name": "Harrison Coe",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -1754,7 +1754,7 @@
       "id": "afl_2027_smit_iliro",
       "name": "Iliro Smit",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 56,
       "rarity": "common"
@@ -1763,7 +1763,7 @@
       "id": "afl_2027_lecras_koby",
       "name": "Koby LeCras",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 56,
       "rarity": "common"
@@ -1772,7 +1772,7 @@
       "id": "afl_2027_gayfer_sam",
       "name": "Sam Gayfer",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 56,
       "rarity": "common"
@@ -1781,7 +1781,7 @@
       "id": "afl_2027_smiler_sonny",
       "name": "Sonny Smiler",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 56,
       "rarity": "common"
@@ -1790,7 +1790,7 @@
       "id": "afl_2027_roarty_finnbarr",
       "name": "Finnbarr Roarty",
       "club": "COL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 55,
       "rarity": "common"
@@ -1907,7 +1907,7 @@
       "id": "afl_2027_banfield_bailey",
       "name": "Bailey Banfield",
       "club": "ESS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 74,
       "rarity": "uncommon"
@@ -1916,7 +1916,7 @@
       "id": "afl_2027_bowes_jack",
       "name": "Jack Bowes",
       "club": "ESS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 74,
       "rarity": "uncommon"
@@ -1952,7 +1952,7 @@
       "id": "afl_2027_coleman_keidean",
       "name": "Keidean Coleman",
       "club": "ESS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 72,
       "rarity": "uncommon"
@@ -2213,7 +2213,7 @@
       "id": "afl_2027_dowling_boston",
       "name": "Boston Dowling",
       "club": "ESS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -2222,7 +2222,7 @@
       "id": "afl_2027_bourke_cillian",
       "name": "Cillian Bourke",
       "club": "ESS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -2231,7 +2231,7 @@
       "id": "afl_2027_drever_ethan",
       "name": "Ethan Drever",
       "club": "ESS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -2240,7 +2240,7 @@
       "id": "afl_2027_cooke_harvie",
       "name": "Harvie Cooke",
       "club": "ESS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -2249,7 +2249,7 @@
       "id": "afl_2027_gerreyn_kayle",
       "name": "Kayle Gerreyn",
       "club": "ESS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -2258,7 +2258,7 @@
       "id": "afl_2027_elliott_archie",
       "name": "Archie Elliott",
       "club": "ESS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 56,
       "rarity": "common"
@@ -2267,7 +2267,7 @@
       "id": "afl_2027_justice_blake",
       "name": "Blake Justice",
       "club": "ESS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 56,
       "rarity": "common"
@@ -2276,7 +2276,7 @@
       "id": "afl_2027_pickett_jack",
       "name": "Jack Pickett",
       "club": "ESS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 56,
       "rarity": "common"
@@ -2591,7 +2591,7 @@
       "id": "afl_2027_murphy_ollie",
       "name": "Ollie Murphy",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -2600,7 +2600,7 @@
       "id": "afl_2027_luke_ryda",
       "name": "Ryda Luke",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -2609,7 +2609,7 @@
       "id": "afl_2027_whan_toby",
       "name": "Toby Whan",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -2618,7 +2618,7 @@
       "id": "afl_2027_sweid_adam",
       "name": "Adam Sweid",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -2627,7 +2627,7 @@
       "id": "afl_2027_riddle_aiden",
       "name": "Aiden Riddle",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -2636,7 +2636,7 @@
       "id": "afl_2027_nicholls_charlie",
       "name": "Charlie Nicholls",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -2645,7 +2645,7 @@
       "id": "afl_2027_yeo_finlay",
       "name": "Finlay Yeo",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -2654,7 +2654,7 @@
       "id": "afl_2027_carr_jaren",
       "name": "Jaren Carr",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -2663,7 +2663,7 @@
       "id": "afl_2027_kickett_leon",
       "name": "Leon Kickett",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 57,
       "rarity": "common"
@@ -2672,7 +2672,7 @@
       "id": "afl_2027_dimer_george",
       "name": "George Dimer",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 56,
       "rarity": "common"
@@ -2681,7 +2681,7 @@
       "id": "afl_2027_medved_jake",
       "name": "Jake Medved",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 56,
       "rarity": "common"
@@ -2690,7 +2690,7 @@
       "id": "afl_2027_johnston_kane",
       "name": "Kane Johnston",
       "club": "FRE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 56,
       "rarity": "common"
@@ -2744,7 +2744,7 @@
       "id": "afl_2027_pendlebury_scott",
       "name": "Scott Pendlebury",
       "club": "GCS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 87,
       "rarity": "epic"
@@ -2924,7 +2924,7 @@
       "id": "afl_2027_butler_sam",
       "name": "Sam Butler",
       "club": "GCS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 68,
       "rarity": "common"
@@ -3023,7 +3023,7 @@
       "id": "afl_2027_graham_caleb",
       "name": "Caleb Graham",
       "club": "GCS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 62,
       "rarity": "common"
@@ -3059,7 +3059,7 @@
       "id": "afl_2027_eastham_asher",
       "name": "Asher Eastham",
       "club": "GCS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3068,7 +3068,7 @@
       "id": "afl_2027_thomas_avery",
       "name": "Avery Thomas",
       "club": "GCS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3077,7 +3077,7 @@
       "id": "afl_2027_bell_cooper",
       "name": "Cooper Bell",
       "club": "GCS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3086,7 +3086,7 @@
       "id": "afl_2027_coulson_koby",
       "name": "Koby Coulson",
       "club": "GCS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3095,7 +3095,7 @@
       "id": "afl_2027_steed_leo",
       "name": "Leo Steed",
       "club": "GCS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3104,7 +3104,7 @@
       "id": "afl_2027_lombard_leonardo",
       "name": "Leonardo Lombard",
       "club": "GCS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3113,7 +3113,7 @@
       "id": "afl_2027_knobel_max",
       "name": "Max Knobel",
       "club": "GCS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3122,7 +3122,7 @@
       "id": "afl_2027_evans_zak",
       "name": "Zak Evans",
       "club": "GCS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3149,7 +3149,7 @@
       "id": "afl_2027_greene_toby",
       "name": "Toby Greene",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 92,
       "rarity": "legendary"
@@ -3176,7 +3176,7 @@
       "id": "afl_2027_marshall_rowan",
       "name": "Rowan Marshall",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 89,
       "rarity": "epic"
@@ -3356,7 +3356,7 @@
       "id": "afl_2027_ridley_jordan",
       "name": "Jordan Ridley",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 72,
       "rarity": "uncommon"
@@ -3446,7 +3446,7 @@
       "id": "afl_2027_driscoll_nicholas",
       "name": "Nicholas Driscoll",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -3455,7 +3455,7 @@
       "id": "afl_2027_stevens_zach",
       "name": "Zach Stevens",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -3464,7 +3464,7 @@
       "id": "afl_2027_robbins_charlie",
       "name": "Charlie Robbins",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3473,7 +3473,7 @@
       "id": "afl_2027_burke_cillian",
       "name": "Cillian Burke",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3482,7 +3482,7 @@
       "id": "afl_2027_barker_harley",
       "name": "Harley Barker",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3491,7 +3491,7 @@
       "id": "afl_2027_holmes_hunter",
       "name": "Hunter Holmes",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3500,7 +3500,7 @@
       "id": "afl_2027_molier_jacob",
       "name": "Jacob Molier",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3509,7 +3509,7 @@
       "id": "afl_2027_mellor_jesse",
       "name": "Jesse Mellor",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3518,7 +3518,7 @@
       "id": "afl_2027_pike_joe",
       "name": "Joe Pike",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3527,7 +3527,7 @@
       "id": "afl_2027_matofai_forbes_keighton",
       "name": "Keighton Matofai-Forbes",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3536,7 +3536,7 @@
       "id": "afl_2027_hofmann_lennox",
       "name": "Lennox Hofmann",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3545,7 +3545,7 @@
       "id": "afl_2027_downes_max",
       "name": "Max Downes",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 58,
       "rarity": "common"
@@ -3554,7 +3554,7 @@
       "id": "afl_2027_long_anthony",
       "name": "Anthony Long",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 56,
       "rarity": "common"
@@ -3563,7 +3563,7 @@
       "id": "afl_2027_hicks_lachlan",
       "name": "Lachlan Hicks",
       "club": "GEE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 56,
       "rarity": "common"
@@ -3905,7 +3905,7 @@
       "id": "afl_2027_sousa_andrio",
       "name": "Andrio Sousa",
       "club": "GWS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -3914,7 +3914,7 @@
       "id": "afl_2027_matthews_ethan",
       "name": "Ethan Matthews",
       "club": "GWS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -3923,7 +3923,7 @@
       "id": "afl_2027_davis_finnegan",
       "name": "Finnegan Davis",
       "club": "GWS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -3932,7 +3932,7 @@
       "id": "afl_2027_smith_logan",
       "name": "Logan Smith",
       "club": "GWS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -3941,7 +3941,7 @@
       "id": "afl_2027_wardius_nathan",
       "name": "Nathan Wardius",
       "club": "GWS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -3950,7 +3950,7 @@
       "id": "afl_2027_taylor_oskar",
       "name": "Oskar Taylor",
       "club": "GWS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -3959,7 +3959,7 @@
       "id": "afl_2027_mirkov_alex",
       "name": "Alex Mirkov",
       "club": "GWS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 56,
       "rarity": "common"
@@ -3968,7 +3968,7 @@
       "id": "afl_2027_marron_jacob",
       "name": "Jacob Marron",
       "club": "GWS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 56,
       "rarity": "common"
@@ -3977,7 +3977,7 @@
       "id": "afl_2027_eime_jake",
       "name": "Jake Eime",
       "club": "GWS",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 56,
       "rarity": "common"
@@ -4004,7 +4004,7 @@
       "id": "afl_2027_merrett_zach",
       "name": "Zach Merrett",
       "club": "HAW",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 90,
       "rarity": "epic"
@@ -4040,7 +4040,7 @@
       "id": "afl_2027_king_ben",
       "name": "Ben King",
       "club": "HAW",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 83,
       "rarity": "rare"
@@ -4319,7 +4319,7 @@
       "id": "afl_2027_anderson_cody",
       "name": "Cody Anderson",
       "club": "HAW",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -4328,7 +4328,7 @@
       "id": "afl_2027_hodge_cooper",
       "name": "Cooper Hodge",
       "club": "HAW",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -4337,7 +4337,7 @@
       "id": "afl_2027_uhr_henry_jaime",
       "name": "Jaime Uhr-Henry",
       "club": "HAW",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -4346,7 +4346,7 @@
       "id": "afl_2027_leray_matthew",
       "name": "Matthew LeRay",
       "club": "HAW",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -4355,7 +4355,7 @@
       "id": "afl_2027_greeves_oliver",
       "name": "Oliver Greeves",
       "club": "HAW",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -4373,7 +4373,7 @@
       "id": "afl_2027_van_rooyen_benji",
       "name": "Benji van Rooyen",
       "club": "HAW",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 57,
       "rarity": "common"
@@ -4382,7 +4382,7 @@
       "id": "afl_2027_boi_keenan",
       "name": "Keenan Boi",
       "club": "HAW",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 57,
       "rarity": "common"
@@ -4391,7 +4391,7 @@
       "id": "afl_2027_purcell_oliver",
       "name": "Oliver Purcell",
       "club": "HAW",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 57,
       "rarity": "common"
@@ -4400,7 +4400,7 @@
       "id": "afl_2027_macgowan_albert",
       "name": "Albert MacGowan",
       "club": "HAW",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 56,
       "rarity": "common"
@@ -4661,7 +4661,7 @@
       "id": "afl_2027_duursma_zane",
       "name": "Zane Duursma",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 66,
       "rarity": "common"
@@ -4778,7 +4778,7 @@
       "id": "afl_2027_onley_riley",
       "name": "Riley Onley",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -4787,7 +4787,7 @@
       "id": "afl_2027_matthews_thomas",
       "name": "Thomas Matthews",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -4805,7 +4805,7 @@
       "id": "afl_2027_sullivan_kaie",
       "name": "Kaie Sullivan",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -4814,7 +4814,7 @@
       "id": "afl_2027_white_kalani",
       "name": "Kalani White",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -4823,7 +4823,7 @@
       "id": "afl_2027_burrows_lachlan",
       "name": "Lachlan Burrows",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -4832,7 +4832,7 @@
       "id": "afl_2027_berry_oscar",
       "name": "Oscar Berry",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -4841,7 +4841,7 @@
       "id": "afl_2027_cross_patty",
       "name": "Patty Cross",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -4850,7 +4850,7 @@
       "id": "afl_2027_mentha_ricky",
       "name": "Ricky Mentha",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 59,
       "rarity": "common"
@@ -4859,7 +4859,7 @@
       "id": "afl_2027_mapley_max",
       "name": "Max Mapley",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 57,
       "rarity": "common"
@@ -4868,7 +4868,7 @@
       "id": "afl_2027_forster_ben",
       "name": "Ben Forster",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 56,
       "rarity": "common"
@@ -4877,7 +4877,7 @@
       "id": "afl_2027_harris_mitch",
       "name": "Mitch Harris",
       "club": "MEL",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 56,
       "rarity": "common"
@@ -4913,7 +4913,7 @@
       "id": "afl_2027_blakey_nick",
       "name": "Nick Blakey",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 87,
       "rarity": "epic"
@@ -5075,7 +5075,7 @@
       "id": "afl_2027_tsatas_elijah",
       "name": "Elijah Tsatas",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 71,
       "rarity": "uncommon"
@@ -5156,7 +5156,7 @@
       "id": "afl_2027_ryan_samson",
       "name": "Samson Ryan",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 65,
       "rarity": "common"
@@ -5165,7 +5165,7 @@
       "id": "afl_2027_joyce_darragh",
       "name": "Darragh Joyce",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 64,
       "rarity": "common"
@@ -5228,7 +5228,7 @@
       "id": "afl_2027_thredgold_blake",
       "name": "Blake Thredgold",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5237,7 +5237,7 @@
       "id": "afl_2027_george_brayden",
       "name": "Brayden George",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5246,7 +5246,7 @@
       "id": "afl_2027_gale_george",
       "name": "George Gale",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5255,7 +5255,7 @@
       "id": "afl_2027_mikunda_hugo",
       "name": "Hugo Mikunda",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5264,7 +5264,7 @@
       "id": "afl_2027_brewer_lachy",
       "name": "Lachy Brewer",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5273,7 +5273,7 @@
       "id": "afl_2027_urquhart_luke",
       "name": "Luke Urquhart",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5291,7 +5291,7 @@
       "id": "afl_2027_griffin_oliver",
       "name": "Oliver Griffin",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5300,7 +5300,7 @@
       "id": "afl_2027_griffin_ollie",
       "name": "Ollie Griffin",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5309,7 +5309,7 @@
       "id": "afl_2027_stevens_river",
       "name": "River Stevens",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5318,7 +5318,7 @@
       "id": "afl_2027_hansen_jnr_robert",
       "name": "Robert Hansen Jnr",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5327,7 +5327,7 @@
       "id": "afl_2027_mccartney_aidan",
       "name": "Aidan McCartney",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 57,
       "rarity": "common"
@@ -5336,7 +5336,7 @@
       "id": "afl_2027_marsic_seb",
       "name": "Seb Marsic",
       "club": "NTH",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
@@ -5588,7 +5588,7 @@
       "id": "afl_2027_pedlar_luke",
       "name": "Luke Pedlar",
       "club": "PTA",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 68,
       "rarity": "common"
@@ -5723,7 +5723,7 @@
       "id": "afl_2027_o_brien_balyn",
       "name": "Balyn O'Brien",
       "club": "PTA",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5732,7 +5732,7 @@
       "id": "afl_2027_barrett_benny",
       "name": "Benny Barrett",
       "club": "PTA",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5741,7 +5741,7 @@
       "id": "afl_2027_patterson_gabe",
       "name": "Gabe Patterson",
       "club": "PTA",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5759,7 +5759,7 @@
       "id": "afl_2027_moss_jacob",
       "name": "Jacob Moss",
       "club": "PTA",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 60,
       "rarity": "common"
@@ -5768,7 +5768,7 @@
       "id": "afl_2027_white_angus",
       "name": "Angus White",
       "club": "PTA",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
@@ -5777,7 +5777,7 @@
       "id": "afl_2027_snell_clancy",
       "name": "Clancy Snell",
       "club": "PTA",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
@@ -5786,7 +5786,7 @@
       "id": "afl_2027_cochrane_dougie",
       "name": "Dougie Cochrane",
       "club": "PTA",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 57,
       "rarity": "common"
@@ -5795,7 +5795,7 @@
       "id": "afl_2027_antrobus_wil",
       "name": "Wil Antrobus",
       "club": "PTA",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
@@ -5804,7 +5804,7 @@
       "id": "afl_2027_malady_wil",
       "name": "Wil Malady",
       "club": "PTA",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 57,
       "rarity": "common"
@@ -5876,7 +5876,7 @@
       "id": "afl_2027_briggs_kieren",
       "name": "Kieren Briggs",
       "club": "RIC",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 79,
       "rarity": "rare"
@@ -6200,7 +6200,7 @@
       "id": "afl_2027_williams_noah",
       "name": "Noah Williams",
       "club": "RIC",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -6209,7 +6209,7 @@
       "id": "afl_2027_carr_paddy",
       "name": "Paddy Carr",
       "club": "RIC",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -6236,7 +6236,7 @@
       "id": "afl_2027_van_hattum_harry",
       "name": "Harry Van Hattum",
       "club": "RIC",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 58,
       "rarity": "common"
@@ -6245,7 +6245,7 @@
       "id": "afl_2027_carr_patrick",
       "name": "Patrick Carr",
       "club": "RIC",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 58,
       "rarity": "common"
@@ -6254,7 +6254,7 @@
       "id": "afl_2027_butler_arki",
       "name": "Arki Butler",
       "club": "RIC",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 57,
       "rarity": "common"
@@ -6263,7 +6263,7 @@
       "id": "afl_2027_maynard_cam",
       "name": "Cam Maynard",
       "club": "RIC",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 57,
       "rarity": "common"
@@ -6272,7 +6272,7 @@
       "id": "afl_2027_boyle_evan",
       "name": "Evan Boyle",
       "club": "RIC",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
@@ -6281,7 +6281,7 @@
       "id": "afl_2027_franz_harry",
       "name": "Harry Franz",
       "club": "RIC",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
@@ -6317,7 +6317,7 @@
       "id": "afl_2027_stringer_jake",
       "name": "Jake Stringer",
       "club": "STK",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 86,
       "rarity": "epic"
@@ -6632,7 +6632,7 @@
       "id": "afl_2027_armstrong_eamonn",
       "name": "Eamonn Armstrong",
       "club": "STK",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -6641,7 +6641,7 @@
       "id": "afl_2027_teixeira_gus",
       "name": "Gus Teixeira",
       "club": "STK",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -6650,7 +6650,7 @@
       "id": "afl_2027_barrat_james",
       "name": "James Barrat",
       "club": "STK",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -6659,7 +6659,7 @@
       "id": "afl_2027_mcdonald_kobe",
       "name": "Kobe McDonald",
       "club": "STK",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -6668,7 +6668,7 @@
       "id": "afl_2027_fincher_kye",
       "name": "Kye Fincher",
       "club": "STK",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -6686,7 +6686,7 @@
       "id": "afl_2027_said_patrick",
       "name": "Patrick Said",
       "club": "STK",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -6704,7 +6704,7 @@
       "id": "afl_2027_houndsome_lewis",
       "name": "Lewis Houndsome",
       "club": "STK",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 58,
       "rarity": "common"
@@ -6713,7 +6713,7 @@
       "id": "afl_2027_bradley_tyson",
       "name": "Tyson Bradley",
       "club": "STK",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
@@ -6983,7 +6983,7 @@
       "id": "afl_2027_knevitt_mitch",
       "name": "Mitch Knevitt",
       "club": "SYD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 67,
       "rarity": "common"
@@ -7010,7 +7010,7 @@
       "id": "afl_2027_king_max_syd",
       "name": "Max King",
       "club": "SYD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 65,
       "rarity": "common"
@@ -7037,7 +7037,7 @@
       "id": "afl_2027_phillipou_jevan",
       "name": "Jevan Phillipou",
       "club": "SYD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -7046,7 +7046,7 @@
       "id": "afl_2027_hetherton_liam",
       "name": "Liam Hetherton",
       "club": "SYD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -7055,7 +7055,7 @@
       "id": "afl_2027_bowman_ned",
       "name": "Ned Bowman",
       "club": "SYD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -7064,7 +7064,7 @@
       "id": "afl_2027_chamberlain_noah",
       "name": "Noah Chamberlain",
       "club": "SYD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -7100,7 +7100,7 @@
       "id": "afl_2027_wright_brady",
       "name": "Brady Wright",
       "club": "SYD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
@@ -7109,7 +7109,7 @@
       "id": "afl_2027_murray_caylen",
       "name": "Caylen Murray",
       "club": "SYD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
@@ -7118,7 +7118,7 @@
       "id": "afl_2027_mcgroder_mason",
       "name": "Mason McGroder",
       "club": "SYD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
@@ -7136,7 +7136,7 @@
       "id": "afl_2027_butters_zak",
       "name": "Zak Butters",
       "club": "WBD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 93,
       "rarity": "legendary"
@@ -7316,7 +7316,7 @@
       "id": "afl_2027_maginness_finn",
       "name": "Finn Maginness",
       "club": "WBD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 71,
       "rarity": "uncommon"
@@ -7406,7 +7406,7 @@
       "id": "afl_2027_butts_jordon",
       "name": "Jordon Butts",
       "club": "WBD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 67,
       "rarity": "common"
@@ -7496,7 +7496,7 @@
       "id": "afl_2027_walker_zac",
       "name": "Zac Walker",
       "club": "WBD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 62,
       "rarity": "common"
@@ -7505,7 +7505,7 @@
       "id": "afl_2027_craig_peters_cooper",
       "name": "Cooper Craig-Peters",
       "club": "WBD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -7523,7 +7523,7 @@
       "id": "afl_2027_riding_jack",
       "name": "Jack Riding",
       "club": "WBD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -7541,7 +7541,7 @@
       "id": "afl_2027_darcy_will",
       "name": "Will Darcy",
       "club": "WBD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 61,
       "rarity": "common"
@@ -7559,7 +7559,7 @@
       "id": "afl_2027_may_caleb",
       "name": "Caleb May",
       "club": "WBD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "RUCK",
       "ovr": 58,
       "rarity": "common"
@@ -7568,7 +7568,7 @@
       "id": "afl_2027_el_souki_khaled",
       "name": "Khaled El Souki",
       "club": "WBD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 58,
       "rarity": "common"
@@ -7577,7 +7577,7 @@
       "id": "afl_2027_devers_sam",
       "name": "Sam Devers",
       "club": "WBD",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
@@ -7586,7 +7586,7 @@
       "id": "afl_2027_viney_jack",
       "name": "Jack Viney",
       "club": "WCE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 86,
       "rarity": "epic"
@@ -7613,7 +7613,7 @@
       "id": "afl_2027_rivers_trent",
       "name": "Trent Rivers",
       "club": "WCE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 83,
       "rarity": "rare"
@@ -7991,7 +7991,7 @@
       "id": "afl_2027_rodriguez_fred",
       "name": "Fred Rodriguez",
       "club": "WCE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 62,
       "rarity": "common"
@@ -8000,7 +8000,7 @@
       "id": "afl_2027_banfield_harper",
       "name": "Harper Banfield",
       "club": "WCE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 62,
       "rarity": "common"
@@ -8009,7 +8009,7 @@
       "id": "afl_2027_mellody_heath",
       "name": "Heath Mellody",
       "club": "WCE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 62,
       "rarity": "common"
@@ -8018,7 +8018,7 @@
       "id": "afl_2027_miles_wrency_jake",
       "name": "Jake Miles-Wrency",
       "club": "WCE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 62,
       "rarity": "common"
@@ -8036,7 +8036,7 @@
       "id": "afl_2027_allen_sam",
       "name": "Sam Allen",
       "club": "WCE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 62,
       "rarity": "common"
@@ -8045,7 +8045,7 @@
       "id": "afl_2027_williams_tylah",
       "name": "Tylah Williams",
       "club": "WCE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "MID",
       "ovr": 62,
       "rarity": "common"
@@ -8072,7 +8072,7 @@
       "id": "afl_2027_lee_cody",
       "name": "Cody Lee",
       "club": "WCE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "FWD",
       "ovr": 58,
       "rarity": "common"
@@ -8081,7 +8081,7 @@
       "id": "afl_2027_soutar_jake",
       "name": "Jake Soutar",
       "club": "WCE",
-      "guernsey": "TBA",
+      "guernsey": "TBC",
       "pos": "DEF",
       "ovr": 57,
       "rarity": "common"
