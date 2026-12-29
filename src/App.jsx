@@ -2135,7 +2135,7 @@ function BrownlowApp() {
 
                 {arcadeSyncOpen && (
                   <div
-                    className="ov"
+                    className="bd bd-mob-sheet"
                     style={{ zIndex: 1300 }}
                     onClick={(e) => {
                       if (e.target === e.currentTarget) setArcadeSyncOpen(false);
@@ -2148,20 +2148,13 @@ function BrownlowApp() {
                       aria-label="Sync Account to Footy Daily Arcade"
                       style={{ maxWidth: 480, width: "100%" }}
                     >
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 10,
-                          marginBottom: 12,
-                        }}
-                      >
+                      <div className="mod-head">
                         <div>
-                          <div style={{ fontSize: 16, fontWeight: 900 }}>
+                          <div className="arc-kicker">FOOTY DAILY ARCADE</div>
+                          <h2 style={{ margin: "2px 0 0", fontSize: 18, fontWeight: 900 }}>
                             🔄 Sync to Footy Daily Arcade
-                          </div>
-                          <div className="sub" style={{ fontSize: 12 }}>
+                          </h2>
+                          <div className="sub" style={{ fontSize: 12, marginTop: 2 }}>
                             Carry your{" "}
                             <strong>{currentSeat || CONFIG.USERS[0]}</strong>{" "}
                             progress &amp; My Collection across devices
