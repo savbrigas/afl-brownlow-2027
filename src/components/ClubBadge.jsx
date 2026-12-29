@@ -1,11 +1,22 @@
 import { useId } from "react";
 import { clubColor, clubName } from "../data/config";
 
-const JUMPER_PATH =
+export const JUMPER_PATH =
   "M6 2.5 L9.2 2.5 Q12 6.2 14.8 2.5 L18 2.5 L21.5 6.8 L18.8 9.8 L18.8 21.5 L5.2 21.5 L5.2 9.8 L2.5 6.8 Z";
 
-function GuernseyPattern({ code }) {
-  switch (code) {
+const CLUB_CODE_ALIASES = {
+  BL: "BRL",
+  PA: "PTA",
+  WB: "WBD",
+};
+
+export function normalizeClubCode(code) {
+  const up = String(code || "").trim().toUpperCase();
+  return CLUB_CODE_ALIASES[up] || up;
+}
+
+export function GuernseyPattern({ code }) {
+  switch (normalizeClubCode(code)) {
     case "ADE": // Navy with Red & Gold hoops
       return (
         <>

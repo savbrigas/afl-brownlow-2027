@@ -833,3 +833,375 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+   Visual Polish — Guernsey Cards, Rarity Framing, 3D Tilt, Larger Theatre & Banner
+   All animations use GPU-only transform & opacity and respect prefers-reduced-motion.
+   ============================================================================ */
+
+/* FUT-Style Corner Block & Club Tag */
+.pcard-top-strip {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 9px 0;
+  position: relative;
+  z-index: 2;
+}
+.pcard-fut-corner {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 38px;
+  padding: 3px 6px 4px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  line-height: 1;
+}
+.pcard-fut-corner strong {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.pcard-fut-corner span {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+  margin-top: 2px;
+}
+.pcard-fut-corner.is-locked {
+  background: rgba(100, 116, 139, 0.25);
+  color: var(--muted, #64748b);
+}
+.pcard-club-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(15, 23, 42, 0.12);
+}
+.pcard-club-mini {
+  font-size: 10px;
+  font-weight: 700;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Guernsey SVG Centrepiece */
+.pcard-guernsey-art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 76px;
+  margin: 2px 8px 0;
+  z-index: 2;
+}
+.pcard-guernsey-art.is-lg {
+  height: 118px;
+}
+.pcard-guernsey-svg {
+  width: 72px;
+  height: 72px;
+  display: block;
+}
+.pcard-guernsey-art.is-lg .pcard-guernsey-svg {
+  width: 112px;
+  height: 112px;
+}
+.pcard-jersey-num {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+}
+.pcard-guernsey-art.is-lg .pcard-jersey-num {
+  font-size: 24px;
+  padding: 2px 9px;
+}
+.pcard-jersey-num.is-tba {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.pcard-guernsey-art.is-lg .pcard-jersey-num.is-tba {
+  font-size: 14px;
+}
+.pcard.is-lg {
+  width: 240px;
+  margin: 0 auto;
+}
+.pcard.is-lg .pcard-name {
+  font-size: 16px;
+}
+.pcard.is-inspectable {
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  font: inherit;
+}
+
+/* Distinct Rarity Framing */
+.pcard.is-rarity-common {
+  border-width: 2px;
+  border-color: #94a3b8;
+}
+.pcard.is-rarity-uncommon {
+  border-width: 2px;
+  border-color: #22c55e;
+}
+.pcard.is-rarity-rare {
+  border-width: 2.5px;
+  border-color: #2563eb;
+}
+.pcard.is-rarity-rare::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, transparent 18%),
+    linear-gradient(315deg, rgba(191, 219, 254, 0.65) 0%, transparent 20%);
+}
+.pcard.is-rarity-epic {
+  border-width: 2.5px;
+  border-color: #9333ea;
+}
+.pcard.is-rarity-epic::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    115deg,
+    transparent 40%,
+    rgba(216, 180, 254, 0.52) 50%,
+    transparent 60%
+  );
+  transform: translateX(-60%);
+  animation: pcardSweep 3.2s ease-in-out infinite;
+}
+.pcard.is-rarity-legendary {
+  border-width: 3px;
+  border-color: #f59e0b;
+}
+.pcard.is-rarity-legendary::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    120deg,
+    transparent 35%,
+    rgba(255, 251, 235, 0.78) 48%,
+    rgba(251, 191, 36, 0.45) 54%,
+    transparent 66%
+  );
+  transform: translateX(-65%);
+  animation: pcardSweep 2.6s linear infinite;
+}
+@keyframes pcardSweep {
+  0% { transform: translateX(-65%); opacity: 0.35; }
+  50% { opacity: 0.9; }
+  100% { transform: translateX(65%); opacity: 0.35; }
+}
+
+/* Lightweight GPU-only 3D Hover Tilt & Glare */
+.pcard-tilt {
+  --rx: 0deg;
+  --ry: 0deg;
+  --gx: 50%;
+  --gy: 30%;
+  transform: perspective(720px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 140ms ease-out;
+  will-change: transform;
+}
+.pcard-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  background: radial-gradient(
+    circle at var(--gx) var(--gy),
+    rgba(255, 255, 255, 0.42) 0%,
+    transparent 58%
+  );
+  transition: opacity 150ms ease;
+}
+.pcard-tilt:hover .pcard-glare {
+  opacity: 1;
+}
+.pcard-tilt.is-silver-foil:hover .pcard-glare,
+.pcard-tilt.is-gold-holo:hover .pcard-glare {
+  opacity: 1;
+}
+
+/* Smart-Paced Pack Reveal Flip Animations (GPU transform + opacity only) */
+.pcard.is-flip-snap {
+  animation: pcardFlipSnap 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.pcard.is-flip-burst {
+  animation: pcardFlipBurst 400ms cubic-bezier(0.18, 0.9, 0.28, 1.15) both;
+}
+@keyframes pcardFlipSnap {
+  0% { opacity: 0; transform: perspective(720px) rotateY(70deg) scale(0.92); }
+  100% { opacity: 1; transform: perspective(720px) rotateY(0deg) scale(1); }
+}
+@keyframes pcardFlipBurst {
+  0% { opacity: 0; transform: perspective(720px) rotateY(90deg) scale(0.84); }
+  60% { opacity: 1; transform: perspective(720px) rotateY(-6deg) scale(1.05); }
+  100% { opacity: 1; transform: perspective(720px) rotateY(0deg) scale(1); }
+}
+
+/* Larger Desktop Pack-Opening Theatre & Spreads */
+@media (min-width: 960px) {
+  .cards-theatre-modal {
+    width: min(1160px, 96vw);
+  }
+  .reveal-grid.is-small {
+    grid-template-columns: repeat(3, minmax(190px, 240px));
+    justify-content: center;
+    gap: 18px;
+  }
+  .reveal-grid.is-large {
+    grid-template-columns: repeat(3, minmax(185px, 230px));
+    justify-content: center;
+    gap: 16px;
+  }
+  .reveal-grid.is-jumbo {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.pcard-back-tier {
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.theatre-summary-bar {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.12));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.24));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Compact Pity Counter Pill */
+.cards-pity-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--surface-2, rgba(148, 163, 184, 0.14));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.24));
+  white-space: nowrap;
+}
+
+/* Club-Themed 18-Club Binder Banner */
+.club-binder-banner {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.club-binder-banner-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.34;
+  pointer-events: none;
+}
+.club-binder-banner-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.88) 0%,
+    rgba(15, 23, 42, 0.72) 55%,
+    rgba(15, 23, 42, 0.84) 100%
+  );
+  pointer-events: none;
+}
+.club-binder-banner-in {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.club-locked-leg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  color: #fef3c7;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Zoomed Card Inspector Stage */
+.inspector-card-stage {
+  padding: 12px 0 14px;
+  display: flex;
+  justify-content: center;
+}
+.inspector-prestige-box {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.12));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .pcard-tilt,
+  .pcard.is-flip-snap,
+  .pcard.is-flip-burst,
+  .pcard.is-silver-foil::after,
+  .pcard.is-gold-holo::after,
+  .pcard.is-rarity-epic::before,
+  .pcard.is-rarity-legendary::before {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

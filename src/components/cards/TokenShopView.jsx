@@ -94,12 +94,30 @@ export function TokenShopView({
         </div>
       )}
 
-      <div style={{ marginBottom: 6 }}>
-        <strong style={{ fontSize: 14 }}>1. Choose an AFL Club (100% players from that club)</strong>
-        <div className="sub" style={{ fontSize: 12 }}>
-          Selected: <strong>{sw.name} ({selectedClub})</strong> ·{" "}
-          {clubStat.owned}/{clubStat.total} owned ({clubStat.pct}%)
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          marginBottom: 8,
+        }}
+      >
+        <div>
+          <strong style={{ fontSize: 14 }}>
+            1. Choose an AFL Club (100% players from that club)
+          </strong>
+          <div className="sub" style={{ fontSize: 12 }}>
+            Selected: <strong>{sw.name} ({selectedClub})</strong> ·{" "}
+            {clubStat.owned}/{clubStat.total} owned ({clubStat.pct}%)
+          </div>
         </div>
+        <span className="cards-pity-pill" title="Current card-based pity counters">
+          Epic+ Pity: <strong>{summary?.pity?.cardsSinceEpic ?? 0}/25</strong>
+          <span>•</span>
+          Legendary: <strong>{summary?.pity?.cardsSinceLegendary ?? 0}/85</strong>
+        </span>
       </div>
 
       {/* 18-Club Selector Grid */}

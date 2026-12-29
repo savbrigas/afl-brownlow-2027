@@ -8,6 +8,8 @@ import {
   getClubSwatch,
 } from "../../lib/cardsService";
 import { hapticTap } from "../../lib/haptics";
+import { GuernseyPattern } from "../ClubBadge";
+import { CardInspectorModal } from "./CardInspectorModal";
 import { CraftPlayerModal } from "./CraftPlayerModal";
 import { DuplicateVaultView } from "./DuplicateVaultView";
 import { PlayerCardTile } from "./PlayerCardTile";
@@ -19,7 +21,7 @@ const RARITY_RANK = Object.fromEntries(RARITY_ORDER.map((r, i) => [r, i]));
 
 /**
  * Phase 1 + Phase 2 + Phase 3 — 2027 AFL Cards Hub:
- *   - 📖 18-Club Binder (with tap-to-craft on locked slots & Showcase Picker)
+ *   - 📖 18-Club Binder (club guernsey banner, owned card inspector, tap-to-craft, showcase picker)
  *   - ♻️ Duplicate Vault (POST /api/cards/scrap)
  *   - 🛒 Club Pack Token Shop (POST /api/cards/buy-club)
  */
@@ -45,15 +47,23 @@ export function ClubBinderModal({
   const [ownedFilter, setOwnedFilter] = useState("all"); // all | owned | missing
   const [search, setSearch] = useState("");
   const [craftTarget, setCraftTarget] = useState(null);
+  const [inspectTarget, setInspectTarget] = useState(null);
   const [showcasePickerOpen, setShowcasePickerOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape" && !craftTarget && !showcasePickerOpen) onClose?.();
+      if (
+        e.key === "Escape" &&
+        !craftTarget &&
+        !inspectTarget &&
+        !showcasePickerOpen
+      ) {
+        onClose?.();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [craftTarget, showcasePickerOpen, onClose]);
+  }, [craftTarget, inspectTarget, showcasePickerOpen, onClose]);
 
   const collection = useMemo(() => summary?.collection || {}, [summary]);
   const completion = summary?.completion || {
@@ -98,6 +108,36 @@ export function ClubBinderModal({
         return (b.ovr || 0) - (a.ovr || 0) || a.name.localeCompare(b.name);
       });
   }, [rosterPlayers, collection, ownedFilter, rarityFilter, search, selectedClub]);
+
+  const selectedClubBanner = useMemo(() => {
+    if (selectedClub === "ALL") return null;
+    const clubPlayers = rosterPlayers.filter((p) => p.club === selectedClub);
+    const byRarity = {};
+    for (const r of RARITY_ORDER) byRarity[r] = { owned: 0, total: 0 };
+    const lockedLegendaries = [];
+    let owned = 0;
+
+    for (const p of clubPlayers) {
+      if (byRarity[p.rarity]) byRarity[p.rarity].total += 1;
+      const isOwned = Boolean(collection[p.id] && collection[p.id].totalPulled >= 1);
+      if (isOwned) {
+        owned += 1;
+        if (byRarity[p.rarity]) byRarity[p.rarity].owned += 1;
+      } else if (p.rarity === "legendary") {
+        lockedLegendaries.push(p);
+      }
+    }
+    const total = clubPlayers.length;
+    return {
+      code: selectedClub,
+      swatch: getClubSwatch(selectedClub),
+      owned,
+      total,
+      pct: total > 0 ? Number(((owned / total) * 100).toFixed(1)) : 0,
+      byRarity,
+      lockedLegendaries,
+    };
+  }, [selectedClub, rosterPlayers, collection]);
 
   return createPortal(
     <>
@@ -392,6 +432,90 @@ export function ClubBinderModal({
                   })}
                 </div>
 
+                {/* Club-Themed Guernsey Binder Banner */}
+                {selectedClubBanner && (
+                  <div className="club-binder-banner">
+                    <svg
+                      viewBox="0 0 24 24"
+                      preserveAspectRatio="none"
+                      className="club-binder-banner-bg"
+                      aria-hidden="true"
+                    >
+                      <GuernseyPattern code={selectedClubBanner.code} />
+                    </svg>
+                    <div className="club-binder-banner-scrim" aria-hidden="true" />
+                    <div className="club-binder-banner-in">
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "baseline",
+                          justifyContent: "space-between",
+                          gap: 8,
+                        }}
+                      >
+                        <strong style={{ fontSize: 16 }}>
+                          {selectedClubBanner.swatch.name} ({selectedClubBanner.code})
+                        </strong>
+                        <span style={{ fontSize: 13, fontWeight: 800 }}>
+                          {selectedClubBanner.owned} / {selectedClubBanner.total}{" "}
+                          Owned ({selectedClubBanner.pct}%)
+                        </span>
+                      </div>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: 8,
+                          fontSize: 11.5,
+                          opacity: 0.92,
+                        }}
+                      >
+                        {[...RARITY_ORDER].reverse().map((r) => {
+                          const stat = selectedClubBanner.byRarity[r];
+                          if (!stat || stat.total === 0) return null;
+                          return (
+                            <span key={`cb-${r}`}>
+                              <strong>{RARITY_META[r].label}:</strong> {stat.owned}/{stat.total}
+                            </span>
+                          );
+                        })}
+                      </div>
+
+                      {selectedClubBanner.lockedLegendaries.length > 0 && (
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            alignItems: "center",
+                            gap: 6,
+                            marginTop: 2,
+                          }}
+                        >
+                          <span style={{ fontSize: 11, fontWeight: 800, opacity: 0.85 }}>
+                            🔒 Locked Legendaries:
+                          </span>
+                          {selectedClubBanner.lockedLegendaries.map((leg) => (
+                            <button
+                              key={leg.id}
+                              type="button"
+                              className="club-locked-leg-chip"
+                              onClick={() => {
+                                hapticTap(6);
+                                setCraftTarget(leg);
+                              }}
+                              title={`Tap to Direct Craft ${leg.name} (${CRAFT_TOKEN_COSTS.legendary.toLocaleString()}🪙)`}
+                            >
+                              👑 {leg.name} ({leg.ovr})
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {/* Filters */}
                 <div className="binder-filters">
                   <div className="seg">
@@ -472,6 +596,14 @@ export function ClubBinderModal({
                           totalPulled={entry?.totalPulled || 0}
                           spareCount={entry?.spareCount || 0}
                           craftCost={CRAFT_TOKEN_COSTS[card.rarity] || 75}
+                          onInspectClick={
+                            isOwned
+                              ? (target) => {
+                                  hapticTap(6);
+                                  setInspectTarget(target);
+                                }
+                              : null
+                          }
                           onCraftClick={
                             !isOwned
                               ? (target) => {
@@ -490,6 +622,18 @@ export function ClubBinderModal({
           </div>
         </div>
       </div>
+
+      {inspectTarget && collection[inspectTarget.id] && (
+        <CardInspectorModal
+          playerId={playerId}
+          card={inspectTarget}
+          entry={collection[inspectTarget.id]}
+          pinnedShowcase={summary?.pinnedShowcase || []}
+          onShowcaseUpdated={onSummaryChanged}
+          onToast={onToast}
+          onClose={() => setInspectTarget(null)}
+        />
+      )}
 
       {craftTarget && (
         <CraftPlayerModal
