@@ -32,6 +32,7 @@ export function ArcadeSubLeaderboard({
   controlledClubFilter,
   onClubFilterChange,
   trackedRivalId = "",
+  cardsFlairByPlayer = null,
   onPlayGame,
   onSelectPlayer,
 }) {
@@ -360,6 +361,14 @@ export function ArcadeSubLeaderboard({
                 title="Footy Daily Arcade Supporter"
               >
                 ☕
+              </span>
+            )}
+            {cardsFlairByPlayer?.[row.playerId] && (
+              <span
+                className="arc-cards-lb-flair"
+                title={`${cardsFlairByPlayer[row.playerId].tierLabel} · ${cardsFlairByPlayer[row.playerId].ownedUnique}/${cardsFlairByPlayer[row.playerId].totalRoster} 2027 cards (${cardsFlairByPlayer[row.playerId].completedClubs}/18 clubs)`}
+              >
+                {cardsFlairByPlayer[row.playerId].tierIcon}
               </span>
             )}
             {trackedRivalId && row.playerId === trackedRivalId && !isMe && (

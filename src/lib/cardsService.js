@@ -334,3 +334,71 @@ export async function craftPlayerCard(accountPlayerId, cardId) {
   }
   return data;
 }
+
+/**
+ * Calls POST /api/cards/showcase ({ playerIds: string[] }) to save up to 3 pinned cards.
+ */
+export async function updatePinnedShowcase(accountPlayerId, playerIds = []) {
+  const resp = await fetch("/api/cards/showcase", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-arcade-player-id": String(accountPlayerId || "").trim(),
+    },
+    body: JSON.stringify({ playerIds }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data?.ok) {
+    const err = new Error(data?.error || "Could not update pinned showcase.");
+    err.status = resp.status;
+    err.code = data?.code || "SHOWCASE_FAILED";
+    throw err;
+  }
+  return data;
+}
+
+export function getCompletedClubsCount(byClub = {}) {
+  let count = 0;
+  for (const stat of Object.values(byClub || {})) {
+    if (stat && stat.total > 0 && stat.owned >= stat.total) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function getCollectionFlair(summary) {
+  if (!summary) return null;
+  const isFoundingCollector =
+    summary.loyaltyGrantVersion === "cards_v1" ||
+    Boolean(summary.badges?.includes("founding_collector"));
+  const ownedUnique = summary.completion?.ownedUnique ?? 0;
+  const totalRoster = summary.completion?.totalRoster ?? 897;
+  const completionPct = summary.completion?.completionPct ?? 0;
+  const completedClubs = getCompletedClubsCount(summary.completion?.byClub);
+
+  if (!isFoundingCollector && ownedUnique <= 0) return null;
+
+  let tierIcon = "🃏";
+  let tierLabel = "2027 Collector";
+  if (completedClubs >= 18 || completionPct >= 100) {
+    tierIcon = "💎";
+    tierLabel = "2027 Full Album Master";
+  } else if (completionPct >= 50 || completedClubs >= 6) {
+    tierIcon = "🌟";
+    tierLabel = "2027 Gold Collector";
+  } else if (isFoundingCollector) {
+    tierIcon = "🏅";
+    tierLabel = "Founding Collector";
+  }
+
+  return {
+    isFoundingCollector,
+    ownedUnique,
+    totalRoster,
+    completionPct,
+    completedClubs,
+    tierIcon,
+    tierLabel,
+  };
+}

@@ -11,14 +11,15 @@ import { hapticTap } from "../../lib/haptics";
 import { CraftPlayerModal } from "./CraftPlayerModal";
 import { DuplicateVaultView } from "./DuplicateVaultView";
 import { PlayerCardTile } from "./PlayerCardTile";
+import { ShowcasePickerModal } from "./ShowcasePickerModal";
 import { TokenShopView } from "./TokenShopView";
 import "./cards.css";
 
 const RARITY_RANK = Object.fromEntries(RARITY_ORDER.map((r, i) => [r, i]));
 
 /**
- * Phase 1 + Phase 2 — 2027 AFL Cards Hub:
- *   - 📖 18-Club Binder (with tap-to-craft on locked slots)
+ * Phase 1 + Phase 2 + Phase 3 — 2027 AFL Cards Hub:
+ *   - 📖 18-Club Binder (with tap-to-craft on locked slots & Showcase Picker)
  *   - ♻️ Duplicate Vault (POST /api/cards/scrap)
  *   - 🛒 Club Pack Token Shop (POST /api/cards/buy-club)
  */
@@ -44,14 +45,15 @@ export function ClubBinderModal({
   const [ownedFilter, setOwnedFilter] = useState("all"); // all | owned | missing
   const [search, setSearch] = useState("");
   const [craftTarget, setCraftTarget] = useState(null);
+  const [showcasePickerOpen, setShowcasePickerOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape" && !craftTarget) onClose?.();
+      if (e.key === "Escape" && !craftTarget && !showcasePickerOpen) onClose?.();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [craftTarget, onClose]);
+  }, [craftTarget, showcasePickerOpen, onClose]);
 
   const collection = useMemo(() => summary?.collection || {}, [summary]);
   const completion = summary?.completion || {
@@ -132,6 +134,17 @@ export function ClubBinderModal({
               >
                 🪙 {draftTokens.toLocaleString()}
               </span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  hapticTap(6);
+                  setShowcasePickerOpen(true);
+                }}
+                title="Pin up to 3 favourite cards to your profile showcase"
+              >
+                ⭐ Showcase ({(summary?.pinnedShowcase || []).length}/3)
+              </button>
               {onOpenPacks && (
                 <button
                   type="button"
@@ -490,6 +503,22 @@ export function ClubBinderModal({
             );
           }}
           onClose={() => setCraftTarget(null)}
+        />
+      )}
+
+      {showcasePickerOpen && (
+        <ShowcasePickerModal
+          playerId={playerId}
+          summary={summary}
+          onSaved={async (res) => {
+            await onSummaryChanged?.(res);
+            onToast?.(
+              res?.pinnedShowcase?.length
+                ? `⭐ Updated Profile Showcase (${res.pinnedShowcase.length}/3 cards pinned)`
+                : "Cleared Profile Showcase"
+            );
+          }}
+          onClose={() => setShowcasePickerOpen(false)}
         />
       )}
     </>,

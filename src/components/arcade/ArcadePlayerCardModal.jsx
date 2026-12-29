@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
 import { clubName } from "../../data/config";
 import {
   ARCADE_CATEGORIES,
@@ -15,6 +15,12 @@ import {
 } from "../../lib/arcadeProgression";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+
+const ProfileShowcaseSection = lazy(() =>
+  import("../cards/ProfileShowcaseSection").then((m) => ({
+    default: m.ProfileShowcaseSection,
+  }))
+);
 
 function formatShortDateKey(dateKey) {
   const parts = String(dateKey || "").split("-").map(Number);
@@ -49,6 +55,10 @@ export function ArcadePlayerCardModal({
   onToggleRival,
   onEditProfile,
   onOpenSync,
+  cardsEnabled = false,
+  cardsSummary = null,
+  onOpenCardsBinder,
+  onCardsSummaryChanged,
   onClose,
 }) {
   const isMe = Boolean(player?.playerId && player.playerId === currentPlayerId);
@@ -521,6 +531,21 @@ export function ArcadePlayerCardModal({
         </div>
 
         {/* 3-Way Tab Toggle */}
+        {cardsEnabled && isMe && cardsSummary && (
+          <Suspense fallback={null}>
+            <ProfileShowcaseSection
+              playerId={currentPlayerId}
+              summary={cardsSummary}
+              canEdit={isMe}
+              onOpenBinder={() => {
+                onClose?.();
+                onOpenCardsBinder?.();
+              }}
+              onShowcaseSaved={onCardsSummaryChanged}
+            />
+          </Suspense>
+        )}
+
         <div className="arc-pcard-tabs">
           <div className="seg" style={{ width: "100%" }}>
             <button

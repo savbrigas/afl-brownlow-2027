@@ -198,6 +198,11 @@ export function DailyArcadeTab({
   onReportBug,
   freeKickAvailable = false,
   onUseFreeKick,
+  cardsEnabled = false,
+  cardsSummary = null,
+  cardsFlairByPlayer = null,
+  onOpenCardsBinder,
+  onCardsSummaryChanged,
   hideDesktopNav = false,
   hideInPageNav = false,
   hideHubProgressRing = false,
@@ -651,6 +656,10 @@ export function DailyArcadeTab({
         onToggleRival={handleToggleRival}
         onEditProfile={isPublicMode ? onEditProfile : undefined}
         onOpenSync={isPublicMode ? onOpenSync : undefined}
+        cardsEnabled={cardsEnabled}
+        cardsSummary={cardsSummary}
+        onOpenCardsBinder={onOpenCardsBinder}
+        onCardsSummaryChanged={onCardsSummaryChanged}
         onClose={() => setSelectedPlayerCard(null)}
       />
     </Suspense>
@@ -1168,6 +1177,7 @@ export function DailyArcadeTab({
             controlledClubFilter={boardClubFilter}
             onClubFilterChange={setBoardClubFilter}
             trackedRivalId={trackedRival?.playerId || ""}
+            cardsFlairByPlayer={cardsFlairByPlayer}
             key={meta.id}
             gameMeta={meta}
             allGames={orderedLiveGames}
@@ -1724,6 +1734,7 @@ export function DailyArcadeTab({
           controlledClubFilter={boardClubFilter}
           onClubFilterChange={setBoardClubFilter}
           trackedRivalId={trackedRival?.playerId || ""}
+            cardsFlairByPlayer={cardsFlairByPlayer}
           key={`hub-${boardGameFilter}`}
           gameMeta={
             boardGameFilter === "all"

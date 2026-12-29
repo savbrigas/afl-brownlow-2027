@@ -44,7 +44,7 @@ import { calcPlayerProgression } from "../lib/arcadeProgression";
 import { calcStreak } from "../lib/arcadeStreak";
 import { readChallengeFromUrl } from "../lib/arcadeShare";
 import { FESTIVE_GREETING, isFestivePeriod } from "../lib/festiveTheme";
-import { fetchCardsSummary } from "../lib/cardsService";
+import { fetchCardsSummary, getCollectionFlair } from "../lib/cardsService";
 import { PackQueuePill } from "./cards/PackQueuePill";
 
 const ArcadeFeedbackModal = lazy(() =>
@@ -1049,6 +1049,25 @@ export function StandaloneArcadeApp() {
             onReportBug={() => setFeedbackOpen(true)}
             freeKickAvailable={freeKickAvailable}
             onUseFreeKick={handleUseFreeKick}
+            cardsEnabled={activeCardsEnabled}
+            cardsSummary={activeCardsSummary}
+            cardsFlairByPlayer={
+              activeCardsEnabled && activeCardsSummary && myPlayerId
+                ? (() => {
+                    const f = getCollectionFlair(activeCardsSummary);
+                    return f ? { [myPlayerId]: f } : null;
+                  })()
+                : null
+            }
+            onOpenCardsBinder={
+              activeCardsEnabled
+                ? () => {
+                    setBinderOpen(true);
+                    refreshCardsSummary(myPlayerId).catch(() => {});
+                  }
+                : undefined
+            }
+            onCardsSummaryChanged={() => refreshCardsSummary(myPlayerId)}
             hideInPageNav
             hideHubProgressRing
           />
