@@ -20,7 +20,7 @@ export function PackQueuePill({ count = 0, onClick }) {
       aria-label={`Open pack queue (${count} unopened ${count === 1 ? "pack" : "packs"})`}
     >
       <span aria-hidden="true">🃏</span>
-      <span>Packs</span>
+      <span className="cards-queue-pill-lbl">Packs</span>
       <span className="cards-queue-pill-badge">{count}</span>
     </button>
   );

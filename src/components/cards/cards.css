@@ -22,6 +22,15 @@
   transform: translateY(-1px);
   box-shadow: 0 4px 14px rgba(217, 119, 6, 0.38);
 }
+@media (max-width: 640px) {
+  .cards-queue-pill {
+    padding: 4px 7px;
+    gap: 4px;
+  }
+  .cards-queue-pill-lbl {
+    display: none;
+  }
+}
 .cards-queue-pill-badge {
   display: inline-flex;
   align-items: center;
