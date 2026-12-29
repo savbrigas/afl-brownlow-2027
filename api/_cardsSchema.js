@@ -1,0 +1,238 @@
+/**
+ * Compact User Collection & Pack Queue Schema Helpers (Season-Versioned).
+ *
+ * Shared across Stages 2–6 so pack opening, Duplicate Vault, Draft Token shop,
+ * progression grants, and profile showcases all read/write the exact same shape.
+ *
+ * @typedef {"common" | "uncommon" | "rare" | "epic" | "legendary"} CardRarity
+ * @typedef {"base" | "silver_foil" | "gold_holo"} CardVariant
+ * @typedef {"standard" | "club" | "gold" | "elite"} PackTier
+ * @typedef {"small" | "large" | "jumbo"} PackSize
+ *
+ * @typedef {Object} CardCollectionEntry
+ * @property {number} totalPulled - Lifetime pulls of this player (drives Foil/Holo upgrades)
+ * @property {number} spareCount  - Current unscrapped duplicates in the Duplicate Vault
+ * @property {CardVariant} variant
+ * @property {string} firstPulledAt - ISO-8601 timestamp
+ *
+ * @typedef {Object} UnopenedPackEntry
+ * @property {string} packId
+ * @property {PackTier} tier
+ * @property {PackSize} size
+ * @property {string} [clubId] - Optional 3-letter AFL club code for Club Packs (or "selector")
+ * @property {string} grantedAt - ISO-8601 timestamp
+ * @property {string} source - e.g. "daily_play", "clean_sweep", "level_up", "loyalty_v1", "token_shop"
+ *
+ * @typedef {Object} PityCounters
+ * @property {number} cardsSinceEpic
+ * @property {number} cardsSinceLegendary
+ *
+ * @typedef {Object} UserCardCollectionProfile
+ * @property {string} playerId
+ * @property {string} season
+ * @property {number} draftTokens
+ * @property {boolean} autoScrapDuplicates
+ * @property {string | null} loyaltyGrantVersion
+ * @property {string[]} pinnedShowcase
+ * @property {PityCounters} pity
+ * @property {UnopenedPackEntry[]} unopenedPacks
+ * @property {Record<string, CardCollectionEntry>} collection
+ * @property {string} [updatedAt]
+ */
+
+export const CURRENT_CARDS_SEASON = "2026";
+export const MAX_PINNED_SHOWCASE = 3;
+
+export const CARD_RARITIES = Object.freeze([
+  "common",
+  "uncommon",
+  "rare",
+  "epic",
+  "legendary",
+]);
+
+export const CARD_VARIANTS = Object.freeze([
+  "base",
+  "silver_foil",
+  "gold_holo",
+]);
+
+export const PACK_TIERS = Object.freeze([
+  "standard",
+  "club",
+  "gold",
+  "elite",
+]);
+
+export const PACK_SIZES = Object.freeze(["small", "large", "jumbo"]);
+
+export function variantForTotalPulled(totalPulled) {
+  const n = Math.max(0, Number(totalPulled) || 0);
+  if (n >= 6) return "gold_holo";
+  if (n >= 3) return "silver_foil";
+  return "base";
+}
+
+/**
+ * @param {string} playerId
+ * @param {string} [season]
+ * @returns {UserCardCollectionProfile}
+ */
+export function createDefaultCardProfile(
+  playerId = "",
+  season = CURRENT_CARDS_SEASON
+) {
+  return {
+    playerId: String(playerId || "").trim(),
+    season: String(season || CURRENT_CARDS_SEASON),
+    draftTokens: 0,
+    autoScrapDuplicates: false,
+    loyaltyGrantVersion: null,
+    pinnedShowcase: [],
+    pity: {
+      cardsSinceEpic: 0,
+      cardsSinceLegendary: 0,
+    },
+    unopenedPacks: [],
+    collection: {},
+  };
+}
+
+/**
+ * Normalizes any raw/partial profile object into a clean UserCardCollectionProfile.
+ * @param {Partial<UserCardCollectionProfile> | null | undefined} raw
+ * @param {string} [fallbackPlayerId]
+ * @param {string} [fallbackSeason]
+ * @returns {UserCardCollectionProfile}
+ */
+export function normalizeCardProfile(
+  raw,
+  fallbackPlayerId = "",
+  fallbackSeason = CURRENT_CARDS_SEASON
+) {
+  const base = createDefaultCardProfile(
+    raw?.playerId || fallbackPlayerId,
+    raw?.season || fallbackSeason
+  );
+  if (!raw || typeof raw !== "object") return base;
+
+  const pinned = Array.isArray(raw.pinnedShowcase)
+    ? Array.from(
+        new Set(
+          raw.pinnedShowcase
+            .map((id) => String(id || "").trim())
+            .filter(Boolean)
+        )
+      ).slice(0, MAX_PINNED_SHOWCASE)
+    : [];
+
+  const rawPity = raw.pity && typeof raw.pity === "object" ? raw.pity : {};
+  const pity = {
+    cardsSinceEpic: Math.max(0, Math.floor(Number(rawPity.cardsSinceEpic) || 0)),
+    cardsSinceLegendary: Math.max(
+      0,
+      Math.floor(Number(rawPity.cardsSinceLegendary) || 0)
+    ),
+  };
+
+  const unopenedPacks = Array.isArray(raw.unopenedPacks)
+    ? raw.unopenedPacks
+        .filter((p) => p && typeof p === "object" && p.packId)
+        .map((p) => {
+          const entry = {
+            packId: String(p.packId),
+            tier: PACK_TIERS.includes(p.tier) ? p.tier : "standard",
+            size: PACK_SIZES.includes(p.size) ? p.size : "small",
+            grantedAt: String(p.grantedAt || new Date().toISOString()),
+            source: String(p.source || "unknown"),
+          };
+          if (p.clubId) entry.clubId = String(p.clubId);
+          return entry;
+        })
+    : [];
+
+  const collection = {};
+  if (raw.collection && typeof raw.collection === "object") {
+    for (const [cardId, item] of Object.entries(raw.collection)) {
+      if (!cardId || !item || typeof item !== "object") continue;
+      const totalPulled = Math.max(1, Math.floor(Number(item.totalPulled) || 1));
+      const spareCount = Math.max(
+        0,
+        Math.min(totalPulled - 1, Math.floor(Number(item.spareCount) || 0))
+      );
+      const variant = CARD_VARIANTS.includes(item.variant)
+        ? item.variant
+        : variantForTotalPulled(totalPulled);
+      collection[cardId] = {
+        totalPulled,
+        spareCount,
+        variant,
+        firstPulledAt: String(item.firstPulledAt || new Date().toISOString()),
+      };
+    }
+  }
+
+  return {
+    playerId: base.playerId,
+    season: base.season,
+    draftTokens: Math.max(0, Math.floor(Number(raw.draftTokens) || 0)),
+    autoScrapDuplicates: Boolean(raw.autoScrapDuplicates),
+    loyaltyGrantVersion:
+      raw.loyaltyGrantVersion != null && String(raw.loyaltyGrantVersion).trim()
+        ? String(raw.loyaltyGrantVersion).trim()
+        : null,
+    pinnedShowcase: pinned,
+    pity,
+    unopenedPacks,
+    collection,
+    ...(raw.updatedAt ? { updatedAt: String(raw.updatedAt) } : {}),
+  };
+}
+
+/**
+ * Maps a Supabase public.arcade_card_collections row (snake_case) to UserCardCollectionProfile.
+ */
+export function rowToCardProfile(
+  row,
+  fallbackPlayerId = "",
+  fallbackSeason = CURRENT_CARDS_SEASON
+) {
+  if (!row || typeof row !== "object") {
+    return createDefaultCardProfile(fallbackPlayerId, fallbackSeason);
+  }
+  return normalizeCardProfile(
+    {
+      playerId: row.player_id || fallbackPlayerId,
+      season: row.season || fallbackSeason,
+      draftTokens: row.draft_tokens,
+      autoScrapDuplicates: row.auto_scrap_duplicates,
+      loyaltyGrantVersion: row.loyalty_grant_version,
+      pinnedShowcase: row.pinned_showcase,
+      pity: row.pity,
+      unopenedPacks: row.unopened_packs,
+      collection: row.collection,
+      updatedAt: row.updated_at,
+    },
+    fallbackPlayerId,
+    fallbackSeason
+  );
+}
+
+/**
+ * Maps a UserCardCollectionProfile (camelCase) to a Supabase public.arcade_card_collections row.
+ */
+export function cardProfileToRow(profile) {
+  const norm = normalizeCardProfile(profile);
+  return {
+    player_id: norm.playerId,
+    season: norm.season,
+    draft_tokens: norm.draftTokens,
+    auto_scrap_duplicates: norm.autoScrapDuplicates,
+    loyalty_grant_version: norm.loyaltyGrantVersion,
+    pinned_showcase: norm.pinnedShowcase,
+    pity: norm.pity,
+    unopened_packs: norm.unopenedPacks,
+    collection: norm.collection,
+    updated_at: new Date().toISOString(),
+  };
+}

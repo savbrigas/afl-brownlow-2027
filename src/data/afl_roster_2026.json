@@ -1,0 +1,8089 @@
+{
+  "season": "2026",
+  "version": "2026.1",
+  "maxBaseOvr": 94,
+  "totalPlayers": 897,
+  "clubCount": 18,
+  "rarityCounts": {
+    "common": 450,
+    "uncommon": 224,
+    "rare": 135,
+    "epic": 63,
+    "legendary": 25
+  },
+  "players": [
+    {
+      "id": "afl_2026_dawson_jordan",
+      "name": "Jordan Dawson",
+      "club": "ADE",
+      "guernsey": 12,
+      "pos": "MID",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_rankine_izak",
+      "name": "Izak Rankine",
+      "club": "ADE",
+      "guernsey": 23,
+      "pos": "FWD",
+      "ovr": 92,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_thilthorpe_riley",
+      "name": "Riley Thilthorpe",
+      "club": "ADE",
+      "guernsey": 7,
+      "pos": "FWD",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_laird_rory",
+      "name": "Rory Laird",
+      "club": "ADE",
+      "guernsey": 29,
+      "pos": "MID",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_walker_taylor",
+      "name": "Taylor Walker",
+      "club": "ADE",
+      "guernsey": 13,
+      "pos": "FWD",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_keays_ben",
+      "name": "Ben Keays",
+      "club": "ADE",
+      "guernsey": 2,
+      "pos": "FWD",
+      "ovr": 85,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_berry_sam",
+      "name": "Sam Berry",
+      "club": "ADE",
+      "guernsey": 3,
+      "pos": "MID",
+      "ovr": 85,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_milera_wayne",
+      "name": "Wayne Milera",
+      "club": "ADE",
+      "guernsey": 30,
+      "pos": "DEF",
+      "ovr": 84,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_rachele_josh",
+      "name": "Josh Rachele",
+      "club": "ADE",
+      "guernsey": 8,
+      "pos": "FWD",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_fogarty_darcy",
+      "name": "Darcy Fogarty",
+      "club": "ADE",
+      "guernsey": 32,
+      "pos": "FWD",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_soligo_jake",
+      "name": "Jake Soligo",
+      "club": "ADE",
+      "guernsey": 14,
+      "pos": "MID",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_peatling_james",
+      "name": "James Peatling",
+      "club": "ADE",
+      "guernsey": 25,
+      "pos": "MID",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_neal_bullen_alex",
+      "name": "Alex Neal-Bullen",
+      "club": "ADE",
+      "guernsey": 28,
+      "pos": "MID",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_worrell_josh",
+      "name": "Josh Worrell",
+      "club": "ADE",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_cumming_isaac",
+      "name": "Isaac Cumming",
+      "club": "ADE",
+      "guernsey": 44,
+      "pos": "DEF",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_curtin_daniel",
+      "name": "Daniel Curtin",
+      "club": "ADE",
+      "guernsey": 6,
+      "pos": "DEF",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_cunningham_harry",
+      "name": "Harry Cunningham",
+      "club": "ADE",
+      "guernsey": 7,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_hinge_mitch",
+      "name": "Mitch Hinge",
+      "club": "ADE",
+      "guernsey": 20,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_ah_chee_callum",
+      "name": "Callum Ah Chee",
+      "club": "ADE",
+      "guernsey": 4,
+      "pos": "FWD",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mcandrew_lachlan",
+      "name": "Lachlan McAndrew",
+      "club": "ADE",
+      "guernsey": 42,
+      "pos": "RUCK",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_michalanney_max",
+      "name": "Max Michalanney",
+      "club": "ADE",
+      "guernsey": 16,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_cook_brayden",
+      "name": "Brayden Cook",
+      "club": "ADE",
+      "guernsey": 15,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_keane_mark",
+      "name": "Mark Keane",
+      "club": "ADE",
+      "guernsey": 48,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_taylor_zac",
+      "name": "Zac Taylor",
+      "club": "ADE",
+      "guernsey": 19,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_nankervis_luke",
+      "name": "Luke Nankervis",
+      "club": "ADE",
+      "guernsey": 27,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_hall_kahan_hugo",
+      "name": "Hugo Hall-Kahan",
+      "club": "ADE",
+      "guernsey": 40,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_murray_nick",
+      "name": "Nick Murray",
+      "club": "ADE",
+      "guernsey": 9,
+      "pos": "DEF",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_sholl_lachlan",
+      "name": "Lachlan Sholl",
+      "club": "ADE",
+      "guernsey": 38,
+      "pos": "MID",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dowling_billy",
+      "name": "Billy Dowling",
+      "club": "ADE",
+      "guernsey": 31,
+      "pos": "FWD",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_borlase_james",
+      "name": "James Borlase",
+      "club": "ADE",
+      "guernsey": 35,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ryan_oscar",
+      "name": "Oscar Ryan",
+      "club": "ADE",
+      "guernsey": 22,
+      "pos": "MID",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_bond_hugh",
+      "name": "Hugh Bond",
+      "club": "ADE",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_murray_toby",
+      "name": "Toby Murray",
+      "club": "ADE",
+      "guernsey": 39,
+      "pos": "FWD",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_edwards_charlie",
+      "name": "Charlie Edwards",
+      "club": "ADE",
+      "guernsey": 11,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_maley_finnbar",
+      "name": "Finnbar Maley",
+      "club": "ADE",
+      "guernsey": 36,
+      "pos": "FWD",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_draper_sid",
+      "name": "Sid Draper",
+      "club": "ADE",
+      "guernsey": 34,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_brien_reilly",
+      "name": "Reilly O'Brien",
+      "club": "ADE",
+      "guernsey": 43,
+      "pos": "RUCK",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ludowyke_archie",
+      "name": "Archie Ludowyke",
+      "club": "ADE",
+      "guernsey": 34,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_cotton_indy",
+      "name": "Indy Cotton",
+      "club": "ADE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_marsh_mitch",
+      "name": "Mitch Marsh",
+      "club": "ADE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_welsh_tyler",
+      "name": "Tyler Welsh",
+      "club": "ADE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_templeton_cody",
+      "name": "Cody Templeton",
+      "club": "ADE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_williams_kobe",
+      "name": "Kobe Williams",
+      "club": "ADE",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_tassone_sam",
+      "name": "Sam Tassone",
+      "club": "ADE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_krasna_toby",
+      "name": "Toby Krasna",
+      "club": "ADE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ladbrook_xavier",
+      "name": "Xavier Ladbrook",
+      "club": "ADE",
+      "guernsey": 0,
+      "pos": "RUCK",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_zorko_dayne",
+      "name": "Dayne Zorko",
+      "club": "BRL",
+      "guernsey": 15,
+      "pos": "DEF",
+      "ovr": 92,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_ashcroft_will",
+      "name": "Will Ashcroft",
+      "club": "BRL",
+      "guernsey": 8,
+      "pos": "MID",
+      "ovr": 92,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_mccluggage_hugh",
+      "name": "Hugh McCluggage",
+      "club": "BRL",
+      "guernsey": 6,
+      "pos": "MID",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_dunkley_josh",
+      "name": "Josh Dunkley",
+      "club": "BRL",
+      "guernsey": 5,
+      "pos": "MID",
+      "ovr": 88,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_bailey_zac",
+      "name": "Zac Bailey",
+      "club": "BRL",
+      "guernsey": 33,
+      "pos": "FWD",
+      "ovr": 88,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_berry_jarrod",
+      "name": "Jarrod Berry",
+      "club": "BRL",
+      "guernsey": 7,
+      "pos": "DEF",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_wilmot_darcy",
+      "name": "Darcy Wilmot",
+      "club": "BRL",
+      "guernsey": 44,
+      "pos": "DEF",
+      "ovr": 84,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_rayner_cam",
+      "name": "Cam Rayner",
+      "club": "BRL",
+      "guernsey": 16,
+      "pos": "FWD",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_cameron_charlie",
+      "name": "Charlie Cameron",
+      "club": "BRL",
+      "guernsey": 23,
+      "pos": "FWD",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_morris_logan",
+      "name": "Logan Morris",
+      "club": "BRL",
+      "guernsey": 13,
+      "pos": "FWD",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_fletcher_jaspa",
+      "name": "Jaspa Fletcher",
+      "club": "BRL",
+      "guernsey": 3,
+      "pos": "DEF",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_andrews_harris",
+      "name": "Harris Andrews",
+      "club": "BRL",
+      "guernsey": 31,
+      "pos": "DEF",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_lester_ryan",
+      "name": "Ryan Lester",
+      "club": "BRL",
+      "guernsey": 35,
+      "pos": "DEF",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_lohmann_kai",
+      "name": "Kai Lohmann",
+      "club": "BRL",
+      "guernsey": 1,
+      "pos": "FWD",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_draper_sam",
+      "name": "Sam Draper",
+      "club": "BRL",
+      "guernsey": 2,
+      "pos": "RUCK",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_fort_darcy",
+      "name": "Darcy Fort",
+      "club": "BRL",
+      "guernsey": 32,
+      "pos": "RUCK",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_hipwood_eric",
+      "name": "Eric Hipwood",
+      "club": "BRL",
+      "guernsey": 30,
+      "pos": "FWD",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_ashcroft_levi",
+      "name": "Levi Ashcroft",
+      "club": "BRL",
+      "guernsey": 10,
+      "pos": "MID",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_answerth_noah",
+      "name": "Noah Answerth",
+      "club": "BRL",
+      "guernsey": 43,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_reville_bruce",
+      "name": "Bruce Reville",
+      "club": "BRL",
+      "guernsey": 38,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_gardiner_darcy",
+      "name": "Darcy Gardiner",
+      "club": "BRL",
+      "guernsey": 27,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_allen_oscar",
+      "name": "Oscar Allen",
+      "club": "BRL",
+      "guernsey": 4,
+      "pos": "FWD",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mckenna_conor",
+      "name": "Conor McKenna",
+      "club": "BRL",
+      "guernsey": 26,
+      "pos": "FWD",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mccarthy_lincoln",
+      "name": "Lincoln McCarthy",
+      "club": "BRL",
+      "guernsey": 11,
+      "pos": "FWD",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_payne_jack",
+      "name": "Jack Payne",
+      "club": "BRL",
+      "guernsey": 40,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_doedee_tom",
+      "name": "Tom Doedee",
+      "club": "BRL",
+      "guernsey": 12,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_gallop_ty",
+      "name": "Ty Gallop",
+      "club": "BRL",
+      "guernsey": 22,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_tunstill_james",
+      "name": "James Tunstill",
+      "club": "BRL",
+      "guernsey": 29,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_brain_shadeau",
+      "name": "Shadeau Brain",
+      "club": "BRL",
+      "guernsey": 34,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_smith_henry",
+      "name": "Henry Smith",
+      "club": "BRL",
+      "guernsey": 25,
+      "pos": "FWD",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_annable_daniel",
+      "name": "Daniel Annable",
+      "club": "BRL",
+      "guernsey": 14,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_zakostelsky_zane",
+      "name": "Zane Zakostelsky",
+      "club": "BRL",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_curtin_cody",
+      "name": "Cody Curtin",
+      "club": "BRL",
+      "guernsey": 37,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_beecken_luke",
+      "name": "Luke Beecken",
+      "club": "BRL",
+      "guernsey": 17,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_murphy_ben",
+      "name": "Ben Murphy",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_evans_koby",
+      "name": "Koby Evans",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lloyd_luke",
+      "name": "Luke Lloyd",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_torrent_reece",
+      "name": "Reece Torrent",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hayes_tai",
+      "name": "Tai Hayes",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_parker_kai",
+      "name": "Kai Parker",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_spencer_archie",
+      "name": "Archie Spencer",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_van_dyk_archie",
+      "name": "Archie Van Dyk",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_phillips_jackson",
+      "name": "Jackson Phillips",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_edwards_josh",
+      "name": "Josh Edwards",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_edwards_kodah",
+      "name": "Kodah Edwards",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_byrne_noah",
+      "name": "Noah Byrne",
+      "club": "BRL",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_cripps_patrick",
+      "name": "Patrick Cripps",
+      "club": "CAR",
+      "guernsey": 9,
+      "pos": "MID",
+      "ovr": 94,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_hewett_george",
+      "name": "George Hewett",
+      "club": "CAR",
+      "guernsey": 29,
+      "pos": "MID",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_walsh_sam",
+      "name": "Sam Walsh",
+      "club": "CAR",
+      "guernsey": 18,
+      "pos": "MID",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_whitfield_lachie",
+      "name": "Lachie Whitfield",
+      "club": "CAR",
+      "guernsey": 6,
+      "pos": "DEF",
+      "ovr": 88,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_mckay_harry",
+      "name": "Harry McKay",
+      "club": "CAR",
+      "guernsey": 10,
+      "pos": "FWD",
+      "ovr": 85,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_cerra_adam",
+      "name": "Adam Cerra",
+      "club": "CAR",
+      "guernsey": 5,
+      "pos": "MID",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_florent_oliver",
+      "name": "Oliver Florent",
+      "club": "CAR",
+      "guernsey": 14,
+      "pos": "DEF",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_smith_jagga",
+      "name": "Jagga Smith",
+      "club": "CAR",
+      "guernsey": 7,
+      "pos": "MID",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_haynes_nick",
+      "name": "Nick Haynes",
+      "club": "CAR",
+      "guernsey": 26,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_hayward_will",
+      "name": "Will Hayward",
+      "club": "CAR",
+      "guernsey": 19,
+      "pos": "FWD",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_saad_adam",
+      "name": "Adam Saad",
+      "club": "CAR",
+      "guernsey": 42,
+      "pos": "DEF",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_pittonet_marc",
+      "name": "Marc Pittonet",
+      "club": "CAR",
+      "guernsey": 27,
+      "pos": "RUCK",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_mcgovern_mitch",
+      "name": "Mitch McGovern",
+      "club": "CAR",
+      "guernsey": 11,
+      "pos": "DEF",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_ainsworth_ben",
+      "name": "Ben Ainsworth",
+      "club": "CAR",
+      "guernsey": 12,
+      "pos": "FWD",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_acres_blake",
+      "name": "Blake Acres",
+      "club": "CAR",
+      "guernsey": 13,
+      "pos": "MID",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_weitering_jacob",
+      "name": "Jacob Weitering",
+      "club": "CAR",
+      "guernsey": 23,
+      "pos": "DEF",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_newman_nic",
+      "name": "Nic Newman",
+      "club": "CAR",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_williams_zac",
+      "name": "Zac Williams",
+      "club": "CAR",
+      "guernsey": 6,
+      "pos": "FWD",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_hollands_ollie",
+      "name": "Ollie Hollands",
+      "club": "CAR",
+      "guernsey": 4,
+      "pos": "MID",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_kemp_brodie",
+      "name": "Brodie Kemp",
+      "club": "CAR",
+      "guernsey": 17,
+      "pos": "FWD",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_lord_cooper",
+      "name": "Cooper Lord",
+      "club": "CAR",
+      "guernsey": 36,
+      "pos": "MID",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_evans_francis",
+      "name": "Francis Evans",
+      "club": "CAR",
+      "guernsey": 44,
+      "pos": "FWD",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_amartey_joel",
+      "name": "Joel Amartey",
+      "club": "CAR",
+      "guernsey": 36,
+      "pos": "FWD",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_cowan_lachie",
+      "name": "Lachie Cowan",
+      "club": "CAR",
+      "guernsey": 2,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_cottrell_matthew",
+      "name": "Matthew Cottrell",
+      "club": "CAR",
+      "guernsey": 46,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_fogarty_lachie",
+      "name": "Lachie Fogarty",
+      "club": "CAR",
+      "guernsey": 8,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_wilson_billy",
+      "name": "Billy Wilson",
+      "club": "CAR",
+      "guernsey": 15,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_young_lewis",
+      "name": "Lewis Young",
+      "club": "CAR",
+      "guernsey": 33,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_motlop_jesse",
+      "name": "Jesse Motlop",
+      "club": "CAR",
+      "guernsey": 3,
+      "pos": "FWD",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_chesser_campbell",
+      "name": "Campbell Chesser",
+      "club": "CAR",
+      "guernsey": 31,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hollands_elijah",
+      "name": "Elijah Hollands",
+      "club": "CAR",
+      "guernsey": 20,
+      "pos": "FWD",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dean_harry",
+      "name": "Harry Dean",
+      "club": "CAR",
+      "guernsey": 35,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_byrne_talor",
+      "name": "Talor Byrne",
+      "club": "CAR",
+      "guernsey": 39,
+      "pos": "FWD",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_derksen_wade",
+      "name": "Wade Derksen",
+      "club": "CAR",
+      "guernsey": 47,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_moir_ashton",
+      "name": "Ashton Moir",
+      "club": "CAR",
+      "guernsey": 43,
+      "pos": "FWD",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ison_jack",
+      "name": "Jack Ison",
+      "club": "CAR",
+      "guernsey": 30,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_boyd_jordan",
+      "name": "Jordan Boyd",
+      "club": "CAR",
+      "guernsey": 37,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_young_flynn",
+      "name": "Flynn Young",
+      "club": "CAR",
+      "guernsey": 45,
+      "pos": "FWD",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_reidy_liam",
+      "name": "Liam Reidy",
+      "club": "CAR",
+      "guernsey": 25,
+      "pos": "RUCK",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_parker_wil",
+      "name": "Wil Parker",
+      "club": "CAR",
+      "guernsey": 15,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_camporeale_lucas",
+      "name": "Lucas Camporeale",
+      "club": "CAR",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_camporeale_ben",
+      "name": "Ben Camporeale",
+      "club": "CAR",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_charleson_harry",
+      "name": "Harry Charleson",
+      "club": "CAR",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_farrell_harry",
+      "name": "Harry O'Farrell",
+      "club": "CAR",
+      "guernsey": 22,
+      "pos": "DEF",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_duffy_matt",
+      "name": "Matt Duffy",
+      "club": "CAR",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_carroll_matthew",
+      "name": "Matthew Carroll",
+      "club": "CAR",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_monahan_rob",
+      "name": "Rob Monahan",
+      "club": "CAR",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_herbert_ethan",
+      "name": "Ethan Herbert",
+      "club": "CAR",
+      "guernsey": 0,
+      "pos": "RUCK",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_leach_jai",
+      "name": "Jai Leach",
+      "club": "CAR",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_watkins_jackson",
+      "name": "Jackson Watkins",
+      "club": "CAR",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_prasad_marcus",
+      "name": "Marcus Prasad",
+      "club": "CAR",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_walker_cody",
+      "name": "Cody Walker",
+      "club": "CAR",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_spawton_guy_harvey",
+      "name": "Harvey Spawton-Guy",
+      "club": "CAR",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_daicos_nick",
+      "name": "Nick Daicos",
+      "club": "COL",
+      "guernsey": 35,
+      "pos": "MID",
+      "ovr": 94,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_neale_lachie",
+      "name": "Lachie Neale",
+      "club": "COL",
+      "guernsey": 9,
+      "pos": "MID",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_daicos_josh",
+      "name": "Josh Daicos",
+      "club": "COL",
+      "guernsey": 7,
+      "pos": "DEF",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_houston_dan",
+      "name": "Dan Houston",
+      "club": "COL",
+      "guernsey": 9,
+      "pos": "DEF",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_elliott_jamie",
+      "name": "Jamie Elliott",
+      "club": "COL",
+      "guernsey": 5,
+      "pos": "FWD",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_de_goey_jordan",
+      "name": "Jordan de Goey",
+      "club": "COL",
+      "guernsey": 2,
+      "pos": "MID",
+      "ovr": 85,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_cameron_darcy",
+      "name": "Darcy Cameron",
+      "club": "COL",
+      "guernsey": 14,
+      "pos": "RUCK",
+      "ovr": 84,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_crisp_jack",
+      "name": "Jack Crisp",
+      "club": "COL",
+      "guernsey": 25,
+      "pos": "MID",
+      "ovr": 84,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_sidebottom_steele",
+      "name": "Steele Sidebottom",
+      "club": "COL",
+      "guernsey": 22,
+      "pos": "MID",
+      "ovr": 84,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_maynard_brayden",
+      "name": "Brayden Maynard",
+      "club": "COL",
+      "guernsey": 4,
+      "pos": "DEF",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_hogan_jesse",
+      "name": "Jesse Hogan",
+      "club": "COL",
+      "guernsey": 23,
+      "pos": "FWD",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_mccreery_beau",
+      "name": "Beau McCreery",
+      "club": "COL",
+      "guernsey": 31,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_perryman_harry",
+      "name": "Harry Perryman",
+      "club": "COL",
+      "guernsey": 12,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_long_ned",
+      "name": "Ned Long",
+      "club": "COL",
+      "guernsey": 44,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_mcstay_daniel",
+      "name": "Daniel McStay",
+      "club": "COL",
+      "guernsey": 11,
+      "pos": "FWD",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_howe_jeremy",
+      "name": "Jeremy Howe",
+      "club": "COL",
+      "guernsey": 38,
+      "pos": "DEF",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_membrey_tim",
+      "name": "Tim Membrey",
+      "club": "COL",
+      "guernsey": 28,
+      "pos": "FWD",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_schultz_lachie",
+      "name": "Lachie Schultz",
+      "club": "COL",
+      "guernsey": 8,
+      "pos": "FWD",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_quaynor_isaac",
+      "name": "Isaac Quaynor",
+      "club": "COL",
+      "guernsey": 3,
+      "pos": "DEF",
+      "ovr": 78,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_lipinski_patrick",
+      "name": "Patrick Lipinski",
+      "club": "COL",
+      "guernsey": 1,
+      "pos": "MID",
+      "ovr": 78,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_moore_darcy",
+      "name": "Darcy Moore",
+      "club": "COL",
+      "guernsey": 30,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_allan_ed",
+      "name": "Ed Allan",
+      "club": "COL",
+      "guernsey": 16,
+      "pos": "MID",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_frampton_billy",
+      "name": "Billy Frampton",
+      "club": "COL",
+      "guernsey": 17,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_hill_bobby",
+      "name": "Bobby Hill",
+      "club": "COL",
+      "guernsey": 23,
+      "pos": "FWD",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_anderson_angus",
+      "name": "Angus Anderson",
+      "club": "COL",
+      "guernsey": 41,
+      "pos": "FWD",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_steele_roan",
+      "name": "Roan Steele",
+      "club": "COL",
+      "guernsey": 45,
+      "pos": "FWD",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_swadling_sam",
+      "name": "Sam Swadling",
+      "club": "COL",
+      "guernsey": 32,
+      "pos": "MID",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_buller_jack",
+      "name": "Jack Buller",
+      "club": "COL",
+      "guernsey": 34,
+      "pos": "FWD",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_sullivan_lachie",
+      "name": "Lachie Sullivan",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_harrison_harvey",
+      "name": "Harvey Harrison",
+      "club": "COL",
+      "guernsey": 36,
+      "pos": "FWD",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_west_charlie",
+      "name": "Charlie West",
+      "club": "COL",
+      "guernsey": 29,
+      "pos": "FWD",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_riley_flynn",
+      "name": "Flynn Riley",
+      "club": "COL",
+      "guernsey": 38,
+      "pos": "RUCK",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_steene_oscar",
+      "name": "Oscar Steene",
+      "club": "COL",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_podhajski_mitch",
+      "name": "Mitch Podhajski",
+      "club": "COL",
+      "guernsey": 46,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mcinnes_reef",
+      "name": "Reef McInnes",
+      "club": "COL",
+      "guernsey": 26,
+      "pos": "FWD",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_puncher_liam",
+      "name": "Liam Puncher",
+      "club": "COL",
+      "guernsey": 47,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ryan_jakob",
+      "name": "Jakob Ryan",
+      "club": "COL",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_howes_noah",
+      "name": "Noah Howes",
+      "club": "COL",
+      "guernsey": 40,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_jiath_tew",
+      "name": "Tew Jiath",
+      "club": "COL",
+      "guernsey": 19,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_condon_alex",
+      "name": "Alex Condon",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_coe_harrison",
+      "name": "Harrison Coe",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_smit_iliro",
+      "name": "Iliro Smit",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_saxena_jai",
+      "name": "Jai Saxena",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_prindable_tyan",
+      "name": "Tyan Prindable",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hayes_william",
+      "name": "William Hayes",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mccarthy_zac",
+      "name": "Zac McCarthy",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_demattia_harry",
+      "name": "Harry DeMattia",
+      "club": "COL",
+      "guernsey": 13,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_knapp_jordan",
+      "name": "Jordan Knapp",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_smiler_sonny",
+      "name": "Sonny Smiler",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_roarty_finnbarr",
+      "name": "Finnbarr Roarty",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_kennedy_gus",
+      "name": "Gus Kennedy",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lecras_koby",
+      "name": "Koby LeCras",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_gayfer_sam",
+      "name": "Sam Gayfer",
+      "club": "COL",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mcgrath_andrew",
+      "name": "Andrew McGrath",
+      "club": "ESS",
+      "guernsey": 1,
+      "pos": "DEF",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_parish_darcy",
+      "name": "Darcy Parish",
+      "club": "ESS",
+      "guernsey": 3,
+      "pos": "MID",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_durham_sam",
+      "name": "Sam Durham",
+      "club": "ESS",
+      "guernsey": 22,
+      "pos": "MID",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_roberts_archie",
+      "name": "Archie Roberts",
+      "club": "ESS",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_redman_mason",
+      "name": "Mason Redman",
+      "club": "ESS",
+      "guernsey": 27,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_martin_nic",
+      "name": "Nic Martin",
+      "club": "ESS",
+      "guernsey": 37,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_caldwell_jye",
+      "name": "Jye Caldwell",
+      "club": "ESS",
+      "guernsey": 6,
+      "pos": "MID",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_wright_peter",
+      "name": "Peter Wright",
+      "club": "ESS",
+      "guernsey": 20,
+      "pos": "FWD",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_setterfield_will",
+      "name": "Will Setterfield",
+      "club": "ESS",
+      "guernsey": 12,
+      "pos": "MID",
+      "ovr": 78,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_perkins_archie",
+      "name": "Archie Perkins",
+      "club": "ESS",
+      "guernsey": 16,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_fiorini_brayden",
+      "name": "Brayden Fiorini",
+      "club": "ESS",
+      "guernsey": 8,
+      "pos": "MID",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_duursma_xavier",
+      "name": "Xavier Duursma",
+      "club": "ESS",
+      "guernsey": 28,
+      "pos": "MID",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_banfield_bailey",
+      "name": "Bailey Banfield",
+      "club": "ESS",
+      "guernsey": 41,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_bowes_jack",
+      "name": "Jack Bowes",
+      "club": "ESS",
+      "guernsey": 12,
+      "pos": "FWD",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_prior_jaxon",
+      "name": "Jaxon Prior",
+      "club": "ESS",
+      "guernsey": 25,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_caddy_nate",
+      "name": "Nate Caddy",
+      "club": "ESS",
+      "guernsey": 30,
+      "pos": "FWD",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_gresham_jade",
+      "name": "Jade Gresham",
+      "club": "ESS",
+      "guernsey": 11,
+      "pos": "FWD",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_coleman_keidean",
+      "name": "Keidean Coleman",
+      "club": "ESS",
+      "guernsey": 18,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_langford_kyle",
+      "name": "Kyle Langford",
+      "club": "ESS",
+      "guernsey": 4,
+      "pos": "FWD",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_robey_sullivan",
+      "name": "Sullivan Robey",
+      "club": "ESS",
+      "guernsey": 9,
+      "pos": "MID",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_sharp_dyson",
+      "name": "Dyson Sharp",
+      "club": "ESS",
+      "guernsey": 15,
+      "pos": "MID",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_farrow_jacob",
+      "name": "Jacob Farrow",
+      "club": "ESS",
+      "guernsey": 2,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_reid_zach",
+      "name": "Zach Reid",
+      "club": "ESS",
+      "guernsey": 31,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mckay_ben",
+      "name": "Ben McKay",
+      "club": "ESS",
+      "guernsey": 32,
+      "pos": "DEF",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_bryan_nick",
+      "name": "Nick Bryan",
+      "club": "ESS",
+      "guernsey": 24,
+      "pos": "RUCK",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_clarke_angus",
+      "name": "Angus Clarke",
+      "club": "ESS",
+      "guernsey": 36,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_day_wicks_archer",
+      "name": "Archer Day-Wicks",
+      "club": "ESS",
+      "guernsey": 44,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_kako_isaac",
+      "name": "Isaac Kako",
+      "club": "ESS",
+      "guernsey": 10,
+      "pos": "FWD",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_blakiston_lachlan",
+      "name": "Lachlan Blakiston",
+      "club": "ESS",
+      "guernsey": 46,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_may_archie",
+      "name": "Archie May",
+      "club": "ESS",
+      "guernsey": 26,
+      "pos": "FWD",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_guelfi_matt",
+      "name": "Matt Guelfi",
+      "club": "ESS",
+      "guernsey": 35,
+      "pos": "FWD",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_cox_nik",
+      "name": "Nik Cox",
+      "club": "ESS",
+      "guernsey": 13,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_el_hawli_saad",
+      "name": "Saad El-Hawli",
+      "club": "ESS",
+      "guernsey": 41,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_jones_harry",
+      "name": "Harry Jones",
+      "club": "ESS",
+      "guernsey": 23,
+      "pos": "FWD",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hayes_lewis",
+      "name": "Lewis Hayes",
+      "club": "ESS",
+      "guernsey": 18,
+      "pos": "MID",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_visentini_vigo",
+      "name": "Vigo Visentini",
+      "club": "ESS",
+      "guernsey": 17,
+      "pos": "RUCK",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_johnson_zak",
+      "name": "Zak Johnson",
+      "club": "ESS",
+      "guernsey": 40,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_kondogiannis_max",
+      "name": "Max Kondogiannis",
+      "club": "ESS",
+      "guernsey": 29,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_el_achkar_hussien",
+      "name": "Hussien El Achkar",
+      "club": "ESS",
+      "guernsey": 33,
+      "pos": "FWD",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_nguyen_jayden",
+      "name": "Jayden Nguyen",
+      "club": "ESS",
+      "guernsey": 42,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mcmahon_liam",
+      "name": "Liam McMahon",
+      "club": "ESS",
+      "guernsey": 48,
+      "pos": "FWD",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_edwards_tom",
+      "name": "Tom Edwards",
+      "club": "ESS",
+      "guernsey": 45,
+      "pos": "FWD",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_artemis_jaxon",
+      "name": "Jaxon Artemis",
+      "club": "ESS",
+      "guernsey": 34,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_unwin_rhys",
+      "name": "Rhys Unwin",
+      "club": "ESS",
+      "guernsey": 38,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_kreuger_nathan",
+      "name": "Nathan Kreuger",
+      "club": "ESS",
+      "guernsey": 40,
+      "pos": "FWD",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_gerreyn_kayle",
+      "name": "Kayle Gerreyn",
+      "club": "ESS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_bourke_cillian",
+      "name": "Cillian Bourke",
+      "club": "ESS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dowling_boston",
+      "name": "Boston Dowling",
+      "club": "ESS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_sellers_tyler",
+      "name": "Tyler Sellers",
+      "club": "ESS",
+      "guernsey": 46,
+      "pos": "FWD",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_justice_blake",
+      "name": "Blake Justice",
+      "club": "ESS",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_cooke_harvie",
+      "name": "Harvie Cooke",
+      "club": "ESS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_pickett_jack",
+      "name": "Jack Pickett",
+      "club": "ESS",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_elliott_archie",
+      "name": "Archie Elliott",
+      "club": "ESS",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_drever_ethan",
+      "name": "Ethan Drever",
+      "club": "ESS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_brayshaw_andrew",
+      "name": "Andrew Brayshaw",
+      "club": "FRE",
+      "guernsey": 8,
+      "pos": "MID",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_serong_caleb",
+      "name": "Caleb Serong",
+      "club": "FRE",
+      "guernsey": 3,
+      "pos": "MID",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_jackson_luke",
+      "name": "Luke Jackson",
+      "club": "FRE",
+      "guernsey": 9,
+      "pos": "RUCK",
+      "ovr": 90,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_bolton_shai",
+      "name": "Shai Bolton",
+      "club": "FRE",
+      "guernsey": 10,
+      "pos": "FWD",
+      "ovr": 88,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_clark_jordan",
+      "name": "Jordan Clark",
+      "club": "FRE",
+      "guernsey": 6,
+      "pos": "DEF",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_treacy_josh",
+      "name": "Josh Treacy",
+      "club": "FRE",
+      "guernsey": 35,
+      "pos": "FWD",
+      "ovr": 84,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_ryan_luke",
+      "name": "Luke Ryan",
+      "club": "FRE",
+      "guernsey": 13,
+      "pos": "DEF",
+      "ovr": 84,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_voss_patrick",
+      "name": "Patrick Voss",
+      "club": "FRE",
+      "guernsey": 20,
+      "pos": "FWD",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_amiss_jye",
+      "name": "Jye Amiss",
+      "club": "FRE",
+      "guernsey": 24,
+      "pos": "FWD",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_switkowski_sam",
+      "name": "Sam Switkowski",
+      "club": "FRE",
+      "guernsey": 39,
+      "pos": "DEF",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_wagner_corey",
+      "name": "Corey Wagner",
+      "club": "FRE",
+      "guernsey": 34,
+      "pos": "DEF",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_young_hayden",
+      "name": "Hayden Young",
+      "club": "FRE",
+      "guernsey": 26,
+      "pos": "MID",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_reid_murphy",
+      "name": "Murphy Reid",
+      "club": "FRE",
+      "guernsey": 16,
+      "pos": "FWD",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_johnson_matthew",
+      "name": "Matthew Johnson",
+      "club": "FRE",
+      "guernsey": 44,
+      "pos": "MID",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_frederick_michael",
+      "name": "Michael Frederick",
+      "club": "FRE",
+      "guernsey": 32,
+      "pos": "FWD",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_cox_brennan",
+      "name": "Brennan Cox",
+      "club": "FRE",
+      "guernsey": 36,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_chapman_heath",
+      "name": "Heath Chapman",
+      "club": "FRE",
+      "guernsey": 5,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mcvee_judd",
+      "name": "Judd McVee",
+      "club": "FRE",
+      "guernsey": 17,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_worner_karl",
+      "name": "Karl Worner",
+      "club": "FRE",
+      "guernsey": 23,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_erasmus_neil",
+      "name": "Neil Erasmus",
+      "club": "FRE",
+      "guernsey": 28,
+      "pos": "MID",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_darcy_sean",
+      "name": "Sean Darcy",
+      "club": "FRE",
+      "guernsey": 4,
+      "pos": "RUCK",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_pearce_alex",
+      "name": "Alex Pearce",
+      "club": "FRE",
+      "guernsey": 25,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_cox_mason",
+      "name": "Mason Cox",
+      "club": "FRE",
+      "guernsey": 18,
+      "pos": "RUCK",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_dudley_isaiah",
+      "name": "Isaiah Dudley",
+      "club": "FRE",
+      "guernsey": 43,
+      "pos": "FWD",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mcdonald_oscar",
+      "name": "Oscar McDonald",
+      "club": "FRE",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_sharp_jeremy",
+      "name": "Jeremy Sharp",
+      "club": "FRE",
+      "guernsey": 14,
+      "pos": "MID",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_walker_brandon",
+      "name": "Brandon Walker",
+      "club": "FRE",
+      "guernsey": 31,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_draper_josh",
+      "name": "Josh Draper",
+      "club": "FRE",
+      "guernsey": 37,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_scerri_chris",
+      "name": "Chris Scerri",
+      "club": "FRE",
+      "guernsey": 45,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_sturt_sam",
+      "name": "Sam Sturt",
+      "club": "FRE",
+      "guernsey": 1,
+      "pos": "FWD",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_murray_tobyn",
+      "name": "Tobyn Murray",
+      "club": "FRE",
+      "guernsey": 11,
+      "pos": "FWD",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_simpson_cooper",
+      "name": "Cooper Simpson",
+      "club": "FRE",
+      "guernsey": 29,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_davies_hugh",
+      "name": "Hugh Davies",
+      "club": "FRE",
+      "guernsey": 12,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_meara_jaeger",
+      "name": "Jaeger O'Meara",
+      "club": "FRE",
+      "guernsey": 2,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_sweid_adam",
+      "name": "Adam Sweid",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_riddle_aiden",
+      "name": "Aiden Riddle",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_nicholls_charlie",
+      "name": "Charlie Nicholls",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_carr_jaren",
+      "name": "Jaren Carr",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_kickett_leon",
+      "name": "Leon Kickett",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_murphy_ollie",
+      "name": "Ollie Murphy",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_luke_ryda",
+      "name": "Ryda Luke",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_whan_toby",
+      "name": "Toby Whan",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_yeo_finlay",
+      "name": "Finlay Yeo",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_medved_jake",
+      "name": "Jake Medved",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_johnston_kane",
+      "name": "Kane Johnston",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dimer_george",
+      "name": "George Dimer",
+      "club": "FRE",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_rowell_matt",
+      "name": "Matt Rowell",
+      "club": "GCS",
+      "guernsey": 18,
+      "pos": "MID",
+      "ovr": 94,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_anderson_noah",
+      "name": "Noah Anderson",
+      "club": "GCS",
+      "guernsey": 15,
+      "pos": "MID",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_petracca_christian",
+      "name": "Christian Petracca",
+      "club": "GCS",
+      "guernsey": 3,
+      "pos": "MID",
+      "ovr": 91,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_miller_touk",
+      "name": "Touk Miller",
+      "club": "GCS",
+      "guernsey": 11,
+      "pos": "MID",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_noble_john",
+      "name": "John Noble",
+      "club": "GCS",
+      "guernsey": 2,
+      "pos": "DEF",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_pendlebury_scott",
+      "name": "Scott Pendlebury",
+      "club": "GCS",
+      "guernsey": 10,
+      "pos": "MID",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_rioli_daniel",
+      "name": "Daniel Rioli",
+      "club": "GCS",
+      "guernsey": 17,
+      "pos": "DEF",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_witts_jarrod",
+      "name": "Jarrod Witts",
+      "club": "GCS",
+      "guernsey": 28,
+      "pos": "RUCK",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_powell_wil",
+      "name": "Wil Powell",
+      "club": "GCS",
+      "guernsey": 27,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_long_ben",
+      "name": "Ben Long",
+      "club": "GCS",
+      "guernsey": 22,
+      "pos": "FWD",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_weller_lachie",
+      "name": "Lachie Weller",
+      "club": "GCS",
+      "guernsey": 14,
+      "pos": "DEF",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_uwland_bodhi",
+      "name": "Bodhi Uwland",
+      "club": "GCS",
+      "guernsey": 6,
+      "pos": "DEF",
+      "ovr": 78,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_jeffrey_joel",
+      "name": "Joel Jeffrey",
+      "club": "GCS",
+      "guernsey": 16,
+      "pos": "DEF",
+      "ovr": 78,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_humphrey_bailey",
+      "name": "Bailey Humphrey",
+      "club": "GCS",
+      "guernsey": 19,
+      "pos": "FWD",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_andrew_mac",
+      "name": "Mac Andrew",
+      "club": "GCS",
+      "guernsey": 1,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_collins_sam",
+      "name": "Sam Collins",
+      "club": "GCS",
+      "guernsey": 25,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_clohesy_sam",
+      "name": "Sam Clohesy",
+      "club": "GCS",
+      "guernsey": 33,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_holman_nick",
+      "name": "Nick Holman",
+      "club": "GCS",
+      "guernsey": 7,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_davies_alex",
+      "name": "Alex Davies",
+      "club": "GCS",
+      "guernsey": 5,
+      "pos": "MID",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_walter_jed",
+      "name": "Jed Walter",
+      "club": "GCS",
+      "guernsey": 4,
+      "pos": "FWD",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_moyle_ned",
+      "name": "Ned Moyle",
+      "club": "GCS",
+      "guernsey": 23,
+      "pos": "RUCK",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_read_ethan",
+      "name": "Ethan Read",
+      "club": "GCS",
+      "guernsey": 20,
+      "pos": "FWD",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_graham_will",
+      "name": "Will Graham",
+      "club": "GCS",
+      "guernsey": 26,
+      "pos": "FWD",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_uwland_zeke",
+      "name": "Zeke Uwland",
+      "club": "GCS",
+      "guernsey": 32,
+      "pos": "DEF",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ballard_charlie",
+      "name": "Charlie Ballard",
+      "club": "GCS",
+      "guernsey": 10,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_butler_sam",
+      "name": "Sam Butler",
+      "club": "GCS",
+      "guernsey": 30,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ugle_hagan_jamarra",
+      "name": "Jamarra Ugle-Hagan",
+      "club": "GCS",
+      "guernsey": 9,
+      "pos": "FWD",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_addinsall_beau",
+      "name": "Beau Addinsall",
+      "club": "GCS",
+      "guernsey": 38,
+      "pos": "MID",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_rogers_jake",
+      "name": "Jake Rogers",
+      "club": "GCS",
+      "guernsey": 29,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_farrar_jy",
+      "name": "Jy Farrar",
+      "club": "GCS",
+      "guernsey": 50,
+      "pos": "FWD",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_gulbin_lachlan",
+      "name": "Lachlan Gulbin",
+      "club": "GCS",
+      "guernsey": 39,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_adams_oscar",
+      "name": "Oscar Adams",
+      "club": "GCS",
+      "guernsey": 48,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_himmelberg_elliott",
+      "name": "Elliott Himmelberg",
+      "club": "GCS",
+      "guernsey": 34,
+      "pos": "FWD",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_murray_jai",
+      "name": "Jai Murray",
+      "club": "GCS",
+      "guernsey": 35,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_schubert_aidan",
+      "name": "Aidan Schubert",
+      "club": "GCS",
+      "guernsey": 29,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_jepson_ben",
+      "name": "Ben Jepson",
+      "club": "GCS",
+      "guernsey": 44,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_graham_caleb",
+      "name": "Caleb Graham",
+      "club": "GCS",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_patterson_dylan",
+      "name": "Dylan Patterson",
+      "club": "GCS",
+      "guernsey": 30,
+      "pos": "FWD",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_jones_liam",
+      "name": "Liam Jones",
+      "club": "GCS",
+      "guernsey": 19,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lewis_caleb",
+      "name": "Caleb Lewis",
+      "club": "GCS",
+      "guernsey": 45,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_eastham_asher",
+      "name": "Asher Eastham",
+      "club": "GCS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_thomas_avery",
+      "name": "Avery Thomas",
+      "club": "GCS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_bell_cooper",
+      "name": "Cooper Bell",
+      "club": "GCS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_coulson_koby",
+      "name": "Koby Coulson",
+      "club": "GCS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lombard_leonardo",
+      "name": "Leonardo Lombard",
+      "club": "GCS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_knobel_max",
+      "name": "Max Knobel",
+      "club": "GCS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_evans_zak",
+      "name": "Zak Evans",
+      "club": "GCS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_steed_leo",
+      "name": "Leo Steed",
+      "club": "GCS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_smith_bailey",
+      "name": "Bailey Smith",
+      "club": "GEE",
+      "guernsey": 3,
+      "pos": "MID",
+      "ovr": 94,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_greene_toby",
+      "name": "Toby Greene",
+      "club": "GEE",
+      "guernsey": 4,
+      "pos": "FWD",
+      "ovr": 92,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_cameron_jeremy",
+      "name": "Jeremy Cameron",
+      "club": "GEE",
+      "guernsey": 5,
+      "pos": "FWD",
+      "ovr": 90,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_dangerfield_patrick",
+      "name": "Patrick Dangerfield",
+      "club": "GEE",
+      "guernsey": 35,
+      "pos": "FWD",
+      "ovr": 90,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_holmes_max",
+      "name": "Max Holmes",
+      "club": "GEE",
+      "guernsey": 9,
+      "pos": "MID",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_marshall_rowan",
+      "name": "Rowan Marshall",
+      "club": "GEE",
+      "guernsey": 19,
+      "pos": "RUCK",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_blicavs_mark",
+      "name": "Mark Blicavs",
+      "club": "GEE",
+      "guernsey": 46,
+      "pos": "DEF",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_atkins_tom",
+      "name": "Tom Atkins",
+      "club": "GEE",
+      "guernsey": 30,
+      "pos": "MID",
+      "ovr": 85,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_stewart_tom",
+      "name": "Tom Stewart",
+      "club": "GEE",
+      "guernsey": 44,
+      "pos": "DEF",
+      "ovr": 85,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_worpel_james",
+      "name": "James Worpel",
+      "club": "GEE",
+      "guernsey": 29,
+      "pos": "MID",
+      "ovr": 84,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_miers_gryan",
+      "name": "Gryan Miers",
+      "club": "GEE",
+      "guernsey": 32,
+      "pos": "MID",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_mannagh_shaun",
+      "name": "Shaun Mannagh",
+      "club": "GEE",
+      "guernsey": 7,
+      "pos": "FWD",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_neale_shannon",
+      "name": "Shannon Neale",
+      "club": "GEE",
+      "guernsey": 33,
+      "pos": "FWD",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_guthrie_zach",
+      "name": "Zach Guthrie",
+      "club": "GEE",
+      "guernsey": 39,
+      "pos": "DEF",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_humphries_lawson",
+      "name": "Lawson Humphries",
+      "club": "GEE",
+      "guernsey": 17,
+      "pos": "DEF",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_dempsey_ollie",
+      "name": "Ollie Dempsey",
+      "club": "GEE",
+      "guernsey": 28,
+      "pos": "MID",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_henry_oliver",
+      "name": "Oliver Henry",
+      "club": "GEE",
+      "guernsey": 36,
+      "pos": "FWD",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_stanley_rhys",
+      "name": "Rhys Stanley",
+      "club": "GEE",
+      "guernsey": 1,
+      "pos": "RUCK",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_de_koning_sam",
+      "name": "Sam De Koning",
+      "club": "GEE",
+      "guernsey": 16,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_stengle_tyson",
+      "name": "Tyson Stengle",
+      "club": "GEE",
+      "guernsey": 18,
+      "pos": "FWD",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_henry_jack",
+      "name": "Jack Henry",
+      "club": "GEE",
+      "guernsey": 38,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_martin_jack",
+      "name": "Jack Martin",
+      "club": "GEE",
+      "guernsey": 19,
+      "pos": "FWD",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mullin_oisin",
+      "name": "Oisin Mullin",
+      "club": "GEE",
+      "guernsey": 34,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_bruhn_tanner",
+      "name": "Tanner Bruhn",
+      "club": "GEE",
+      "guernsey": 4,
+      "pos": "MID",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_close_brad",
+      "name": "Brad Close",
+      "club": "GEE",
+      "guernsey": 45,
+      "pos": "FWD",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_ridley_jordan",
+      "name": "Jordan Ridley",
+      "club": "GEE",
+      "guernsey": 14,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_kolodjashnij_jake",
+      "name": "Jake Kolodjashnij",
+      "club": "GEE",
+      "guernsey": 8,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_bews_jed",
+      "name": "Jed Bews",
+      "club": "GEE",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_clark_jhye",
+      "name": "Jhye Clark",
+      "club": "GEE",
+      "guernsey": 13,
+      "pos": "DEF",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_polkinghorne_jay",
+      "name": "Jay Polkinghorne",
+      "club": "GEE",
+      "guernsey": 2,
+      "pos": "FWD",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_wiltshire_oliver",
+      "name": "Oliver Wiltshire",
+      "club": "GEE",
+      "guernsey": 21,
+      "pos": "FWD",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_conway_toby",
+      "name": "Toby Conway",
+      "club": "GEE",
+      "guernsey": 6,
+      "pos": "RUCK",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_edwards_mitch",
+      "name": "Mitch Edwards",
+      "club": "GEE",
+      "guernsey": 11,
+      "pos": "RUCK",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_connor_mark",
+      "name": "Mark O'Connor",
+      "club": "GEE",
+      "guernsey": 42,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_sullivan_connor",
+      "name": "Connor O'Sullivan",
+      "club": "GEE",
+      "guernsey": 14,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hofmann_lennox",
+      "name": "Lennox Hofmann",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_driscoll_nicholas",
+      "name": "Nicholas Driscoll",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_burke_cillian",
+      "name": "Cillian Burke",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_barker_harley",
+      "name": "Harley Barker",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_holmes_hunter",
+      "name": "Hunter Holmes",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_molier_jacob",
+      "name": "Jacob Molier",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mellor_jesse",
+      "name": "Jesse Mellor",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_pike_joe",
+      "name": "Joe Pike",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_matofai_forbes_keighton",
+      "name": "Keighton Matofai-Forbes",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_robbins_charlie",
+      "name": "Charlie Robbins",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_downes_max",
+      "name": "Max Downes",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_stevens_zach",
+      "name": "Zach Stevens",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_long_anthony",
+      "name": "Anthony Long",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hicks_lachlan",
+      "name": "Lachlan Hicks",
+      "club": "GEE",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_oliver_clayton",
+      "name": "Clayton Oliver",
+      "club": "GWS",
+      "guernsey": 10,
+      "pos": "MID",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_green_tom",
+      "name": "Tom Green",
+      "club": "GWS",
+      "guernsey": 12,
+      "pos": "MID",
+      "ovr": 92,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_callaghan_finn",
+      "name": "Finn Callaghan",
+      "club": "GWS",
+      "guernsey": 17,
+      "pos": "MID",
+      "ovr": 88,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_ash_lachie",
+      "name": "Lachie Ash",
+      "club": "GWS",
+      "guernsey": 7,
+      "pos": "DEF",
+      "ovr": 88,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_himmelberg_harry",
+      "name": "Harry Himmelberg",
+      "club": "GWS",
+      "guernsey": 27,
+      "pos": "DEF",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_idun_connor",
+      "name": "Connor Idun",
+      "club": "GWS",
+      "guernsey": 39,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_kelly_josh",
+      "name": "Josh Kelly",
+      "club": "GWS",
+      "guernsey": 22,
+      "pos": "MID",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_coniglio_stephen",
+      "name": "Stephen Coniglio",
+      "club": "GWS",
+      "guernsey": 3,
+      "pos": "MID",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_cadman_aaron",
+      "name": "Aaron Cadman",
+      "club": "GWS",
+      "guernsey": 5,
+      "pos": "FWD",
+      "ovr": 78,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_thomas_harvey",
+      "name": "Harvey Thomas",
+      "club": "GWS",
+      "guernsey": 1,
+      "pos": "DEF",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_laverde_jayden",
+      "name": "Jayden Laverde",
+      "club": "GWS",
+      "guernsey": 25,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_taylor_sam",
+      "name": "Sam Taylor",
+      "club": "GWS",
+      "guernsey": 15,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_riccardi_jake",
+      "name": "Jake Riccardi",
+      "club": "GWS",
+      "guernsey": 26,
+      "pos": "FWD",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_daniels_brent",
+      "name": "Brent Daniels",
+      "club": "GWS",
+      "guernsey": 16,
+      "pos": "MID",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_brown_callum",
+      "name": "Callum Brown",
+      "club": "GWS",
+      "guernsey": 46,
+      "pos": "FWD",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_angwin_ryan",
+      "name": "Ryan Angwin",
+      "club": "GWS",
+      "guernsey": 9,
+      "pos": "MID",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_bedford_toby",
+      "name": "Toby Bedford",
+      "club": "GWS",
+      "guernsey": 14,
+      "pos": "FWD",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_fonti_joe",
+      "name": "Joe Fonti",
+      "club": "GWS",
+      "guernsey": 37,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_jones_darcy",
+      "name": "Darcy Jones",
+      "club": "GWS",
+      "guernsey": 2,
+      "pos": "FWD",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_rowston_harry",
+      "name": "Harry Rowston",
+      "club": "GWS",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_buckley_jack",
+      "name": "Jack Buckley",
+      "club": "GWS",
+      "guernsey": 44,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_gothard_phoenix",
+      "name": "Phoenix Gothard",
+      "club": "GWS",
+      "guernsey": 11,
+      "pos": "FWD",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_madden_nick",
+      "name": "Nick Madden",
+      "club": "GWS",
+      "guernsey": 41,
+      "pos": "RUCK",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_gruzewski_max",
+      "name": "Max Gruzewski",
+      "club": "GWS",
+      "guernsey": 35,
+      "pos": "FWD",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_stone_conor",
+      "name": "Conor Stone",
+      "club": "GWS",
+      "guernsey": 18,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_aleer_leek",
+      "name": "Leek Aleer",
+      "club": "GWS",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mcmullin_toby",
+      "name": "Toby McMullin",
+      "club": "GWS",
+      "guernsey": 31,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ough_jack",
+      "name": "Jack Ough",
+      "club": "GWS",
+      "guernsey": 28,
+      "pos": "MID",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_delana_josaia",
+      "name": "Josaia Delana",
+      "club": "GWS",
+      "guernsey": 38,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_angove_cody",
+      "name": "Cody Angove",
+      "club": "GWS",
+      "guernsey": 29,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_leake_james",
+      "name": "James Leake",
+      "club": "GWS",
+      "guernsey": 30,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_oliver_harrison",
+      "name": "Harrison Oliver",
+      "club": "GWS",
+      "guernsey": 19,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hannaford_oliver",
+      "name": "Oliver Hannaford",
+      "club": "GWS",
+      "guernsey": 13,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hamilton_riley",
+      "name": "Riley Hamilton",
+      "club": "GWS",
+      "guernsey": 43,
+      "pos": "FWD",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_bell_james",
+      "name": "James Bell",
+      "club": "GWS",
+      "guernsey": 38,
+      "pos": "FWD",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_davis_finnegan",
+      "name": "Finnegan Davis",
+      "club": "GWS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dawson_kallan",
+      "name": "Kallan Dawson",
+      "club": "GWS",
+      "guernsey": 42,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_smith_logan",
+      "name": "Logan Smith",
+      "club": "GWS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_wardius_nathan",
+      "name": "Nathan Wardius",
+      "club": "GWS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_taylor_oskar",
+      "name": "Oskar Taylor",
+      "club": "GWS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_halloran_xavier",
+      "name": "Xavier O'Halloran",
+      "club": "GWS",
+      "guernsey": 33,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_sousa_andrio",
+      "name": "Andrio Sousa",
+      "club": "GWS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_matthews_ethan",
+      "name": "Ethan Matthews",
+      "club": "GWS",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_marron_jacob",
+      "name": "Jacob Marron",
+      "club": "GWS",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mirkov_alex",
+      "name": "Alex Mirkov",
+      "club": "GWS",
+      "guernsey": 45,
+      "pos": "RUCK",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_eime_jake",
+      "name": "Jake Eime",
+      "club": "GWS",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_newcombe_jai",
+      "name": "Jai Newcombe",
+      "club": "HAW",
+      "guernsey": 3,
+      "pos": "MID",
+      "ovr": 92,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_merrett_zach",
+      "name": "Zach Merrett",
+      "club": "HAW",
+      "guernsey": 7,
+      "pos": "MID",
+      "ovr": 92,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_gunston_jack",
+      "name": "Jack Gunston",
+      "club": "HAW",
+      "guernsey": 19,
+      "pos": "FWD",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_sicily_james",
+      "name": "James Sicily",
+      "club": "HAW",
+      "guernsey": 6,
+      "pos": "DEF",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_impey_jarman",
+      "name": "Jarman Impey",
+      "club": "HAW",
+      "guernsey": 4,
+      "pos": "DEF",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_amon_karl",
+      "name": "Karl Amon",
+      "club": "HAW",
+      "guernsey": 10,
+      "pos": "DEF",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_king_ben",
+      "name": "Ben King",
+      "club": "HAW",
+      "guernsey": 34,
+      "pos": "FWD",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_battle_josh",
+      "name": "Josh Battle",
+      "club": "HAW",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_hardwick_blake",
+      "name": "Blake Hardwick",
+      "club": "HAW",
+      "guernsey": 15,
+      "pos": "DEF",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_ward_josh",
+      "name": "Josh Ward",
+      "club": "HAW",
+      "guernsey": 25,
+      "pos": "MID",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_meek_lloyd",
+      "name": "Lloyd Meek",
+      "club": "HAW",
+      "guernsey": 17,
+      "pos": "RUCK",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_watson_nick",
+      "name": "Nick Watson",
+      "club": "HAW",
+      "guernsey": 5,
+      "pos": "FWD",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_nash_conor",
+      "name": "Conor Nash",
+      "club": "HAW",
+      "guernsey": 11,
+      "pos": "MID",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_moore_dylan",
+      "name": "Dylan Moore",
+      "club": "HAW",
+      "guernsey": 8,
+      "pos": "FWD",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_ginnivan_jack",
+      "name": "Jack Ginnivan",
+      "club": "HAW",
+      "guernsey": 33,
+      "pos": "FWD",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_day_will",
+      "name": "Will Day",
+      "club": "HAW",
+      "guernsey": 12,
+      "pos": "MID",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_chol_mabior",
+      "name": "Mabior Chol",
+      "club": "HAW",
+      "guernsey": 18,
+      "pos": "FWD",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_macdonald_connor",
+      "name": "Connor Macdonald",
+      "club": "HAW",
+      "guernsey": 9,
+      "pos": "FWD",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_weddle_josh",
+      "name": "Josh Weddle",
+      "club": "HAW",
+      "guernsey": 23,
+      "pos": "DEF",
+      "ovr": 78,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_mackenzie_cam",
+      "name": "Cam Mackenzie",
+      "club": "HAW",
+      "guernsey": 28,
+      "pos": "MID",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_morrison_harry",
+      "name": "Harry Morrison",
+      "club": "HAW",
+      "guernsey": 1,
+      "pos": "MID",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_lewis_mitch",
+      "name": "Mitch Lewis",
+      "club": "HAW",
+      "guernsey": 2,
+      "pos": "FWD",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_barrass_tom",
+      "name": "Tom Barrass",
+      "club": "HAW",
+      "guernsey": 37,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_scrimshaw_jack",
+      "name": "Jack Scrimshaw",
+      "club": "HAW",
+      "guernsey": 14,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_reeves_ned",
+      "name": "Ned Reeves",
+      "club": "HAW",
+      "guernsey": 7,
+      "pos": "RUCK",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_dear_calsher",
+      "name": "Calsher Dear",
+      "club": "HAW",
+      "guernsey": 13,
+      "pos": "FWD",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_macdonald_bailey",
+      "name": "Bailey Macdonald",
+      "club": "HAW",
+      "guernsey": 42,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hustwaite_henry",
+      "name": "Henry Hustwaite",
+      "club": "HAW",
+      "guernsey": 44,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_perez_flynn",
+      "name": "Flynn Perez",
+      "club": "HAW",
+      "guernsey": 39,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_goater_josh",
+      "name": "Josh Goater",
+      "club": "HAW",
+      "guernsey": 31,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mraz_noah",
+      "name": "Noah Mraz",
+      "club": "HAW",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_beattie_max",
+      "name": "Max Beattie",
+      "club": "HAW",
+      "guernsey": 40,
+      "pos": "FWD",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dalton_jack",
+      "name": "Jack Dalton",
+      "club": "HAW",
+      "guernsey": 34,
+      "pos": "FWD",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_nairn_cameron",
+      "name": "Cameron Nairn",
+      "club": "HAW",
+      "guernsey": 22,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_blanck_james",
+      "name": "James Blanck",
+      "club": "HAW",
+      "guernsey": 36,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hill_matt",
+      "name": "Matt Hill",
+      "club": "HAW",
+      "guernsey": 41,
+      "pos": "FWD",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_anderson_cody",
+      "name": "Cody Anderson",
+      "club": "HAW",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_uhr_henry_jaime",
+      "name": "Jaime Uhr-Henry",
+      "club": "HAW",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_d_ambrosio_massimo",
+      "name": "Massimo D'Ambrosio",
+      "club": "HAW",
+      "guernsey": 16,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_leray_matthew",
+      "name": "Matthew LeRay",
+      "club": "HAW",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_greeves_oliver",
+      "name": "Oliver Greeves",
+      "club": "HAW",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mccabe_william",
+      "name": "William McCabe",
+      "club": "HAW",
+      "guernsey": 27,
+      "pos": "DEF",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hodge_cooper",
+      "name": "Cooper Hodge",
+      "club": "HAW",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_purcell_oliver",
+      "name": "Oliver Purcell",
+      "club": "HAW",
+      "guernsey": 0,
+      "pos": "RUCK",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_macgowan_albert",
+      "name": "Albert MacGowan",
+      "club": "HAW",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_van_rooyen_benji",
+      "name": "Benji van Rooyen",
+      "club": "HAW",
+      "guernsey": 0,
+      "pos": "RUCK",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_boi_keenan",
+      "name": "Keenan Boi",
+      "club": "HAW",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_gawn_max",
+      "name": "Max Gawn",
+      "club": "MEL",
+      "guernsey": 11,
+      "pos": "RUCK",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_pickett_kysaiah",
+      "name": "Kysaiah Pickett",
+      "club": "MEL",
+      "guernsey": 36,
+      "pos": "FWD",
+      "ovr": 92,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_steele_jack",
+      "name": "Jack Steele",
+      "club": "MEL",
+      "guernsey": 9,
+      "pos": "MID",
+      "ovr": 88,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_salem_christian",
+      "name": "Christian Salem",
+      "club": "MEL",
+      "guernsey": 3,
+      "pos": "DEF",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_bowey_jake",
+      "name": "Jake Bowey",
+      "club": "MEL",
+      "guernsey": 17,
+      "pos": "DEF",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_fritsch_bayley",
+      "name": "Bayley Fritsch",
+      "club": "MEL",
+      "guernsey": 31,
+      "pos": "FWD",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_sparrow_tom",
+      "name": "Tom Sparrow",
+      "club": "MEL",
+      "guernsey": 32,
+      "pos": "MID",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_mihocek_brody",
+      "name": "Brody Mihocek",
+      "club": "MEL",
+      "guernsey": 28,
+      "pos": "FWD",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_langdon_ed",
+      "name": "Ed Langdon",
+      "club": "MEL",
+      "guernsey": 15,
+      "pos": "MID",
+      "ovr": 78,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_van_rooyen_jacob",
+      "name": "Jacob van Rooyen",
+      "club": "MEL",
+      "guernsey": 2,
+      "pos": "FWD",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_petty_harrison",
+      "name": "Harrison Petty",
+      "club": "MEL",
+      "guernsey": 35,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_lever_jake",
+      "name": "Jake Lever",
+      "club": "MEL",
+      "guernsey": 8,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_melksham_jake",
+      "name": "Jake Melksham",
+      "club": "MEL",
+      "guernsey": 18,
+      "pos": "FWD",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_chandler_kade",
+      "name": "Kade Chandler",
+      "club": "MEL",
+      "guernsey": 37,
+      "pos": "FWD",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mcdonald_tom",
+      "name": "Tom McDonald",
+      "club": "MEL",
+      "guernsey": 25,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_windsor_caleb",
+      "name": "Caleb Windsor",
+      "club": "MEL",
+      "guernsey": 6,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_jiath_changkuoth",
+      "name": "Changkuoth Jiath",
+      "club": "MEL",
+      "guernsey": 14,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_may_steven",
+      "name": "Steven May",
+      "club": "MEL",
+      "guernsey": 1,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_langford_harvey",
+      "name": "Harvey Langford",
+      "club": "MEL",
+      "guernsey": 4,
+      "pos": "FWD",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_turner_daniel",
+      "name": "Daniel Turner",
+      "club": "MEL",
+      "guernsey": 10,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_tholstrup_koltyn",
+      "name": "Koltyn Tholstrup",
+      "club": "MEL",
+      "guernsey": 12,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_fitzgerald_joel",
+      "name": "Joel Fitzgerald",
+      "club": "MEL",
+      "guernsey": 47,
+      "pos": "MID",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_howes_blake",
+      "name": "Blake Howes",
+      "club": "MEL",
+      "guernsey": 22,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_sharp_harry",
+      "name": "Harry Sharp",
+      "club": "MEL",
+      "guernsey": 30,
+      "pos": "FWD",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_lindsay_xavier",
+      "name": "Xavier Lindsay",
+      "club": "MEL",
+      "guernsey": 5,
+      "pos": "DEF",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_culley_jai",
+      "name": "Jai Culley",
+      "club": "MEL",
+      "guernsey": 13,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_laurie_bailey",
+      "name": "Bailey Laurie",
+      "club": "MEL",
+      "guernsey": 16,
+      "pos": "FWD",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_heath_max",
+      "name": "Max Heath",
+      "club": "MEL",
+      "guernsey": 27,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_duursma_zane",
+      "name": "Zane Duursma",
+      "club": "MEL",
+      "guernsey": 7,
+      "pos": "FWD",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_pickett_latrelle",
+      "name": "Latrelle Pickett",
+      "club": "MEL",
+      "guernsey": 33,
+      "pos": "FWD",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mcadam_shane",
+      "name": "Shane McAdam",
+      "club": "MEL",
+      "guernsey": 23,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_campbell_tom",
+      "name": "Tom Campbell",
+      "club": "MEL",
+      "guernsey": 38,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_johnson_aidan",
+      "name": "Aidan Johnson",
+      "club": "MEL",
+      "guernsey": 42,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_moniz_wakefield_andy",
+      "name": "Andy Moniz-Wakefield",
+      "club": "MEL",
+      "guernsey": 45,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_henderson_jack",
+      "name": "Jack Henderson",
+      "club": "MEL",
+      "guernsey": 43,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ryan_bodie",
+      "name": "Bodie Ryan",
+      "club": "MEL",
+      "guernsey": 26,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_cooke_lukas",
+      "name": "Lukas Cooke",
+      "club": "MEL",
+      "guernsey": 46,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_kentfield_luker",
+      "name": "Luker Kentfield",
+      "club": "MEL",
+      "guernsey": 44,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mclachlan_will",
+      "name": "Will McLachlan",
+      "club": "MEL",
+      "guernsey": 28,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_taylor_xavier",
+      "name": "Xavier Taylor",
+      "club": "MEL",
+      "guernsey": 19,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_adams_jed",
+      "name": "Jed Adams",
+      "club": "MEL",
+      "guernsey": 26,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_white_kalani",
+      "name": "Kalani White",
+      "club": "MEL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_jefferson_matt",
+      "name": "Matt Jefferson",
+      "club": "MEL",
+      "guernsey": 21,
+      "pos": "FWD",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_berry_oscar",
+      "name": "Oscar Berry",
+      "club": "MEL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_cross_patty",
+      "name": "Patty Cross",
+      "club": "MEL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mentha_ricky",
+      "name": "Ricky Mentha",
+      "club": "MEL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_onley_riley",
+      "name": "Riley Onley",
+      "club": "MEL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_matthews_thomas",
+      "name": "Thomas Matthews",
+      "club": "MEL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mapley_max",
+      "name": "Max Mapley",
+      "club": "MEL",
+      "guernsey": 0,
+      "pos": "RUCK",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_sullivan_kaie",
+      "name": "Kaie Sullivan",
+      "club": "MEL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_forster_ben",
+      "name": "Ben Forster",
+      "club": "MEL",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_burrows_lachlan",
+      "name": "Lachlan Burrows",
+      "club": "MEL",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_harris_mitch",
+      "name": "Mitch Harris",
+      "club": "MEL",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_sheezel_harry",
+      "name": "Harry Sheezel",
+      "club": "NTH",
+      "guernsey": 3,
+      "pos": "MID",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_davies_uniacke_luke",
+      "name": "Luke Davies-Uniacke",
+      "club": "NTH",
+      "guernsey": 9,
+      "pos": "MID",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_parker_luke",
+      "name": "Luke Parker",
+      "club": "NTH",
+      "guernsey": 26,
+      "pos": "MID",
+      "ovr": 88,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_blakey_nick",
+      "name": "Nick Blakey",
+      "club": "NTH",
+      "guernsey": 22,
+      "pos": "DEF",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_xerri_tristan",
+      "name": "Tristan Xerri",
+      "club": "NTH",
+      "guernsey": 38,
+      "pos": "RUCK",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_daniel_caleb",
+      "name": "Caleb Daniel",
+      "club": "NTH",
+      "guernsey": 5,
+      "pos": "DEF",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_simpkin_jy",
+      "name": "Jy Simpkin",
+      "club": "NTH",
+      "guernsey": 12,
+      "pos": "MID",
+      "ovr": 84,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_darling_jack",
+      "name": "Jack Darling",
+      "club": "NTH",
+      "guernsey": 27,
+      "pos": "FWD",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_larkey_nick",
+      "name": "Nick Larkey",
+      "club": "NTH",
+      "guernsey": 20,
+      "pos": "FWD",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_mckercher_colby",
+      "name": "Colby McKercher",
+      "club": "NTH",
+      "guernsey": 10,
+      "pos": "DEF",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_curtis_paul",
+      "name": "Paul Curtis",
+      "club": "NTH",
+      "guernsey": 25,
+      "pos": "FWD",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_mcdonald_luke",
+      "name": "Luke McDonald",
+      "club": "NTH",
+      "guernsey": 11,
+      "pos": "DEF",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_powell_tom",
+      "name": "Tom Powell",
+      "club": "NTH",
+      "guernsey": 24,
+      "pos": "MID",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_zurhaar_cameron",
+      "name": "Cameron Zurhaar",
+      "club": "NTH",
+      "guernsey": 44,
+      "pos": "FWD",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_wardlaw_george",
+      "name": "George Wardlaw",
+      "club": "NTH",
+      "guernsey": 6,
+      "pos": "MID",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_spargo_charlie",
+      "name": "Charlie Spargo",
+      "club": "NTH",
+      "guernsey": 13,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_stephens_dylan",
+      "name": "Dylan Stephens",
+      "club": "NTH",
+      "guernsey": 15,
+      "pos": "MID",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_corr_aidan",
+      "name": "Aidan Corr",
+      "club": "NTH",
+      "guernsey": 4,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_trembath_cooper",
+      "name": "Cooper Trembath",
+      "club": "NTH",
+      "guernsey": 47,
+      "pos": "FWD",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_comben_charlie",
+      "name": "Charlie Comben",
+      "club": "NTH",
+      "guernsey": 30,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_logue_griffin",
+      "name": "Griffin Logue",
+      "club": "NTH",
+      "guernsey": 19,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_tsatas_elijah",
+      "name": "Elijah Tsatas",
+      "club": "NTH",
+      "guernsey": 5,
+      "pos": "MID",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_blamires_tom",
+      "name": "Tom Blamires",
+      "club": "NTH",
+      "guernsey": 39,
+      "pos": "MID",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_fisher_zac",
+      "name": "Zac Fisher",
+      "club": "NTH",
+      "guernsey": 16,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_scott_bailey",
+      "name": "Bailey Scott",
+      "club": "NTH",
+      "guernsey": 8,
+      "pos": "DEF",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_konstanty_jacob",
+      "name": "Jacob Konstanty",
+      "club": "NTH",
+      "guernsey": 41,
+      "pos": "DEF",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_hardeman_riley",
+      "name": "Riley Hardeman",
+      "club": "NTH",
+      "guernsey": 17,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_pink_toby",
+      "name": "Toby Pink",
+      "club": "NTH",
+      "guernsey": 32,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_coleman_jones_callum",
+      "name": "Callum Coleman-Jones",
+      "club": "NTH",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_harvey_cooper",
+      "name": "Cooper Harvey",
+      "club": "NTH",
+      "guernsey": 37,
+      "pos": "FWD",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ryan_samson",
+      "name": "Samson Ryan",
+      "club": "NTH",
+      "guernsey": 32,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_joyce_darragh",
+      "name": "Darragh Joyce",
+      "club": "NTH",
+      "guernsey": 41,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dawson_wil",
+      "name": "Wil Dawson",
+      "club": "NTH",
+      "guernsey": 18,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_banch_zac",
+      "name": "Zac Banch",
+      "club": "NTH",
+      "guernsey": 45,
+      "pos": "FWD",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_archer_jackson",
+      "name": "Jackson Archer",
+      "club": "NTH",
+      "guernsey": 34,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dovaston_lachy",
+      "name": "Lachy Dovaston",
+      "club": "NTH",
+      "guernsey": 1,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_goad_taylor",
+      "name": "Taylor Goad",
+      "club": "NTH",
+      "guernsey": 22,
+      "pos": "RUCK",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_george_brayden",
+      "name": "Brayden George",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mikunda_hugo",
+      "name": "Hugo Mikunda",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_brewer_lachy",
+      "name": "Lachy Brewer",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_urquhart_luke",
+      "name": "Luke Urquhart",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_griffin_ollie",
+      "name": "Ollie Griffin",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_stevens_river",
+      "name": "River Stevens",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hansen_jnr_robert",
+      "name": "Robert Hansen Jnr",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_thredgold_blake",
+      "name": "Blake Thredgold",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_whitlock_matt",
+      "name": "Matt Whitlock",
+      "club": "NTH",
+      "guernsey": 35,
+      "pos": "FWD",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_sullivan_finn",
+      "name": "Finn O'Sullivan",
+      "club": "NTH",
+      "guernsey": 2,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_griffin_oliver",
+      "name": "Oliver Griffin",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mccartney_aidan",
+      "name": "Aidan McCartney",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_gale_george",
+      "name": "George Gale",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_marsic_seb",
+      "name": "Seb Marsic",
+      "club": "NTH",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_horne_francis_jason",
+      "name": "Jason Horne-Francis",
+      "club": "PTA",
+      "guernsey": 18,
+      "pos": "FWD",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_rozee_connor",
+      "name": "Connor Rozee",
+      "club": "PTA",
+      "guernsey": 1,
+      "pos": "MID",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_wines_ollie",
+      "name": "Ollie Wines",
+      "club": "PTA",
+      "guernsey": 16,
+      "pos": "MID",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_georgiades_mitch",
+      "name": "Mitch Georgiades",
+      "club": "PTA",
+      "guernsey": 19,
+      "pos": "FWD",
+      "ovr": 84,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_farrell_kane",
+      "name": "Kane Farrell",
+      "club": "PTA",
+      "guernsey": 6,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_bergman_miles",
+      "name": "Miles Bergman",
+      "club": "PTA",
+      "guernsey": 14,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_drew_willem",
+      "name": "Willem Drew",
+      "club": "PTA",
+      "guernsey": 28,
+      "pos": "MID",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_aliir_aliir",
+      "name": "Aliir Aliir",
+      "club": "PTA",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_richards_joe",
+      "name": "Joe Richards",
+      "club": "PTA",
+      "guernsey": 35,
+      "pos": "DEF",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_sweet_jordon",
+      "name": "Jordon Sweet",
+      "club": "PTA",
+      "guernsey": 24,
+      "pos": "RUCK",
+      "ovr": 78,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_burgoyne_jase",
+      "name": "Jase Burgoyne",
+      "club": "PTA",
+      "guernsey": 7,
+      "pos": "MID",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_byrne_jones_darcy",
+      "name": "Darcy Byrne-Jones",
+      "club": "PTA",
+      "guernsey": 33,
+      "pos": "FWD",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mead_jackson",
+      "name": "Jackson Mead",
+      "club": "PTA",
+      "guernsey": 3,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_powell_pepper_sam",
+      "name": "Sam Powell-Pepper",
+      "club": "PTA",
+      "guernsey": 2,
+      "pos": "FWD",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_durdin_corey",
+      "name": "Corey Durdin",
+      "club": "PTA",
+      "guernsey": 44,
+      "pos": "FWD",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_wehr_jacob",
+      "name": "Jacob Wehr",
+      "club": "PTA",
+      "guernsey": 15,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_jones_lachie",
+      "name": "Lachie Jones",
+      "club": "PTA",
+      "guernsey": 34,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_ratugolea_esava",
+      "name": "Esava Ratugolea",
+      "club": "PTA",
+      "guernsey": 27,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_evans_logan",
+      "name": "Logan Evans",
+      "club": "PTA",
+      "guernsey": 22,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_berry_joe",
+      "name": "Joe Berry",
+      "club": "PTA",
+      "guernsey": 5,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_brodie_will",
+      "name": "Will Brodie",
+      "club": "PTA",
+      "guernsey": 23,
+      "pos": "MID",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_lukosius_jack",
+      "name": "Jack Lukosius",
+      "club": "PTA",
+      "guernsey": 12,
+      "pos": "FWD",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_moraes_christian",
+      "name": "Christian Moraes",
+      "club": "PTA",
+      "guernsey": 11,
+      "pos": "DEF",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_zerk_thatcher_brandon",
+      "name": "Brandon Zerk-Thatcher",
+      "club": "PTA",
+      "guernsey": 25,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_visentini_dante",
+      "name": "Dante Visentini",
+      "club": "PTA",
+      "guernsey": 38,
+      "pos": "RUCK",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mackinlay_ewan",
+      "name": "Ewan Mackinlay",
+      "club": "PTA",
+      "guernsey": 31,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_whitlock_jack",
+      "name": "Jack Whitlock",
+      "club": "PTA",
+      "guernsey": 17,
+      "pos": "FWD",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_pedlar_luke",
+      "name": "Luke Pedlar",
+      "club": "PTA",
+      "guernsey": 10,
+      "pos": "FWD",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_marshall_todd",
+      "name": "Todd Marshall",
+      "club": "PTA",
+      "guernsey": 4,
+      "pos": "FWD",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_soldo_ivan",
+      "name": "Ivan Soldo",
+      "club": "PTA",
+      "guernsey": 13,
+      "pos": "RUCK",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lai_josh",
+      "name": "Josh Lai",
+      "club": "PTA",
+      "guernsey": 43,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_sinn_josh",
+      "name": "Josh Sinn",
+      "club": "PTA",
+      "guernsey": 8,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_watkins_jack",
+      "name": "Jack Watkins",
+      "club": "PTA",
+      "guernsey": 37,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lorenz_will",
+      "name": "Will Lorenz",
+      "club": "PTA",
+      "guernsey": 36,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_liddy_mani",
+      "name": "Mani Liddy",
+      "club": "PTA",
+      "guernsey": 50,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lord_ollie",
+      "name": "Ollie Lord",
+      "club": "PTA",
+      "guernsey": 30,
+      "pos": "FWD",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_keeler_isaac",
+      "name": "Isaac Keeler",
+      "club": "PTA",
+      "guernsey": 17,
+      "pos": "FWD",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_bamert_xavier",
+      "name": "Xavier Bamert",
+      "club": "PTA",
+      "guernsey": 46,
+      "pos": "FWD",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_van_wyk_alex",
+      "name": "Alex Van Wyk",
+      "club": "PTA",
+      "guernsey": 47,
+      "pos": "RUCK",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_zadow_mitch",
+      "name": "Mitch Zadow",
+      "club": "PTA",
+      "guernsey": 39,
+      "pos": "FWD",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_anastasopoulos_tom",
+      "name": "Tom Anastasopoulos",
+      "club": "PTA",
+      "guernsey": 29,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_brien_balyn",
+      "name": "Balyn O'Brien",
+      "club": "PTA",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_barrett_benny",
+      "name": "Benny Barrett",
+      "club": "PTA",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ramm_harrison",
+      "name": "Harrison Ramm",
+      "club": "PTA",
+      "guernsey": 32,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_moss_jacob",
+      "name": "Jacob Moss",
+      "club": "PTA",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_cochrane_tom",
+      "name": "Tom Cochrane",
+      "club": "PTA",
+      "guernsey": 26,
+      "pos": "FWD",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_patterson_gabe",
+      "name": "Gabe Patterson",
+      "club": "PTA",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_white_angus",
+      "name": "Angus White",
+      "club": "PTA",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_malady_wil",
+      "name": "Wil Malady",
+      "club": "PTA",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_snell_clancy",
+      "name": "Clancy Snell",
+      "club": "PTA",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_cochrane_dougie",
+      "name": "Dougie Cochrane",
+      "club": "PTA",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_antrobus_wil",
+      "name": "Wil Antrobus",
+      "club": "PTA",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_taranto_tim",
+      "name": "Tim Taranto",
+      "club": "RIC",
+      "guernsey": 14,
+      "pos": "MID",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_hopper_jacob",
+      "name": "Jacob Hopper",
+      "club": "RIC",
+      "guernsey": 2,
+      "pos": "MID",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_nankervis_toby",
+      "name": "Toby Nankervis",
+      "club": "RIC",
+      "guernsey": 25,
+      "pos": "RUCK",
+      "ovr": 85,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_short_jayden",
+      "name": "Jayden Short",
+      "club": "RIC",
+      "guernsey": 15,
+      "pos": "DEF",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_vlastuin_nick",
+      "name": "Nick Vlastuin",
+      "club": "RIC",
+      "guernsey": 1,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_prestia_dion",
+      "name": "Dion Prestia",
+      "club": "RIC",
+      "guernsey": 3,
+      "pos": "MID",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_ross_jack",
+      "name": "Jack Ross",
+      "club": "RIC",
+      "guernsey": 5,
+      "pos": "MID",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_briggs_kieren",
+      "name": "Kieren Briggs",
+      "club": "RIC",
+      "guernsey": 32,
+      "pos": "RUCK",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_lynch_tom",
+      "name": "Tom Lynch",
+      "club": "RIC",
+      "guernsey": 19,
+      "pos": "FWD",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_balta_noah",
+      "name": "Noah Balta",
+      "club": "RIC",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_broad_nathan",
+      "name": "Nathan Broad",
+      "club": "RIC",
+      "guernsey": 35,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_banks_sam",
+      "name": "Sam Banks",
+      "club": "RIC",
+      "guernsey": 6,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_ralphsmith_hugo",
+      "name": "Hugo Ralphsmith",
+      "club": "RIC",
+      "guernsey": 13,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_campbell_seth",
+      "name": "Seth Campbell",
+      "club": "RIC",
+      "guernsey": 44,
+      "pos": "FWD",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_brown_tom",
+      "name": "Tom Brown",
+      "club": "RIC",
+      "guernsey": 30,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_sonsie_tyler",
+      "name": "Tyler Sonsie",
+      "club": "RIC",
+      "guernsey": 40,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_miller_ben",
+      "name": "Ben Miller",
+      "club": "RIC",
+      "guernsey": 12,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mansell_rhyan",
+      "name": "Rhyan Mansell",
+      "club": "RIC",
+      "guernsey": 7,
+      "pos": "FWD",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_trezise_james",
+      "name": "James Trezise",
+      "club": "RIC",
+      "guernsey": 36,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mcauliffe_kane",
+      "name": "Kane McAuliffe",
+      "club": "RIC",
+      "guernsey": 28,
+      "pos": "MID",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_retschko_patrick",
+      "name": "Patrick Retschko",
+      "club": "RIC",
+      "guernsey": 33,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_lalor_sam",
+      "name": "Sam Lalor",
+      "club": "RIC",
+      "guernsey": 4,
+      "pos": "FWD",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_trainor_luke",
+      "name": "Luke Trainor",
+      "club": "RIC",
+      "guernsey": 11,
+      "pos": "DEF",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_cumming_sam",
+      "name": "Sam Cumming",
+      "club": "RIC",
+      "guernsey": 22,
+      "pos": "DEF",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_hotton_taj",
+      "name": "Taj Hotton",
+      "club": "RIC",
+      "guernsey": 10,
+      "pos": "DEF",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_rioli_maurice",
+      "name": "Maurice Rioli",
+      "club": "RIC",
+      "guernsey": 17,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lefau_mykelti",
+      "name": "Mykelti Lefau",
+      "club": "RIC",
+      "guernsey": 42,
+      "pos": "FWD",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_grlj_sam",
+      "name": "Sam Grlj",
+      "club": "RIC",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_green_steely",
+      "name": "Steely Green",
+      "club": "RIC",
+      "guernsey": 48,
+      "pos": "FWD",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hayes_brown_oliver",
+      "name": "Oliver Hayes-Brown",
+      "club": "RIC",
+      "guernsey": 47,
+      "pos": "MID",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_faull_jonty",
+      "name": "Jonty Faull",
+      "club": "RIC",
+      "guernsey": 8,
+      "pos": "FWD",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_alger_jasper",
+      "name": "Jasper Alger",
+      "club": "RIC",
+      "guernsey": 29,
+      "pos": "FWD",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_clarke_judson",
+      "name": "Judson Clarke",
+      "club": "RIC",
+      "guernsey": 23,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_annand_kye",
+      "name": "Kye Annand",
+      "club": "RIC",
+      "guernsey": 41,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_sims_tom",
+      "name": "Tom Sims",
+      "club": "RIC",
+      "guernsey": 38,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_gray_campbell",
+      "name": "Campbell Gray",
+      "club": "RIC",
+      "guernsey": 50,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_armstrong_harry",
+      "name": "Harry Armstrong",
+      "club": "RIC",
+      "guernsey": 34,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_gibcus_josh",
+      "name": "Josh Gibcus",
+      "club": "RIC",
+      "guernsey": 18,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_smith_kaleb",
+      "name": "Kaleb Smith",
+      "club": "RIC",
+      "guernsey": 49,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_fawcett_liam",
+      "name": "Liam Fawcett",
+      "club": "RIC",
+      "guernsey": 43,
+      "pos": "FWD",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_roberts_thomson_noah",
+      "name": "Noah Roberts-Thomson",
+      "club": "RIC",
+      "guernsey": 27,
+      "pos": "FWD",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_carr_paddy",
+      "name": "Paddy Carr",
+      "club": "RIC",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_burton_tom",
+      "name": "Tom Burton",
+      "club": "RIC",
+      "guernsey": 45,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_peucker_zane",
+      "name": "Zane Peucker",
+      "club": "RIC",
+      "guernsey": 26,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_driscoll_nathan",
+      "name": "Nathan O'Driscoll",
+      "club": "RIC",
+      "guernsey": 30,
+      "pos": "MID",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_smillie_josh",
+      "name": "Josh Smillie",
+      "club": "RIC",
+      "guernsey": 12,
+      "pos": "MID",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_maynard_cam",
+      "name": "Cam Maynard",
+      "club": "RIC",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_carr_patrick",
+      "name": "Patrick Carr",
+      "club": "RIC",
+      "guernsey": 0,
+      "pos": "RUCK",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_boyle_evan",
+      "name": "Evan Boyle",
+      "club": "RIC",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_franz_harry",
+      "name": "Harry Franz",
+      "club": "RIC",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_williams_noah",
+      "name": "Noah Williams",
+      "club": "RIC",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_butler_arki",
+      "name": "Arki Butler",
+      "club": "RIC",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_van_hattum_harry",
+      "name": "Harry Van Hattum",
+      "club": "RIC",
+      "guernsey": 0,
+      "pos": "RUCK",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_wanganeen_milera_nasiah",
+      "name": "Nasiah Wanganeen-Milera",
+      "club": "STK",
+      "guernsey": 7,
+      "pos": "DEF",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_macrae_jack",
+      "name": "Jack Macrae",
+      "club": "STK",
+      "guernsey": 6,
+      "pos": "MID",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_sinclair_jack",
+      "name": "Jack Sinclair",
+      "club": "STK",
+      "guernsey": 35,
+      "pos": "DEF",
+      "ovr": 88,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_stringer_jake",
+      "name": "Jake Stringer",
+      "club": "STK",
+      "guernsey": 20,
+      "pos": "FWD",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_wilkie_callum",
+      "name": "Callum Wilkie",
+      "club": "STK",
+      "guernsey": 44,
+      "pos": "DEF",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_de_koning_tom",
+      "name": "Tom De Koning",
+      "club": "STK",
+      "guernsey": 21,
+      "pos": "RUCK",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_hill_brad",
+      "name": "Brad Hill",
+      "club": "STK",
+      "guernsey": 8,
+      "pos": "MID",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_garcia_hugo",
+      "name": "Hugo Garcia",
+      "club": "STK",
+      "guernsey": 34,
+      "pos": "MID",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_higgins_jack",
+      "name": "Jack Higgins",
+      "club": "STK",
+      "guernsey": 1,
+      "pos": "FWD",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_windhager_marcus",
+      "name": "Marcus Windhager",
+      "club": "STK",
+      "guernsey": 2,
+      "pos": "MID",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_hall_max",
+      "name": "Max Hall",
+      "club": "STK",
+      "guernsey": 40,
+      "pos": "FWD",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_flanders_sam",
+      "name": "Sam Flanders",
+      "club": "STK",
+      "guernsey": 9,
+      "pos": "MID",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_silvagni_jack",
+      "name": "Jack Silvagni",
+      "club": "STK",
+      "guernsey": 3,
+      "pos": "DEF",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_owens_mitch",
+      "name": "Mitch Owens",
+      "club": "STK",
+      "guernsey": 10,
+      "pos": "FWD",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_ryan_liam",
+      "name": "Liam Ryan",
+      "club": "STK",
+      "guernsey": 31,
+      "pos": "FWD",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_sharman_cooper",
+      "name": "Cooper Sharman",
+      "club": "STK",
+      "guernsey": 43,
+      "pos": "FWD",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_wilson_darcy",
+      "name": "Darcy Wilson",
+      "club": "STK",
+      "guernsey": 22,
+      "pos": "FWD",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_wood_mason",
+      "name": "Mason Wood",
+      "club": "STK",
+      "guernsey": 32,
+      "pos": "FWD",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_phillipou_mattaes",
+      "name": "Mattaes Phillipou",
+      "club": "STK",
+      "guernsey": 25,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_byrnes_ryan",
+      "name": "Ryan Byrnes",
+      "club": "STK",
+      "guernsey": 13,
+      "pos": "MID",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_clark_hunter",
+      "name": "Hunter Clark",
+      "club": "STK",
+      "guernsey": 11,
+      "pos": "MID",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_stocker_liam",
+      "name": "Liam Stocker",
+      "club": "STK",
+      "guernsey": 14,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_caminiti_anthony",
+      "name": "Anthony Caminiti",
+      "club": "STK",
+      "guernsey": 47,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_boxshall_hugh",
+      "name": "Hugh Boxshall",
+      "club": "STK",
+      "guernsey": 38,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_butler_dan",
+      "name": "Dan Butler",
+      "club": "STK",
+      "guernsey": 16,
+      "pos": "FWD",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_howard_dougal",
+      "name": "Dougal Howard",
+      "club": "STK",
+      "guernsey": 20,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_carroll_jack",
+      "name": "Jack Carroll",
+      "club": "STK",
+      "guernsey": 18,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lake_campbell",
+      "name": "Campbell Lake",
+      "club": "STK",
+      "guernsey": 39,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dow_paddy",
+      "name": "Paddy Dow",
+      "club": "STK",
+      "guernsey": 15,
+      "pos": "MID",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_tauru_alix",
+      "name": "Alix Tauru",
+      "club": "STK",
+      "guernsey": 26,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_henry_liam",
+      "name": "Liam Henry",
+      "club": "STK",
+      "guernsey": 23,
+      "pos": "FWD",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_travaglia_tobie",
+      "name": "Tobie Travaglia",
+      "club": "STK",
+      "guernsey": 5,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hastie_angus",
+      "name": "Angus Hastie",
+      "club": "STK",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_marshall_sam",
+      "name": "Sam Marshall",
+      "club": "STK",
+      "guernsey": 20,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_king_max",
+      "name": "Max King",
+      "club": "STK",
+      "guernsey": 12,
+      "pos": "FWD",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_ramsden_max",
+      "name": "Max Ramsden",
+      "club": "STK",
+      "guernsey": 38,
+      "pos": "FWD",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_banfield_charlie",
+      "name": "Charlie Banfield",
+      "club": "STK",
+      "guernsey": 36,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_collard_lance",
+      "name": "Lance Collard",
+      "club": "STK",
+      "guernsey": 4,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_armstrong_eamonn",
+      "name": "Eamonn Armstrong",
+      "club": "STK",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_barrat_james",
+      "name": "James Barrat",
+      "club": "STK",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mcdonald_kobe",
+      "name": "Kobe McDonald",
+      "club": "STK",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_fincher_kye",
+      "name": "Kye Fincher",
+      "club": "STK",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_said_patrick",
+      "name": "Patrick Said",
+      "club": "STK",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dodson_alex",
+      "name": "Alex Dodson",
+      "club": "STK",
+      "guernsey": 30,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_connell_liam",
+      "name": "Liam O'Connell",
+      "club": "STK",
+      "guernsey": 45,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_teixeira_gus",
+      "name": "Gus Teixeira",
+      "club": "STK",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_houndsome_lewis",
+      "name": "Lewis Houndsome",
+      "club": "STK",
+      "guernsey": 0,
+      "pos": "RUCK",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_bradley_tyson",
+      "name": "Tyson Bradley",
+      "club": "STK",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_grundy_brodie",
+      "name": "Brodie Grundy",
+      "club": "SYD",
+      "guernsey": 4,
+      "pos": "RUCK",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_heeney_isaac",
+      "name": "Isaac Heeney",
+      "club": "SYD",
+      "guernsey": 5,
+      "pos": "FWD",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_warner_chad",
+      "name": "Chad Warner",
+      "club": "SYD",
+      "guernsey": 1,
+      "pos": "FWD",
+      "ovr": 90,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_gulden_errol",
+      "name": "Errol Gulden",
+      "club": "SYD",
+      "guernsey": 21,
+      "pos": "MID",
+      "ovr": 90,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_curnow_charlie",
+      "name": "Charlie Curnow",
+      "club": "SYD",
+      "guernsey": 35,
+      "pos": "FWD",
+      "ovr": 88,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_mills_callum",
+      "name": "Callum Mills",
+      "club": "SYD",
+      "guernsey": 14,
+      "pos": "DEF",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_papley_tom",
+      "name": "Tom Papley",
+      "club": "SYD",
+      "guernsey": 11,
+      "pos": "FWD",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_jordon_james",
+      "name": "James Jordon",
+      "club": "SYD",
+      "guernsey": 17,
+      "pos": "DEF",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_rowbottom_james",
+      "name": "James Rowbottom",
+      "club": "SYD",
+      "guernsey": 8,
+      "pos": "MID",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_mcinerney_justin",
+      "name": "Justin McInerney",
+      "club": "SYD",
+      "guernsey": 27,
+      "pos": "MID",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_roberts_matty",
+      "name": "Matty Roberts",
+      "club": "SYD",
+      "guernsey": 34,
+      "pos": "DEF",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_mccartin_tom",
+      "name": "Tom McCartin",
+      "club": "SYD",
+      "guernsey": 30,
+      "pos": "DEF",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_lloyd_jake",
+      "name": "Jake Lloyd",
+      "club": "SYD",
+      "guernsey": 44,
+      "pos": "MID",
+      "ovr": 78,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_campbell_braeden",
+      "name": "Braeden Campbell",
+      "club": "SYD",
+      "guernsey": 16,
+      "pos": "DEF",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_rampe_dane",
+      "name": "Dane Rampe",
+      "club": "SYD",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_sheldrick_angus",
+      "name": "Angus Sheldrick",
+      "club": "SYD",
+      "guernsey": 12,
+      "pos": "MID",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_wicks_sam",
+      "name": "Sam Wicks",
+      "club": "SYD",
+      "guernsey": 15,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_adams_taylor",
+      "name": "Taylor Adams",
+      "club": "SYD",
+      "guernsey": 3,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mcdonald_logan",
+      "name": "Logan McDonald",
+      "club": "SYD",
+      "guernsey": 6,
+      "pos": "FWD",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_bice_riley",
+      "name": "Riley Bice",
+      "club": "SYD",
+      "guernsey": 26,
+      "pos": "DEF",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mclean_hayden",
+      "name": "Hayden McLean",
+      "club": "SYD",
+      "guernsey": 2,
+      "pos": "FWD",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_serong_jai",
+      "name": "Jai Serong",
+      "club": "SYD",
+      "guernsey": 13,
+      "pos": "MID",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_melican_lewis",
+      "name": "Lewis Melican",
+      "club": "SYD",
+      "guernsey": 43,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_ladhams_peter",
+      "name": "Peter Ladhams",
+      "club": "SYD",
+      "guernsey": 19,
+      "pos": "MID",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_cleary_caiden",
+      "name": "Caiden Cleary",
+      "club": "SYD",
+      "guernsey": 33,
+      "pos": "DEF",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hamling_joel",
+      "name": "Joel Hamling",
+      "club": "SYD",
+      "guernsey": 29,
+      "pos": "DEF",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_warner_corey",
+      "name": "Corey Warner",
+      "club": "SYD",
+      "guernsey": 37,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_rosas_malcolm",
+      "name": "Malcolm Rosas",
+      "club": "SYD",
+      "guernsey": 10,
+      "pos": "FWD",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_cootee_billy",
+      "name": "Billy Cootee",
+      "club": "SYD",
+      "guernsey": 25,
+      "pos": "FWD",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_knevitt_mitch",
+      "name": "Mitch Knevitt",
+      "club": "SYD",
+      "guernsey": 10,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_kyle_harry",
+      "name": "Harry Kyle",
+      "club": "SYD",
+      "guernsey": 32,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dattoli_jesse",
+      "name": "Jesse Dattoli",
+      "club": "SYD",
+      "guernsey": 9,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_edwards_will",
+      "name": "Will Edwards",
+      "club": "SYD",
+      "guernsey": 28,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hanily_tom",
+      "name": "Tom Hanily",
+      "club": "SYD",
+      "guernsey": 40,
+      "pos": "FWD",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_bowman_ned",
+      "name": "Ned Bowman",
+      "club": "SYD",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_chamberlain_noah",
+      "name": "Noah Chamberlain",
+      "club": "SYD",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_phillipou_jevan",
+      "name": "Jevan Phillipou",
+      "club": "SYD",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hetherton_liam",
+      "name": "Liam Hetherton",
+      "club": "SYD",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_green_william",
+      "name": "William Green",
+      "club": "SYD",
+      "guernsey": 45,
+      "pos": "RUCK",
+      "ovr": 59,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_king_syd_max",
+      "name": "Max King (SYD)",
+      "club": "SYD",
+      "guernsey": 36,
+      "pos": "FWD",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_snell_patrick",
+      "name": "Patrick Snell",
+      "club": "SYD",
+      "guernsey": 41,
+      "pos": "DEF",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_andrew_riak",
+      "name": "Riak Andrew",
+      "club": "SYD",
+      "guernsey": 40,
+      "pos": "DEF",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_wright_brady",
+      "name": "Brady Wright",
+      "club": "SYD",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mcgroder_mason",
+      "name": "Mason McGroder",
+      "club": "SYD",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_murray_caylen",
+      "name": "Caylen Murray",
+      "club": "SYD",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_bontempelli_marcus",
+      "name": "Marcus Bontempelli",
+      "club": "WBD",
+      "guernsey": 4,
+      "pos": "FWD",
+      "ovr": 94,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_butters_zak",
+      "name": "Zak Butters",
+      "club": "WBD",
+      "guernsey": 9,
+      "pos": "MID",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
+      "id": "afl_2026_richards_ed",
+      "name": "Ed Richards",
+      "club": "WBD",
+      "guernsey": 20,
+      "pos": "MID",
+      "ovr": 90,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_liberatore_tom",
+      "name": "Tom Liberatore",
+      "club": "WBD",
+      "guernsey": 21,
+      "pos": "MID",
+      "ovr": 89,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_dale_bailey",
+      "name": "Bailey Dale",
+      "club": "WBD",
+      "guernsey": 31,
+      "pos": "DEF",
+      "ovr": 88,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_english_tim",
+      "name": "Tim English",
+      "club": "WBD",
+      "guernsey": 44,
+      "pos": "RUCK",
+      "ovr": 87,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_naughton_aaron",
+      "name": "Aaron Naughton",
+      "club": "WBD",
+      "guernsey": 33,
+      "pos": "FWD",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_kennedy_matthew",
+      "name": "Matthew Kennedy",
+      "club": "WBD",
+      "guernsey": 8,
+      "pos": "MID",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_williams_bailey",
+      "name": "Bailey Williams",
+      "club": "WBD",
+      "guernsey": 34,
+      "pos": "DEF",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_darcy_sam",
+      "name": "Sam Darcy",
+      "club": "WBD",
+      "guernsey": 10,
+      "pos": "FWD",
+      "ovr": 82,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_freijah_joel",
+      "name": "Joel Freijah",
+      "club": "WBD",
+      "guernsey": 27,
+      "pos": "MID",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_lobb_rory",
+      "name": "Rory Lobb",
+      "club": "WBD",
+      "guernsey": 7,
+      "pos": "DEF",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_bramble_lachlan",
+      "name": "Lachlan Bramble",
+      "club": "WBD",
+      "guernsey": 29,
+      "pos": "DEF",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_west_rhylee",
+      "name": "Rhylee West",
+      "club": "WBD",
+      "guernsey": 14,
+      "pos": "FWD",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_treloar_adam",
+      "name": "Adam Treloar",
+      "club": "WBD",
+      "guernsey": 1,
+      "pos": "MID",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_sanders_ryley",
+      "name": "Ryley Sanders",
+      "club": "WBD",
+      "guernsey": 9,
+      "pos": "MID",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_budarick_connor",
+      "name": "Connor Budarick",
+      "club": "WBD",
+      "guernsey": 19,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_davidson_sam",
+      "name": "Sam Davidson",
+      "club": "WBD",
+      "guernsey": 42,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_harmes_james",
+      "name": "James Harmes",
+      "club": "WBD",
+      "guernsey": 22,
+      "pos": "FWD",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_khamis_buku",
+      "name": "Buku Khamis",
+      "club": "WBD",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_hynes_cooper",
+      "name": "Cooper Hynes",
+      "club": "WBD",
+      "guernsey": 6,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_maginness_finn",
+      "name": "Finn Maginness",
+      "club": "WBD",
+      "guernsey": 20,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_vandermeer_laitham",
+      "name": "Laitham Vandermeer",
+      "club": "WBD",
+      "guernsey": 23,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_baker_oskar",
+      "name": "Oskar Baker",
+      "club": "WBD",
+      "guernsey": 13,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_sellwood_michael",
+      "name": "Michael Sellwood",
+      "club": "WBD",
+      "guernsey": 37,
+      "pos": "DEF",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_coffield_nick",
+      "name": "Nick Coffield",
+      "club": "WBD",
+      "guernsey": 17,
+      "pos": "DEF",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_jones_arty",
+      "name": "Arty Jones",
+      "club": "WBD",
+      "guernsey": 32,
+      "pos": "FWD",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mcneil_lachlan",
+      "name": "Lachlan McNeil",
+      "club": "WBD",
+      "guernsey": 30,
+      "pos": "FWD",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_garcia_riley",
+      "name": "Riley Garcia",
+      "club": "WBD",
+      "guernsey": 38,
+      "pos": "DEF",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_weightman_cody",
+      "name": "Cody Weightman",
+      "club": "WBD",
+      "guernsey": 3,
+      "pos": "FWD",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_croft_jordan",
+      "name": "Jordan Croft",
+      "club": "WBD",
+      "guernsey": 16,
+      "pos": "FWD",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_butts_jordon",
+      "name": "Jordon Butts",
+      "club": "WBD",
+      "guernsey": 41,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dolan_josh",
+      "name": "Josh Dolan",
+      "club": "WBD",
+      "guernsey": 26,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_jaques_lachie",
+      "name": "Lachie Jaques",
+      "club": "WBD",
+      "guernsey": 11,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_cleary_luke",
+      "name": "Luke Cleary",
+      "club": "WBD",
+      "guernsey": 36,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_gallagher_harvey",
+      "name": "Harvey Gallagher",
+      "club": "WBD",
+      "guernsey": 12,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_busslinger_jedd",
+      "name": "Jedd Busslinger",
+      "club": "WBD",
+      "guernsey": 5,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lewis_will",
+      "name": "Will Lewis",
+      "club": "WBD",
+      "guernsey": 28,
+      "pos": "FWD",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_smith_lachlan",
+      "name": "Lachlan Smith",
+      "club": "WBD",
+      "guernsey": 40,
+      "pos": "RUCK",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_kennedy_luke",
+      "name": "Luke Kennedy",
+      "club": "WBD",
+      "guernsey": 35,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_darcy_will",
+      "name": "Will Darcy",
+      "club": "WBD",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_walker_zac",
+      "name": "Zac Walker",
+      "club": "WBD",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_emmett_louis",
+      "name": "Louis Emmett",
+      "club": "WBD",
+      "guernsey": 25,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_keeffe_hudson",
+      "name": "Hudson O'Keeffe",
+      "club": "WBD",
+      "guernsey": 40,
+      "pos": "RUCK",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_o_donnell_james",
+      "name": "James O'Donnell",
+      "club": "WBD",
+      "guernsey": 18,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_carmichael_lachlan",
+      "name": "Lachlan Carmichael",
+      "club": "WBD",
+      "guernsey": 2,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_may_caleb",
+      "name": "Caleb May",
+      "club": "WBD",
+      "guernsey": 0,
+      "pos": "RUCK",
+      "ovr": 58,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_craig_peters_cooper",
+      "name": "Cooper Craig-Peters",
+      "club": "WBD",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_riding_jack",
+      "name": "Jack Riding",
+      "club": "WBD",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_el_souki_khaled",
+      "name": "Khaled El Souki",
+      "club": "WBD",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_devers_sam",
+      "name": "Sam Devers",
+      "club": "WBD",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 56,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_viney_jack",
+      "name": "Jack Viney",
+      "club": "WCE",
+      "guernsey": 7,
+      "pos": "MID",
+      "ovr": 86,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_reid_harley",
+      "name": "Harley Reid",
+      "club": "WCE",
+      "guernsey": 9,
+      "pos": "MID",
+      "ovr": 84,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_kelly_tim",
+      "name": "Tim Kelly",
+      "club": "WCE",
+      "guernsey": 11,
+      "pos": "MID",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_rivers_trent",
+      "name": "Trent Rivers",
+      "club": "WCE",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 83,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_duggan_liam",
+      "name": "Liam Duggan",
+      "club": "WCE",
+      "guernsey": 14,
+      "pos": "DEF",
+      "ovr": 81,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_yeo_elliot",
+      "name": "Elliot Yeo",
+      "club": "WCE",
+      "guernsey": 6,
+      "pos": "MID",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_waterman_jake",
+      "name": "Jake Waterman",
+      "club": "WCE",
+      "guernsey": 2,
+      "pos": "FWD",
+      "ovr": 80,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_graham_jack",
+      "name": "Jack Graham",
+      "club": "WCE",
+      "guernsey": 17,
+      "pos": "MID",
+      "ovr": 79,
+      "rarity": "rare"
+    },
+    {
+      "id": "afl_2026_baker_liam",
+      "name": "Liam Baker",
+      "club": "WCE",
+      "guernsey": 3,
+      "pos": "MID",
+      "ovr": 77,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_j_williams_bailey",
+      "name": "Bailey J. Williams",
+      "club": "WCE",
+      "guernsey": 32,
+      "pos": "RUCK",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_cole_tom",
+      "name": "Tom Cole",
+      "club": "WCE",
+      "guernsey": 28,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_mccarthy_tom",
+      "name": "Tom McCarthy",
+      "club": "WCE",
+      "guernsey": 18,
+      "pos": "DEF",
+      "ovr": 76,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_cripps_jamie",
+      "name": "Jamie Cripps",
+      "club": "WCE",
+      "guernsey": 15,
+      "pos": "FWD",
+      "ovr": 75,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_hough_brady",
+      "name": "Brady Hough",
+      "club": "WCE",
+      "guernsey": 19,
+      "pos": "DEF",
+      "ovr": 74,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_hewett_elijah",
+      "name": "Elijah Hewett",
+      "club": "WCE",
+      "guernsey": 8,
+      "pos": "MID",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_flynn_matt",
+      "name": "Matt Flynn",
+      "club": "WCE",
+      "guernsey": 25,
+      "pos": "RUCK",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_ginbey_reuben",
+      "name": "Reuben Ginbey",
+      "club": "WCE",
+      "guernsey": 7,
+      "pos": "DEF",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_maric_ryan",
+      "name": "Ryan Maric",
+      "club": "WCE",
+      "guernsey": 23,
+      "pos": "MID",
+      "ovr": 73,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_starcevich_brandon",
+      "name": "Brandon Starcevich",
+      "club": "WCE",
+      "guernsey": 4,
+      "pos": "DEF",
+      "ovr": 72,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_murdock_milan",
+      "name": "Milan Murdock",
+      "club": "WCE",
+      "guernsey": 47,
+      "pos": "FWD",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_young_tylar",
+      "name": "Tylar Young",
+      "club": "WCE",
+      "guernsey": 20,
+      "pos": "DEF",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_duursma_willem",
+      "name": "Willem Duursma",
+      "club": "WCE",
+      "guernsey": 1,
+      "pos": "FWD",
+      "ovr": 71,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_davis_hamish",
+      "name": "Hamish Davis",
+      "club": "WCE",
+      "guernsey": 38,
+      "pos": "DEF",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_brockman_tyler",
+      "name": "Tyler Brockman",
+      "club": "WCE",
+      "guernsey": 10,
+      "pos": "DEF",
+      "ovr": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "afl_2026_shanahan_jobe",
+      "name": "Jobe Shanahan",
+      "club": "WCE",
+      "guernsey": 35,
+      "pos": "FWD",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_herbert_marcus",
+      "name": "Marcus Herbert",
+      "club": "WCE",
+      "guernsey": 51,
+      "pos": "MID",
+      "ovr": 69,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_allan_bo",
+      "name": "Bo Allan",
+      "club": "WCE",
+      "guernsey": 26,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hall_clay",
+      "name": "Clay Hall",
+      "club": "WCE",
+      "guernsey": 29,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_schoenberg_harry",
+      "name": "Harry Schoenberg",
+      "club": "WCE",
+      "guernsey": 48,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_hutchinson_jack",
+      "name": "Jack Hutchinson",
+      "club": "WCE",
+      "guernsey": 44,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lindsay_josh",
+      "name": "Josh Lindsay",
+      "club": "WCE",
+      "guernsey": 5,
+      "pos": "DEF",
+      "ovr": 68,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_robertson_deven",
+      "name": "Deven Robertson",
+      "club": "WCE",
+      "guernsey": 40,
+      "pos": "DEF",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_owies_matthew",
+      "name": "Matthew Owies",
+      "club": "WCE",
+      "guernsey": 16,
+      "pos": "FWD",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_francou_oliver",
+      "name": "Oliver Francou",
+      "club": "WCE",
+      "guernsey": 50,
+      "pos": "MID",
+      "ovr": 67,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_duff_tytler_cooper",
+      "name": "Cooper Duff-Tytler",
+      "club": "WCE",
+      "guernsey": 21,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_bazzo_rhett",
+      "name": "Rhett Bazzo",
+      "club": "WCE",
+      "guernsey": 33,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_dewar_tyrell",
+      "name": "Tyrell Dewar",
+      "club": "WCE",
+      "guernsey": 43,
+      "pos": "DEF",
+      "ovr": 66,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_reid_archer",
+      "name": "Archer Reid",
+      "club": "WCE",
+      "guernsey": 22,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_edwards_harry",
+      "name": "Harry Edwards",
+      "club": "WCE",
+      "guernsey": 42,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_brock_sandy",
+      "name": "Sandy Brock",
+      "club": "WCE",
+      "guernsey": 41,
+      "pos": "DEF",
+      "ovr": 65,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_long_noah",
+      "name": "Noah Long",
+      "club": "WCE",
+      "guernsey": 13,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_gross_tom",
+      "name": "Tom Gross",
+      "club": "WCE",
+      "guernsey": 27,
+      "pos": "DEF",
+      "ovr": 64,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_macrae_finlay",
+      "name": "Finlay Macrae",
+      "club": "WCE",
+      "guernsey": 18,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_johnston_harvey",
+      "name": "Harvey Johnston",
+      "club": "WCE",
+      "guernsey": 24,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_champion_malakai",
+      "name": "Malakai Champion",
+      "club": "WCE",
+      "guernsey": 37,
+      "pos": "DEF",
+      "ovr": 63,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_rodriguez_fred",
+      "name": "Fred Rodriguez",
+      "club": "WCE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_miles_wrency_jake",
+      "name": "Jake Miles-Wrency",
+      "club": "WCE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_grego_lucca",
+      "name": "Lucca Grego",
+      "club": "WCE",
+      "guernsey": 31,
+      "pos": "DEF",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_allen_sam",
+      "name": "Sam Allen",
+      "club": "WCE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_williams_tylah",
+      "name": "Tylah Williams",
+      "club": "WCE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 62,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_newton_jacob",
+      "name": "Jacob Newton",
+      "club": "WCE",
+      "guernsey": 46,
+      "pos": "DEF",
+      "ovr": 61,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_barnett_harry",
+      "name": "Harry Barnett",
+      "club": "WCE",
+      "guernsey": 30,
+      "pos": "DEF",
+      "ovr": 60,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_lee_cody",
+      "name": "Cody Lee",
+      "club": "WCE",
+      "guernsey": 0,
+      "pos": "FWD",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_banfield_harper",
+      "name": "Harper Banfield",
+      "club": "WCE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 57,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_mellody_heath",
+      "name": "Heath Mellody",
+      "club": "WCE",
+      "guernsey": 0,
+      "pos": "MID",
+      "ovr": 55,
+      "rarity": "common"
+    },
+    {
+      "id": "afl_2026_soutar_jake",
+      "name": "Jake Soutar",
+      "club": "WCE",
+      "guernsey": 0,
+      "pos": "DEF",
+      "ovr": 55,
+      "rarity": "common"
+    }
+  ]
+}
