@@ -46,6 +46,7 @@ export function PackOpeningTheatreModal({
   embedded = false,
   onPackOpened,
   onOpenBinder,
+  onPlayDailyGames,
   onClose,
 }) {
   const [stagedPack, setStagedPack] = useState(null);
@@ -642,15 +643,37 @@ export function PackOpeningTheatreModal({
                   Complete daily games, hit level milestones, or visit the Token
                   Shop to stock up on 2027 Player Card packs!
                 </p>
-                {onOpenBinder && (
-                  <button
-                    type="button"
-                    className="btn btn-p btn-sm"
-                    onClick={onOpenBinder}
-                  >
-                    📖 Browse 18-Club Binder
-                  </button>
-                )}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  {onPlayDailyGames && (
+                    <button
+                      type="button"
+                      className="btn btn-p btn-sm"
+                      onClick={() => {
+                        hapticTap(8);
+                        onPlayDailyGames();
+                      }}
+                    >
+                      🎮 Play Today&apos;s Games →
+                    </button>
+                  )}
+                  {onOpenBinder && (
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${onPlayDailyGames ? "" : "btn-p"}`}
+                      onClick={onOpenBinder}
+                    >
+                      📖 Browse 18-Club Binder
+                    </button>
+                  )}
+                </div>
               </div>
               {!showEarnGuide && earnChecklist}
             </div>

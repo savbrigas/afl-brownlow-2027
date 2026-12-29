@@ -1222,6 +1222,33 @@ export function ClubBinderModal({
               </div>
             </div>
 
+            {/* Empty-Queue CTA: send back to Daily Arcade to earn packs */}
+            {unopenedCount === 0 && onBackToArcade && (
+              <div className="pack-digest-strip">
+                <div className="pack-digest-main">
+                  <span className="pack-digest-title">
+                    🎮 Out of Packs? Earn More in Today&apos;s Arcade!
+                  </span>
+                  <span className="sub" style={{ fontSize: 12 }}>
+                    Play 3 games for a Small Standard pack, or hit a 12-for-12
+                    Clean Sweep for a Large Standard pack.
+                  </span>
+                </div>
+                <div className="pack-digest-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-p"
+                    onClick={() => {
+                      hapticTap(8);
+                      onBackToArcade();
+                    }}
+                  >
+                    🎮 Play Today&apos;s Games →
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* 2. Jump to Favourite Club Spotlight (e.g. St Kilda) */}
             {favouriteClubSpotlight && (
               <button
@@ -1473,6 +1500,7 @@ export function ClubBinderModal({
               checkMilestoneUnlock();
             }}
             onOpenBinder={() => setActiveTab("binder")}
+            onPlayDailyGames={onBackToArcade}
           />
         ) : activeTab === "shop" ? (
           <TokenShopView
