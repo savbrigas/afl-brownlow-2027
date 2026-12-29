@@ -90,6 +90,7 @@ export function PlayerCardTile({
   size = "md",
   revealAnim = "",
   isFounding = false,
+  isRecentlyPulled = false,
   tiltRef = null,
 }) {
   const clipId = useId();
@@ -243,7 +244,7 @@ export function PlayerCardTile({
         }}
       />
 
-      {revealMeta && (
+      {revealMeta ? (
         <div className="pcard-badge-row">
           {revealMeta.isNew && <span className="pcard-tag is-new">NEW!</span>}
           {revealMeta.isDuplicate && (
@@ -260,6 +261,12 @@ export function PlayerCardTile({
             <span className="pcard-tag is-upgrade">GOLD HOLO UNLOCKED!</span>
           )}
         </div>
+      ) : (
+        isRecentlyPulled && (
+          <div className="pcard-badge-row">
+            <span className="pcard-tag is-new is-binder-new">NEW</span>
+          </div>
+        )
       )}
 
       {/* FUT-Style Top Corner Block (OVR + POS) & Club Tag */}

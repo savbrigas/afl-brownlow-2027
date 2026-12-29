@@ -55,6 +55,10 @@ export function CardInspectorModal({
   entry,
   pinnedShowcase = [],
   isFounding = false,
+  onPrev,
+  onNext,
+  currentIndex = -1,
+  totalCount = 0,
   onShowcaseUpdated,
   onToast,
   onClose,
@@ -63,14 +67,32 @@ export function CardInspectorModal({
   const [savingPin, setSavingPin] = useState(false);
   const [error, setError] = useState("");
   const tiltRef = useRef(null);
+  const touchStartXRef = useRef(null);
+  const canNavigate = totalCount > 1 && Boolean(onPrev || onNext);
+
+  // Reset flip state when stepping to a different card
+  useEffect(() => {
+    setFlipped(false);
+    setError("");
+  }, [card?.id]);
 
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape" && !savingPin) onClose?.();
+      if (!savingPin && canNavigate && e.key === "ArrowLeft") {
+        e.preventDefault();
+        hapticTap(5);
+        onPrev?.();
+      }
+      if (!savingPin && canNavigate && e.key === "ArrowRight") {
+        e.preventDefault();
+        hapticTap(5);
+        onNext?.();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [savingPin, onClose]);
+  }, [savingPin, onClose, canNavigate, onPrev, onNext]);
 
   // #4 — Lightweight mobile gyroscope tilt for Foil/Holo shimmer (respects prefers-reduced-motion)
   useEffect(() => {
@@ -144,7 +166,7 @@ export function CardInspectorModal({
     >
       <div
         className="mod mod-mob-sheet"
-        style={{ width: "min(460px, 94vw)" }}
+        style={{ width: "min(480px, 95vw)" }}
         role="dialog"
         aria-modal="true"
         aria-label={`${card.name} card details`}
@@ -153,6 +175,9 @@ export function CardInspectorModal({
           <div>
             <div className="arc-kicker">
               {sw.name} · {rarity.label.toUpperCase()}
+              {canNavigate && currentIndex >= 0
+                ? ` · ${currentIndex + 1} / ${totalCount}`
+                : ""}
             </div>
             <h2 style={{ margin: "2px 0 0", fontSize: 18, fontWeight: 900 }}>
               {card.name}
@@ -182,8 +207,41 @@ export function CardInspectorModal({
           </div>
         </div>
 
-        {/* #3 — Interactive 180° Flip Card Stage */}
-        <div className="inspector-card-stage">
+        {/* #3 Interactive 180° Flip Card Stage + #14 Prev/Next Navigation */}
+        <div
+          className="inspector-card-stage"
+          onTouchStart={(e) => {
+            if (!canNavigate) return;
+            touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (!canNavigate || touchStartXRef.current == null) return;
+            const endX = e.changedTouches?.[0]?.clientX ?? touchStartXRef.current;
+            const dx = endX - touchStartXRef.current;
+            touchStartXRef.current = null;
+            if (Math.abs(dx) >= 48) {
+              hapticTap(5);
+              if (dx < 0) onNext?.();
+              else onPrev?.();
+            }
+          }}
+        >
+          {canNavigate && (
+            <button
+              type="button"
+              className="inspector-nav-btn is-prev"
+              onClick={(e) => {
+                e.stopPropagation();
+                hapticTap(5);
+                onPrev?.();
+              }}
+              aria-label="Previous owned card"
+              title="Previous card (←)"
+            >
+              ‹
+            </button>
+          )}
+
           <div
             className={`inspector-flip-scene ${flipped ? "is-flipped" : ""}`}
             onClick={() => {
@@ -270,6 +328,22 @@ export function CardInspectorModal({
               </div>
             </div>
           </div>
+
+          {canNavigate && (
+            <button
+              type="button"
+              className="inspector-nav-btn is-next"
+              onClick={(e) => {
+                e.stopPropagation();
+                hapticTap(5);
+                onNext?.();
+              }}
+              aria-label="Next owned card"
+              title="Next card (→)"
+            >
+              ›
+            </button>
+          )}
         </div>
 
         {/* Prestige Progress Bar */}

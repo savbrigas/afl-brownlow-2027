@@ -1863,5 +1863,319 @@
   opacity: 0.84;
 }
 
+/* #11 — Instant Player / #Guernsey Search Input */
+.binder-search-wrap {
+  position: relative;
+  flex: 1 1 170px;
+  min-width: 155px;
+  display: flex;
+  align-items: center;
+}
+.binder-search-ico {
+  position: absolute;
+  left: 9px;
+  font-size: 12px;
+  opacity: 0.65;
+  pointer-events: none;
+}
+.binder-search-inp {
+  width: 100%;
+  padding: 6px 28px 6px 28px !important;
+  font-size: 12.5px !important;
+}
+.binder-search-clear {
+  position: absolute;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(148, 163, 184, 0.24);
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* #14 — Prev / Next Card Arrows inside Zoomed Card Inspector */
+.inspector-card-stage {
+  position: relative;
+}
+.inspector-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  background: rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.inspector-nav-btn.is-prev {
+  left: 6px;
+}
+.inspector-nav-btn.is-next {
+  right: 6px;
+}
+.inspector-nav-btn:hover {
+  transform: translateY(-50%) scale(1.06);
+}
+.inspector-nav-btn:active {
+  transform: translateY(-50%) scale(0.95);
+}
+
+/* #20 — Pulsing "New Cards" Badge Dot on Binder Tab & Newly Pulled Cards */
+.cards-new-dot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.16);
+  border: 1px solid rgba(22, 163, 74, 0.45);
+  color: #15803d;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+.cards-new-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #22c55e;
+  animation: cardsNewPulse 1.6s ease-in-out infinite;
+}
+.pcard-tag.is-binder-new {
+  background: #16a34a;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.4);
+}
+@keyframes cardsNewPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.78);
+  }
+}
+
+/* =====================================================================
+   #1–#5 — FULL DARK MODE OVERHAUL ([data-theme="dark"])
+   ===================================================================== */
+
+/* #1 — True Dark Surfaces, Modals, Tabs, Filters, Vault, Shop & Milestones */
+[data-theme="dark"] .cards-modal-sheet,
+[data-theme="dark"] .cards-theatre-sheet {
+  background: #0b1120;
+  color: #f1f5f9;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+[data-theme="dark"] .cards-modal-head,
+[data-theme="dark"] .cards-hub-tabs {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.18);
+}
+[data-theme="dark"] .cards-hub-tab {
+  color: #94a3b8;
+}
+[data-theme="dark"] .cards-hub-tab:hover {
+  color: #e2e8f0;
+}
+[data-theme="dark"] .cards-hub-tab.is-active {
+  color: #fbbf24;
+  border-bottom-color: #fbbf24;
+}
+[data-theme="dark"] .cards-hub-tab-badge {
+  background: rgba(148, 163, 184, 0.18);
+  color: #e2e8f0;
+}
+[data-theme="dark"] .binder-club-tab {
+  background: #111b2e;
+  border-color: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+}
+[data-theme="dark"] .binder-club-tab:hover {
+  background: #17243d;
+  border-color: rgba(148, 163, 184, 0.38);
+}
+[data-theme="dark"] .binder-club-tab.is-active {
+  background: rgba(37, 99, 235, 0.22);
+  border-color: #60a5fa;
+  color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.45);
+}
+[data-theme="dark"] .binder-club-tab.is-complete {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.1);
+}
+[data-theme="dark"] .album-nav-bar,
+[data-theme="dark"] .album-clubs-toggle,
+[data-theme="dark"] .shop-odds-box,
+[data-theme="dark"] .earn-checklist-box,
+[data-theme="dark"] .milestone-card,
+[data-theme="dark"] .loyalty-row,
+[data-theme="dark"] .loyalty-intro-item,
+[data-theme="dark"] .vault-row,
+[data-theme="dark"] .theatre-summary-bar,
+[data-theme="dark"] .inspector-prestige-box {
+  background: #111b2e;
+  border-color: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+}
+[data-theme="dark"] .milestone-card.is-done {
+  background: rgba(22, 163, 74, 0.15);
+  border-color: rgba(74, 222, 128, 0.45);
+}
+[data-theme="dark"] .binder-progress-bar,
+[data-theme="dark"] .binder-club-mini-bar {
+  background: rgba(148, 163, 184, 0.18);
+}
+[data-theme="dark"] .cards-new-dot-pill {
+  background: rgba(34, 197, 94, 0.2);
+  border-color: rgba(74, 222, 128, 0.5);
+  color: #86efac;
+}
+
+/* #2 — Dark-Mode Rarity Glow & Foil Boost */
+[data-theme="dark"] .pcard.is-owned {
+  background: linear-gradient(165deg, #162033 0%, #0f172a 100%);
+  color: #f8fafc;
+}
+[data-theme="dark"] .pcard.is-owned.rarity-common {
+  border-color: #475569;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+}
+[data-theme="dark"] .pcard.is-owned.rarity-uncommon {
+  border-color: #22c55e;
+  box-shadow: 0 4px 14px rgba(34, 197, 94, 0.2);
+}
+[data-theme="dark"] .pcard.is-owned.rarity-rare {
+  border-color: #3b82f6;
+  box-shadow: 0 6px 18px rgba(59, 130, 246, 0.34);
+}
+[data-theme="dark"] .pcard.is-owned.rarity-epic {
+  border-color: #a855f7;
+  box-shadow: 0 8px 22px rgba(168, 85, 247, 0.4);
+}
+[data-theme="dark"] .pcard.is-owned.rarity-legendary {
+  border-color: #fbbf24;
+  box-shadow: 0 10px 26px rgba(251, 191, 36, 0.42);
+}
+[data-theme="dark"] .pcard.is-owned.variant-silver_foil {
+  background: linear-gradient(155deg, #273549 0%, #1e293b 48%, #334155 100%);
+  border-color: #cbd5e1;
+}
+[data-theme="dark"] .pcard.is-owned.variant-gold_holo {
+  background: linear-gradient(155deg, #422006 0%, #1f1606 48%, #713f12 100%);
+  border-color: #fcd34d;
+  box-shadow: 0 10px 28px rgba(251, 191, 36, 0.46);
+}
+[data-theme="dark"] .pcard-fut-corner {
+  background: rgba(15, 23, 42, 0.82);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+}
+[data-theme="dark"] .pcard-name {
+  color: #f8fafc;
+}
+[data-theme="dark"] .pcard-sub,
+[data-theme="dark"] .pcard-series-stamp {
+  color: rgba(203, 213, 225, 0.78);
+}
+
+/* #3 — Dark-Mode Locked Silhouette Slots */
+[data-theme="dark"] .pcard.is-locked {
+  background: #0b1220;
+  border: 1.5px dashed rgba(148, 163, 184, 0.28);
+  color: #94a3b8;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+[data-theme="dark"] .pcard.is-locked:hover {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: #10192b;
+}
+[data-theme="dark"] .pcard-craft-pill {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.42);
+}
+
+/* #4 — Dark-Mode Token Pill, Buy Buttons & Post-Game Pack Banner */
+[data-theme="dark"] .cards-token-pill {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.26) 0%, rgba(217, 119, 6, 0.18) 100%);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.52);
+}
+[data-theme="dark"] .shop-foil-buy-btn.is-ready {
+  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+  color: #1c1917;
+}
+[data-theme="dark"] .shop-foil-buy-btn.is-ready span {
+  color: #92400e;
+}
+[data-theme="dark"] .arc-pg-pack-banner {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.2) 0%, rgba(245, 158, 11, 0.09) 100%);
+  border-color: rgba(251, 191, 36, 0.52);
+}
+[data-theme="dark"] .arc-pg-pack-banner-copy strong {
+  color: #fcd34d;
+}
+[data-theme="dark"] .arc-pg-pack-banner-arrow {
+  color: #fbbf24;
+}
+
+/* #5 — Dark-Mode Card Inspector Velvet Spotlight & 180° Card Back */
+[data-theme="dark"] .inspector-card-stage {
+  background: radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 82%);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 16px;
+}
+[data-theme="dark"] .inspector-flip-face.is-back {
+  background: linear-gradient(170deg, #111b2e 0%, #090d16 100%);
+  color: #f1f5f9;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6);
+}
+[data-theme="dark"] .inspector-back-stats > div {
+  background: rgba(30, 41, 59, 0.72);
+  border-color: rgba(148, 163, 184, 0.18);
+}
+[data-theme="dark"] .inspector-back-stats span {
+  color: #94a3b8;
+}
+[data-theme="dark"] .inspector-back-stats strong {
+  color: #f8fafc;
+}
+[data-theme="dark"] .inspector-nav-btn {
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cards-new-dot {
+    animation: none;
+  }
+  .inspector-nav-btn {
+    transition: none;
+  }
+}
+
+
 
 

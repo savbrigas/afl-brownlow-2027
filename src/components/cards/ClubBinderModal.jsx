@@ -56,12 +56,41 @@ export function ClubBinderModal({
   const [albumSort, setAlbumSort] = useState("guernsey"); // guernsey | ovr (#11)
   const [selectedClub, setSelectedClub] = useState("ALL");
   const [rarityFilter, setRarityFilter] = useState("all");
+  const [positionFilter, setPositionFilter] = useState("all"); // all | MID | FWD | DEF | RUC (#12)
   const [variantFilter, setVariantFilter] = useState("all"); // all | silver_foil | gold_holo (#13)
   const [ownedFilter, setOwnedFilter] = useState("all"); // all | owned | missing
   const [search, setSearch] = useState("");
   const [craftTarget, setCraftTarget] = useState(null);
   const [inspectTarget, setInspectTarget] = useState(null);
   const [showcasePickerOpen, setShowcasePickerOpen] = useState(false);
+
+  // #20 — Track cards pulled since the user last viewed the Binder
+  const seenStorageKey = playerId ? `fda_cards_binder_seen_${playerId}` : "";
+  const [seenBeforeMs] = useState(() => {
+    if (!seenStorageKey || typeof window === "undefined") return 0;
+    try {
+      const saved = window.localStorage.getItem(seenStorageKey);
+      if (saved) {
+        const ms = Date.parse(saved);
+        if (!Number.isNaN(ms)) return ms;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    // First-ever Binder visit: treat cards pulled in the last 24h as NEW
+    return Date.now() - 24 * 60 * 60 * 1000;
+  });
+
+  useEffect(() => {
+    return () => {
+      if (!seenStorageKey || typeof window === "undefined") return;
+      try {
+        window.localStorage.setItem(seenStorageKey, new Date().toISOString());
+      } catch {
+        // ignore storage errors
+      }
+    };
+  }, [seenStorageKey]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -79,6 +108,19 @@ export function ClubBinderModal({
   }, [craftTarget, inspectTarget, showcasePickerOpen, onClose]);
 
   const collection = useMemo(() => summary?.collection || {}, [summary]);
+  const newCardIds = useMemo(() => {
+    const ids = new Set();
+    if (!seenBeforeMs) return ids;
+    for (const [cid, entry] of Object.entries(collection)) {
+      if (!entry || entry.totalPulled < 1 || !entry.firstPulledAt) continue;
+      const pulledMs = Date.parse(entry.firstPulledAt);
+      if (!Number.isNaN(pulledMs) && pulledMs > seenBeforeMs) {
+        ids.add(cid);
+      }
+    }
+    return ids;
+  }, [collection, seenBeforeMs]);
+
   const completion = useMemo(
     () =>
       summary?.completion || {
@@ -140,11 +182,18 @@ export function ClubBinderModal({
   };
 
   const filteredPlayers = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const rawQ = search.trim().toLowerCase();
+    const numQ = rawQ.replace(/^#/, "");
     return rosterPlayers
       .filter((p) => {
         if (effectiveClub !== "ALL" && p.club !== effectiveClub) return false;
         if (rarityFilter !== "all" && p.rarity !== rarityFilter) return false;
+        if (
+          positionFilter !== "all" &&
+          String(p.pos || "").toUpperCase() !== positionFilter
+        ) {
+          return false;
+        }
         const entry = collection[p.id];
         const isOwned = Boolean(entry && entry.totalPulled >= 1);
         if (ownedFilter === "owned" && !isOwned) return false;
@@ -152,12 +201,19 @@ export function ClubBinderModal({
         if (variantFilter !== "all") {
           if (!isOwned || entry.variant !== variantFilter) return false;
         }
-        if (
-          q &&
-          !p.name.toLowerCase().includes(q) &&
-          !p.club.toLowerCase().includes(q)
-        ) {
-          return false;
+        if (rawQ) {
+          const swName = (getClubSwatch(p.club)?.name || "").toLowerCase();
+          const guernseyStr = String(p.guernsey ?? "").toLowerCase();
+          const matchesName = p.name.toLowerCase().includes(rawQ);
+          const matchesClub =
+            p.club.toLowerCase().includes(rawQ) || swName.includes(rawQ);
+          const matchesNum =
+            numQ.length > 0 &&
+            /^\d+$/.test(numQ) &&
+            guernseyStr === numQ;
+          if (!matchesName && !matchesClub && !matchesNum) {
+            return false;
+          }
         }
         return true;
       })
@@ -180,6 +236,7 @@ export function ClubBinderModal({
     rosterPlayers,
     effectiveClub,
     rarityFilter,
+    positionFilter,
     collection,
     ownedFilter,
     variantFilter,
@@ -187,6 +244,27 @@ export function ClubBinderModal({
     viewMode,
     albumSort,
   ]);
+
+  // #14 — Owned cards list for Prev/Next stepping inside Zoomed Card Inspector
+  const ownedFilteredPlayers = useMemo(
+    () =>
+      filteredPlayers.filter(
+        (p) => collection[p.id] && collection[p.id].totalPulled >= 1
+      ),
+    [filteredPlayers, collection]
+  );
+
+  const inspectIndex = inspectTarget
+    ? ownedFilteredPlayers.findIndex((p) => p.id === inspectTarget.id)
+    : -1;
+
+  const stepInspectCard = (delta) => {
+    if (ownedFilteredPlayers.length <= 1 || inspectIndex < 0) return;
+    const nextIdx =
+      (inspectIndex + delta + ownedFilteredPlayers.length) %
+      ownedFilteredPlayers.length;
+    setInspectTarget(ownedFilteredPlayers[nextIdx]);
+  };
 
   const selectedClubBanner = useMemo(() => {
     if (effectiveClub === "ALL") return null;
@@ -404,6 +482,15 @@ export function ClubBinderModal({
               <span className="cards-hub-tab-badge">
                 {completion.ownedUnique}/{completion.totalRoster}
               </span>
+              {newCardIds.size > 0 && (
+                <span
+                  className="cards-new-dot-pill"
+                  title={`${newCardIds.size} new card${newCardIds.size === 1 ? "" : "s"} pulled since last visit`}
+                >
+                  <span className="cards-new-dot" aria-hidden="true" />
+                  +{newCardIds.size} NEW
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -857,7 +944,7 @@ export function ClubBinderModal({
                   </div>
                 )}
 
-                {/* Filters (+ #13 Prestige / Variant Filter) */}
+                {/* Filters (#11 Search, #12 Position Chips, #13 Variant Filter) */}
                 <div className="binder-filters">
                   <div className="seg">
                     {[
@@ -879,11 +966,28 @@ export function ClubBinderModal({
                     ))}
                   </div>
 
+                  {/* #12 — Position Filter Chips */}
+                  <div className="seg" role="group" aria-label="Filter by position">
+                    {["all", "MID", "FWD", "DEF", "RUC"].map((pos) => (
+                      <button
+                        key={pos}
+                        type="button"
+                        className={positionFilter === pos ? "active" : ""}
+                        onClick={() => {
+                          hapticTap(4);
+                          setPositionFilter(pos);
+                        }}
+                      >
+                        {pos === "all" ? "ALL POS" : pos}
+                      </button>
+                    ))}
+                  </div>
+
                   <select
                     className="inp"
                     style={{
                       width: "auto",
-                      minWidth: 120,
+                      minWidth: 118,
                       padding: "6px 10px",
                       fontSize: 12.5,
                     }}
@@ -903,7 +1007,7 @@ export function ClubBinderModal({
                     className="inp"
                     style={{
                       width: "auto",
-                      minWidth: 130,
+                      minWidth: 126,
                       padding: "6px 10px",
                       fontSize: 12.5,
                     }}
@@ -916,20 +1020,28 @@ export function ClubBinderModal({
                     <option value="gold_holo">🌟 Gold Holo</option>
                   </select>
 
-                  <input
-                    type="search"
-                    className="inp"
-                    style={{
-                      flex: 1,
-                      minWidth: 140,
-                      padding: "6px 10px",
-                      fontSize: 12.5,
-                    }}
-                    placeholder="Search player name..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    aria-label="Search player name"
-                  />
+                  {/* #11 — Instant Player / #Guernsey Search Bar */}
+                  <div className="binder-search-wrap">
+                    <span className="binder-search-ico" aria-hidden="true">🔍</span>
+                    <input
+                      type="text"
+                      className="inp binder-search-inp"
+                      placeholder="Search player or #guernsey..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      aria-label="Search player name, club, or guernsey number"
+                    />
+                    {search && (
+                      <button
+                        type="button"
+                        className="binder-search-clear"
+                        onClick={() => setSearch("")}
+                        aria-label="Clear search"
+                      >
+                        &times;
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Player Card Grid */}
@@ -953,6 +1065,8 @@ export function ClubBinderModal({
                           variant={entry?.variant || "base"}
                           totalPulled={entry?.totalPulled || 0}
                           spareCount={entry?.spareCount || 0}
+                          isFounding={isFoundingUser}
+                          isRecentlyPulled={isOwned && newCardIds.has(card.id)}
                           craftCost={CRAFT_TOKEN_COSTS[card.rarity] || 75}
                           onInspectClick={
                             isOwned
@@ -988,6 +1102,10 @@ export function ClubBinderModal({
           entry={collection[inspectTarget.id]}
           pinnedShowcase={summary?.pinnedShowcase || []}
           isFounding={isFoundingUser}
+          onPrev={() => stepInspectCard(-1)}
+          onNext={() => stepInspectCard(1)}
+          currentIndex={inspectIndex}
+          totalCount={ownedFilteredPlayers.length}
           onShowcaseUpdated={onSummaryChanged}
           onToast={onToast}
           onClose={() => setInspectTarget(null)}
