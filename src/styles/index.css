@@ -16433,6 +16433,48 @@ button.active .pill-cnt {
   min-width: 36px;
   text-align: right;
 }
+@media (min-width: 768px) {
+  .arc-pcard-mod {
+    width: min(920px, 94vw);
+    max-width: 920px;
+  }
+  .arc-pcard-body {
+    max-height: 62vh;
+  }
+  .arc-pcard-kpis {
+    gap: 10px;
+  }
+  .arc-pcard-kpi {
+    padding: 11px 10px;
+  }
+  .arc-pcard-kpi strong {
+    font-size: 17px;
+  }
+  .arc-pcard-kpi span {
+    font-size: 11.5px;
+  }
+  .arc-pcard-mod .arc-crown-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .arc-pcard-mod .arc-upnext-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .arc-pcard-mod .arc-game-crown-chips {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .arc-pcard-mod .arc-ach-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .arc-pcard-mod .arc-pcard-rows {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arc-pcard-mod .arc-pcard-row:nth-child(odd) {
+    border-right: 1px solid var(--bd);
+  }
+}
 @media (max-width: 480px) {
   .arc-pcard-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
