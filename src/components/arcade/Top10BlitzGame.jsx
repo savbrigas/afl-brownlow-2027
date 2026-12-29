@@ -19,6 +19,12 @@ import { FreeKickPrompt } from "./FreeKickPrompt";
 
 const MAX_GUESSES = 12;
 
+function normPlayerName(name) {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
 let cachedData = null;
 let dataPromise = null;
 function loadTop10Data() {
@@ -111,15 +117,41 @@ export function Top10BlitzGame({
   const active = mode === "daily" ? dailyState : practiceState;
   const maxGuesses = MAX_GUESSES + (active.extraGuesses || 0);
 
-  const { top10Rows, validNamesSet, foundSet, misses } = useMemo(() => {
+  const {
+    top10Rows,
+    validNamesSet,
+    canonicalByNorm,
+    normalizedGuesses,
+    foundSet,
+    misses,
+  } = useMemo(() => {
     if (!prompt) {
-      return { top10Rows: [], validNamesSet: new Set(), foundSet: new Set(), misses: [] };
+      return {
+        top10Rows: [],
+        validNamesSet: new Set(),
+        canonicalByNorm: new Map(),
+        normalizedGuesses: [],
+        foundSet: new Set(),
+        misses: [],
+      };
     }
     // Display top 10 slots; any tied player at #10 is also accepted and shown
     const allRows = prompt.rows || [];
     const valid = new Set(allRows.map((r) => r[0]));
-    const found = new Set(active.guesses.filter((g) => valid.has(g)));
-    const missed = active.guesses.filter((g) => !valid.has(g));
+    const byNorm = new Map(allRows.map((r) => [normPlayerName(r[0]), r[0]]));
+
+    // Canonicalize & deduplicate guesses (refunds apostrophe-variant misses automatically)
+    const seenNorm = new Set();
+    const cleaned = [];
+    for (const raw of active.guesses || []) {
+      const k = normPlayerName(raw);
+      if (!k || seenNorm.has(k)) continue;
+      seenNorm.add(k);
+      cleaned.push(byNorm.get(k) || raw);
+    }
+
+    const found = new Set(cleaned.filter((g) => valid.has(g)));
+    const missed = cleaned.filter((g) => !valid.has(g));
     // Build display rows: first 10 + any extra tied player that was guessed
     const display = allRows.slice(0, 10);
     allRows.slice(10).forEach((extra) => {
@@ -128,6 +160,8 @@ export function Top10BlitzGame({
     return {
       top10Rows: display,
       validNamesSet: valid,
+      canonicalByNorm: byNorm,
+      normalizedGuesses: cleaned,
       foundSet: found,
       misses: missed,
     };
@@ -135,7 +169,7 @@ export function Top10BlitzGame({
 
   const foundCount = Math.min(10, foundSet.size);
   const swept = foundCount >= 10;
-  const outOfGuesses = active.guesses.length >= maxGuesses;
+  const outOfGuesses = normalizedGuesses.length >= maxGuesses;
   const isDone =
     !pendingFreeKick &&
     (swept ||
@@ -145,26 +179,43 @@ export function Top10BlitzGame({
 
   const suggestions = useMemo(() => {
     if (!data?.pool?.length || !query.trim() || isDone || pendingFreeKick) return [];
-    const used = new Set(active.guesses);
-    return data.pool
-      .filter((name) => !used.has(name) && matchesPlayerQuery(name, query))
-      .slice(0, 8);
-  }, [data, query, active.guesses, isDone, pendingFreeKick]);
+    const usedNorm = new Set(normalizedGuesses.map(normPlayerName));
+    const seenNorm = new Set();
+    const out = [];
+    for (const name of data.pool) {
+      const k = normPlayerName(name);
+      if (usedNorm.has(k) || seenNorm.has(k)) continue;
+      if (!matchesPlayerQuery(name, query)) continue;
+      seenNorm.add(k);
+      out.push(name);
+      if (out.length >= 8) break;
+    }
+    return out;
+  }, [data, query, normalizedGuesses, isDone, pendingFreeKick]);
 
   const finalizeDaily = (guesses, gaveUp, fkUsed = Boolean(dailyState.usedFreeKick)) => {
     if (!prompt) return;
     const rows10 = (prompt.rows || []).slice(0, 10);
     const valid = new Set((prompt.rows || []).map((r) => r[0]));
-    const hits = Math.min(10, guesses.filter((g) => valid.has(g)).length);
-    const gotFirst = Boolean(prompt.rows?.[0] && guesses.includes(prompt.rows[0][0]));
+    const byNorm = new Map((prompt.rows || []).map((r) => [normPlayerName(r[0]), r[0]]));
+    const seenNorm = new Set();
+    const cleaned = [];
+    for (const raw of guesses || []) {
+      const k = normPlayerName(raw);
+      if (!k || seenNorm.has(k)) continue;
+      seenNorm.add(k);
+      cleaned.push(byNorm.get(k) || raw);
+    }
+    const hits = Math.min(10, cleaned.filter((g) => valid.has(g)).length);
+    const gotFirst = Boolean(prompt.rows?.[0] && cleaned.includes(prompt.rows[0][0]));
     const score = hits * 8 + (gotFirst ? 10 : 0) + (hits >= 10 ? 10 : 0);
-    const hm = rows10.map((r) => (guesses.includes(r[0]) ? 1 : 0));
+    const hm = rows10.map((r) => (cleaned.includes(r[0]) ? 1 : 0));
     onCompleteDaily?.("top10", {
       won: hits >= 6,
       score,
       found: hits,
       summary: fkUsed ? `${hits}/10 ❤️` : `${hits}/10`,
-      guesses,
+      guesses: cleaned,
       gaveUp,
       usedFreeKick: fkUsed,
       hm,
@@ -186,7 +237,7 @@ export function Top10BlitzGame({
     recoveredRef.current = true;
     const rows10 = (prompt.rows || []).slice(0, 10);
     const valid = new Set((prompt.rows || []).map((r) => r[0]));
-    const guesses = dailyState.guesses || [];
+    const guesses = normalizedGuesses;
     const hits = Math.min(10, guesses.filter((g) => valid.has(g)).length);
     const gotFirst = Boolean(
       prompt.rows?.[0] && guesses.includes(prompt.rows[0][0])
@@ -204,7 +255,16 @@ export function Top10BlitzGame({
       usedFreeKick: fkUsed,
       hm,
     });
-  }, [mode, prompt, isDone, pendingFreeKick, todayResult, dailyState, onCompleteDaily]);
+  }, [
+    mode,
+    prompt,
+    isDone,
+    pendingFreeKick,
+    todayResult,
+    dailyState,
+    normalizedGuesses,
+    onCompleteDaily,
+  ]);
 
   const crowdHitStats = useMemo(() => {
     if (!isDone || mode !== "daily" || !prompt) {
@@ -222,10 +282,12 @@ export function Top10BlitzGame({
 
   const submitGuess = (playerName) => {
     if (!prompt || isDone || pendingFreeKick) return;
-    if (active.guesses.includes(playerName)) return;
-    const hit = validNamesSet.has(playerName);
+    const normKey = normPlayerName(playerName);
+    const canonicalName = canonicalByNorm.get(normKey) || playerName;
+    if (normalizedGuesses.some((g) => normPlayerName(g) === normKey)) return;
+    const hit = validNamesSet.has(canonicalName);
     hapticTap(hit ? [8, 18, 10] : 6);
-    const nextGuesses = [...active.guesses, playerName];
+    const nextGuesses = [...normalizedGuesses, canonicalName];
     setQuery("");
 
     if (mode === "practice") {
@@ -351,7 +413,7 @@ export function Top10BlitzGame({
           </div>
           <span className="pill p-ok">{foundCount}/10</span>
           <span className="pill p-info">
-            {Math.max(0, maxGuesses - active.guesses.length)} left
+            {Math.max(0, maxGuesses - normalizedGuesses.length)} left
           </span>
         </div>
       </div>
@@ -375,7 +437,7 @@ export function Top10BlitzGame({
             <input
               type="search"
               className="inp"
-              placeholder={`Name a player in the Top 10 (${Math.max(0, maxGuesses - active.guesses.length)} guesses left)...`}
+              placeholder={`Name a player in the Top 10 (${Math.max(0, maxGuesses - normalizedGuesses.length)} guesses left)...`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -385,7 +447,7 @@ export function Top10BlitzGame({
                 }
               }}
             />
-            {active.guesses.length > 0 && (
+            {normalizedGuesses.length > 0 && (
               <button
                 type="button"
                 className="btn btn-sm"
