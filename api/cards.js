@@ -1,5 +1,6 @@
 import { getServerSupabase } from "./_pushHelper.js";
 import {
+  ensureTestNicknameAllowlistHydrated,
   extractRequestPlayerId,
   isCardsEnabledForUser,
   requireCardsFeatureAccess,
@@ -707,6 +708,12 @@ export default async function handler(req, res) {
 
   if (!route.methods.includes(req.method)) {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
+  }
+
+  try {
+    await ensureTestNicknameAllowlistHydrated(getServerSupabase());
+  } catch {
+    // Non-fatal: static testUserIds still apply
   }
 
   return route.handler(req, res, body);

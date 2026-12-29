@@ -9,7 +9,12 @@
  * Leaving CARDS_FEATURE_ENABLED unset/false keeps all live players completely unaffected.
  */
 
-const DEFAULT_TEST_USER_IDS = "crew:Gunners";
+const DEFAULT_TEST_USER_IDS = "crew:Gunners,crew:Jarrod";
+const DEFAULT_TEST_NICKNAMES = "jarrod";
+
+const NICKNAME_CACHE_TTL_MS = 5 * 60 * 1000;
+let cachedNicknamePlayerIds = new Set();
+let cachedNicknameFetchedAt = 0;
 
 function parseBoolEnv(val, defaultValue = false) {
   if (val === undefined || val === null || String(val).trim() === "") {
@@ -34,6 +39,19 @@ function parseAllowlistEnv(val, fallback = DEFAULT_TEST_USER_IDS) {
   );
 }
 
+function parseLowerSetEnv(val, fallback = "") {
+  const raw =
+    val === undefined || val === null || String(val).trim() === ""
+      ? fallback
+      : String(val);
+  return new Set(
+    raw
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
 export function getCardsFeatureConfig(env = process.env) {
   const enabled = parseBoolEnv(env?.CARDS_FEATURE_ENABLED, true);
   const publicRollout = parseBoolEnv(env?.CARDS_PUBLIC_ROLLOUT, false);
@@ -46,6 +64,67 @@ export function getCardsFeatureConfig(env = process.env) {
     publicRollout,
     testUserIds,
   };
+}
+
+/**
+ * Resolves any public Arcade player_ids belonging to allowlisted test nicknames
+ * (default: "jarrod") from Supabase app_settings, cached for 5 minutes.
+ */
+export async function ensureTestNicknameAllowlistHydrated(
+  supabase,
+  env = process.env
+) {
+  const cfg = getCardsFeatureConfig(env);
+  if (!cfg.enabled || cfg.publicRollout || !supabase) return;
+  if (Date.now() - cachedNicknameFetchedAt < NICKNAME_CACHE_TTL_MS) return;
+
+  const targetNames = parseLowerSetEnv(
+    env?.CARDS_TEST_NICKNAMES,
+    DEFAULT_TEST_NICKNAMES
+  );
+  if (targetNames.size === 0) {
+    cachedNicknamePlayerIds = new Set();
+    cachedNicknameFetchedAt = Date.now();
+    return;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("app_settings")
+      .select("theme")
+      .eq("id", "global")
+      .maybeSingle();
+    if (error) return;
+
+    const theme = data?.theme && typeof data.theme === "object" ? data.theme : {};
+    const resolved = new Set();
+
+    const scores = Array.isArray(theme.arcadeScores) ? theme.arcadeScores : [];
+    for (const s of scores) {
+      const nick = String(s?.nickname || "").trim().toLowerCase();
+      const pid = String(s?.player_id || "").trim().toLowerCase();
+      if (nick && pid && targetNames.has(nick)) {
+        resolved.add(pid);
+      }
+    }
+
+    const accounts =
+      theme.arcadeAccounts && typeof theme.arcadeAccounts === "object"
+        ? theme.arcadeAccounts
+        : {};
+    for (const [key, acc] of Object.entries(accounts)) {
+      const nick = String(acc?.nickname || "").trim().toLowerCase();
+      const pid = String(acc?.playerId || key || "").trim().toLowerCase();
+      if (nick && pid && targetNames.has(nick)) {
+        resolved.add(pid);
+      }
+    }
+
+    cachedNicknamePlayerIds = resolved;
+    cachedNicknameFetchedAt = Date.now();
+  } catch {
+    // Non-fatal: static testUserIds still work
+  }
 }
 
 export function extractRequestPlayerId(req) {
@@ -67,7 +146,15 @@ export function isCardsEnabledForUser(playerId, env = process.env) {
   if (cfg.publicRollout) return true;
   const pid = String(playerId || "").trim();
   if (!pid) return false;
-  return cfg.testUserIds.has(pid);
+  if (cfg.testUserIds.has(pid)) return true;
+  const lower = pid.toLowerCase();
+  for (const allowedId of cfg.testUserIds) {
+    if (allowedId.toLowerCase() === lower) return true;
+  }
+  if (env === process.env && cachedNicknamePlayerIds.has(lower)) {
+    return true;
+  }
+  return false;
 }
 
 /**
