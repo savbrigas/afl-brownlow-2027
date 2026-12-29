@@ -90,6 +90,20 @@ export function ArcadeMobileDrawer({
                 <button
                   type="button"
                   className={`nyt-drawer-item ${
+                    collectionTab === "home" ? "is-active" : ""
+                  }`}
+                  onClick={() => {
+                    hapticTap(5);
+                    onClose?.();
+                    onOpenCollectionTab?.("home");
+                  }}
+                >
+                  <span>🏠 Collection Home</span>
+                  <span className="nyt-drawer-meta">Overview</span>
+                </button>
+                <button
+                  type="button"
+                  className={`nyt-drawer-item ${
                     collectionTab === "binder" ? "is-active" : ""
                   }`}
                   onClick={() => {

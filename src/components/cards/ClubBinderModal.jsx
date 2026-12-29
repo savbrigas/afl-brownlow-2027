@@ -249,7 +249,10 @@ export function ClubBinderModal({
 
   // #20 — "Earned Since Last Visit" Pack Digest
   const seenPacksKey = playerId ? `fda_cards_seen_packs_v1_${playerId}` : "";
-  const [seenPackIds, setSeenPackIds] = useState(() => {
+  const [digestDismissNonce, setDigestDismissNonce] = useState(0);
+
+  const seenPackIds = useMemo(() => {
+    void digestDismissNonce;
     if (!seenPacksKey || typeof window === "undefined") return new Set();
     try {
       const raw = window.localStorage.getItem(seenPacksKey);
@@ -258,18 +261,7 @@ export function ClubBinderModal({
     } catch {
       return new Set();
     }
-  });
-
-  useEffect(() => {
-    if (!seenPacksKey || typeof window === "undefined") return;
-    try {
-      const raw = window.localStorage.getItem(seenPacksKey);
-      const arr = raw ? JSON.parse(raw) : [];
-      setSeenPackIds(new Set(Array.isArray(arr) ? arr : []));
-    } catch {
-      setSeenPackIds(new Set());
-    }
-  }, [seenPacksKey]);
+  }, [seenPacksKey, digestDismissNonce]);
 
   const packDigestItems = useMemo(() => {
     if (!unopenedPacks.length) return [];
@@ -297,7 +289,6 @@ export function ClubBinderModal({
     for (const p of unopenedPacks) {
       if (p?.packId) next.add(p.packId);
     }
-    setSeenPackIds(next);
     if (seenPacksKey && typeof window !== "undefined") {
       try {
         window.localStorage.setItem(
@@ -308,6 +299,7 @@ export function ClubBinderModal({
         // ignore
       }
     }
+    setDigestDismissNonce((n) => n + 1);
   };
 
   // #14 — Sort 18 clubs by A-Z, Closest to 100%, or Most Missing
@@ -862,15 +854,17 @@ export function ClubBinderModal({
             </span>
           </div>
           <h1 className="collection-display-title">
-            {activeTab === "squad"
-              ? "My Collection · Best 22"
-              : activeTab === "packs"
-                ? "My Collection · Packs"
-                : activeTab === "shop"
-                  ? "My Collection · Token Shop"
-                  : activeTab === "milestones"
-                    ? "My Collection · Milestones"
-                    : "My Collection"}
+            {activeTab === "binder"
+              ? "My Collection · 18-Club Binder"
+              : activeTab === "squad"
+                ? "My Collection · Best 22"
+                : activeTab === "packs"
+                  ? "My Collection · Packs"
+                  : activeTab === "shop"
+                    ? "My Collection · Token Shop"
+                    : activeTab === "milestones"
+                      ? "My Collection · Milestones"
+                      : "My Collection"}
           </h1>
         </div>
         <div
@@ -938,12 +932,32 @@ export function ClubBinderModal({
         </div>
       </div>
 
-      {/* Prominent 5-Column Sub-Menu Navigation (no horizontal scroll on mobile) */}
+      {/* Prominent 6-Tile Sub-Menu Navigation (6 cols desktop / 3x2 mobile, no horizontal scroll) */}
       <div
-        className={`cards-hub-tabs ${fullPage ? "is-fullpage is-tile-grid is-five-tabs" : ""}`}
+        className={`cards-hub-tabs ${fullPage ? "is-fullpage is-tile-grid is-six-tabs" : ""}`}
         role="tablist"
         aria-label="My Collection sections"
       >
+        {fullPage && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "home"}
+            className={`cards-hub-tab is-tile ${
+              activeTab === "home" ? "is-active" : ""
+            }`}
+            onClick={() => {
+              hapticTap(5);
+              setActiveTab("home");
+            }}
+          >
+            <span className="cards-hub-tab-ico" aria-hidden="true">🏠</span>
+            <span className="cards-hub-tab-lbl">Home</span>
+            <span className="cards-hub-tab-badge">
+              {completion.completionPct}%
+            </span>
+          </button>
+        )}
         <button
           type="button"
           role="tab"
@@ -1103,8 +1117,345 @@ export function ClubBinderModal({
         key={activeTab}
         className={`${fullPage ? "collection-page-body" : "cards-modal-body"} collection-tab-animate`}
       >
-        {activeTab === "squad" ? (
+        {activeTab === "home" && fullPage ? (
+          <div className="mc-home-wrap">
+            {/* 1. Collection Stats Overview Hero */}
+            <div className="mc-home-hero">
+              <div className="mc-home-hero-top">
+                <div className="mc-home-ring-block">
+                  <svg
+                    className="collection-ov-ring"
+                    viewBox="0 0 64 64"
+                    width="74"
+                    height="74"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="32"
+                      cy="32"
+                      r="26"
+                      fill="none"
+                      stroke="rgba(148,163,184,0.22)"
+                      strokeWidth="6"
+                    />
+                    <circle
+                      cx="32"
+                      cy="32"
+                      r="26"
+                      fill="none"
+                      stroke="#2563eb"
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                      strokeDasharray={`${Math.round(
+                        (Math.min(100, completion.completionPct || 0) / 100) * 163.36
+                      )} 163.36`}
+                      transform="rotate(-90 32 32)"
+                    />
+                  </svg>
+                  <div>
+                    <div className="mc-home-big-stat">
+                      {completion.ownedUnique}
+                      <span>/{completion.totalRoster}</span>
+                    </div>
+                    <div className="mc-home-sub-stat">
+                      <strong>{completion.completionPct}%</strong> of 2027 AFL Roster
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mc-home-kpis">
+                  <div className="mc-home-kpi">
+                    <span className="mc-home-kpi-val">
+                      {getCompletedClubsCount(completion.byClub)}/18
+                    </span>
+                    <span className="mc-home-kpi-lbl">Clubs 100%</span>
+                  </div>
+                  <div className="mc-home-kpi">
+                    <span className="mc-home-kpi-val">
+                      🪙 {draftTokens.toLocaleString()}
+                    </span>
+                    <span className="mc-home-kpi-lbl">Draft Tokens</span>
+                  </div>
+                  <div className="mc-home-kpi">
+                    <span className="mc-home-kpi-val">✨ {silverCount}</span>
+                    <span className="mc-home-kpi-lbl">Silver Foil</span>
+                  </div>
+                  <div className="mc-home-kpi">
+                    <span className="mc-home-kpi-val">🌟 {goldCount}</span>
+                    <span className="mc-home-kpi-lbl">Gold Holo</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Rarity Breakdown Strip */}
+              <div className="mc-home-rarities">
+                {RARITY_ORDER.map((rKey) => {
+                  const rMeta = RARITY_META[rKey] || RARITY_META.common;
+                  const stat = completion.byRarity?.[rKey] || {
+                    owned: 0,
+                    total: 0,
+                  };
+                  return (
+                    <button
+                      key={rKey}
+                      type="button"
+                      className="mc-home-rarity-pill"
+                      onClick={() => {
+                        hapticTap(5);
+                        setSelectedClub("ALL");
+                        setRarityFilter(rKey);
+                        setActiveTab("binder");
+                      }}
+                      title={`View ${rMeta.label} cards in Binder`}
+                    >
+                      <span
+                        className="mc-home-rarity-dot"
+                        style={{ background: rMeta.color }}
+                      />
+                      <span>{rMeta.label}</span>
+                      <strong>
+                        {stat.owned}/{stat.total}
+                      </strong>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2. Jump to Favourite Club Spotlight (e.g. St Kilda) */}
+            {favouriteClubSpotlight && (
+              <button
+                type="button"
+                className="mc-home-fav-card"
+                style={{
+                  "--fav-c1": favouriteClubSpotlight.swatch.primary,
+                  "--fav-c2": favouriteClubSpotlight.swatch.accent,
+                }}
+                onClick={() => {
+                  hapticTap(8);
+                  setSelectedClub(favouriteClubSpotlight.code);
+                  setViewMode("grid");
+                  setActiveTab("binder");
+                }}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  preserveAspectRatio="none"
+                  className="mc-home-fav-bg"
+                  aria-hidden="true"
+                >
+                  <GuernseyPattern code={favouriteClubSpotlight.code} />
+                </svg>
+                <div className="mc-home-fav-scrim" aria-hidden="true" />
+                <div className="mc-home-fav-content">
+                  <div>
+                    <div className="mc-home-fav-kicker">❤️ YOUR CLUB</div>
+                    <div className="mc-home-fav-title">
+                      Jump to {favouriteClubSpotlight.swatch.name}
+                    </div>
+                    <div className="mc-home-fav-meta">
+                      {favouriteClubSpotlight.owned}/
+                      {favouriteClubSpotlight.total} cards owned (
+                      {favouriteClubSpotlight.pct}%)
+                      {favouriteClubSpotlight.lockedLegs > 0
+                        ? ` · ${favouriteClubSpotlight.lockedLegs} Legendary left`
+                        : " · All Legendaries owned!"}
+                    </div>
+                  </div>
+                  <span className="mc-home-fav-cta">Open Club →</span>
+                </div>
+              </button>
+            )}
+
+            {/* 3. Quick Links to All Sub-Sections */}
+            <div className="mc-home-section-head">
+              <strong>Explore My Collection</strong>
+            </div>
+            <div className="mc-home-links-grid">
+              <button
+                type="button"
+                className="mc-home-link-card"
+                onClick={() => {
+                  hapticTap(6);
+                  setActiveTab("binder");
+                }}
+              >
+                <span className="mc-home-link-ico" aria-hidden="true">📖</span>
+                <div className="mc-home-link-body">
+                  <strong>18-Club Binder</strong>
+                  <span>
+                    {completion.ownedUnique}/{completion.totalRoster} cards collected
+                    {newCardIds.size > 0 ? ` · ${newCardIds.size} new` : ""}
+                  </span>
+                </div>
+                <span className="mc-home-link-arrow">→</span>
+              </button>
+
+              <button
+                type="button"
+                className="mc-home-link-card"
+                onClick={() => {
+                  hapticTap(6);
+                  setActiveTab("squad");
+                }}
+              >
+                <span className="mc-home-link-ico" aria-hidden="true">🏟️</span>
+                <div className="mc-home-link-body">
+                  <strong>Best 22 Squad</strong>
+                  <span>Build your 2027 AFL Footy Oval lineup</span>
+                </div>
+                <span className="mc-home-link-arrow">→</span>
+              </button>
+
+              <button
+                type="button"
+                className={`mc-home-link-card ${
+                  unopenedCount > 0 ? "is-hot" : ""
+                }`}
+                onClick={() => {
+                  hapticTap(6);
+                  setActiveTab("packs");
+                }}
+              >
+                <span className="mc-home-link-ico" aria-hidden="true">🃏</span>
+                <div className="mc-home-link-body">
+                  <strong>Unopened Packs</strong>
+                  <span>
+                    {unopenedCount > 0
+                      ? `${unopenedCount} pack${unopenedCount === 1 ? "" : "s"} ready to rip!`
+                      : "Check queue & how to earn packs"}
+                  </span>
+                </div>
+                <span className="mc-home-link-arrow">→</span>
+              </button>
+
+              <button
+                type="button"
+                className="mc-home-link-card"
+                onClick={() => {
+                  hapticTap(6);
+                  setActiveTab("shop");
+                }}
+              >
+                <span className="mc-home-link-ico" aria-hidden="true">🛒</span>
+                <div className="mc-home-link-body">
+                  <strong>Token Shop</strong>
+                  <span>
+                    🪙 {draftTokens.toLocaleString()} tokens · Buy Club Packs
+                  </span>
+                </div>
+                <span className="mc-home-link-arrow">→</span>
+              </button>
+
+              <button
+                type="button"
+                className="mc-home-link-card"
+                onClick={() => {
+                  hapticTap(6);
+                  setActiveTab("milestones");
+                }}
+              >
+                <span className="mc-home-link-ico" aria-hidden="true">🏆</span>
+                <div className="mc-home-link-body">
+                  <strong>Milestones &amp; Goals</strong>
+                  <span>
+                    {collectorMilestones.filter((m) => m.value >= m.target).length}/
+                    {collectorMilestones.length} collector goals completed
+                  </span>
+                </div>
+                <span className="mc-home-link-arrow">→</span>
+              </button>
+            </div>
+
+            {/* 4. 3-Card Profile Showcase */}
+            <div className="mc-home-showcase-card">
+              <div className="collection-ov-showcase-head">
+                <strong>⭐ Profile Showcase ({pinnedCards.length}/3)</strong>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    hapticTap(5);
+                    setShowcasePickerOpen(true);
+                  }}
+                >
+                  Edit Showcase
+                </button>
+              </div>
+              {pinnedCards.length > 0 ? (
+                <div className="mc-home-showcase-grid">
+                  {pinnedCards.map(({ card, entry }) => (
+                    <PlayerCardTile
+                      key={card.id}
+                      card={card}
+                      entry={entry}
+                      owned
+                      onInspectClick={(c) => {
+                        hapticTap(5);
+                        setInspectTarget(c);
+                      }}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="sub" style={{ fontSize: 12.5, padding: "8px 0" }}>
+                  Pin up to 3 favourite cards to display on your public profile and
+                  here on your Collection Home.
+                </div>
+              )}
+            </div>
+
+            {/* 5. Recent Pulls Strip */}
+            {recentPulls.length > 0 && (
+              <div className="collection-recent-wrap">
+                <div className="collection-recent-head">
+                  <span>⚡ Recent Pulls</span>
+                  <span className="sub" style={{ fontSize: 11 }}>
+                    Tap any card to inspect
+                  </span>
+                </div>
+                <div className="collection-recent-strip">
+                  {recentPulls.map(({ card, entry }) => {
+                    const sw = getClubSwatch(card.club);
+                    const rMeta = RARITY_META[card.rarity] || RARITY_META.common;
+                    return (
+                      <button
+                        key={card.id}
+                        type="button"
+                        className={`collection-recent-chip rarity-${card.rarity}`}
+                        style={{ borderColor: rMeta.border }}
+                        onClick={() => {
+                          hapticTap(5);
+                          setInspectTarget(card);
+                        }}
+                      >
+                        <span
+                          className="binder-club-dot"
+                          style={{ background: sw.primary }}
+                        />
+                        <span className="collection-recent-name">
+                          {card.name}
+                        </span>
+                        <strong className="collection-recent-ovr">
+                          {card.ovr}
+                        </strong>
+                        {entry.variant === "gold_holo" ? (
+                          <span>🌟</span>
+                        ) : entry.variant === "silver_foil" ? (
+                          <span>✨</span>
+                        ) : card.rarity === "legendary" ? (
+                          <span>👑</span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : activeTab === "squad" ? (
           <Best22SquadView
+            key={playerId || "guest"}
             playerId={playerId}
             rosterPlayers={rosterPlayers}
             collection={collection}
@@ -1179,121 +1530,9 @@ export function ClubBinderModal({
               </div>
             ) : (
               <>
-                {/* #11 — Collector Overview Dashboard Strip (fullPage) */}
-                {fullPage && (
-                  <div className="collection-overview-strip">
-                    <div className="collection-ov-ring-card">
-                      <svg
-                        className="collection-ov-ring"
-                        viewBox="0 0 64 64"
-                        width="62"
-                        height="62"
-                        aria-hidden="true"
-                      >
-                        <circle
-                          cx="32"
-                          cy="32"
-                          r="26"
-                          fill="none"
-                          stroke="rgba(148,163,184,0.22)"
-                          strokeWidth="6"
-                        />
-                        <circle
-                          cx="32"
-                          cy="32"
-                          r="26"
-                          fill="none"
-                          stroke="#2563eb"
-                          strokeWidth="6"
-                          strokeLinecap="round"
-                          strokeDasharray={`${Math.round(
-                            (Math.min(100, completion.completionPct || 0) / 100) * 163.36
-                          )} 163.36`}
-                          transform="rotate(-90 32 32)"
-                        />
-                      </svg>
-                      <div>
-                        <div className="collection-ov-big">
-                          {completion.ownedUnique}
-                          <span>/{completion.totalRoster}</span>
-                        </div>
-                        <div className="sub" style={{ fontSize: 11.5 }}>
-                          {completion.completionPct}% Complete · ✨ {silverCount}{" "}
-                          · 🌟 {goldCount}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="collection-ov-showcase-card">
-                      <div className="collection-ov-showcase-head">
-                        <span>⭐ Pinned Showcase ({pinnedCards.length}/3)</span>
-                        <button
-                          type="button"
-                          className="collection-mini-link"
-                          onClick={() => {
-                            hapticTap(5);
-                            setShowcasePickerOpen(true);
-                          }}
-                        >
-                          Edit
-                        </button>
-                      </div>
-                      {pinnedCards.length > 0 ? (
-                        <div className="collection-ov-showcase-pills">
-                          {pinnedCards.map(({ card, entry }) => {
-                            const sw = getClubSwatch(card.club);
-                            return (
-                              <button
-                                key={card.id}
-                                type="button"
-                                className="collection-ov-pin-chip"
-                                onClick={() => {
-                                  hapticTap(5);
-                                  setInspectTarget(card);
-                                }}
-                              >
-                                <span
-                                  className="binder-club-dot"
-                                  style={{ background: sw.primary }}
-                                />
-                                <span>{card.name}</span>
-                                <strong>{card.ovr}</strong>
-                                {entry.variant === "gold_holo" && <span>🌟</span>}
-                                {entry.variant === "silver_foil" && <span>✨</span>}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="sub" style={{ fontSize: 11.5 }}>
-                          Tap ☆ on any owned card to pin it to your Showcase.
-                        </div>
-                      )}
-                    </div>
-
-                    {unopenedCount > 0 && (
-                      <button
-                        type="button"
-                        className="collection-ov-pack-cta"
-                        onClick={() => {
-                          hapticTap(8);
-                          setActiveTab("packs");
-                        }}
-                      >
-                        <span style={{ fontSize: 22 }} aria-hidden="true">🃏</span>
-                        <div>
-                          <strong>
-                            {unopenedCount} Pack{unopenedCount === 1 ? "" : "s"} Ready
-                          </strong>
-                          <span>Open now →</span>
-                        </div>
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* #13 — Favourite Club Quick-Access Spotlight */}
-                {favouriteClubSpotlight &&
+                {/* Compact Favourite Club Quick-Jump in Binder when viewing ALL */}
+                {!fullPage &&
+                  favouriteClubSpotlight &&
                   effectiveClub !== favouriteClubSpotlight.code &&
                   viewMode !== "vault" && (
                     <button
@@ -1323,62 +1562,11 @@ export function ClubBinderModal({
                           · {favouriteClubSpotlight.owned}/
                           {favouriteClubSpotlight.total} owned (
                           {favouriteClubSpotlight.pct}%)
-                          {favouriteClubSpotlight.lockedLegs > 0
-                            ? ` · ${favouriteClubSpotlight.lockedLegs} Legendary left`
-                            : ""}
                         </span>
                       </span>
                       <span style={{ fontWeight: 800 }}>View Club →</span>
                     </button>
                   )}
-
-                {/* #12 — Recent Pulls Activity Strip */}
-                {recentPulls.length > 0 && viewMode !== "vault" && (
-                  <div className="collection-recent-wrap">
-                    <div className="collection-recent-head">
-                      <span>⚡ Recent Pulls</span>
-                      <span className="sub" style={{ fontSize: 11 }}>
-                        Tap any card to inspect
-                      </span>
-                    </div>
-                    <div className="collection-recent-strip">
-                      {recentPulls.map(({ card, entry }) => {
-                        const sw = getClubSwatch(card.club);
-                        const rMeta = RARITY_META[card.rarity] || RARITY_META.common;
-                        return (
-                          <button
-                            key={card.id}
-                            type="button"
-                            className={`collection-recent-chip rarity-${card.rarity}`}
-                            style={{ borderColor: rMeta.border }}
-                            onClick={() => {
-                              hapticTap(5);
-                              setInspectTarget(card);
-                            }}
-                          >
-                            <span
-                              className="binder-club-dot"
-                              style={{ background: sw.primary }}
-                            />
-                            <span className="collection-recent-name">
-                              {card.name}
-                            </span>
-                            <strong className="collection-recent-ovr">
-                              {card.ovr}
-                            </strong>
-                            {entry.variant === "gold_holo" ? (
-                              <span>🌟</span>
-                            ) : entry.variant === "silver_foil" ? (
-                              <span>✨</span>
-                            ) : card.rarity === "legendary" ? (
-                              <span>👑</span>
-                            ) : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
 
                 {/* Overall Completion Header + View Mode (#14 Vault) + Grid Density (#16) */}
                 <div style={{ marginBottom: 12 }}>

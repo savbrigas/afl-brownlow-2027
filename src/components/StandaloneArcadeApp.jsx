@@ -77,13 +77,14 @@ function parseCollectionRoute(pathname) {
     .replace(/\/+$/, "")
     .toLowerCase();
   const match = clean.match(
-    /^\/(?:my-collection|cards)(?:\/(squad|packs|shop|milestones))?$/
+    /^\/(?:my-collection|cards)(?:\/(home|binder|squad|packs|shop|milestones))?$/
   );
-  if (!match) return { active: false, tab: "binder" };
-  return { active: true, tab: match[1] || "binder" };
+  if (!match) return { active: false, tab: "home" };
+  return { active: true, tab: match[1] || "home" };
 }
 
 function collectionPathForTab(tab) {
+  if (tab === "binder") return "/my-collection/binder";
   if (tab === "squad") return "/my-collection/squad";
   if (tab === "packs") return "/my-collection/packs";
   if (tab === "shop") return "/my-collection/shop";
@@ -409,12 +410,17 @@ export function StandaloneArcadeApp() {
   const [ambientClub, setAmbientClub] = useState("");
   const [jumpClubRequest, setJumpClubRequest] = useState(null);
 
-  const navigateToCollection = useCallback((tab = "binder") => {
-    const safeTab = ["binder", "squad", "packs", "shop", "milestones"].includes(
-      tab
-    )
+  const navigateToCollection = useCallback((tab = "home") => {
+    const safeTab = [
+      "home",
+      "binder",
+      "squad",
+      "packs",
+      "shop",
+      "milestones",
+    ].includes(tab)
       ? tab
-      : "binder";
+      : "home";
     setCollectionView({ active: true, tab: safeTab });
     if (typeof window !== "undefined") {
       const targetPath = collectionPathForTab(safeTab);
@@ -450,15 +456,17 @@ export function StandaloneArcadeApp() {
     if (typeof document === "undefined") return;
     if (cardsEnabled && collectionView.active) {
       const sub =
-        collectionView.tab === "squad"
-          ? "Best 22"
-          : collectionView.tab === "packs"
-            ? "Packs"
-            : collectionView.tab === "shop"
-              ? "Token Shop"
-              : collectionView.tab === "milestones"
-                ? "Milestones"
-                : "";
+        collectionView.tab === "binder"
+          ? "18-Club Binder"
+          : collectionView.tab === "squad"
+            ? "Best 22"
+            : collectionView.tab === "packs"
+              ? "Packs"
+              : collectionView.tab === "shop"
+                ? "Token Shop"
+                : collectionView.tab === "milestones"
+                  ? "Milestones"
+                  : "";
       document.title = sub
         ? `My Collection · ${sub} — Footy Daily Arcade`
         : "My Collection — Footy Daily Arcade";
@@ -972,7 +980,7 @@ export function StandaloneArcadeApp() {
                 <button
                   type="button"
                   className="brand arc-brand-btn"
-                  onClick={() => navigateToCollection("binder")}
+                  onClick={() => navigateToCollection("home")}
                   aria-label="My Collection Home"
                 >
                   <span className="collection-header-crest" aria-hidden="true">
@@ -1050,9 +1058,7 @@ export function StandaloneArcadeApp() {
                     count={activeCardsSummary?.unopenedPacks?.length || 0}
                     active={false}
                     onClick={() => {
-                      const hasPacks =
-                        (activeCardsSummary?.unopenedPacks?.length || 0) > 0;
-                      navigateToCollection(hasPacks ? "packs" : "binder");
+                      navigateToCollection("home");
                       refreshCardsSummary(myPlayerId).catch(() => {});
                     }}
                   />

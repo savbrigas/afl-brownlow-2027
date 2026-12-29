@@ -138,18 +138,6 @@ export default function Best22SquadView({
     }
   });
 
-  // Reload if playerId changes
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      const parsed = raw ? JSON.parse(raw) : {};
-      setSquad(parsed && typeof parsed === "object" ? parsed : {});
-    } catch {
-      setSquad({});
-    }
-  }, [storageKey]);
-
   // Persist changes
   useEffect(() => {
     if (typeof window === "undefined") return;
