@@ -200,6 +200,36 @@ export async function openQueuedPack(playerId, packId, { clubId = "" } = {}) {
   return data;
 }
 
+export const SCRAP_TOKEN_VALUES = Object.freeze({
+  common: 5,
+  uncommon: 15,
+  rare: 40,
+  epic: 120,
+  legendary: 300,
+});
+
+export const CLUB_PACK_TOKEN_COSTS = Object.freeze({
+  small: 100,
+  large: 200,
+  jumbo: 420,
+});
+
+export const CRAFT_TOKEN_COSTS = Object.freeze({
+  common: 75,
+  uncommon: 180,
+  rare: 450,
+  epic: 1100,
+  legendary: 2400,
+});
+
+export const CLUB_PACK_ODDS = Object.freeze({
+  common: 56,
+  uncommon: 28,
+  rare: 12,
+  epic: 3.3,
+  legendary: 0.7,
+});
+
 /**
  * Calls POST /api/cards/loyalty-claim to claim the Founding Collector bundle.
  */
@@ -225,6 +255,81 @@ export async function claimFoundingCollector(playerId, history = {}) {
     const err = new Error(data?.error || "Could not claim loyalty bundle.");
     err.status = resp.status;
     err.code = data?.code || "LOYALTY_CLAIM_FAILED";
+    throw err;
+  }
+  return data;
+}
+
+/**
+ * Calls POST /api/cards/scrap (mode: "all" | "by_rarity" | "toggle_auto_scrap").
+ */
+export async function scrapDuplicates(
+  playerId,
+  { mode, rarity, autoScrapDuplicates } = {}
+) {
+  const payload = { mode };
+  if (rarity) payload.rarity = rarity;
+  if (typeof autoScrapDuplicates === "boolean") {
+    payload.autoScrapDuplicates = autoScrapDuplicates;
+  }
+
+  const resp = await fetch("/api/cards/scrap", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-arcade-player-id": String(playerId || "").trim(),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data?.ok) {
+    const err = new Error(data?.error || "Could not update Duplicate Vault.");
+    err.status = resp.status;
+    err.code = data?.code || "SCRAP_FAILED";
+    throw err;
+  }
+  return data;
+}
+
+/**
+ * Calls POST /api/cards/buy-club ({ size, clubId }).
+ */
+export async function buyClubPack(playerId, { size, clubId } = {}) {
+  const resp = await fetch("/api/cards/buy-club", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-arcade-player-id": String(playerId || "").trim(),
+    },
+    body: JSON.stringify({ size, clubId }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data?.ok) {
+    const err = new Error(data?.error || "Could not purchase Club Pack.");
+    err.status = resp.status;
+    err.code = data?.code || "BUY_CLUB_FAILED";
+    throw err;
+  }
+  return data;
+}
+
+/**
+ * Calls POST /api/cards/craft ({ playerId: cardId }).
+ */
+export async function craftPlayerCard(accountPlayerId, cardId) {
+  const resp = await fetch("/api/cards/craft", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-arcade-player-id": String(accountPlayerId || "").trim(),
+    },
+    body: JSON.stringify({ playerId: cardId }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data?.ok) {
+    const err = new Error(data?.error || "Could not craft player card.");
+    err.status = resp.status;
+    err.code = data?.code || "CRAFT_FAILED";
     throw err;
   }
   return data;

@@ -21,11 +21,11 @@ export const CLUB_PACK_TOKEN_COSTS = Object.freeze({
 });
 
 export const CRAFT_TOKEN_COSTS = Object.freeze({
-  common: 30,
-  uncommon: 75,
-  rare: 200,
-  epic: 500,
-  legendary: 1100,
+  common: 75,
+  uncommon: 180,
+  rare: 450,
+  epic: 1100,
+  legendary: 2400,
 });
 
 function makeHttpError(status, code, message) {
@@ -192,7 +192,7 @@ export function buyClubPackOnProfile(inputProfile, params = {}, options = {}) {
 
 /**
  * Direct Missing-Player Crafting:
- *   Common: 30 | Uncommon: 75 | Rare: 200 | Epic: 500 | Legendary: 1100
+ *   Common: 75 | Uncommon: 180 | Rare: 450 | Epic: 1100 | Legendary: 2400
  */
 export function craftCardOnProfile(inputProfile, params = {}, options = {}) {
   const roster = options.rosterIndex || loadRosterIndex();

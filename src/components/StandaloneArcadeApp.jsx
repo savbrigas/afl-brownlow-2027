@@ -1213,11 +1213,15 @@ export function StandaloneArcadeApp() {
       {activeCardsEnabled && binderOpen && myPlayerId && (
         <Suspense fallback={null}>
           <ClubBinderModal
+            playerId={myPlayerId}
             summary={activeCardsSummary}
+            defaultClub={profile?.club || ""}
+            onSummaryChanged={() => refreshCardsSummary(myPlayerId)}
             onOpenPacks={() => {
               setBinderOpen(false);
               setPackTheatreOpen(true);
             }}
+            onToast={addToast}
             onClose={() => setBinderOpen(false)}
           />
         </Suspense>

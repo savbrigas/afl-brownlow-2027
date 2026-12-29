@@ -453,9 +453,17 @@ describe("Stage 3 — Duplicates, Prestige, Vault, Shop, Crafting & Showcase", (
       (e) => e.status === 400 && e.code === "INSUFFICIENT_TOKENS"
     );
 
+    assert.deepEqual(CRAFT_TOKEN_COSTS, {
+      common: 75,
+      uncommon: 180,
+      rare: 450,
+      epic: 1100,
+      legendary: 2400,
+    });
+
     const crafted = craftCardOnProfile(baseProfile, { cardId: commonCard.id }, { rosterIndex: roster });
-    assert.equal(crafted.tokensSpent, CRAFT_TOKEN_COSTS.common);
-    assert.equal(crafted.draftTokens, 100 - CRAFT_TOKEN_COSTS.common);
+    assert.equal(crafted.tokensSpent, 75);
+    assert.equal(crafted.draftTokens, 25);
     // Pity counters MUST remain untouched by direct crafting
     assert.deepEqual(crafted.nextProfile.pity, { cardsSinceEpic: 17, cardsSinceLegendary: 63 });
 

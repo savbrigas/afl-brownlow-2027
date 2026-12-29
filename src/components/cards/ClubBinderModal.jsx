@@ -2,66 +2,86 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import roster2027 from "../../data/afl_roster_2027.json";
 import {
+  CRAFT_TOKEN_COSTS,
   RARITY_META,
   RARITY_ORDER,
   getClubSwatch,
 } from "../../lib/cardsService";
 import { hapticTap } from "../../lib/haptics";
+import { CraftPlayerModal } from "./CraftPlayerModal";
+import { DuplicateVaultView } from "./DuplicateVaultView";
 import { PlayerCardTile } from "./PlayerCardTile";
+import { TokenShopView } from "./TokenShopView";
 import "./cards.css";
 
-const RARITY_RANK = Object.fromEntries(
-  RARITY_ORDER.map((r, i) => [r, i])
-);
+const RARITY_RANK = Object.fromEntries(RARITY_ORDER.map((r, i) => [r, i]));
 
 /**
- * Phase 1 — 18-Club Binder (Collection Album).
- * Powered by GET /api/cards/summary and src/data/afl_roster_2027.json.
+ * Phase 1 + Phase 2 — 2027 AFL Cards Hub:
+ *   - 📖 18-Club Binder (with tap-to-craft on locked slots)
+ *   - ♻️ Duplicate Vault (POST /api/cards/scrap)
+ *   - 🛒 Club Pack Token Shop (POST /api/cards/buy-club)
  */
 export function ClubBinderModal({
+  playerId,
   summary,
+  defaultClub = "",
+  initialTab = "binder",
+  onSummaryChanged,
   onOpenPacks,
+  onToast,
   onClose,
 }) {
+  const rosterPlayers = useMemo(() => roster2027.players || [], []);
   const clubs = useMemo(() => {
-    const set = new Set((roster2027.players || []).map((p) => p.club));
+    const set = new Set(rosterPlayers.map((p) => p.club));
     return Array.from(set).sort();
-  }, []);
+  }, [rosterPlayers]);
 
+  const [activeTab, setActiveTab] = useState(initialTab); // binder | vault | shop
   const [selectedClub, setSelectedClub] = useState("ALL");
   const [rarityFilter, setRarityFilter] = useState("all");
   const [ownedFilter, setOwnedFilter] = useState("all"); // all | owned | missing
   const [search, setSearch] = useState("");
+  const [craftTarget, setCraftTarget] = useState(null);
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape") onClose?.();
+      if (e.key === "Escape" && !craftTarget) onClose?.();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [craftTarget, onClose]);
 
   const collection = useMemo(() => summary?.collection || {}, [summary]);
   const completion = summary?.completion || {
     ownedUnique: 0,
-    totalRoster: (roster2027.players || []).length,
+    totalRoster: rosterPlayers.length,
     completionPct: 0,
     totalSpareCount: 0,
     byRarity: {},
     byClub: {},
   };
+  const draftTokens = summary?.draftTokens ?? 0;
   const unopenedCount = summary?.unopenedPacks?.length || 0;
+  const totalSpares = completion.totalSpareCount ?? 0;
 
   const filteredPlayers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (roster2027.players || [])
+    return rosterPlayers
       .filter((p) => {
         if (selectedClub !== "ALL" && p.club !== selectedClub) return false;
         if (rarityFilter !== "all" && p.rarity !== rarityFilter) return false;
-        const isOwned = Boolean(collection[p.id] && collection[p.id].totalPulled >= 1);
+        const isOwned = Boolean(
+          collection[p.id] && collection[p.id].totalPulled >= 1
+        );
         if (ownedFilter === "owned" && !isOwned) return false;
         if (ownedFilter === "missing" && isOwned) return false;
-        if (q && !p.name.toLowerCase().includes(q) && !p.club.toLowerCase().includes(q)) {
+        if (
+          q &&
+          !p.name.toLowerCase().includes(q) &&
+          !p.club.toLowerCase().includes(q)
+        ) {
           return false;
         }
         return true;
@@ -70,271 +90,409 @@ export function ClubBinderModal({
         const ownedA = collection[a.id]?.totalPulled >= 1 ? 1 : 0;
         const ownedB = collection[b.id]?.totalPulled >= 1 ? 1 : 0;
         if (ownedB !== ownedA) return ownedB - ownedA;
-        const rDiff = (RARITY_RANK[b.rarity] || 0) - (RARITY_RANK[a.rarity] || 0);
+        const rDiff =
+          (RARITY_RANK[b.rarity] || 0) - (RARITY_RANK[a.rarity] || 0);
         if (rDiff !== 0) return rDiff;
         return (b.ovr || 0) - (a.ovr || 0) || a.name.localeCompare(b.name);
       });
-  }, [collection, ownedFilter, rarityFilter, search, selectedClub]);
+  }, [rosterPlayers, collection, ownedFilter, rarityFilter, search, selectedClub]);
 
   return createPortal(
-    <div
-      className="bd bd-mob-sheet"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose?.();
-      }}
-    >
+    <>
       <div
-        className="mod mod-mob-sheet cards-modal-wide"
-        role="dialog"
-        aria-modal="true"
-        aria-label="2027 AFL 18-Club Binder"
+        className="bd bd-mob-sheet"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !craftTarget) onClose?.();
+        }}
       >
-        <div className="cards-modal-head">
-          <div>
-            <div className="arc-kicker">
-              SEASON {summary?.season || "2027"} COLLECTION
+        <div
+          className="mod mod-mob-sheet cards-modal-wide"
+          role="dialog"
+          aria-modal="true"
+          aria-label="2027 AFL Player Cards Hub"
+        >
+          <div className="cards-modal-head">
+            <div>
+              <div className="arc-kicker">
+                SEASON {summary?.season || "2027"} PLAYER CARDS
+              </div>
+              <h2 style={{ margin: "2px 0 0", fontSize: 19, fontWeight: 900 }}>
+                {activeTab === "vault"
+                  ? "Duplicate Vault"
+                  : activeTab === "shop"
+                    ? "Club Pack Token Shop"
+                    : "18-Club Player Binder"}
+              </h2>
             </div>
-            <h2 style={{ margin: "2px 0 0", fontSize: 19, fontWeight: 900 }}>
-              18-Club Player Binder
-            </h2>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {onOpenPacks && (
-              <button
-                type="button"
-                className={`btn btn-sm ${unopenedCount > 0 ? "btn-p" : ""}`}
-                onClick={() => {
-                  hapticTap(6);
-                  onOpenPacks();
-                }}
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <span
+                className="cards-token-pill"
+                title="Live Draft Token balance"
+                aria-label={`${draftTokens} Draft Tokens`}
               >
-                🃏 Packs{unopenedCount > 0 ? ` (${unopenedCount})` : ""}
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={onClose}
-              aria-label="Close"
-            >
-              &times;
-            </button>
-          </div>
-        </div>
-
-        <div className="cards-modal-body">
-          {/* Overall Completion Header */}
-          <div style={{ marginBottom: 14 }}>
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "baseline",
-                justifyContent: "space-between",
-                gap: 8,
-              }}
-            >
-              <strong style={{ fontSize: 15 }}>
-                Overall Collection: {completion.ownedUnique} /{" "}
-                {completion.totalRoster} ({completion.completionPct}%)
-              </strong>
-              <span className="sub" style={{ fontSize: 12 }}>
-                🪙 {summary?.draftTokens ?? 0} Draft Tokens · 📦{" "}
-                {completion.totalSpareCount ?? 0} spares in Vault
-                {summary?.badges?.includes("founding_collector")
-                  ? " · 🏅 Founding Collector"
-                  : ""}
+                🪙 {draftTokens.toLocaleString()}
               </span>
-            </div>
-            <div className="binder-progress-bar">
-              <div
-                className="binder-progress-fill"
-                style={{ width: `${Math.min(100, completion.completionPct || 0)}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Rarity Breakdown Chips */}
-          <div className="cards-stats-strip">
-            {[...RARITY_ORDER].reverse().map((r) => {
-              const rMeta = RARITY_META[r];
-              const stat = completion.byRarity?.[r] || { owned: 0, total: 0 };
-              return (
+              {onOpenPacks && (
                 <button
-                  key={r}
                   type="button"
-                  className="cards-stat-chip"
-                  style={{
-                    cursor: "pointer",
-                    borderColor: rarityFilter === r ? rMeta.color : undefined,
-                  }}
+                  className={`btn btn-sm ${unopenedCount > 0 ? "btn-p" : ""}`}
                   onClick={() => {
-                    hapticTap(4);
-                    setRarityFilter((prev) => (prev === r ? "all" : r));
+                    hapticTap(6);
+                    onOpenPacks();
                   }}
                 >
-                  <span
-                    className="binder-club-dot"
-                    style={{ background: rMeta.color }}
-                  />
-                  <span>{rMeta.label}:</span>
-                  <strong>
-                    {stat.owned}/{stat.total}
-                  </strong>
+                  🃏 Packs{unopenedCount > 0 ? ` (${unopenedCount})` : ""}
                 </button>
-              );
-            })}
+              )}
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={onClose}
+                aria-label="Close"
+              >
+                &times;
+              </button>
+            </div>
           </div>
 
-          {/* 18-Club Selector Tabs */}
-          <div className="binder-club-tabs" role="tablist" aria-label="AFL Clubs">
+          {/* Phase 2 Hub Navigation Tabs */}
+          <div className="cards-hub-tabs" role="tablist" aria-label="Cards sections">
             <button
               type="button"
               role="tab"
-              aria-selected={selectedClub === "ALL"}
-              className={`binder-club-tab ${selectedClub === "ALL" ? "is-active" : ""}`}
+              aria-selected={activeTab === "binder"}
+              className={`cards-hub-tab ${activeTab === "binder" ? "is-active" : ""}`}
               onClick={() => {
-                hapticTap(4);
-                setSelectedClub("ALL");
+                hapticTap(5);
+                setActiveTab("binder");
               }}
             >
-              <div className="binder-club-tab-top">
-                <span>ALL 18</span>
-                <span>
-                  {completion.ownedUnique}/{completion.totalRoster}
-                </span>
-              </div>
-              <div className="binder-club-mini-bar">
-                <div
-                  className="binder-club-mini-fill"
-                  style={{
-                    width: `${Math.min(100, completion.completionPct || 0)}%`,
-                    background: "#2563eb",
-                  }}
-                />
-              </div>
+              <span>📖 18-Club Binder</span>
+              <span className="cards-hub-tab-badge">
+                {completion.ownedUnique}/{completion.totalRoster}
+              </span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "vault"}
+              className={`cards-hub-tab ${activeTab === "vault" ? "is-active" : ""}`}
+              onClick={() => {
+                hapticTap(5);
+                setActiveTab("vault");
+              }}
+            >
+              <span>♻️ Duplicate Vault</span>
+              {totalSpares > 0 && (
+                <span className="cards-hub-tab-badge">{totalSpares}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "shop"}
+              className={`cards-hub-tab ${activeTab === "shop" ? "is-active" : ""}`}
+              onClick={() => {
+                hapticTap(5);
+                setActiveTab("shop");
+              }}
+            >
+              <span>🛒 Token Shop</span>
+            </button>
+          </div>
 
-            {clubs.map((code) => {
-              const sw = getClubSwatch(code);
-              const cStat = completion.byClub?.[code] || {
-                owned: 0,
-                total: 0,
-                pct: 0,
-              };
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedClub === code}
-                  className={`binder-club-tab ${selectedClub === code ? "is-active" : ""}`}
-                  onClick={() => {
-                    hapticTap(4);
-                    setSelectedClub(code);
-                  }}
-                  title={`${sw.name}: ${cStat.owned} of ${cStat.total} (${cStat.pct}%)`}
-                >
-                  <div className="binder-club-tab-top">
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                      <span
-                        className="binder-club-dot"
-                        style={{ background: sw.primary }}
-                      />
-                      {code}
-                    </span>
-                    <span>
-                      {cStat.owned}/{cStat.total}
+          <div className="cards-modal-body">
+            {activeTab === "vault" ? (
+              <DuplicateVaultView
+                playerId={playerId}
+                summary={summary}
+                rosterPlayers={rosterPlayers}
+                onUpdated={onSummaryChanged}
+                onToast={onToast}
+              />
+            ) : activeTab === "shop" ? (
+              <TokenShopView
+                playerId={playerId}
+                summary={summary}
+                clubs={clubs}
+                defaultClub={defaultClub}
+                onPurchased={onSummaryChanged}
+                onOpenPacks={onOpenPacks}
+                onToast={onToast}
+              />
+            ) : (
+              <>
+                {/* Overall Completion Header */}
+                <div style={{ marginBottom: 14 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "baseline",
+                      justifyContent: "space-between",
+                      gap: 8,
+                    }}
+                  >
+                    <strong style={{ fontSize: 15 }}>
+                      Overall Collection: {completion.ownedUnique} /{" "}
+                      {completion.totalRoster} ({completion.completionPct}%)
+                    </strong>
+                    <span className="sub" style={{ fontSize: 12 }}>
+                      Tap any locked player to Direct Craft
+                      {summary?.badges?.includes("founding_collector")
+                        ? " · 🏅 Founding Collector"
+                        : ""}
                     </span>
                   </div>
-                  <div className="binder-club-mini-bar">
+                  <div className="binder-progress-bar">
                     <div
-                      className="binder-club-mini-fill"
+                      className="binder-progress-fill"
                       style={{
-                        width: `${Math.min(100, cStat.pct || 0)}%`,
-                        background: sw.primary,
+                        width: `${Math.min(100, completion.completionPct || 0)}%`,
                       }}
                     />
                   </div>
-                </button>
-              );
-            })}
-          </div>
+                </div>
 
-          {/* Filters */}
-          <div className="binder-filters">
-            <div className="seg">
-              {[
-                { id: "all", label: "All" },
-                { id: "owned", label: "Owned" },
-                { id: "missing", label: "Missing" },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={ownedFilter === opt.id ? "active" : ""}
-                  onClick={() => {
-                    hapticTap(4);
-                    setOwnedFilter(opt.id);
-                  }}
+                {/* Rarity Breakdown Chips */}
+                <div className="cards-stats-strip">
+                  {[...RARITY_ORDER].reverse().map((r) => {
+                    const rMeta = RARITY_META[r];
+                    const stat = completion.byRarity?.[r] || {
+                      owned: 0,
+                      total: 0,
+                    };
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        className="cards-stat-chip"
+                        style={{
+                          cursor: "pointer",
+                          borderColor:
+                            rarityFilter === r ? rMeta.color : undefined,
+                        }}
+                        onClick={() => {
+                          hapticTap(4);
+                          setRarityFilter((prev) => (prev === r ? "all" : r));
+                        }}
+                      >
+                        <span
+                          className="binder-club-dot"
+                          style={{ background: rMeta.color }}
+                        />
+                        <span>{rMeta.label}:</span>
+                        <strong>
+                          {stat.owned}/{stat.total}
+                        </strong>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 18-Club Selector Tabs */}
+                <div
+                  className="binder-club-tabs"
+                  role="tablist"
+                  aria-label="AFL Clubs"
                 >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedClub === "ALL"}
+                    className={`binder-club-tab ${
+                      selectedClub === "ALL" ? "is-active" : ""
+                    }`}
+                    onClick={() => {
+                      hapticTap(4);
+                      setSelectedClub("ALL");
+                    }}
+                  >
+                    <div className="binder-club-tab-top">
+                      <span>ALL 18</span>
+                      <span>
+                        {completion.ownedUnique}/{completion.totalRoster}
+                      </span>
+                    </div>
+                    <div className="binder-club-mini-bar">
+                      <div
+                        className="binder-club-mini-fill"
+                        style={{
+                          width: `${Math.min(100, completion.completionPct || 0)}%`,
+                          background: "#2563eb",
+                        }}
+                      />
+                    </div>
+                  </button>
 
-            <select
-              className="inp"
-              style={{ width: "auto", minWidth: 130, padding: "6px 10px", fontSize: 12.5 }}
-              value={rarityFilter}
-              onChange={(e) => setRarityFilter(e.target.value)}
-              aria-label="Filter by rarity"
-            >
-              <option value="all">All Rarities</option>
-              {[...RARITY_ORDER].reverse().map((r) => (
-                <option key={r} value={r}>
-                  {RARITY_META[r].label}
-                </option>
-              ))}
-            </select>
+                  {clubs.map((code) => {
+                    const sw = getClubSwatch(code);
+                    const cStat = completion.byClub?.[code] || {
+                      owned: 0,
+                      total: 0,
+                      pct: 0,
+                    };
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        role="tab"
+                        aria-selected={selectedClub === code}
+                        className={`binder-club-tab ${
+                          selectedClub === code ? "is-active" : ""
+                        }`}
+                        onClick={() => {
+                          hapticTap(4);
+                          setSelectedClub(code);
+                        }}
+                        title={`${sw.name}: ${cStat.owned} of ${cStat.total} (${cStat.pct}%)`}
+                      >
+                        <div className="binder-club-tab-top">
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 5,
+                            }}
+                          >
+                            <span
+                              className="binder-club-dot"
+                              style={{ background: sw.primary }}
+                            />
+                            {code}
+                          </span>
+                          <span>
+                            {cStat.owned}/{cStat.total}
+                          </span>
+                        </div>
+                        <div className="binder-club-mini-bar">
+                          <div
+                            className="binder-club-mini-fill"
+                            style={{
+                              width: `${Math.min(100, cStat.pct || 0)}%`,
+                              background: sw.primary,
+                            }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <input
-              type="search"
-              className="inp"
-              style={{ flex: 1, minWidth: 160, padding: "6px 10px", fontSize: 12.5 }}
-              placeholder="Search player name..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Search player name"
-            />
-          </div>
+                {/* Filters */}
+                <div className="binder-filters">
+                  <div className="seg">
+                    {[
+                      { id: "all", label: "All" },
+                      { id: "owned", label: "Owned" },
+                      { id: "missing", label: "Missing" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={ownedFilter === opt.id ? "active" : ""}
+                        onClick={() => {
+                          hapticTap(4);
+                          setOwnedFilter(opt.id);
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
 
-          {/* Player Card Grid */}
-          {filteredPlayers.length === 0 ? (
-            <div className="sub" style={{ textAlign: "center", padding: "28px 0" }}>
-              No players match your current filter.
-            </div>
-          ) : (
-            <div className="binder-grid">
-              {filteredPlayers.map((card) => {
-                const entry = collection[card.id];
-                const isOwned = Boolean(entry && entry.totalPulled >= 1);
-                return (
-                  <PlayerCardTile
-                    key={card.id}
-                    card={card}
-                    owned={isOwned}
-                    variant={entry?.variant || "base"}
-                    totalPulled={entry?.totalPulled || 0}
-                    spareCount={entry?.spareCount || 0}
+                  <select
+                    className="inp"
+                    style={{
+                      width: "auto",
+                      minWidth: 130,
+                      padding: "6px 10px",
+                      fontSize: 12.5,
+                    }}
+                    value={rarityFilter}
+                    onChange={(e) => setRarityFilter(e.target.value)}
+                    aria-label="Filter by rarity"
+                  >
+                    <option value="all">All Rarities</option>
+                    {[...RARITY_ORDER].reverse().map((r) => (
+                      <option key={r} value={r}>
+                        {RARITY_META[r].label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    type="search"
+                    className="inp"
+                    style={{
+                      flex: 1,
+                      minWidth: 160,
+                      padding: "6px 10px",
+                      fontSize: 12.5,
+                    }}
+                    placeholder="Search player name..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    aria-label="Search player name"
                   />
-                );
-              })}
-            </div>
-          )}
+                </div>
+
+                {/* Player Card Grid */}
+                {filteredPlayers.length === 0 ? (
+                  <div
+                    className="sub"
+                    style={{ textAlign: "center", padding: "28px 0" }}
+                  >
+                    No players match your current filter.
+                  </div>
+                ) : (
+                  <div className="binder-grid">
+                    {filteredPlayers.map((card) => {
+                      const entry = collection[card.id];
+                      const isOwned = Boolean(entry && entry.totalPulled >= 1);
+                      return (
+                        <PlayerCardTile
+                          key={card.id}
+                          card={card}
+                          owned={isOwned}
+                          variant={entry?.variant || "base"}
+                          totalPulled={entry?.totalPulled || 0}
+                          spareCount={entry?.spareCount || 0}
+                          craftCost={CRAFT_TOKEN_COSTS[card.rarity] || 75}
+                          onCraftClick={
+                            !isOwned
+                              ? (target) => {
+                                  hapticTap(6);
+                                  setCraftTarget(target);
+                                }
+                              : null
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
-    </div>,
+
+      {craftTarget && (
+        <CraftPlayerModal
+          playerId={playerId}
+          card={craftTarget}
+          draftTokens={draftTokens}
+          onCrafted={async (res) => {
+            await onSummaryChanged?.(res);
+            onToast?.(
+              `🔨 Crafted ${craftTarget.name} (-${res.tokensSpent.toLocaleString()}🪙)!`
+            );
+          }}
+          onClose={() => setCraftTarget(null)}
+        />
+      )}
+    </>,
     document.body
   );
 }

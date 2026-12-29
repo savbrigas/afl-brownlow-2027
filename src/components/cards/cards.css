@@ -538,4 +538,155 @@
   .binder-club-tabs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .shop-pack-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Phase 2 — Token Balance, Hub Tabs, Vault, Shop & Direct Craft */
+.cards-token-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #78350f;
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  font-size: 12.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.cards-hub-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 20px 0;
+  border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.cards-hub-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 13px;
+  border: none;
+  border-bottom: 2.5px solid transparent;
+  background: transparent;
+  color: var(--muted, #64748b);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+.cards-hub-tab:hover {
+  color: inherit;
+}
+.cards-hub-tab.is-active {
+  color: var(--acc, #2563eb);
+  border-bottom-color: var(--acc, #2563eb);
+}
+.cards-hub-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.14);
+  color: inherit;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.pcard.is-locked.is-craftable {
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  font: inherit;
+}
+.pcard.is-locked.is-craftable:hover {
+  opacity: 0.92;
+  transform: translateY(-2px);
+  border-style: solid;
+  border-color: var(--acc, #2563eb);
+}
+
+/* Duplicate Vault */
+.vault-toggle-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.12));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+  margin-bottom: 14px;
+}
+.vault-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.vault-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vault-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.09));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.2));
+}
+.vault-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.vault-swatch {
+  width: 12px;
+  height: 34px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+/* Club Pack Token Shop */
+.shop-pack-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.shop-odds-box {
+  margin-top: 14px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.1));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.2));
+  font-size: 12px;
+}
+.shop-success-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(22, 163, 74, 0.14);
+  border: 1px solid rgba(22, 163, 74, 0.45);
+  margin-bottom: 14px;
+  font-size: 13px;
 }

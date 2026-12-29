@@ -19,6 +19,8 @@ export function PlayerCardTile({
   totalPulled = 1,
   spareCount = 0,
   revealMeta = null,
+  craftCost = 0,
+  onCraftClick = null,
 }) {
   const rarity = RARITY_META[card?.rarity] || RARITY_META.common;
   const swatch = getClubSwatch(card?.club);
@@ -28,21 +30,29 @@ export function PlayerCardTile({
       : "TBA";
 
   if (!owned) {
+    const interactive = typeof onCraftClick === "function";
+    const Wrapper = interactive ? "button" : "div";
     return (
-      <div
-        className="pcard is-locked"
-        aria-label={`${card.name} (${card.club}, unowned)`}
+      <Wrapper
+        type={interactive ? "button" : undefined}
+        className={`pcard is-locked ${interactive ? "is-craftable" : ""}`}
+        onClick={interactive ? () => onCraftClick(card) : undefined}
+        aria-label={
+          interactive
+            ? `Craft ${card.name} (${card.club}, ${rarity.label}) for ${craftCost} Draft Tokens`
+            : `${card.name} (${card.club}, unowned)`
+        }
       >
         <div
           className="pcard-club-bar"
-          style={{ background: "#475569", opacity: 0.7 }}
+          style={{ background: "#475569", opacity: 0.78 }}
         >
           <span>{card.club}</span>
-          <span>🔒 LOCKED</span>
+          <span>{interactive ? "🔨 CRAFT" : "🔒 LOCKED"}</span>
         </div>
         <div
           className="pcard-club-stripe"
-          style={{ background: swatch.primary, opacity: 0.45 }}
+          style={{ background: swatch.primary, opacity: 0.5 }}
         />
         <div className="pcard-body">
           <div className="pcard-top-row">
@@ -56,18 +66,18 @@ export function PlayerCardTile({
           <div className="pcard-meta-row">
             <span
               className="pcard-rarity-pill"
-              style={{ background: rarity.color, opacity: 0.65 }}
+              style={{ background: rarity.color, opacity: 0.72 }}
             >
               {rarity.label}
             </span>
             <span className="pcard-pos-pill">{card.pos || "AFL"}</span>
           </div>
           <div className="pcard-footer">
-            <span>Not yet pulled</span>
-            <span>0×</span>
+            <span>{interactive ? "Tap to Craft" : "Not yet pulled"}</span>
+            <strong>{interactive && craftCost > 0 ? `${craftCost}🪙` : "0×"}</strong>
           </div>
         </div>
-      </div>
+      </Wrapper>
     );
   }
 
