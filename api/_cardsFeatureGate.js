@@ -99,6 +99,20 @@ export async function ensureTestNicknameAllowlistHydrated(
     const theme = data?.theme && typeof data.theme === "object" ? data.theme : {};
     const resolved = new Set();
 
+    // Primary public Arcade score store: theme.arcadeRows (object map of rowKey -> row)
+    const arcadeRowsObj =
+      theme.arcadeRows && typeof theme.arcadeRows === "object"
+        ? theme.arcadeRows
+        : {};
+    for (const r of Object.values(arcadeRowsObj)) {
+      const nick = String(r?.nickname || "").trim().toLowerCase();
+      const pid = String(r?.player_id || "").trim().toLowerCase();
+      if (nick && pid && targetNames.has(nick)) {
+        resolved.add(pid);
+      }
+    }
+
+    // Legacy array format if ever present
     const scores = Array.isArray(theme.arcadeScores) ? theme.arcadeScores : [];
     for (const s of scores) {
       const nick = String(s?.nickname || "").trim().toLowerCase();
@@ -108,6 +122,7 @@ export async function ensureTestNicknameAllowlistHydrated(
       }
     }
 
+    // Synced Arcade accounts map: theme.arcadeAccounts
     const accounts =
       theme.arcadeAccounts && typeof theme.arcadeAccounts === "object"
         ? theme.arcadeAccounts
