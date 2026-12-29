@@ -74,7 +74,7 @@ function parseLowerSetEnv(val, fallback = "") {
 
 export function getCardsFeatureConfig(env = process.env) {
   const enabled = parseBoolEnv(env?.CARDS_FEATURE_ENABLED, true);
-  const publicRollout = parseBoolEnv(env?.CARDS_PUBLIC_ROLLOUT, false);
+  const publicRollout = parseBoolEnv(env?.CARDS_PUBLIC_ROLLOUT, true);
   const testUserIds = parseAllowlistEnv(
     env?.CARDS_TEST_USER_IDS,
     DEFAULT_TEST_USER_IDS
@@ -203,9 +203,9 @@ export function isCardsEnabledForUser(
 ) {
   const cfg = getCardsFeatureConfig(env);
   if (!cfg.enabled) return false;
-  if (cfg.publicRollout) return true;
   const pid = String(playerId || "").trim();
-  if (!pid) return false;
+  if (!pid || pid === "pub:guest") return false;
+  if (cfg.publicRollout) return true;
   if (cfg.testUserIds.has(pid)) return true;
   const lower = pid.toLowerCase();
   for (const allowedId of cfg.testUserIds) {

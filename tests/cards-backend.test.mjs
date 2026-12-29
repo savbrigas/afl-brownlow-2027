@@ -132,19 +132,25 @@ describe("Stage 1 — 2027 Roster & Feature Gate / Live-Player Safety", () => {
     assert.equal(resGrant.granted, false);
     assert.equal(resGrant.pack, null);
 
-    const resHttp = makeMockRes();
-    await cardsHandler(
-      {
-        method: "POST",
-        query: { action: "progression/sync-packs" },
-        headers: { "x-arcade-player-id": "pub:live-player-999" },
-        body: {},
-      },
-      resHttp
-    );
-    assert.equal(resHttp.statusCode, 200);
-    assert.equal(resHttp.body.ok, true);
-    assert.equal(resHttp.body.skipped, true);
+    const prevPublic = process.env.CARDS_PUBLIC_ROLLOUT;
+    process.env.CARDS_PUBLIC_ROLLOUT = "false";
+    try {
+      const resHttp = makeMockRes();
+      await cardsHandler(
+        {
+          method: "POST",
+          query: { action: "progression/sync-packs" },
+          headers: { "x-arcade-player-id": "pub:live-player-999" },
+          body: {},
+        },
+        resHttp
+      );
+      assert.equal(resHttp.statusCode, 200);
+      assert.equal(resHttp.body.ok, true);
+      assert.equal(resHttp.body.skipped, true);
+    } finally {
+      process.env.CARDS_PUBLIC_ROLLOUT = prevPublic ?? "";
+    }
   });
 
   it("resolves consolidated /api/cards router actions and rejects invalid methods/actions", async () => {
