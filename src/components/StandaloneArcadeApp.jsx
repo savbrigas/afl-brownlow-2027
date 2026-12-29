@@ -31,6 +31,7 @@ import { FootyDailyLogo } from "./arcade/ArcadeArenaTheme";
 import { DailyProgressRing } from "./arcade/ArcadeDailyWidgets";
 import { ArcadeNavBar } from "./arcade/ArcadeNavBar";
 import { ArcadeStreakChip } from "./arcade/ArcadeStreakChip";
+import { ArcadeFreeKickChip } from "./arcade/ArcadeFreeKickChip";
 import { ArcadeChallengeBanner } from "./arcade/ArcadeChallengeBanner";
 import { ArcadeSyncPanel } from "./arcade/ArcadeSyncPanel";
 import {
@@ -786,31 +787,14 @@ export function StandaloneArcadeApp() {
           <div className="header-actions nf-header-actions">
             <ArcadeStreakChip info={streakInfo} todayKey={todayKey} />
 
-            <button
-              type="button"
-              className={`arc-fk-pill ${freeKickAvailable ? "is-ready" : "is-used"}`}
-              onClick={() => {
-                hapticTap(5);
-                addToast(
-                  freeKickAvailable
-                    ? "❤️ Daily Free Kick ready! Triggers automatically if you're about to run out of guesses or bust in any daily game."
-                    : "🤍 Today's Daily Free Kick has been used — resets at Melbourne midnight!"
-                );
-              }}
-              title={
-                freeKickAvailable
-                  ? "1× Daily Free Kick available (last-chance saver)"
-                  : "Daily Free Kick used today (resets at midnight)"
+            <ArcadeFreeKickChip
+              available={freeKickAvailable}
+              usedGameId={
+                freeKickRecord?.dateKey === todayKey
+                  ? freeKickRecord.usedGameId
+                  : ""
               }
-              aria-label={
-                freeKickAvailable
-                  ? "1 Daily Free Kick available"
-                  : "0 Daily Free Kicks left today"
-              }
-            >
-              <span aria-hidden="true">{freeKickAvailable ? "❤️" : "🤍"}</span>
-              <span>{freeKickAvailable ? "1" : "0"}</span>
-            </button>
+            />
 
             <button
               type="button"
