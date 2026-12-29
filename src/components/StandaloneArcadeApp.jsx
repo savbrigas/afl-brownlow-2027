@@ -509,6 +509,35 @@ export function StandaloneArcadeApp() {
     };
   }, [myPlayerId, myNickname, syncRevision]);
 
+  // Auto-unify Jarrod's public Arcade profile with his Brownlow Crew seat (crew:Jarrod)
+  const autoLinkedCrewRef = useRef(false);
+  useEffect(() => {
+    if (autoLinkedCrewRef.current) return;
+    if (!profile?.playerId || profile.playerId === "crew:Jarrod") return;
+    const nick = String(profile.nickname || "").trim().toLowerCase();
+    if (nick !== "jarrod") return;
+    autoLinkedCrewRef.current = true;
+    arcadeService
+      .linkCrewAccount(profile, "Jarrod")
+      .then((res) => {
+        if (!res?.profile) return;
+        setProfile(res.profile);
+        setVaultUnlocked(true);
+        if (Array.isArray(res.rows)) setArcadeRows(res.rows);
+        setSyncRevision((n) => n + 1);
+        refreshCardsSummary(res.profile.playerId, res.profile.nickname).catch(
+          () => {}
+        );
+        addToast(
+          "🔗 Synced your Jarrod Brownlow & Footy Daily Arcade accounts!",
+          "ok"
+        );
+      })
+      .catch(() => {
+        autoLinkedCrewRef.current = false;
+      });
+  }, [profile, refreshCardsSummary, addToast]);
+
   const activeCardsEnabled = Boolean(myPlayerId && cardsEnabled);
   const activeCardsSummary = myPlayerId ? cardsSummary : null;
 
