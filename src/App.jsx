@@ -30,6 +30,7 @@ import {
   countVoteEntries,
   downloadBackupJson,
 } from "./lib/backupService";
+import { fetchCardsSummary } from "./lib/cardsService";
 import { fireConfetti } from "./lib/confetti";
 import {
   calcStandings,
@@ -76,6 +77,21 @@ const ActivityDrawer = lazy(() =>
 const ArcadeSyncPanel = lazy(() =>
   import("./components/arcade/ArcadeSyncPanel").then((m) => ({
     default: m.ArcadeSyncPanel,
+  }))
+);
+const ClubBinderModal = lazy(() =>
+  import("./components/cards/ClubBinderModal").then((m) => ({
+    default: m.ClubBinderModal,
+  }))
+);
+const PackOpeningTheatreModal = lazy(() =>
+  import("./components/cards/PackOpeningTheatreModal").then((m) => ({
+    default: m.PackOpeningTheatreModal,
+  }))
+);
+const FoundingCollectorModal = lazy(() =>
+  import("./components/cards/FoundingCollectorModal").then((m) => ({
+    default: m.FoundingCollectorModal,
   }))
 );
 const ClubModal = lazy(() =>
@@ -198,6 +214,11 @@ function BrownlowApp() {
   const [verifiedPin, setVerifiedPin] = useState(readVerifiedCrewPin);
   const [arcadeRows, setArcadeRows] = useState([]);
   const [arcadeSyncOpen, setArcadeSyncOpen] = useState(false);
+  const [crewCardsEnabled, setCrewCardsEnabled] = useState(false);
+  const [crewCardsSummary, setCrewCardsSummary] = useState(null);
+  const [crewCollectionOpen, setCrewCollectionOpen] = useState(false);
+  const [crewPacksOpen, setCrewPacksOpen] = useState(false);
+  const [crewLoyaltyDismissed, setCrewLoyaltyDismissed] = useState(false);
 
   const [loading, setLoading] = useState(() => !bootCache);
   const [currentSeat, setCurrentSeat] = useState(
@@ -1238,6 +1259,29 @@ function BrownlowApp() {
     };
   }, [activeTab, legacyArcadeScores]);
 
+  const crewArcadeSeat = currentSeat || CONFIG.USERS[0];
+  const crewArcadePlayerId = `crew:${crewArcadeSeat}`;
+
+  const refreshCrewCardsSummary = async () => {
+    const res = await fetchCardsSummary(crewArcadePlayerId, crewArcadeSeat);
+    setCrewCardsEnabled(Boolean(res.enabled));
+    setCrewCardsSummary(res.enabled ? res.summary : null);
+    return res.enabled ? res.summary : null;
+  };
+
+  useEffect(() => {
+    if (activeTab !== "arcade") return undefined;
+    let active = true;
+    fetchCardsSummary(crewArcadePlayerId, crewArcadeSeat).then((res) => {
+      if (!active) return;
+      setCrewCardsEnabled(Boolean(res.enabled));
+      setCrewCardsSummary(res.enabled ? res.summary : null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, crewArcadePlayerId, crewArcadeSeat]);
+
   const handleSaveArcadeResult = async (playerProfile, gameId, dateKey, result) => {
     if (!playerProfile?.playerId) return;
     const optimisticRow = {
@@ -2121,17 +2165,83 @@ function BrownlowApp() {
                 {activeTab === "arcade" && (
                   <DailyArcadeTab
                     playerProfile={getCrewArcadeProfile(
-                      currentSeat || CONFIG.USERS[0],
+                      crewArcadeSeat,
                       currentFavClub
                     )}
                     arcadeRows={arcadeRows}
                     isPublicMode={false}
+                    cardsEnabled={crewCardsEnabled}
+                    cardsSummary={crewCardsSummary}
+                    onOpenCardsBinder={() => {
+                      setCrewCollectionOpen(true);
+                      refreshCrewCardsSummary().catch(() => {});
+                    }}
+                    onOpenPacks={() => {
+                      setCrewPacksOpen(true);
+                      refreshCrewCardsSummary().catch(() => {});
+                    }}
+                    onCardsSummaryChanged={refreshCrewCardsSummary}
                     onSaveArcadeResult={handleSaveArcadeResult}
                     onOpenPlayer={handleOpenPlayer}
                     onOpenSync={() => setArcadeSyncOpen(true)}
                     onToast={addToast}
                   />
                 )}
+
+                {activeTab === "arcade" && crewCardsEnabled && crewCollectionOpen && (
+                  <Suspense fallback={null}>
+                    <ClubBinderModal
+                      playerId={crewArcadePlayerId}
+                      summary={crewCardsSummary}
+                      defaultClub={currentFavClub || ""}
+                      onSummaryChanged={refreshCrewCardsSummary}
+                      onOpenPacks={() => {
+                        setCrewCollectionOpen(false);
+                        setCrewPacksOpen(true);
+                      }}
+                      onToast={addToast}
+                      onClose={() => setCrewCollectionOpen(false)}
+                    />
+                  </Suspense>
+                )}
+
+                {activeTab === "arcade" && crewCardsEnabled && crewPacksOpen && (
+                  <Suspense fallback={null}>
+                    <PackOpeningTheatreModal
+                      playerId={crewArcadePlayerId}
+                      summary={crewCardsSummary}
+                      onPackOpened={refreshCrewCardsSummary}
+                      onOpenBinder={() => {
+                        setCrewPacksOpen(false);
+                        setCrewCollectionOpen(true);
+                      }}
+                      onPlayDailyGames={() => setCrewPacksOpen(false)}
+                      onClose={() => setCrewPacksOpen(false)}
+                    />
+                  </Suspense>
+                )}
+
+                {activeTab === "arcade" &&
+                  crewCardsEnabled &&
+                  !crewLoyaltyDismissed &&
+                  crewCardsSummary?.eligibleForLoyalty &&
+                  !crewCollectionOpen &&
+                  !crewPacksOpen && (
+                    <Suspense fallback={null}>
+                      <FoundingCollectorModal
+                        playerId={crewArcadePlayerId}
+                        history={{
+                          favouriteClub: currentFavClub || "",
+                        }}
+                        onClaimed={async () => {
+                          setCrewLoyaltyDismissed(true);
+                          await refreshCrewCardsSummary();
+                          setCrewPacksOpen(true);
+                        }}
+                        onClose={() => setCrewLoyaltyDismissed(true)}
+                      />
+                    </Suspense>
+                  )}
 
                 {arcadeSyncOpen && (
                   <div

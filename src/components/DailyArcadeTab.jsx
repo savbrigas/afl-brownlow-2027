@@ -1502,6 +1502,55 @@ export function DailyArcadeTab({
               ? ` · ${myProg.unlockedTierCount}🎖️`
               : ""}
           </button>
+          {!isPublicMode && cardsEnabled && onOpenCardsBinder && (
+            <button
+              type="button"
+              className="nyt-metric nyt-metric-btn"
+              style={{
+                background: "linear-gradient(135deg, #1d4ed8 0%, #6d28d9 100%)",
+                color: "#ffffff",
+                borderColor: "rgba(99, 102, 241, 0.55)",
+              }}
+              title="Open My Collection (Beta) — 2027 AFL Player Cards, Packs & Best 22"
+              onClick={() => {
+                hapticTap(6);
+                const hasPacks = (cardsSummary?.unopenedPacks?.length || 0) > 0;
+                if (hasPacks && onOpenPacks) {
+                  onOpenPacks();
+                } else {
+                  onOpenCardsBinder();
+                }
+              }}
+            >
+              🃏 <strong>My Collection</strong>{" "}
+              <span
+                style={{
+                  fontSize: 9,
+                  fontWeight: 900,
+                  padding: "1px 5px",
+                  borderRadius: 999,
+                  background: "rgba(255,255,255,0.22)",
+                  letterSpacing: "0.06em",
+                }}
+              >
+                BETA
+              </span>
+              {(cardsSummary?.unopenedPacks?.length || 0) > 0 && (
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 900,
+                    padding: "1px 6px",
+                    borderRadius: 999,
+                    background: "#f59e0b",
+                    color: "#111827",
+                  }}
+                >
+                  {cardsSummary.unopenedPacks.length}
+                </span>
+              )}
+            </button>
+          )}
           {onOpenSync && (
             <button
               type="button"
