@@ -5,6 +5,7 @@ import {
 } from "../../lib/arcadeCrowdStats";
 import {
   getPuzzleNumber,
+  matchesPlayerQuery,
   readArcadeDraft,
   saveArcadeDraft,
   seededIndex,
@@ -14,6 +15,7 @@ import { shareResult } from "../../lib/arcadeShare";
 import { FESTIVE_TOP10_BY_DATE } from "../../lib/festiveTheme";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+import { FreeKickPrompt } from "./FreeKickPrompt";
 
 const MAX_GUESSES = 12;
 
@@ -43,31 +45,43 @@ export function Top10BlitzGame({
   onOpenPlayer,
   vaultUnlocked = true,
   onRequireVault,
+  freeKickAvailable = false,
+  onUseFreeKick,
   onToast,
 }) {
   const [data, setData] = useState(() => cachedData);
   const [mode, setMode] = useState("daily");
   const [practiceIdx, setPracticeIdx] = useState(0);
   const [query, setQuery] = useState("");
+  const [pendingFreeKick, setPendingFreeKick] = useState(false);
 
   const [dailyState, setDailyState] = useState(() => {
     if (todayResult?.guesses) {
       return {
         guesses: todayResult.guesses,
         gaveUp: Boolean(todayResult.gaveUp),
+        extraGuesses: todayResult.usedFreeKick ? 1 : 0,
+        usedFreeKick: Boolean(todayResult.usedFreeKick),
       };
     }
     const draft = readArcadeDraft(currentSeat, "top10", dateKey);
     if (String(dateKey || "") === "2026-12-25" && !draft?.promptId) {
-      return { guesses: [], gaveUp: false };
+      return { guesses: [], gaveUp: false, extraGuesses: 0, usedFreeKick: false };
     }
     return {
       guesses: Array.isArray(draft?.guesses) ? draft.guesses : [],
       gaveUp: Boolean(draft?.gaveUp),
+      extraGuesses: Number(draft?.extraGuesses) || 0,
+      usedFreeKick: Boolean(draft?.usedFreeKick),
     };
   });
 
-  const [practiceState, setPracticeState] = useState({ guesses: [], gaveUp: false });
+  const [practiceState, setPracticeState] = useState({
+    guesses: [],
+    gaveUp: false,
+    extraGuesses: 0,
+    usedFreeKick: false,
+  });
 
   useEffect(() => {
     if (cachedData) return;
@@ -95,6 +109,7 @@ export function Top10BlitzGame({
   }, [data, mode, practiceIdx, dateKey]);
 
   const active = mode === "daily" ? dailyState : practiceState;
+  const maxGuesses = MAX_GUESSES + (active.extraGuesses || 0);
 
   const { top10Rows, validNamesSet, foundSet, misses } = useMemo(() => {
     if (!prompt) {
@@ -120,23 +135,23 @@ export function Top10BlitzGame({
 
   const foundCount = Math.min(10, foundSet.size);
   const swept = foundCount >= 10;
-  const outOfGuesses = active.guesses.length >= MAX_GUESSES;
+  const outOfGuesses = active.guesses.length >= maxGuesses;
   const isDone =
-    swept ||
-    outOfGuesses ||
-    active.gaveUp ||
-    (mode === "daily" && Boolean(todayResult));
+    !pendingFreeKick &&
+    (swept ||
+      outOfGuesses ||
+      active.gaveUp ||
+      (mode === "daily" && Boolean(todayResult)));
 
   const suggestions = useMemo(() => {
-    if (!data?.pool?.length || !query.trim() || isDone) return [];
-    const q = query.trim().toLowerCase();
+    if (!data?.pool?.length || !query.trim() || isDone || pendingFreeKick) return [];
     const used = new Set(active.guesses);
     return data.pool
-      .filter((name) => !used.has(name) && name.toLowerCase().includes(q))
+      .filter((name) => !used.has(name) && matchesPlayerQuery(name, query))
       .slice(0, 8);
-  }, [data, query, active.guesses, isDone]);
+  }, [data, query, active.guesses, isDone, pendingFreeKick]);
 
-  const finalizeDaily = (guesses, gaveUp) => {
+  const finalizeDaily = (guesses, gaveUp, fkUsed = Boolean(dailyState.usedFreeKick)) => {
     if (!prompt) return;
     const rows10 = (prompt.rows || []).slice(0, 10);
     const valid = new Set((prompt.rows || []).map((r) => r[0]));
@@ -148,9 +163,10 @@ export function Top10BlitzGame({
       won: hits >= 6,
       score,
       found: hits,
-      summary: `${hits}/10`,
+      summary: fkUsed ? `${hits}/10 ❤️` : `${hits}/10`,
       guesses,
       gaveUp,
+      usedFreeKick: fkUsed,
       hm,
     });
   };
@@ -161,6 +177,7 @@ export function Top10BlitzGame({
       mode !== "daily" ||
       !prompt ||
       !isDone ||
+      pendingFreeKick ||
       todayResult ||
       recoveredRef.current
     ) {
@@ -176,16 +193,18 @@ export function Top10BlitzGame({
     );
     const score = hits * 8 + (gotFirst ? 10 : 0) + (hits >= 10 ? 10 : 0);
     const hm = rows10.map((r) => (guesses.includes(r[0]) ? 1 : 0));
+    const fkUsed = Boolean(dailyState.usedFreeKick);
     onCompleteDaily?.("top10", {
       won: hits >= 6,
       score,
       found: hits,
-      summary: `${hits}/10`,
+      summary: fkUsed ? `${hits}/10 ❤️` : `${hits}/10`,
       guesses,
       gaveUp: Boolean(dailyState.gaveUp),
+      usedFreeKick: fkUsed,
       hm,
     });
-  }, [mode, prompt, isDone, todayResult, dailyState, onCompleteDaily]);
+  }, [mode, prompt, isDone, pendingFreeKick, todayResult, dailyState, onCompleteDaily]);
 
   const crowdHitStats = useMemo(() => {
     if (!isDone || mode !== "daily" || !prompt) {
@@ -202,7 +221,7 @@ export function Top10BlitzGame({
   }, [isDone, mode, prompt, todayResult, top10Rows, foundSet, todayCrowdRows, currentPlayerId]);
 
   const submitGuess = (playerName) => {
-    if (!prompt || isDone) return;
+    if (!prompt || isDone || pendingFreeKick) return;
     if (active.guesses.includes(playerName)) return;
     const hit = validNamesSet.has(playerName);
     hapticTap(hit ? [8, 18, 10] : 6);
@@ -219,13 +238,37 @@ export function Top10BlitzGame({
     saveArcadeDraft(currentSeat, "top10", dateKey, nextState);
 
     const hitsNow = Math.min(10, nextGuesses.filter((g) => validNamesSet.has(g)).length);
-    if (hitsNow >= 10 || nextGuesses.length >= MAX_GUESSES) {
-      finalizeDaily(nextGuesses, false);
+    if (hitsNow >= 10) {
+      finalizeDaily(nextGuesses, false, Boolean(nextState.usedFreeKick));
+    } else if (nextGuesses.length >= maxGuesses) {
+      if (freeKickAvailable && !nextState.usedFreeKick && !todayResult) {
+        setPendingFreeKick(true);
+      } else {
+        finalizeDaily(nextGuesses, false, Boolean(nextState.usedFreeKick));
+      }
     }
   };
 
+  const handleAcceptFreeKick = () => {
+    onUseFreeKick?.("top10");
+    const nextState = {
+      ...dailyState,
+      extraGuesses: (dailyState.extraGuesses || 0) + 1,
+      usedFreeKick: true,
+    };
+    setDailyState(nextState);
+    saveArcadeDraft(currentSeat, "top10", dateKey, nextState);
+    setPendingFreeKick(false);
+    onToast?.("❤️ Free Kick used! +1 Bonus Guess unlocked.");
+  };
+
+  const handleDeclineFreeKick = () => {
+    setPendingFreeKick(false);
+    finalizeDaily(dailyState.guesses, false, Boolean(dailyState.usedFreeKick));
+  };
+
   const handleGiveUp = () => {
-    if (isDone) return;
+    if (isDone || pendingFreeKick) return;
     hapticTap(8);
     if (mode === "practice") {
       setPracticeState((prev) => ({ ...prev, gaveUp: true }));
@@ -234,7 +277,7 @@ export function Top10BlitzGame({
     const nextState = { ...dailyState, gaveUp: true, promptId: prompt?.id || "" };
     setDailyState(nextState);
     saveArcadeDraft(currentSeat, "top10", dateKey, nextState);
-    finalizeDaily(nextState.guesses, true);
+    finalizeDaily(nextState.guesses, true, Boolean(nextState.usedFreeKick));
   };
 
   const handleShare = async () => {
@@ -244,7 +287,8 @@ export function Top10BlitzGame({
       .slice(0, 10)
       .map((r) => (foundSet.has(r[0]) ? "🟩" : "⬛"))
       .join("");
-    const text = `🔟 AFL Top-10 Blitz #${num} (${currentSeat}) — ${foundCount}/10\n${prompt.title}\n${rowEmojis}\nPlay: ${getArcadeShareUrl()}`;
+    const heart = dailyState.usedFreeKick ? " ❤️" : "";
+    const text = `🔟 AFL Top-10 Blitz #${num} (${currentSeat}) — ${foundCount}/10${heart}\n${prompt.title}\n${rowEmojis}\nPlay: ${getArcadeShareUrl()}`;
     await shareResult(text, {
       gameId: "top10",
       score: todayResult?.score,
@@ -307,19 +351,31 @@ export function Top10BlitzGame({
           </div>
           <span className="pill p-ok">{foundCount}/10</span>
           <span className="pill p-info">
-            {MAX_GUESSES - active.guesses.length} left
+            {Math.max(0, maxGuesses - active.guesses.length)} left
           </span>
         </div>
       </div>
 
+      {/* Daily Free Kick Last-Chance Saver */}
+      {pendingFreeKick && (
+        <FreeKickPrompt
+          title="Out of guesses!"
+          description="Use today's 1× Daily Free Kick for +1 Bonus Guess to grab another Top-10 name?"
+          acceptLabel="❤️ +1 Bonus Guess"
+          declineLabel="Reveal Top 10"
+          onAccept={handleAcceptFreeKick}
+          onDecline={handleDeclineFreeKick}
+        />
+      )}
+
       {/* Search Bar */}
-      {!isDone && (
+      {!isDone && !pendingFreeKick && (
         <div className="arc-search-box card">
           <div style={{ display: "flex", gap: 8 }}>
             <input
               type="search"
               className="inp"
-              placeholder={`Name a player in the Top 10 (${MAX_GUESSES - active.guesses.length} guesses left)...`}
+              placeholder={`Name a player in the Top 10 (${Math.max(0, maxGuesses - active.guesses.length)} guesses left)...`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {

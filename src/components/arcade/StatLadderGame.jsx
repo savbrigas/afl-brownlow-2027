@@ -14,6 +14,7 @@ import {
 } from "../../lib/arcadeEngine";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+import { FreeKickPrompt } from "./FreeKickPrompt";
 
 const LADDER_SIZE = 6;
 const MAX_TRIES = 3;
@@ -77,6 +78,8 @@ export function StatLadderGame({
   onOpenPlayer,
   vaultUnlocked = true,
   onRequireVault,
+  freeKickAvailable = false,
+  onUseFreeKick,
   onToast,
 }) {
   const [practiceOffset, setPracticeOffset] = useState(0);
@@ -109,6 +112,12 @@ export function StatLadderGame({
     const draft = readArcadeDraft(currentSeat, "statladder", dateKey);
     return typeof draft?.peekedRank === "number" ? draft.peekedRank : null;
   });
+  const [usedFreeKick, setUsedFreeKick] = useState(() => {
+    if (todayResult?.usedFreeKick) return true;
+    const draft = readArcadeDraft(currentSeat, "statladder", dateKey);
+    return Boolean(draft?.usedFreeKick);
+  });
+  const [pendingFreeKick, setPendingFreeKick] = useState(false);
   const [peekMode, setPeekMode] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [dragFrom, setDragFrom] = useState(null);
@@ -122,8 +131,9 @@ export function StatLadderGame({
       order,
       attempts,
       peekedRank,
+      usedFreeKick,
     });
-  }, [order, attempts, peekedRank, currentSeat, dateKey, isPractice]);
+  }, [order, attempts, peekedRank, usedFreeKick, currentSeat, dateKey, isPractice]);
 
   const lastAttempt = attempts.length > 0 ? attempts[attempts.length - 1] : null;
   const lockedSlots = useMemo(() => {
@@ -136,13 +146,16 @@ export function StatLadderGame({
     return set;
   }, [lastAttempt]);
 
+  const maxTries = MAX_TRIES + (!isPractice && usedFreeKick ? 1 : 0);
   const solved = Boolean(
     lastAttempt &&
       lastAttempt.evals.length === LADDER_SIZE &&
       lastAttempt.evals.every((e) => e.status === "exact")
   );
-  const outOfTries = attempts.length >= MAX_TRIES && !solved;
-  const isDone = solved || outOfTries || (submitted && !isPractice);
+  const outOfTries = attempts.length >= maxTries && !solved && !pendingFreeKick;
+  const isDone =
+    !pendingFreeKick &&
+    (solved || outOfTries || (submitted && !isPractice));
   const usedPeek = peekedRank !== null;
 
   const finalScore = useMemo(() => {
@@ -160,7 +173,7 @@ export function StatLadderGame({
   }, [todayResult, isPractice, solved, outOfTries, attempts.length, lastAttempt, usedPeek]);
 
   const swapSlots = (a, b) => {
-    if (isDone || a === b) return;
+    if (isDone || pendingFreeKick || a === b) return;
     if (lockedSlots.has(a) || lockedSlots.has(b)) return;
     hapticTap(7);
     setOrder((prev) => {
@@ -172,7 +185,7 @@ export function StatLadderGame({
   };
 
   const nudgeSlot = (slotIdx, delta) => {
-    if (isDone || lockedSlots.has(slotIdx)) return;
+    if (isDone || pendingFreeKick || lockedSlots.has(slotIdx)) return;
     let target = slotIdx + delta;
     while (target >= 0 && target < LADDER_SIZE && lockedSlots.has(target)) {
       target += delta;
@@ -182,7 +195,7 @@ export function StatLadderGame({
   };
 
   const handleCardTap = (slotIdx) => {
-    if (isDone) return;
+    if (isDone || pendingFreeKick) return;
     const trueRank = order[slotIdx];
     if (peekMode && !usedPeek) {
       hapticTap([10, 18, 10]);
@@ -206,8 +219,38 @@ export function StatLadderGame({
     }
   };
 
+  const finalizeLadder = (finalAttempts, finalOrder, fkUsed) => {
+    const last = finalAttempts[finalAttempts.length - 1];
+    const evals = last?.evals || [];
+    const isWin =
+      evals.length === LADDER_SIZE && evals.every((e) => e.status === "exact");
+    const greens = evals.filter((e) => e.status === "exact").length;
+    const score = calcLadderScore(isWin, finalAttempts.length, greens, usedPeek);
+    const heart = fkUsed ? " ❤️" : "";
+    const summary = isWin
+      ? `${LADDER_SIZE}/${LADDER_SIZE} in ${finalAttempts.length}/${MAX_TRIES}${usedPeek ? " (Peek)" : ""}${heart}`
+      : `${greens}/${LADDER_SIZE}${heart}`;
+    const grid = finalAttempts.map((a) => emojiForRow(a.evals)).join("\n");
+    const shareText = `AFL Stat Ladder #${puzzleNum}${heart}\n${puzzle.cat} (${summary})\n${grid}\nScore: ${score}/100`;
+
+    if (!isPractice && !todayResult) {
+      const hm = SLOTS.map((rank) => (finalOrder[rank] === rank ? 1 : 0));
+      setSubmitted(true);
+      onCompleteDaily?.("statladder", {
+        won: isWin,
+        score,
+        summary,
+        guesses: finalAttempts.length,
+        usedPeek,
+        usedFreeKick: Boolean(fkUsed),
+        share: shareText,
+        hm,
+      });
+    }
+  };
+
   const handleLockIn = () => {
-    if (isDone) return;
+    if (isDone || pendingFreeKick) return;
     hapticTap(12);
     setPeekMode(false);
     const evals = evaluateOrder(order);
@@ -216,30 +259,27 @@ export function StatLadderGame({
     setSelectedSlot(null);
 
     const isWin = evals.every((e) => e.status === "exact");
-    const isEnd = isWin || nextAttempts.length >= MAX_TRIES;
-    if (isEnd) {
-      const greens = evals.filter((e) => e.status === "exact").length;
-      const score = calcLadderScore(isWin, nextAttempts.length, greens, usedPeek);
-      const summary = isWin
-        ? `${LADDER_SIZE}/${LADDER_SIZE} in ${nextAttempts.length}/${MAX_TRIES}${usedPeek ? " (Peek)" : ""}`
-        : `${greens}/${LADDER_SIZE}`;
-      const grid = nextAttempts.map((a) => emojiForRow(a.evals)).join("\n");
-      const shareText = `AFL Stat Ladder #${puzzleNum}\n${puzzle.cat} (${summary})\n${grid}\nScore: ${score}/100`;
-
-      if (!isPractice && !todayResult) {
-        const hm = SLOTS.map((rank) => (order[rank] === rank ? 1 : 0));
-        setSubmitted(true);
-        onCompleteDaily?.("statladder", {
-          won: isWin,
-          score,
-          summary,
-          guesses: nextAttempts.length,
-          usedPeek,
-          share: shareText,
-          hm,
-        });
+    if (isWin) {
+      finalizeLadder(nextAttempts, order, usedFreeKick);
+    } else if (nextAttempts.length >= maxTries) {
+      if (!isPractice && !todayResult && freeKickAvailable && !usedFreeKick) {
+        setPendingFreeKick(true);
+      } else {
+        finalizeLadder(nextAttempts, order, usedFreeKick);
       }
     }
+  };
+
+  const handleAcceptFreeKick = () => {
+    onUseFreeKick?.("statladder");
+    setUsedFreeKick(true);
+    setPendingFreeKick(false);
+    onToast?.("❤️ Free Kick used! 4th Bonus Try unlocked.");
+  };
+
+  const handleDeclineFreeKick = () => {
+    setPendingFreeKick(false);
+    finalizeLadder(attempts, order, usedFreeKick);
   };
 
   const recoveredRef = useRef(false);
@@ -247,6 +287,7 @@ export function StatLadderGame({
     if (
       isPractice ||
       !isDone ||
+      pendingFreeKick ||
       todayResult ||
       recoveredRef.current ||
       attempts.length === 0
@@ -261,11 +302,12 @@ export function StatLadderGame({
       evals.length === LADDER_SIZE && evals.every((e) => e.status === "exact");
     const greens = evals.filter((e) => e.status === "exact").length;
     const score = calcLadderScore(isWin, attempts.length, greens, usedPeek);
+    const heart = usedFreeKick ? " ❤️" : "";
     const summary = isWin
-      ? `${LADDER_SIZE}/${LADDER_SIZE} in ${attempts.length}/${MAX_TRIES}${usedPeek ? " (Peek)" : ""}`
-      : `${greens}/${LADDER_SIZE}`;
+      ? `${LADDER_SIZE}/${LADDER_SIZE} in ${attempts.length}/${MAX_TRIES}${usedPeek ? " (Peek)" : ""}${heart}`
+      : `${greens}/${LADDER_SIZE}${heart}`;
     const grid = attempts.map((a) => emojiForRow(a.evals)).join("\n");
-    const shareText = `AFL Stat Ladder #${puzzleNum}\n${puzzle.cat} (${summary})\n${grid}\nScore: ${score}/100`;
+    const shareText = `AFL Stat Ladder #${puzzleNum}${heart}\n${puzzle.cat} (${summary})\n${grid}\nScore: ${score}/100`;
     const hm = SLOTS.map((rank) => (lastOrder[rank] === rank ? 1 : 0));
     setSubmitted(true);
     onCompleteDaily?.("statladder", {
@@ -274,10 +316,11 @@ export function StatLadderGame({
       summary,
       guesses: attempts.length,
       usedPeek,
+      usedFreeKick: Boolean(usedFreeKick),
       share: shareText,
       hm,
     });
-  }, [isPractice, isDone, todayResult, attempts, order, usedPeek, puzzle.cat, puzzleNum, onCompleteDaily]);
+  }, [isPractice, isDone, pendingFreeKick, todayResult, attempts, order, usedPeek, usedFreeKick, puzzle.cat, puzzleNum, onCompleteDaily]);
 
   const crowdHitStats = useMemo(() => {
     if (!isDone || isPractice) {
@@ -570,15 +613,27 @@ export function StatLadderGame({
         })}
       </div>
 
+      {/* Daily Free Kick Last-Chance Saver */}
+      {pendingFreeKick && (
+        <FreeKickPrompt
+          title="Out of tries!"
+          description="Use today's 1× Daily Free Kick for a 4th Bonus Try to crack the ladder?"
+          acceptLabel="❤️ 4th Bonus Try"
+          declineLabel="Reveal Order"
+          onAccept={handleAcceptFreeKick}
+          onDecline={handleDeclineFreeKick}
+        />
+      )}
+
       {/* Action Footer */}
-      {!isDone ? (
+      {!isDone && !pendingFreeKick ? (
         <div className="sl-actions">
           <button
             type="button"
             className="btn btn-p sl-lock-btn"
             onClick={handleLockIn}
           >
-            Lock In Try {attempts.length + 1} of {MAX_TRIES}
+            Lock In Try {attempts.length + 1} of {maxTries}
           </button>
           <button
             type="button"

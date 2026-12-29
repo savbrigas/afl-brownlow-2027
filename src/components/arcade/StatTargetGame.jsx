@@ -9,12 +9,14 @@ import {
 } from "../../data/arcadeStatTargetData";
 import {
   getPuzzleNumber,
+  matchesPlayerQuery,
   readArcadeDraft,
   saveArcadeDraft,
   seededIndex,
 } from "../../lib/arcadeEngine";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+import { FreeKickPrompt } from "./FreeKickPrompt";
 
 const MODE_COL_IDX = {
   gm: 3,
@@ -77,6 +79,8 @@ export function StatTargetGame({
   onOpenPlayer,
   vaultUnlocked = true,
   onRequireVault,
+  freeKickAvailable = false,
+  onUseFreeKick,
   onToast,
 }) {
   const [practiceOffset, setPracticeOffset] = useState(0);
@@ -114,13 +118,22 @@ export function StatTargetGame({
   const [submitted, setSubmitted] = useState(
     () => Boolean(todayResult) && !isPractice
   );
+  const [usedFreeKick, setUsedFreeKick] = useState(() => {
+    if (todayResult?.usedFreeKick) return true;
+    const draft = readArcadeDraft(currentSeat, "stattarget", dateKey);
+    return Boolean(draft?.usedFreeKick);
+  });
+  const [pendingBustSlot, setPendingBustSlot] = useState(null);
   const inputRef = useRef(null);
 
   // Sync draft in daily mode
   useEffect(() => {
     if (isPractice) return;
-    saveArcadeDraft(currentSeat, "stattarget", dateKey, { picks });
-  }, [picks, currentSeat, dateKey, isPractice]);
+    saveArcadeDraft(currentSeat, "stattarget", dateKey, {
+      picks,
+      usedFreeKick,
+    });
+  }, [picks, usedFreeKick, currentSeat, dateKey, isPractice]);
 
   const filledCount = picks.filter((x) => x !== null).length;
   const runningTotal = useMemo(
@@ -133,7 +146,9 @@ export function StatTargetGame({
   );
 
   const isBusted = runningTotal > puzzle.t;
-  const isDone = filledCount === 5 || (submitted && !isPractice);
+  const isDone =
+    (filledCount === 5 && pendingBustSlot === null) ||
+    (submitted && !isPractice);
   const pct = puzzle.t > 0 ? (runningTotal / puzzle.t) * 100 : 0;
   const outcome = isDone ? scoreStatTarget(runningTotal, puzzle.t) : null;
 
@@ -158,29 +173,64 @@ export function StatTargetGame({
   }, [activeClub, isSeason2026, pickedSet, puzzle.m]);
 
   const searchResults = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) {
-      // Show a mix of popular players at this club (sorted alphabetically so stats aren't spoiled!)
+      // Show ALL eligible players at this club alphabetically in a scrollable list
       return eligibleForActiveClub
         .slice()
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .slice(0, 12);
+        .sort((a, b) => a.name.localeCompare(b.name));
     }
+    const ql = q.toLowerCase();
     return eligibleForActiveClub
-      .filter((p) => p.name.toLowerCase().includes(q))
+      .filter((p) => matchesPlayerQuery(p.name, q))
       .sort((a, b) => {
-        const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1;
-        const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+        const aStarts = a.name.toLowerCase().startsWith(ql) ? 0 : 1;
+        const bStarts = b.name.toLowerCase().startsWith(ql) ? 0 : 1;
         return aStarts - bStarts || a.name.localeCompare(b.name);
-      })
-      .slice(0, 12);
+      });
   }, [eligibleForActiveClub, query]);
 
+  const finalizeStatTarget = (finalPicks, fkUsed) => {
+    const finalTotal = finalPicks.reduce(
+      (s, pIdx) => s + (PARSED_PLAYERS[pIdx]?.stats?.[puzzle.m] || 0),
+      0
+    );
+    const res = scoreStatTarget(finalTotal, puzzle.t);
+    const pctStr = ((finalTotal / puzzle.t) * 100).toFixed(1);
+    const summary =
+      finalTotal > puzzle.t
+        ? `BUST (${finalTotal.toLocaleString()}/${puzzle.t.toLocaleString()})`
+        : `${pctStr}% (${finalTotal.toLocaleString()}/${puzzle.t.toLocaleString()})`;
+    const bars = finalPicks
+      .map((pIdx) => {
+        const v = PARSED_PLAYERS[pIdx]?.stats?.[puzzle.m] || 0;
+        const share = v / puzzle.t;
+        return share >= 0.28 ? "🟧" : share >= 0.16 ? "🟩" : "🟦";
+      })
+      .join("");
+    const heart = fkUsed ? " ❤️" : "";
+    const shareText = `AFL Stat Target #${puzzleNum}${heart}\n${modeMeta.label} — Target ${puzzle.t.toLocaleString()}\n${bars} ${summary}\nScore: ${res.score}/100`;
+
+    if (!isPractice && !todayResult) {
+      setSubmitted(true);
+      onCompleteDaily?.("stattarget", {
+        won: res.won,
+        score: res.score,
+        summary: fkUsed ? `${summary} ❤️` : summary,
+        total: finalTotal,
+        target: puzzle.t,
+        usedFreeKick: Boolean(fkUsed),
+        share: shareText,
+      });
+    }
+  };
+
   const handleSelectPlayer = (playerObj) => {
-    if (isDone) return;
+    if (isDone || pendingBustSlot !== null) return;
     hapticTap(10);
+    const slotPicked = activeSlot;
     const next = [...picks];
-    next[activeSlot] = playerObj.idx;
+    next[slotPicked] = playerObj.idx;
     setPicks(next);
     setQuery("");
 
@@ -188,38 +238,40 @@ export function StatTargetGame({
     if (nextEmpty >= 0) {
       setActiveSlot(nextEmpty);
     } else {
-      // All 5 clubs filled — finish!
       const finalTotal = next.reduce(
         (s, pIdx) => s + (PARSED_PLAYERS[pIdx]?.stats?.[puzzle.m] || 0),
         0
       );
-      const res = scoreStatTarget(finalTotal, puzzle.t);
-      const pctStr = ((finalTotal / puzzle.t) * 100).toFixed(1);
-      const summary =
-        finalTotal > puzzle.t
-          ? `BUST (${finalTotal.toLocaleString()}/${puzzle.t.toLocaleString()})`
-          : `${pctStr}% (${finalTotal.toLocaleString()}/${puzzle.t.toLocaleString()})`;
-      const bars = next
-        .map((pIdx) => {
-          const v = PARSED_PLAYERS[pIdx]?.stats?.[puzzle.m] || 0;
-          const share = v / puzzle.t;
-          return share >= 0.28 ? "🟧" : share >= 0.16 ? "🟩" : "🟦";
-        })
-        .join("");
-      const shareText = `AFL Stat Target #${puzzleNum}\n${modeMeta.label} — Target ${puzzle.t.toLocaleString()}\n${bars} ${summary}\nScore: ${res.score}/100`;
-
-      if (!isPractice && !todayResult) {
-        setSubmitted(true);
-        onCompleteDaily?.("stattarget", {
-          won: res.won,
-          score: res.score,
-          summary,
-          total: finalTotal,
-          target: puzzle.t,
-          share: shareText,
-        });
+      if (
+        !isPractice &&
+        !todayResult &&
+        finalTotal > puzzle.t &&
+        freeKickAvailable &&
+        !usedFreeKick
+      ) {
+        setPendingBustSlot(slotPicked);
+        return;
       }
+      finalizeStatTarget(next, usedFreeKick);
     }
+  };
+
+  const handleAcceptFreeKick = () => {
+    if (pendingBustSlot === null) return;
+    const slotToClear = pendingBustSlot;
+    onUseFreeKick?.("stattarget");
+    setUsedFreeKick(true);
+    setPendingBustSlot(null);
+    const next = [...picks];
+    next[slotToClear] = null;
+    setPicks(next);
+    setActiveSlot(slotToClear);
+    onToast?.("❤️ Free Kick used! Re-pick your 5th club player.");
+  };
+
+  const handleDeclineFreeKick = () => {
+    setPendingBustSlot(null);
+    finalizeStatTarget(picks, usedFreeKick);
   };
 
   const recoveredRef = useRef(false);
@@ -229,7 +281,8 @@ export function StatTargetGame({
       !isDone ||
       todayResult ||
       recoveredRef.current ||
-      filledCount < 5
+      filledCount < 5 ||
+      pendingBustSlot !== null
     ) {
       return;
     }
@@ -251,17 +304,31 @@ export function StatTargetGame({
         return share >= 0.28 ? "🟧" : share >= 0.16 ? "🟩" : "🟦";
       })
       .join("");
-    const shareText = `AFL Stat Target #${puzzleNum}\n${modeMeta.label} — Target ${puzzle.t.toLocaleString()}\n${bars} ${summary}\nScore: ${res.score}/100`;
+    const heart = usedFreeKick ? " ❤️" : "";
+    const shareText = `AFL Stat Target #${puzzleNum}${heart}\n${modeMeta.label} — Target ${puzzle.t.toLocaleString()}\n${bars} ${summary}\nScore: ${res.score}/100`;
     setSubmitted(true);
     onCompleteDaily?.("stattarget", {
       won: res.won,
       score: res.score,
-      summary,
+      summary: usedFreeKick ? `${summary} ❤️` : summary,
       total: finalTotal,
       target: puzzle.t,
+      usedFreeKick: Boolean(usedFreeKick),
       share: shareText,
     });
-  }, [isPractice, isDone, todayResult, filledCount, picks, puzzle, puzzleNum, modeMeta.label, onCompleteDaily]);
+  }, [
+    isPractice,
+    isDone,
+    todayResult,
+    filledCount,
+    pendingBustSlot,
+    picks,
+    usedFreeKick,
+    puzzle,
+    puzzleNum,
+    modeMeta.label,
+    onCompleteDaily,
+  ]);
 
   const handleStartPractice = () => {
     if (!vaultUnlocked) {
@@ -451,8 +518,20 @@ export function StatTargetGame({
         })}
       </div>
 
+      {/* Daily Free Kick Bust Saver */}
+      {pendingBustSlot !== null && (
+        <FreeKickPrompt
+          title={`BUST! (${runningTotal.toLocaleString()} / ${puzzle.t.toLocaleString()})`}
+          description="Use today's 1× Daily Free Kick to undo your 5th pick and choose a safer player?"
+          acceptLabel="❤️ Undo 5th Pick"
+          declineLabel="Accept Bust"
+          onAccept={handleAcceptFreeKick}
+          onDecline={handleDeclineFreeKick}
+        />
+      )}
+
       {/* Club-Filtered Player Picker */}
-      {!isDone && (
+      {!isDone && pendingBustSlot === null && (
         <div className="card st-picker-card">
           <div className="st-picker-head">
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

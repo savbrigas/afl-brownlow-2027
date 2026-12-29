@@ -13,6 +13,7 @@ import { FESTIVE_FOOTYDLE_BY_DATE } from "../../lib/festiveTheme";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 import { StageDistributionCard } from "./ArcadeCrowdStats";
+import { FreeKickPrompt } from "./FreeKickPrompt";
 
 const MAX_GUESSES = 7;
 const SCORE_BY_TRY = [100, 90, 80, 70, 60, 50, 40];
@@ -152,12 +153,15 @@ export function FootydleGame({
   onOpenPlayer,
   vaultUnlocked = true,
   onRequireVault,
+  freeKickAvailable = false,
+  onUseFreeKick,
   onToast,
 }) {
   const [players, setPlayers] = useState(() => cachedData);
   const [mode, setMode] = useState("daily");
   const [practiceIdx, setPracticeIdx] = useState(0);
   const [query, setQuery] = useState("");
+  const [pendingFreeKick, setPendingFreeKick] = useState(false);
 
   const [dailyGuesses, setDailyGuesses] = useState(() => {
     if (todayResult?.guesses?.length) return todayResult.guesses;
@@ -166,6 +170,11 @@ export function FootydleGame({
     // If today's challenge was refreshed (2026-12-22 club-mover exclusion), ignore pre-refresh drafts lacking matching target
     if (String(dateKey || "") === "2026-12-22" && !draft.target) return [];
     return draft.guesses;
+  });
+  const [usedFreeKick, setUsedFreeKick] = useState(() => {
+    if (todayResult?.usedFreeKick) return true;
+    const draft = readArcadeDraft(currentSeat, "footydle", dateKey);
+    return Boolean(draft?.usedFreeKick);
   });
   const [practiceGuesses, setPracticeGuesses] = useState([]);
 
@@ -240,13 +249,18 @@ export function FootydleGame({
   }, [mysteryPool, byName, mode, practiceIdx, dateKey]);
 
   const activeGuesses = mode === "daily" ? dailyGuesses : practiceGuesses;
+  const maxGuesses = MAX_GUESSES + (mode === "daily" && usedFreeKick ? 1 : 0);
   const guessObjs = activeGuesses.map((n) => byName[n]).filter(Boolean);
   const isWon = Boolean(target && activeGuesses.includes(target[0]));
-  const isLost = Boolean(target && !isWon && activeGuesses.length >= MAX_GUESSES);
-  const isDone = isWon || isLost || (mode === "daily" && Boolean(todayResult));
+  const isLost = Boolean(
+    target && !isWon && !pendingFreeKick && activeGuesses.length >= maxGuesses
+  );
+  const isDone =
+    !pendingFreeKick &&
+    (isWon || isLost || (mode === "daily" && Boolean(todayResult)));
 
   const suggestions = useMemo(() => {
-    if (!players || !query.trim() || isDone) return [];
+    if (!players || !query.trim() || isDone || pendingFreeKick) return [];
     const qRaw = query.trim().toLowerCase();
     const qClean = qRaw.replace(/['’.()-]/g, "");
     const used = new Set(activeGuesses);
@@ -272,10 +286,46 @@ export function FootydleGame({
     });
 
     return matches.slice(0, 8);
-  }, [players, query, activeGuesses, isDone]);
+  }, [players, query, activeGuesses, isDone, pendingFreeKick]);
+
+  const finalizeFootydle = (guessesArr, fkUsed) => {
+    if (!target) return;
+    const solvedNow = guessesArr.includes(target[0]);
+    const score = solvedNow ? SCORE_BY_TRY[guessesArr.length - 1] || 30 : 0;
+    const rows = guessesArr
+      .map((n) => byName[n])
+      .filter(Boolean)
+      .map((g) => {
+        const c = compareGuess(g, target, dateKey);
+        return [
+          c.club.tone,
+          c.state.tone,
+          c.role.tone,
+          c.num.tone,
+          c.age.tone,
+          c.games.tone,
+          c.goals.tone,
+          c.debut.tone,
+        ]
+          .map(emojiForTone)
+          .join("");
+      });
+    const baseSummary = solvedNow
+      ? `${guessesArr.length}/${MAX_GUESSES}`
+      : `X/${MAX_GUESSES}`;
+    onCompleteDaily?.("footydle", {
+      won: solvedNow,
+      score,
+      tries: guessesArr.length,
+      summary: fkUsed ? `${baseSummary} ❤️` : baseSummary,
+      usedFreeKick: Boolean(fkUsed),
+      guesses: guessesArr,
+      grid: rows,
+    });
+  };
 
   const submitGuess = (playerName) => {
-    if (!target || isDone || !byName[playerName]) return;
+    if (!target || isDone || pendingFreeKick || !byName[playerName]) return;
     if (activeGuesses.includes(playerName)) return;
     hapticTap(8);
     const next = [...activeGuesses, playerName];
@@ -290,39 +340,37 @@ export function FootydleGame({
     saveArcadeDraft(currentSeat, "footydle", dateKey, {
       target: target[0],
       guesses: next,
+      usedFreeKick,
     });
 
     const solvedNow = playerName === target[0];
-    const failedNow = !solvedNow && next.length >= MAX_GUESSES;
-    if (solvedNow || failedNow) {
-      const score = solvedNow ? SCORE_BY_TRY[next.length - 1] || 40 : 0;
-      const rows = next
-        .map((n) => byName[n])
-        .filter(Boolean)
-        .map((g) => {
-          const c = compareGuess(g, target, dateKey);
-          return [
-            c.club.tone,
-            c.state.tone,
-            c.role.tone,
-            c.num.tone,
-            c.age.tone,
-            c.games.tone,
-            c.goals.tone,
-            c.debut.tone,
-          ]
-            .map(emojiForTone)
-            .join("");
-        });
-      onCompleteDaily?.("footydle", {
-        won: solvedNow,
-        score,
-        tries: next.length,
-        summary: solvedNow ? `${next.length}/${MAX_GUESSES}` : `X/${MAX_GUESSES}`,
-        guesses: next,
-        grid: rows,
-      });
+    const failedNow = !solvedNow && next.length >= maxGuesses;
+    if (solvedNow) {
+      finalizeFootydle(next, usedFreeKick);
+    } else if (failedNow) {
+      if (freeKickAvailable && !usedFreeKick && !todayResult) {
+        setPendingFreeKick(true);
+      } else {
+        finalizeFootydle(next, usedFreeKick);
+      }
     }
+  };
+
+  const handleAcceptFreeKick = () => {
+    onUseFreeKick?.("footydle");
+    setUsedFreeKick(true);
+    saveArcadeDraft(currentSeat, "footydle", dateKey, {
+      target: target?.[0] || "",
+      guesses: dailyGuesses,
+      usedFreeKick: true,
+    });
+    setPendingFreeKick(false);
+    onToast?.("❤️ Free Kick used! +1 Bonus Guess unlocked.");
+  };
+
+  const handleDeclineFreeKick = () => {
+    setPendingFreeKick(false);
+    finalizeFootydle(dailyGuesses, usedFreeKick);
   };
 
   const recoveredRef = useRef(false);
@@ -331,6 +379,7 @@ export function FootydleGame({
       mode !== "daily" ||
       !target ||
       !isDone ||
+      pendingFreeKick ||
       todayResult ||
       recoveredRef.current ||
       dailyGuesses.length === 0
@@ -339,7 +388,7 @@ export function FootydleGame({
     }
     recoveredRef.current = true;
     const solvedNow = dailyGuesses.includes(target[0]);
-    const score = solvedNow ? SCORE_BY_TRY[dailyGuesses.length - 1] || 40 : 0;
+    const score = solvedNow ? SCORE_BY_TRY[dailyGuesses.length - 1] || 30 : 0;
     const rows = dailyGuesses
       .map((n) => byName[n])
       .filter(Boolean)
@@ -358,17 +407,19 @@ export function FootydleGame({
           .map(emojiForTone)
           .join("");
       });
+    const baseSummary = solvedNow
+      ? `${dailyGuesses.length}/${MAX_GUESSES}`
+      : `X/${MAX_GUESSES}`;
     onCompleteDaily?.("footydle", {
       won: solvedNow,
       score,
       tries: dailyGuesses.length,
-      summary: solvedNow
-        ? `${dailyGuesses.length}/${MAX_GUESSES}`
-        : `X/${MAX_GUESSES}`,
+      summary: usedFreeKick ? `${baseSummary} ❤️` : baseSummary,
+      usedFreeKick: Boolean(usedFreeKick),
       guesses: dailyGuesses,
       grid: rows,
     });
-  }, [mode, target, isDone, todayResult, dailyGuesses, byName, dateKey, onCompleteDaily]);
+  }, [mode, target, isDone, pendingFreeKick, todayResult, dailyGuesses, usedFreeKick, byName, dateKey, onCompleteDaily]);
 
   const handleShare = async () => {
     if (!target) return;
@@ -388,8 +439,9 @@ export function FootydleGame({
         .map(emojiForTone)
         .join("");
     });
+    const heart = usedFreeKick ? " ❤️" : "";
     const scoreStr = isWon ? `${activeGuesses.length}/${MAX_GUESSES}` : `X/${MAX_GUESSES}`;
-    const text = `🎯 Footydle #${num} (${currentSeat}) — ${scoreStr}\n${rows.join("\n")}\nPlay: ${getArcadeShareUrl()}`;
+    const text = `🎯 Footydle #${num} (${currentSeat}) — ${scoreStr}${heart}\n${rows.join("\n")}\nPlay: ${getArcadeShareUrl()}`;
     await shareResult(text, {
       gameId: "footydle",
       score: todayResult?.score,
@@ -454,18 +506,30 @@ export function FootydleGame({
             </button>
           </div>
           <span className="pill p-info">
-            {activeGuesses.length}/{MAX_GUESSES}
+            {activeGuesses.length}/{maxGuesses}
           </span>
         </div>
       </div>
 
+      {/* Daily Free Kick Last-Chance Saver */}
+      {pendingFreeKick && (
+        <FreeKickPrompt
+          title="Out of guesses!"
+          description="Use today's 1× Daily Free Kick for an 8th Bonus Guess?"
+          acceptLabel="❤️ +1 Bonus Guess"
+          declineLabel="Reveal Answer"
+          onAccept={handleAcceptFreeKick}
+          onDecline={handleDeclineFreeKick}
+        />
+      )}
+
       {/* Search Input */}
-      {!isDone && (
+      {!isDone && !pendingFreeKick && (
         <div className="arc-search-box card">
           <input
             type="search"
             className="inp"
-            placeholder={`Guess ${activeGuesses.length + 1} of ${MAX_GUESSES} — type an active AFL player...`}
+            placeholder={`Guess ${activeGuesses.length + 1} of ${maxGuesses} — type an active AFL player...`}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {

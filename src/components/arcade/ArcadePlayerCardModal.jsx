@@ -45,6 +45,8 @@ export function ArcadePlayerCardModal({
   completedTodayCount = 0,
   effectiveScope = "public",
   initialTab = "today",
+  isRival = false,
+  onToggleRival,
   onEditProfile,
   onOpenSync,
   onClose,
@@ -213,6 +215,27 @@ export function ArcadePlayerCardModal({
           </div>
 
           <div className="bar-group" style={{ gap: 6 }}>
+            {!isMe && onToggleRival && player?.playerId && (
+              <button
+                type="button"
+                className={`btn btn-sm ${isRival ? "arc-rival-btn is-active" : "arc-rival-btn"}`}
+                onClick={() => {
+                  hapticTap(8);
+                  onToggleRival({
+                    playerId: player.playerId,
+                    nickname: player.nickname,
+                    club: player.club || "",
+                  });
+                }}
+                title={
+                  isRival
+                    ? "Stop tracking this rival on your Hub & Leaderboard"
+                    : "Pin this player as your Rival to compare daily scores on your Hub & Leaderboard"
+                }
+              >
+                {isRival ? "⚔️ Tracking Rival" : "⚔️ Track Rival"}
+              </button>
+            )}
             {isMe && onEditProfile && (
               <button
                 type="button"

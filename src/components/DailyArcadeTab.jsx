@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   ARCADE_CATEGORIES,
   ARCADE_GAMES,
+  buildFullDayShareText,
   calcBestDailyScoreFromRows,
   calcLeaderboardFromRows,
   calcPostGameComparison,
@@ -16,7 +17,9 @@ import {
   markGameUpdateSeen,
   markSeenHowTo,
   readFavoriteGames,
+  readTrackedRival,
   saveFavoriteGames,
+  saveTrackedRival,
   seededIndex,
 } from "../lib/arcadeEngine";
 import {
@@ -193,6 +196,8 @@ export function DailyArcadeTab({
   controlledPlayerCard,
   onPlayerCardChange,
   onReportBug,
+  freeKickAvailable = false,
+  onUseFreeKick,
   hideDesktopNav = false,
   hideInPageNav = false,
   hideHubProgressRing = false,
@@ -207,6 +212,8 @@ export function DailyArcadeTab({
   const [boardScope, setBoardScope] = useState(isPublicMode ? "public" : "crew");
   const [internalBoardGameFilter, setInternalBoardGameFilter] = useState("all");
   const [boardClubFilter, setBoardClubFilter] = useState("all");
+  const [quickSwitchOpen, setQuickSwitchOpen] = useState(false);
+  const [trackedRival, setTrackedRival] = useState(() => readTrackedRival());
   const [todayKey, setTodayKey] = useState(() => getMelbourneDateKey());
   const [selectedDateKey, setSelectedDateKey] = useState(() =>
     getMelbourneDateKey()
@@ -613,6 +620,19 @@ export function DailyArcadeTab({
     </Suspense>
   ) : null;
 
+  const handleToggleRival = (rivalObj) => {
+    if (!rivalObj?.playerId) return;
+    if (trackedRival?.playerId === rivalObj.playerId) {
+      saveTrackedRival(null);
+      setTrackedRival(null);
+      onToast?.(`Stopped tracking ${rivalObj.nickname} as your rival.`);
+    } else {
+      const saved = saveTrackedRival(rivalObj);
+      setTrackedRival(saved);
+      onToast?.(`⚔️ Tracking ${rivalObj.nickname} as your Rival!`);
+    }
+  };
+
   const playerCardModal = selectedPlayerCard ? (
     <Suspense fallback={null}>
       <ArcadePlayerCardModal
@@ -624,6 +644,11 @@ export function DailyArcadeTab({
         completedTodayCount={completedToday}
         effectiveScope={effectiveScope}
         initialTab={selectedPlayerCard.initialTab || "today"}
+        isRival={Boolean(
+          trackedRival?.playerId &&
+            selectedPlayerCard.playerId === trackedRival.playerId
+        )}
+        onToggleRival={handleToggleRival}
         onEditProfile={isPublicMode ? onEditProfile : undefined}
         onOpenSync={isPublicMode ? onOpenSync : undefined}
         onClose={() => setSelectedPlayerCard(null)}
@@ -658,6 +683,7 @@ export function DailyArcadeTab({
       effectiveDateKey
     );
     const gameInstanceKey = `${activeGameId}-${effectiveDateKey}`;
+    const dailyFreeKickReady = !isArchiveDay && freeKickAvailable;
 
     const completedCountForDate = completedIdsForDate.size;
     const unplayedFav = favoriteGames.find(
@@ -690,36 +716,104 @@ export function DailyArcadeTab({
       <section className="tab-pane">
         {arcadeNavBar}
 
-        {/* Mobile/Tablet Quick Prev/Next Game Switcher */}
+        {/* Mobile/Tablet Quick Prev/Next Game Switcher + 12-Game Checklist Popover */}
         {prevGame && nextGame && (
-          <div className="arc-mob-game-nav" aria-label="Switch game">
-            <button
-              type="button"
-              className="arc-mob-gnav-btn"
-              onClick={() => openGame(prevGame.id)}
-            >
-              <span className="arc-mob-gnav-chev" aria-hidden="true">
-                &#8249;
-              </span>
-              <span className="arc-mob-gnav-lbl">
-                {prevGame.icon} {prevGame.short}
-              </span>
-            </button>
-            <span className="arc-mob-gnav-pos">
-              {curOrderIdx + 1} / {orderedLiveGames.length}
-            </span>
-            <button
-              type="button"
-              className="arc-mob-gnav-btn is-right"
-              onClick={() => openGame(nextGame.id)}
-            >
-              <span className="arc-mob-gnav-lbl">
-                {nextGame.icon} {nextGame.short}
-              </span>
-              <span className="arc-mob-gnav-chev" aria-hidden="true">
-                &#8250;
-              </span>
-            </button>
+          <div className="arc-mob-game-nav-wrap">
+            <div className="arc-mob-game-nav" aria-label="Switch game">
+              <button
+                type="button"
+                className="arc-mob-gnav-btn"
+                onClick={() => {
+                  setQuickSwitchOpen(false);
+                  openGame(prevGame.id);
+                }}
+              >
+                <span className="arc-mob-gnav-chev" aria-hidden="true">
+                  &#8249;
+                </span>
+                <span className="arc-mob-gnav-lbl">
+                  {prevGame.icon} {prevGame.short}
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`arc-mob-gnav-pos arc-qswitch-trigger ${quickSwitchOpen ? "is-open" : ""}`}
+                onClick={() => {
+                  hapticTap(5);
+                  setQuickSwitchOpen((v) => !v);
+                }}
+                aria-expanded={quickSwitchOpen}
+                aria-label="Open 12-game quick switcher"
+                title="Jump to any of the 12 daily games"
+              >
+                {curOrderIdx + 1} / {orderedLiveGames.length}{" "}
+                <span aria-hidden="true">{quickSwitchOpen ? "▴" : "▾"}</span>
+              </button>
+              <button
+                type="button"
+                className="arc-mob-gnav-btn is-right"
+                onClick={() => {
+                  setQuickSwitchOpen(false);
+                  openGame(nextGame.id);
+                }}
+              >
+                <span className="arc-mob-gnav-lbl">
+                  {nextGame.icon} {nextGame.short}
+                </span>
+                <span className="arc-mob-gnav-chev" aria-hidden="true">
+                  &#8250;
+                </span>
+              </button>
+            </div>
+
+            {quickSwitchOpen && (
+              <div
+                className="arc-qswitch-pop card"
+                role="menu"
+                aria-label="Jump to any daily game"
+              >
+                <div className="arc-qswitch-head">
+                  <strong>
+                    Quick Switch ({completedCountForDate}/{orderedLiveGames.length} done)
+                  </strong>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setQuickSwitchOpen(false)}
+                    aria-label="Close game switcher"
+                  >
+                    &times;
+                  </button>
+                </div>
+                <div className="arc-qswitch-grid">
+                  {orderedLiveGames.map((g) => {
+                    const gRes = getResultForDate(g.id, effectiveDateKey);
+                    const isCur = g.id === activeGameId;
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        role="menuitem"
+                        className={`arc-qswitch-item ${isCur ? "is-current" : ""} ${gRes ? "is-done" : ""}`}
+                        onClick={() => {
+                          hapticTap(6);
+                          setQuickSwitchOpen(false);
+                          openGame(g.id);
+                        }}
+                      >
+                        <span className="arc-qswitch-ico" aria-hidden="true">
+                          {g.icon}
+                        </span>
+                        <span className="arc-qswitch-name">{g.short}</span>
+                        <span className="arc-qswitch-status">
+                          {gRes ? `✓ ${gRes.score}` : "Play"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -803,6 +897,8 @@ export function DailyArcadeTab({
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
+                    freeKickAvailable={dailyFreeKickReady}
+                    onUseFreeKick={onUseFreeKick}
                     onToast={onToast}
                   />
                 )}
@@ -818,6 +914,8 @@ export function DailyArcadeTab({
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
+                    freeKickAvailable={dailyFreeKickReady}
+                    onUseFreeKick={onUseFreeKick}
                     onToast={onToast}
                   />
                 )}
@@ -832,6 +930,8 @@ export function DailyArcadeTab({
                     onCompleteDaily={handleCompleteForSelectedDate}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
+                    freeKickAvailable={dailyFreeKickReady}
+                    onUseFreeKick={onUseFreeKick}
                     onToast={onToast}
                   />
                 )}
@@ -861,6 +961,8 @@ export function DailyArcadeTab({
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
+                    freeKickAvailable={dailyFreeKickReady}
+                    onUseFreeKick={onUseFreeKick}
                     onToast={onToast}
                   />
                 )}
@@ -876,6 +978,8 @@ export function DailyArcadeTab({
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
+                    freeKickAvailable={dailyFreeKickReady}
+                    onUseFreeKick={onUseFreeKick}
                     onToast={onToast}
                   />
                 )}
@@ -940,6 +1044,8 @@ export function DailyArcadeTab({
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
+                    freeKickAvailable={dailyFreeKickReady}
+                    onUseFreeKick={onUseFreeKick}
                     onToast={onToast}
                   />
                 )}
@@ -955,6 +1061,8 @@ export function DailyArcadeTab({
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
+                    freeKickAvailable={dailyFreeKickReady}
+                    onUseFreeKick={onUseFreeKick}
                     onToast={onToast}
                   />
                 )}
@@ -970,6 +1078,8 @@ export function DailyArcadeTab({
                     onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
+                    freeKickAvailable={dailyFreeKickReady}
+                    onUseFreeKick={onUseFreeKick}
                     onToast={onToast}
                   />
                 )}
@@ -1053,6 +1163,7 @@ export function DailyArcadeTab({
           <ArcadeSubLeaderboard
             controlledClubFilter={boardClubFilter}
             onClubFilterChange={setBoardClubFilter}
+            trackedRivalId={trackedRival?.playerId || ""}
             key={meta.id}
             gameMeta={meta}
             allGames={orderedLiveGames}
@@ -1243,6 +1354,29 @@ export function DailyArcadeTab({
                 size={48}
               />
             )}
+            {completedIdsForDate.size > 0 && (
+              <button
+                type="button"
+                className="btn btn-sm nyt-share-card-btn"
+                onClick={async () => {
+                  hapticTap(8);
+                  const cardText = buildFullDayShareText({
+                    puzzleNum,
+                    liveGames: orderedLiveGames,
+                    getResultForGame: (gid) =>
+                      getResultForDate(gid, effectiveDateKey),
+                    shareUrl: getArcadeShareUrl(),
+                  });
+                  await shareResult(cardText, {
+                    onToast,
+                    copiedMsg: "Copied Today's Card for WhatsApp!",
+                  });
+                }}
+                title="Share your full-day summary card for all 12 games"
+              >
+                📤 Today&apos;s Card
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-sm nyt-share-pill"
@@ -1257,6 +1391,49 @@ export function DailyArcadeTab({
           <span className="nyt-metric">
             <strong>{(myRow?.todayPts || 0).toLocaleString()}</strong> Today
           </span>
+          {trackedRival && (() => {
+            const rivalRow = leaderboard.find(
+              (r) => r.playerId === trackedRival.playerId
+            );
+            const myPts = myRow?.todayPts || 0;
+            const rivalPts = rivalRow?.todayPts || 0;
+            const diff = myPts - rivalPts;
+            const canShowDiff = completedToday > 0;
+            return (
+              <button
+                type="button"
+                className={`nyt-metric nyt-metric-btn arc-rival-pill ${
+                  canShowDiff
+                    ? diff > 0
+                      ? "is-ahead"
+                      : diff < 0
+                        ? "is-behind"
+                        : "is-tied"
+                    : ""
+                }`}
+                title={`View ${trackedRival.nickname}'s scorecard (your tracked rival)`}
+                onClick={() => {
+                  hapticTap(6);
+                  setSelectedPlayerCard({
+                    playerId: trackedRival.playerId,
+                    nickname: rivalRow?.nickname || trackedRival.nickname,
+                    club: rivalRow?.club || trackedRival.club || "",
+                    isSupporter: Boolean(rivalRow?.isSupporter),
+                    initialTab: "today",
+                  });
+                }}
+              >
+                ⚔️ vs <strong>{rivalRow?.nickname || trackedRival.nickname}</strong>:{" "}
+                {!canShowDiff
+                  ? "Play to compare"
+                  : diff > 0
+                    ? `+${diff} pts`
+                    : diff < 0
+                      ? `${diff} pts`
+                      : "Tied"}
+              </button>
+            );
+          })()}
           <button
             type="button"
             className="nyt-metric nyt-metric-btn"
@@ -1542,6 +1719,7 @@ export function DailyArcadeTab({
         <ArcadeSubLeaderboard
           controlledClubFilter={boardClubFilter}
           onClubFilterChange={setBoardClubFilter}
+          trackedRivalId={trackedRival?.playerId || ""}
           key={`hub-${boardGameFilter}`}
           gameMeta={
             boardGameFilter === "all"

@@ -31,6 +31,7 @@ export function ArcadeSubLeaderboard({
   collapsible = false,
   controlledClubFilter,
   onClubFilterChange,
+  trackedRivalId = "",
   onPlayGame,
   onSelectPlayer,
 }) {
@@ -307,7 +308,7 @@ export function ArcadeSubLeaderboard({
     return (
       <tr
         key={`${extraClass}${row.playerId}`}
-        className={`${isMe ? "is-me-row" : ""} ${extraClass}`.trim()}
+        className={`${isMe ? "is-me-row" : ""} ${trackedRivalId && row.playerId === trackedRivalId && !isMe ? "is-rival-row" : ""} ${extraClass}`.trim()}
       >
         <td className="num arc-col-rank">{medal}</td>
         <td className="arc-col-player">
@@ -359,6 +360,11 @@ export function ArcadeSubLeaderboard({
                 title="Footy Daily Arcade Supporter"
               >
                 ☕
+              </span>
+            )}
+            {trackedRivalId && row.playerId === trackedRivalId && !isMe && (
+              <span className="arc-rival-tag" title="Your tracked rival">
+                ⚔️
               </span>
             )}
             {isMe && <span className="reveal-me-tag">You</span>}

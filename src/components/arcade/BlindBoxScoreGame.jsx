@@ -3,6 +3,7 @@ import { clubName } from "../../data/config";
 import { mergeCrowdRowsWithSelf } from "../../lib/arcadeCrowdStats";
 import {
   getPuzzleNumber,
+  matchesPlayerQuery,
   readArcadeDraft,
   saveArcadeDraft,
   seededIndex,
@@ -12,6 +13,7 @@ import { shareResult } from "../../lib/arcadeShare";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 import { StageDistributionCard } from "./ArcadeCrowdStats";
+import { FreeKickPrompt } from "./FreeKickPrompt";
 
 const MAX_CLUES = 5;
 const SCORE_BY_CLUE = [100, 80, 60, 40, 20];
@@ -46,17 +48,25 @@ export function BlindBoxScoreGame({
   onOpenPlayer,
   vaultUnlocked = true,
   onRequireVault,
+  freeKickAvailable = false,
+  onUseFreeKick,
   onToast,
 }) {
   const [data, setData] = useState(() => cachedData);
   const [mode, setMode] = useState("daily");
   const [practiceIdx, setPracticeIdx] = useState(0);
   const [query, setQuery] = useState("");
+  const [pendingFreeKick, setPendingFreeKick] = useState(false);
 
   const [dailyGuesses, setDailyGuesses] = useState(() => {
     if (Array.isArray(todayResult?.guesses)) return todayResult.guesses;
     const draft = readArcadeDraft(currentSeat, "blindbox", dateKey);
     return Array.isArray(draft?.guesses) ? draft.guesses : [];
+  });
+  const [usedFreeKick, setUsedFreeKick] = useState(() => {
+    if (todayResult?.usedFreeKick) return true;
+    const draft = readArcadeDraft(currentSeat, "blindbox", dateKey);
+    return Boolean(draft?.usedFreeKick);
   });
   const [practiceGuesses, setPracticeGuesses] = useState([]);
 
@@ -83,21 +93,42 @@ export function BlindBoxScoreGame({
   const activeGuesses = mode === "daily" ? dailyGuesses : practiceGuesses;
   const answerName = puzzle?.[0] || "";
   const isWon = Boolean(answerName && activeGuesses.includes(answerName));
-  const isLost = Boolean(answerName && !isWon && activeGuesses.length >= MAX_CLUES);
-  const isDone = isWon || isLost || (mode === "daily" && Boolean(todayResult));
-  const cluesUnlocked = isDone ? MAX_CLUES : Math.min(MAX_CLUES, activeGuesses.length + 1);
+  const isLost = Boolean(
+    answerName && !isWon && !pendingFreeKick && activeGuesses.length >= MAX_CLUES
+  );
+  const isDone =
+    !pendingFreeKick &&
+    (isWon || isLost || (mode === "daily" && Boolean(todayResult)));
+  const cluesUnlocked = isDone
+    ? MAX_CLUES
+    : Math.min(MAX_CLUES, activeGuesses.length + 1 + (mode === "daily" && usedFreeKick ? 1 : 0));
 
   const suggestions = useMemo(() => {
-    if (!data?.pool?.length || !query.trim() || isDone) return [];
-    const q = query.trim().toLowerCase();
+    if (!data?.pool?.length || !query.trim() || isDone || pendingFreeKick) return [];
     const used = new Set(activeGuesses);
     return data.pool
-      .filter((n) => !used.has(n) && n.toLowerCase().includes(q))
+      .filter((n) => !used.has(n) && matchesPlayerQuery(n, query))
       .slice(0, 8);
-  }, [data, query, activeGuesses, isDone]);
+  }, [data, query, activeGuesses, isDone, pendingFreeKick]);
+
+  const finalizeBlindBox = (guessesArr, fkUsed) => {
+    const solvedNow = guessesArr.includes(answerName);
+    const score = solvedNow ? SCORE_BY_CLUE[guessesArr.length - 1] || 20 : 0;
+    const baseSummary = solvedNow
+      ? `Clue ${guessesArr.length}/${MAX_CLUES}`
+      : `X/${MAX_CLUES}`;
+    onCompleteDaily?.("blindbox", {
+      won: solvedNow,
+      score,
+      tries: guessesArr.length,
+      summary: fkUsed ? `${baseSummary} ❤️` : baseSummary,
+      usedFreeKick: Boolean(fkUsed),
+      guesses: guessesArr,
+    });
+  };
 
   const commitGuess = (guessVal) => {
-    if (!puzzle || isDone) return;
+    if (!puzzle || isDone || pendingFreeKick) return;
     hapticTap(guessVal === answerName ? [10, 20, 12] : 8);
     const next = [...activeGuesses, guessVal];
     setQuery("");
@@ -108,20 +139,40 @@ export function BlindBoxScoreGame({
     }
 
     setDailyGuesses(next);
-    saveArcadeDraft(currentSeat, "blindbox", dateKey, { guesses: next });
+    saveArcadeDraft(currentSeat, "blindbox", dateKey, {
+      guesses: next,
+      usedFreeKick,
+    });
 
     const solvedNow = guessVal === answerName;
     const failedNow = !solvedNow && next.length >= MAX_CLUES;
-    if (solvedNow || failedNow) {
-      const score = solvedNow ? SCORE_BY_CLUE[next.length - 1] || 20 : 0;
-      onCompleteDaily?.("blindbox", {
-        won: solvedNow,
-        score,
-        tries: next.length,
-        summary: solvedNow ? `Clue ${next.length}/${MAX_CLUES}` : `X/${MAX_CLUES}`,
-        guesses: next,
-      });
+    if (solvedNow) {
+      finalizeBlindBox(next, usedFreeKick);
+    } else if (failedNow) {
+      if (freeKickAvailable && !usedFreeKick && !todayResult) {
+        setPendingFreeKick(true);
+      } else {
+        finalizeBlindBox(next, usedFreeKick);
+      }
     }
+  };
+
+  const handleAcceptFreeKick = () => {
+    onUseFreeKick?.("blindbox");
+    const trimmed = dailyGuesses.slice(0, -1);
+    setUsedFreeKick(true);
+    setDailyGuesses(trimmed);
+    saveArcadeDraft(currentSeat, "blindbox", dateKey, {
+      guesses: trimmed,
+      usedFreeKick: true,
+    });
+    setPendingFreeKick(false);
+    onToast?.("❤️ Free Kick used! Last miss undone — take another shot with all 5 clues.");
+  };
+
+  const handleDeclineFreeKick = () => {
+    setPendingFreeKick(false);
+    finalizeBlindBox(dailyGuesses, usedFreeKick);
   };
 
   const recoveredRef = useRef(false);
@@ -130,6 +181,7 @@ export function BlindBoxScoreGame({
       mode !== "daily" ||
       !answerName ||
       !isDone ||
+      pendingFreeKick ||
       todayResult ||
       recoveredRef.current ||
       dailyGuesses.length === 0
@@ -139,16 +191,18 @@ export function BlindBoxScoreGame({
     recoveredRef.current = true;
     const solvedNow = dailyGuesses.includes(answerName);
     const score = solvedNow ? SCORE_BY_CLUE[dailyGuesses.length - 1] || 20 : 0;
+    const baseSummary = solvedNow
+      ? `Clue ${dailyGuesses.length}/${MAX_CLUES}`
+      : `X/${MAX_CLUES}`;
     onCompleteDaily?.("blindbox", {
       won: solvedNow,
       score,
       tries: dailyGuesses.length,
-      summary: solvedNow
-        ? `Clue ${dailyGuesses.length}/${MAX_CLUES}`
-        : `X/${MAX_CLUES}`,
+      summary: usedFreeKick ? `${baseSummary} ❤️` : baseSummary,
+      usedFreeKick: Boolean(usedFreeKick),
       guesses: dailyGuesses,
     });
-  }, [mode, answerName, isDone, todayResult, dailyGuesses, onCompleteDaily]);
+  }, [mode, answerName, isDone, pendingFreeKick, todayResult, dailyGuesses, usedFreeKick, onCompleteDaily]);
 
   const handleShare = async () => {
     const num = getPuzzleNumber(dateKey);
@@ -157,9 +211,10 @@ export function BlindBoxScoreGame({
       if (i < activeGuesses.length) return "⬛";
       return "⬜";
     }).join("");
+    const heart = usedFreeKick ? " ❤️" : "";
     const text = `📋 Blind Box Score #${num} (${currentSeat}) — ${
       isWon ? `Clue ${activeGuesses.length}/${MAX_CLUES}` : `X/${MAX_CLUES}`
-    }\n${bar}\nPlay: ${getArcadeShareUrl()}`;
+    }${heart}\n${bar}\nPlay: ${getArcadeShareUrl()}`;
     await shareResult(text, {
       gameId: "blindbox",
       score: todayResult?.score,
@@ -352,8 +407,20 @@ export function BlindBoxScoreGame({
         </div>
       </div>
 
+      {/* Daily Free Kick Last-Chance Saver */}
+      {pendingFreeKick && (
+        <FreeKickPrompt
+          title="Out of guesses!"
+          description="Use today's 1× Daily Free Kick to undo your last miss and take one more shot with all 5 clues?"
+          acceptLabel="❤️ Use Free Kick"
+          declineLabel="Reveal Answer"
+          onAccept={handleAcceptFreeKick}
+          onDecline={handleDeclineFreeKick}
+        />
+      )}
+
       {/* Guess Input */}
-      {!isDone && (
+      {!isDone && !pendingFreeKick && (
         <div className="arc-search-box card">
           <div style={{ display: "flex", gap: 8 }}>
             <input

@@ -10,6 +10,7 @@ import {
 import { mergeCrowdRowsWithSelf } from "../../lib/arcadeCrowdStats";
 import {
   getPuzzleNumber,
+  matchesPlayerQuery,
   readArcadeDraft,
   saveArcadeDraft,
   seededIndex,
@@ -17,6 +18,7 @@ import {
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
 import { StageDistributionCard } from "./ArcadeCrowdStats";
+import { FreeKickPrompt } from "./FreeKickPrompt";
 
 const PARSED_TM = TM_PLAYERS.map((row, idx) => {
   const cStr = row[2] || "";
@@ -79,6 +81,8 @@ export function TeammateChainGame({
   onOpenPlayer,
   vaultUnlocked = true,
   onRequireVault,
+  freeKickAvailable = false,
+  onUseFreeKick,
   onToast,
 }) {
   const [practiceOffset, setPracticeOffset] = useState(0);
@@ -113,6 +117,12 @@ export function TeammateChainGame({
     const draft = readArcadeDraft(currentSeat, "teammatechain", dateKey);
     return Boolean(draft?.gaveUp);
   });
+  const [usedFreeKick, setUsedFreeKick] = useState(() => {
+    if (todayResult?.usedFreeKick) return true;
+    const draft = readArcadeDraft(currentSeat, "teammatechain", dateKey);
+    return Boolean(draft?.usedFreeKick);
+  });
+  const [pendingFreeKick, setPendingFreeKick] = useState(false);
   const [query, setQuery] = useState("");
   const [errMsg, setErrMsg] = useState("");
   const [submitted, setSubmitted] = useState(
@@ -126,14 +136,17 @@ export function TeammateChainGame({
       chain,
       usedHint,
       gaveUp,
+      usedFreeKick,
     });
-  }, [chain, usedHint, gaveUp, currentSeat, dateKey, isPractice]);
+  }, [chain, usedHint, gaveUp, usedFreeKick, currentSeat, dateKey, isPractice]);
 
   const tailIdx = chain[chain.length - 1];
   const tailPlayer = PARSED_TM[tailIdx];
   const solved = tailIdx === puzzle.e;
   const hops = chain.length - 1;
-  const isDone = solved || gaveUp || (submitted && !isPractice);
+  const maxHops = MAX_HOPS + (!isPractice && usedFreeKick ? 1 : 0);
+  const isDone =
+    !pendingFreeKick && (solved || gaveUp || (submitted && !isPractice));
   const finalScore = solved
     ? scoreTeammateChain(hops, puzzle.p, usedHint)
     : 0;
@@ -141,31 +154,33 @@ export function TeammateChainGame({
   const usedSet = useMemo(() => new Set(chain), [chain]);
 
   const searchResults = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (q.length < 2) return [];
+    const ql = q.toLowerCase();
     return PARSED_TM.filter(
-      (p) => !usedSet.has(p.idx) && p.name.toLowerCase().includes(q)
+      (p) => !usedSet.has(p.idx) && matchesPlayerQuery(p.name, q)
     )
       .sort((a, b) => {
-        const aS = a.name.toLowerCase().startsWith(q) ? 0 : 1;
-        const bS = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+        const aS = a.name.toLowerCase().startsWith(ql) ? 0 : 1;
+        const bS = b.name.toLowerCase().startsWith(ql) ? 0 : 1;
         return aS - bS || a.name.localeCompare(b.name);
       })
       .slice(0, 10);
   }, [query, usedSet]);
 
-  const finishGame = (finalChain, didWin) => {
+  const finishGame = (finalChain, didWin, fkUsed = usedFreeKick) => {
     const totalHops = finalChain.length - 1;
     const score = didWin
       ? scoreTeammateChain(totalHops, puzzle.p, usedHint)
       : 0;
+    const heart = fkUsed ? " ❤️" : "";
     const summary = didWin
-      ? `${totalHops} hop${totalHops === 1 ? "" : "s"} (Par ${puzzle.p})`
-      : `DNF (Par ${puzzle.p})`;
+      ? `${totalHops} hop${totalHops === 1 ? "" : "s"} (Par ${puzzle.p})${heart}`
+      : `DNF (Par ${puzzle.p})${heart}`;
     const icons = didWin
       ? "🔗".repeat(totalHops) + (totalHops <= puzzle.p ? " ⭐" : "")
       : "❌";
-    const shareText = `AFL Teammate Chain #${puzzleNum}\n${startPlayer.name} → ${endPlayer.name}\n${icons} ${summary}${usedHint ? " (Hint)" : ""}\nScore: ${score}/100`;
+    const shareText = `AFL Teammate Chain #${puzzleNum}${heart}\n${startPlayer.name} → ${endPlayer.name}\n${icons} ${summary}${usedHint ? " (Hint)" : ""}\nScore: ${score}/100`;
 
     if (!isPractice && !todayResult) {
       setSubmitted(true);
@@ -174,6 +189,7 @@ export function TeammateChainGame({
         score,
         summary,
         hops: didWin ? totalHops : 0,
+        usedFreeKick: Boolean(fkUsed),
         share: shareText,
       });
     }
@@ -184,6 +200,7 @@ export function TeammateChainGame({
     if (
       isPractice ||
       !isDone ||
+      pendingFreeKick ||
       todayResult ||
       recoveredRef.current ||
       (!solved && !gaveUp)
@@ -196,25 +213,27 @@ export function TeammateChainGame({
     const score = didWin
       ? scoreTeammateChain(totalHops, puzzle.p, usedHint)
       : 0;
+    const heart = usedFreeKick ? " ❤️" : "";
     const summary = didWin
-      ? `${totalHops} hop${totalHops === 1 ? "" : "s"} (Par ${puzzle.p})`
-      : `DNF (Par ${puzzle.p})`;
+      ? `${totalHops} hop${totalHops === 1 ? "" : "s"} (Par ${puzzle.p})${heart}`
+      : `DNF (Par ${puzzle.p})${heart}`;
     const icons = didWin
       ? "🔗".repeat(totalHops) + (totalHops <= puzzle.p ? " ⭐" : "")
       : "❌";
-    const shareText = `AFL Teammate Chain #${puzzleNum}\n${startPlayer.name} → ${endPlayer.name}\n${icons} ${summary}${usedHint ? " (Hint)" : ""}\nScore: ${score}/100`;
+    const shareText = `AFL Teammate Chain #${puzzleNum}${heart}\n${startPlayer.name} → ${endPlayer.name}\n${icons} ${summary}${usedHint ? " (Hint)" : ""}\nScore: ${score}/100`;
     setSubmitted(true);
     onCompleteDaily?.("teammatechain", {
       won: didWin,
       score,
       summary,
       hops: didWin ? totalHops : 0,
+      usedFreeKick: Boolean(usedFreeKick),
       share: shareText,
     });
-  }, [isPractice, isDone, todayResult, solved, gaveUp, chain.length, puzzle.p, usedHint, puzzleNum, startPlayer.name, endPlayer.name, onCompleteDaily]);
+  }, [isPractice, isDone, pendingFreeKick, todayResult, solved, gaveUp, chain.length, puzzle.p, usedHint, usedFreeKick, puzzleNum, startPlayer.name, endPlayer.name, onCompleteDaily]);
 
   const handlePickPlayer = (cand) => {
-    if (isDone) return;
+    if (isDone || pendingFreeKick) return;
     setErrMsg("");
     const edge = getEdge(tailIdx, cand.idx);
     if (!edge) {
@@ -248,10 +267,28 @@ export function TeammateChainGame({
     const nextChain = [...chain, cand.idx];
     setChain(nextChain);
 
-    if (nextChain.length - 1 >= MAX_HOPS) {
-      setGaveUp(true);
-      finishGame(nextChain, false);
+    if (nextChain.length - 1 >= maxHops) {
+      if (!isPractice && !todayResult && freeKickAvailable && !usedFreeKick) {
+        setPendingFreeKick(true);
+      } else {
+        setGaveUp(true);
+        finishGame(nextChain, false);
+      }
     }
+  };
+
+  const handleAcceptFreeKick = () => {
+    onUseFreeKick?.("teammatechain");
+    setUsedFreeKick(true);
+    setPendingFreeKick(false);
+    setChain((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
+    onToast?.("❤️ Free Kick used! Last hop undone & +1 extra hop unlocked.");
+  };
+
+  const handleDeclineFreeKick = () => {
+    setPendingFreeKick(false);
+    setGaveUp(true);
+    finishGame(chain, false, usedFreeKick);
   };
 
   const handleUndo = () => {
@@ -452,8 +489,20 @@ export function TeammateChainGame({
         </div>
       </div>
 
+      {/* Daily Free Kick Last-Chance Saver */}
+      {pendingFreeKick && (
+        <FreeKickPrompt
+          title="Out of hops!"
+          description="Use today's 1× Daily Free Kick to undo your last hop and unlock +1 extra hop?"
+          acceptLabel="❤️ Undo & +1 Hop"
+          declineLabel="Reveal Path"
+          onAccept={handleAcceptFreeKick}
+          onDecline={handleDeclineFreeKick}
+        />
+      )}
+
       {/* Search + Controls */}
-      {!isDone && (
+      {!isDone && !pendingFreeKick && (
         <div className="card st-picker-card">
           <div className="st-picker-head">
             <strong>

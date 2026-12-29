@@ -20079,3 +20079,235 @@ button.active .pill-cnt {
   color: var(--mut);
   line-height: 1.35;
 }
+
+/* --- Daily Free Kick (Option B Last-Chance Saver) --- */
+.arc-fk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(239, 68, 68, 0.42);
+  background: rgba(239, 68, 68, 0.11);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+  white-space: nowrap;
+}
+.arc-fk-pill:hover {
+  transform: translateY(-1px);
+}
+.arc-fk-pill.is-used {
+  opacity: 0.52;
+  border-color: var(--bd);
+  background: var(--bg2);
+}
+
+.arc-fk-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 15px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(239, 68, 68, 0.55);
+  background: linear-gradient(
+    135deg,
+    rgba(239, 68, 68, 0.13) 0%,
+    rgba(245, 158, 11, 0.09) 100%
+  );
+  box-shadow: 0 4px 16px rgba(239, 68, 68, 0.14);
+}
+.arc-fk-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.arc-fk-heart {
+  font-size: 22px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.arc-fk-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--fg);
+}
+.arc-fk-desc {
+  font-size: 12px;
+  color: var(--mut);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+.arc-fk-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.arc-fk-use-btn {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #dc2626 !important;
+  font-weight: 800;
+}
+.arc-fk-use-btn:hover {
+  background: #b91c1c !important;
+}
+
+/* --- QoL #2: In-Game Quick 12-Game Switcher --- */
+.arc-mob-game-nav-wrap {
+  position: relative;
+  margin-bottom: 10px;
+}
+.arc-qswitch-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: var(--bg2);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.arc-qswitch-trigger:hover,
+.arc-qswitch-trigger.is-open {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+.arc-qswitch-pop {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--bd-strong, var(--bd));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+}
+.arc-qswitch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+  font-size: 12.5px;
+}
+.arc-qswitch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (max-width: 520px) {
+  .arc-qswitch-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.arc-qswitch-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--bg2);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.arc-qswitch-item:hover {
+  border-color: var(--acc);
+}
+.arc-qswitch-item.is-current {
+  border-color: var(--acc);
+  background: rgba(200, 155, 60, 0.14);
+}
+.arc-qswitch-item.is-done .arc-qswitch-status {
+  color: #16a34a;
+  font-weight: 800;
+}
+[data-theme="dark"] .arc-qswitch-item.is-done .arc-qswitch-status {
+  color: #4ade80;
+}
+.arc-qswitch-ico {
+  flex-shrink: 0;
+}
+.arc-qswitch-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.arc-qswitch-status {
+  font-size: 11px;
+  color: var(--mut);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* --- QoL #4: Share Today's Card Button --- */
+.nyt-share-card-btn {
+  font-weight: 800;
+  background: rgba(200, 155, 60, 0.14);
+  border-color: rgba(200, 155, 60, 0.45);
+}
+
+/* --- QoL #6: Track Rival Pin --- */
+.arc-rival-btn.is-active {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: var(--fg);
+  font-weight: 800;
+}
+.arc-rival-pill.is-ahead {
+  border-color: rgba(22, 163, 74, 0.45);
+  background: rgba(22, 163, 74, 0.1);
+}
+.arc-rival-pill.is-behind {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.1);
+}
+.arc-rival-tag {
+  font-size: 12px;
+  margin-left: 3px;
+}
+.is-rival-row {
+  background: rgba(239, 68, 68, 0.08) !important;
+}
+[data-theme="dark"] .is-rival-row {
+  background: rgba(239, 68, 68, 0.13) !important;
+}
+
+/* --- Stat Target Scrollable Full Club Roster --- */
+.st-cand-list {
+  max-height: 270px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
+/* --- QoL #5: Prevent iOS Safari Auto-Zoom on Input Focus --- */
+@media (max-width: 720px) {
+  .inp,
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  select.inp,
+  textarea.inp {
+    font-size: 16px !important;
+  }
+}
+

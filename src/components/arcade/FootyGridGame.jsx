@@ -16,6 +16,7 @@ import { shareResult } from "../../lib/arcadeShare";
 import { FESTIVE_GRID_BY_DATE } from "../../lib/festiveTheme";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
+import { FreeKickPrompt } from "./FreeKickPrompt";
 
 const MAX_GUESSES = 9;
 // New harder v2 puzzles (Club x Club, Wildcard, Curveballs, Spicy Milestones)
@@ -140,6 +141,8 @@ export function FootyGridGame({
   onCompleteDaily,
   vaultUnlocked = true,
   onRequireVault,
+  freeKickAvailable = false,
+  onUseFreeKick,
   onToast,
 }) {
   const [data, setData] = useState(() => cachedData);
@@ -149,6 +152,7 @@ export function FootyGridGame({
   const [inspectCell, setInspectCell] = useState(null); // 0..8 when done
   const [query, setQuery] = useState("");
   const [wrongMsg, setWrongMsg] = useState("");
+  const [pendingFreeKick, setPendingFreeKick] = useState(false);
 
   const [dailyState, setDailyState] = useState(() => {
     if (Array.isArray(todayResult?.cells)) {
@@ -158,6 +162,8 @@ export function FootyGridGame({
           .map((c) => (!c ? null : typeof c === "string" ? { p: c, c: "" } : c)),
         guessesUsed: todayResult.guessesUsed ?? MAX_GUESSES,
         gaveUp: Boolean(todayResult.gaveUp),
+        extraGuesses: todayResult.usedFreeKick ? 1 : 0,
+        usedFreeKick: Boolean(todayResult.usedFreeKick),
       };
     }
     const draft = readArcadeDraft(currentSeat, "grid", dateKey);
@@ -172,6 +178,8 @@ export function FootyGridGame({
         guessesUsed: filled,
         gaveUp: false,
         xmasFix: true,
+        extraGuesses: 0,
+        usedFreeKick: false,
       };
       saveArcadeDraft(currentSeat, "grid", dateKey, refunded);
       return refunded;
@@ -181,6 +189,8 @@ export function FootyGridGame({
       guessesUsed: Number(draft?.guessesUsed) || 0,
       gaveUp: Boolean(draft?.gaveUp),
       xmasFix: Boolean(draft?.xmasFix),
+      extraGuesses: Number(draft?.extraGuesses) || 0,
+      usedFreeKick: Boolean(draft?.usedFreeKick),
     };
   });
 
@@ -188,6 +198,8 @@ export function FootyGridGame({
     cells: Array(9).fill(null),
     guessesUsed: 0,
     gaveUp: false,
+    extraGuesses: 0,
+    usedFreeKick: false,
   });
 
   useEffect(() => {
@@ -222,12 +234,14 @@ export function FootyGridGame({
   }, [festiveGrid, data, mode, practiceIdx, dateKey]);
 
   const active = mode === "daily" ? dailyState : practiceState;
+  const maxGuesses = MAX_GUESSES + (active.extraGuesses || 0);
   const filledCount = active.cells.filter(Boolean).length;
   const isDone =
-    filledCount >= 9 ||
-    active.guessesUsed >= MAX_GUESSES ||
-    active.gaveUp ||
-    (mode === "daily" && Boolean(todayResult));
+    !pendingFreeKick &&
+    (filledCount >= 9 ||
+      active.guessesUsed >= maxGuesses ||
+      active.gaveUp ||
+      (mode === "daily" && Boolean(todayResult)));
 
   const usedPlayers = useMemo(
     () => new Set(active.cells.filter(Boolean).map((c) => c.p)),
@@ -235,7 +249,7 @@ export function FootyGridGame({
   );
 
   const suggestions = useMemo(() => {
-    if (!data?.players?.length || !query.trim() || activeCell == null || isDone) {
+    if (!data?.players?.length || !query.trim() || activeCell == null || isDone || pendingFreeKick) {
       return [];
     }
     const qTokens = query
@@ -252,19 +266,20 @@ export function FootyGridGame({
         return qTokens.every((tk) => hay.includes(tk));
       })
       .slice(0, 8);
-  }, [data, query, activeCell, isDone, usedPlayers]);
+  }, [data, query, activeCell, isDone, pendingFreeKick, usedPlayers]);
 
-  const finalizeDaily = (cells, guessesUsed, gaveUp) => {
+  const finalizeDaily = (cells, guessesUsed, gaveUp, fkUsed = Boolean(dailyState.usedFreeKick)) => {
     const correct = cells.filter(Boolean).length;
     const score = correct * 10 + (correct === 9 ? 10 : 0);
     onCompleteDaily?.("grid", {
       won: correct >= 5,
       score,
       correct,
-      summary: `${correct}/9`,
+      summary: fkUsed ? `${correct}/9 ❤️` : `${correct}/9`,
       cells,
       guessesUsed,
       gaveUp,
+      usedFreeKick: fkUsed,
     });
   };
 
@@ -274,6 +289,7 @@ export function FootyGridGame({
       mode !== "daily" ||
       !puzzle ||
       !isDone ||
+      pendingFreeKick ||
       todayResult ||
       recoveredRef.current
     ) {
@@ -283,19 +299,21 @@ export function FootyGridGame({
     const cells = dailyState.cells || Array(9).fill(null);
     const correct = cells.filter(Boolean).length;
     const score = correct * 10 + (correct === 9 ? 10 : 0);
+    const fkUsed = Boolean(dailyState.usedFreeKick);
     onCompleteDaily?.("grid", {
       won: correct >= 5,
       score,
       correct,
-      summary: `${correct}/9`,
+      summary: fkUsed ? `${correct}/9 ❤️` : `${correct}/9`,
       cells,
       guessesUsed: Number(dailyState.guessesUsed) || 0,
       gaveUp: Boolean(dailyState.gaveUp),
+      usedFreeKick: fkUsed,
     });
-  }, [mode, puzzle, isDone, todayResult, dailyState, onCompleteDaily]);
+  }, [mode, puzzle, isDone, pendingFreeKick, todayResult, dailyState, onCompleteDaily]);
 
   const handlePickPlayer = (pl) => {
-    if (!puzzle || activeCell == null || isDone) return;
+    if (!puzzle || activeCell == null || isDone || pendingFreeKick) return;
     const r = Math.floor(activeCell / 3);
     const c = activeCell % 3;
     const rCrit = puzzle[0][r];
@@ -319,7 +337,12 @@ export function FootyGridGame({
       setQuery("");
     }
 
-    const nextState = { cells: nextCells, guessesUsed: nextUsed, gaveUp: false };
+    const nextState = {
+      ...active,
+      cells: nextCells,
+      guessesUsed: nextUsed,
+      gaveUp: false,
+    };
     if (mode === "practice") {
       setPracticeState(nextState);
       return;
@@ -329,14 +352,45 @@ export function FootyGridGame({
     saveArcadeDraft(currentSeat, "grid", dateKey, nextState);
 
     const filledNow = nextCells.filter(Boolean).length;
-    if (filledNow >= 9 || nextUsed >= MAX_GUESSES) {
+    if (filledNow >= 9) {
       setActiveCell(null);
-      finalizeDaily(nextCells, nextUsed, false);
+      finalizeDaily(nextCells, nextUsed, false, Boolean(nextState.usedFreeKick));
+    } else if (nextUsed >= maxGuesses) {
+      setActiveCell(null);
+      if (freeKickAvailable && !nextState.usedFreeKick && !todayResult) {
+        setPendingFreeKick(true);
+      } else {
+        finalizeDaily(nextCells, nextUsed, false, Boolean(nextState.usedFreeKick));
+      }
     }
   };
 
+  const handleAcceptFreeKick = () => {
+    onUseFreeKick?.("grid");
+    const nextState = {
+      ...dailyState,
+      extraGuesses: (dailyState.extraGuesses || 0) + 1,
+      usedFreeKick: true,
+    };
+    setDailyState(nextState);
+    saveArcadeDraft(currentSeat, "grid", dateKey, nextState);
+    setPendingFreeKick(false);
+    setWrongMsg("");
+    onToast?.("❤️ Free Kick used! +1 Bonus Guess unlocked.");
+  };
+
+  const handleDeclineFreeKick = () => {
+    setPendingFreeKick(false);
+    finalizeDaily(
+      dailyState.cells,
+      dailyState.guessesUsed,
+      false,
+      Boolean(dailyState.usedFreeKick)
+    );
+  };
+
   const handleGiveUp = () => {
-    if (isDone) return;
+    if (isDone || pendingFreeKick) return;
     hapticTap(8);
     setActiveCell(null);
     if (mode === "practice") {
@@ -346,7 +400,7 @@ export function FootyGridGame({
     const nextState = { ...dailyState, gaveUp: true };
     setDailyState(nextState);
     saveArcadeDraft(currentSeat, "grid", dateKey, nextState);
-    finalizeDaily(nextState.cells, nextState.guessesUsed, true);
+    finalizeDaily(nextState.cells, nextState.guessesUsed, true, Boolean(nextState.usedFreeKick));
   };
 
   const inspectAnswers = useMemo(() => {
@@ -386,7 +440,8 @@ export function FootyGridGame({
         .map((c) => (active.cells[r * 3 + c] ? "🟩" : "⬛"))
         .join("")
     );
-    const text = `🧩 Footy Grid #${num} (${currentSeat}) — ${filledCount}/9\n${rows.join("\n")}\nPlay: ${getArcadeShareUrl()}`;
+    const heart = dailyState.usedFreeKick ? " ❤️" : "";
+    const text = `🧩 Footy Grid #${num} (${currentSeat}) — ${filledCount}/9${heart}\n${rows.join("\n")}\nPlay: ${getArcadeShareUrl()}`;
     await shareResult(text, {
       gameId: "grid",
       score: todayResult?.score,
@@ -404,7 +459,13 @@ export function FootyGridGame({
     if (!data?.puzzles?.length) return;
     hapticTap(6);
     setPracticeIdx(Math.floor(Math.random() * data.puzzles.length));
-    setPracticeState({ cells: Array(9).fill(null), guessesUsed: 0, gaveUp: false });
+    setPracticeState({
+      cells: Array(9).fill(null),
+      guessesUsed: 0,
+      gaveUp: false,
+      extraGuesses: 0,
+      usedFreeKick: false,
+    });
     setActiveCell(null);
     setInspectCell(null);
     setQuery("");
@@ -476,10 +537,22 @@ export function FootyGridGame({
           </div>
           <span className="pill p-ok">{filledCount}/9</span>
           <span className="pill p-info">
-            {MAX_GUESSES - active.guessesUsed} left
+            {Math.max(0, maxGuesses - active.guessesUsed)} left
           </span>
         </div>
       </div>
+
+      {/* Daily Free Kick Last-Chance Saver */}
+      {pendingFreeKick && (
+        <FreeKickPrompt
+          title="Out of guesses!"
+          description="Use today's 1× Daily Free Kick for +1 Bonus Guess to fill another square?"
+          acceptLabel="❤️ +1 Bonus Guess"
+          declineLabel="Finish Grid"
+          onAccept={handleAcceptFreeKick}
+          onDecline={handleDeclineFreeKick}
+        />
+      )}
 
       {/* 3x3 Board */}
       <div className="card arc-board-card">

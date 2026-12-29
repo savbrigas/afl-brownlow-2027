@@ -3,7 +3,9 @@ import { CONFIG, DEFAULT_THEME, clubColor, clubName } from "../data/config";
 import {
   ARCADE_CATEGORIES,
   ARCADE_GAMES,
+  consumeFreeKick,
   getMelbourneDateKey,
+  readFreeKickState,
 } from "../lib/arcadeEngine";
 import {
   arcadeService,
@@ -311,6 +313,23 @@ export function StandaloneArcadeApp() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [adminInboxOpen, setAdminInboxOpen] = useState(false);
   const [todayKey, setTodayKey] = useState(() => getMelbourneDateKey());
+  const [freeKickRecord, setFreeKickRecord] = useState(() =>
+    readFreeKickState(getMelbourneDateKey())
+  );
+
+  const handleUseFreeKick = useCallback(
+    (gameId) => {
+      const rec = consumeFreeKick(todayKey, gameId);
+      setFreeKickRecord(rec);
+    },
+    [todayKey]
+  );
+
+  const freeKickAvailable = !(
+    freeKickRecord &&
+    freeKickRecord.dateKey === todayKey &&
+    freeKickRecord.usedGameId
+  );
 
   useEffect(() => {
     const checkDate = () => {
@@ -769,6 +788,32 @@ export function StandaloneArcadeApp() {
 
             <button
               type="button"
+              className={`arc-fk-pill ${freeKickAvailable ? "is-ready" : "is-used"}`}
+              onClick={() => {
+                hapticTap(5);
+                addToast(
+                  freeKickAvailable
+                    ? "❤️ Daily Free Kick ready! Triggers automatically if you're about to run out of guesses or bust in any daily game."
+                    : "🤍 Today's Daily Free Kick has been used — resets at Melbourne midnight!"
+                );
+              }}
+              title={
+                freeKickAvailable
+                  ? "1× Daily Free Kick available (last-chance saver)"
+                  : "Daily Free Kick used today (resets at midnight)"
+              }
+              aria-label={
+                freeKickAvailable
+                  ? "1 Daily Free Kick available"
+                  : "0 Daily Free Kicks left today"
+              }
+            >
+              <span aria-hidden="true">{freeKickAvailable ? "❤️" : "🤍"}</span>
+              <span>{freeKickAvailable ? "1" : "0"}</span>
+            </button>
+
+            <button
+              type="button"
               className="nf-header-progress"
               onClick={handleHeaderHome}
               title={`${completedTodaySet.size} of ${orderedLiveGames.length} daily games completed`}
@@ -907,6 +952,8 @@ export function StandaloneArcadeApp() {
             controlledPlayerCard={selectedPlayerCard}
             onPlayerCardChange={setSelectedPlayerCard}
             onReportBug={() => setFeedbackOpen(true)}
+            freeKickAvailable={freeKickAvailable}
+            onUseFreeKick={handleUseFreeKick}
             hideInPageNav
             hideHubProgressRing
           />

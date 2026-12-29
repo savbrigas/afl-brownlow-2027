@@ -1155,5 +1155,123 @@ export function calcPostGameComparison(
   };
 }
 
+const FREE_KICK_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_free_kick_v1`;
+const RIVAL_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_rival_v1`;
+
+/**
+ * Punctuation/apostrophe-insensitive, multi-token player name matcher.
+ * Matches e.g. "obrien" -> "O'Brien", "dambrosio" -> "D'Ambrosio",
+ * "josh kennedy" -> "Josh P. Kennedy".
+ */
+function normSearchText(s) {
+  return String(s || "")
+    .toLowerCase()
+    .replace(/['’‘`.-]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function matchesPlayerQuery(name, query) {
+  const qNorm = normSearchText(query);
+  if (!qNorm) return true;
+  const hay = normSearchText(name);
+  if (!hay) return false;
+  if (hay.includes(qNorm)) return true;
+  const tokens = qNorm.split(" ").filter(Boolean);
+  return tokens.length > 0 && tokens.every((t) => hay.includes(t));
+}
+
+export function readFreeKickState(dateKey) {
+  if (!dateKey) return null;
+  try {
+    const raw = JSON.parse(localStorage.getItem(FREE_KICK_KEY) || "null");
+    if (raw && raw.dateKey === dateKey && raw.usedGameId) {
+      return { dateKey: raw.dateKey, usedGameId: String(raw.usedGameId) };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function hasFreeKickAvailable(dateKey) {
+  if (!dateKey) return false;
+  return !readFreeKickState(dateKey);
+}
+
+export function consumeFreeKick(dateKey, gameId) {
+  if (!dateKey || !gameId) return null;
+  const rec = { dateKey, usedGameId: String(gameId) };
+  try {
+    localStorage.setItem(FREE_KICK_KEY, JSON.stringify(rec));
+  } catch {
+    // ignore storage quota errors
+  }
+  return rec;
+}
+
+export function readTrackedRival() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RIVAL_KEY) || "null");
+    if (raw && typeof raw.playerId === "string" && raw.playerId) {
+      return {
+        playerId: raw.playerId,
+        nickname: String(raw.nickname || "Rival"),
+        club: String(raw.club || ""),
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveTrackedRival(rival) {
+  try {
+    if (!rival || !rival.playerId) {
+      localStorage.removeItem(RIVAL_KEY);
+      return null;
+    }
+    const clean = {
+      playerId: String(rival.playerId),
+      nickname: String(rival.nickname || "Rival"),
+      club: String(rival.club || ""),
+    };
+    localStorage.setItem(RIVAL_KEY, JSON.stringify(clean));
+    return clean;
+  } catch {
+    return rival || null;
+  }
+}
+
+export function buildFullDayShareText({
+  puzzleNum,
+  liveGames = [],
+  getResultForGame,
+  shareUrl = "",
+}) {
+  const totalGames = liveGames.length;
+  let totalPts = 0;
+  let doneCount = 0;
+  const cells = liveGames.map((g) => {
+    const res = getResultForGame ? getResultForGame(g.id) : null;
+    if (!res) return `${g.icon} ⬜`;
+    doneCount += 1;
+    const sc = Number(res.score) || 0;
+    totalPts += sc;
+    const heart = res.usedFreeKick ? "❤️" : "";
+    return `${g.icon} ${sc}${heart}`;
+  });
+  const maxPts = totalGames * 100;
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 4) {
+    rows.push(cells.slice(i, i + 4).join(" · "));
+  }
+  const header = `🏉 Footy Daily #${puzzleNum} — ${totalPts.toLocaleString()}/${maxPts.toLocaleString()} pts (${doneCount}/${totalGames})`;
+  return [header, ...rows, shareUrl ? `Play: ${shareUrl}` : ""]
+    .filter(Boolean)
+    .join("\n");
+}
+
 
 
