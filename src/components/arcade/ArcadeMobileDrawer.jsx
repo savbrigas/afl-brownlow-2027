@@ -85,7 +85,7 @@ export function ArcadeMobileDrawer({
             <>
               <div className="nyt-drawer-sec">
                 <div className="nyt-drawer-sec-lbl">
-                  SEASON 2027 COLLECTOR HUB
+                  MY COLLECTION · BETA · SEASON 2027
                 </div>
                 <button
                   type="button"

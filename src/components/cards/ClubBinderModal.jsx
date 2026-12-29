@@ -866,6 +866,7 @@ export function ClubBinderModal({
                     : activeTab === "milestones"
                       ? "My Collection · Milestones"
                       : "My Collection"}
+            <span className="collection-beta-badge is-lg">BETA</span>
           </h1>
         </div>
         <div

@@ -996,7 +996,8 @@ export function StandaloneArcadeApp() {
                   </span>
                   <div style={{ minWidth: 0 }}>
                     <h1 className="brand-title nf-brand-title collection-header-wordmark">
-                      My Collection
+                      <span>My Collection</span>
+                      <span className="collection-beta-badge">BETA</span>
                     </h1>
                   </div>
                 </button>
