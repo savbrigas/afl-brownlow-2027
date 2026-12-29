@@ -524,17 +524,30 @@ export function StandaloneArcadeApp() {
         favouriteClub: seed.favouriteClub || profile?.club || "",
       };
     }
-    if (!myProgression || !(myProgression.careerTier?.totalXp > 0)) return null;
-    return {
-      preLaunchXp: myProgression.careerTier.totalXp,
-      level: myProgression.careerTier.level,
-      podiums:
-        (myProgression.dailyOverallPodiums || 0) +
-        (myProgression.weeklyOverallPodiums || 0),
-      cleanSweeps: myProgression.cleanSweeps || 0,
-      achievements: myProgression.achievements || [],
-      favouriteClub: profile?.club || "",
-    };
+    if (myProgression && myProgression.careerTier?.totalXp > 0) {
+      return {
+        preLaunchXp: myProgression.careerTier.totalXp,
+        level: myProgression.careerTier.level,
+        podiums:
+          (myProgression.dailyOverallPodiums || 0) +
+          (myProgression.weeklyOverallPodiums || 0),
+        cleanSweeps: myProgression.cleanSweeps || 0,
+        achievements: myProgression.achievements || [],
+        favouriteClub: profile?.club || "",
+      };
+    }
+    const derived = activeCardsSummary?.derivedPreLaunchHistory;
+    if (derived && Number(derived.preLaunchXp) > 0) {
+      return {
+        preLaunchXp: derived.preLaunchXp,
+        level: derived.level,
+        podiums: derived.podiums || 0,
+        cleanSweeps: derived.cleanSweeps || 0,
+        achievements: [],
+        favouriteClub: profile?.club || "",
+      };
+    }
+    return null;
   }, [activeCardsSummary, myProgression, profile]);
 
   const showLoyaltyModal = Boolean(

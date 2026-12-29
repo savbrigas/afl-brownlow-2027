@@ -2237,11 +2237,14 @@ function BrownlowApp() {
                   crewCardsEnabled &&
                   !crewLoyaltyDismissed &&
                   crewCardsSummary?.eligibleForLoyalty &&
-                  !crewCollectionOpen && (
+                  crewCardsSummary?.loyaltyGrantVersion !== "cards_v1" && (
                     <Suspense fallback={null}>
                       <FoundingCollectorModal
                         playerId={crewArcadePlayerId}
                         history={{
+                          ...(crewCardsSummary?.seedPreLaunchHistory ||
+                            crewCardsSummary?.derivedPreLaunchHistory ||
+                            {}),
                           favouriteClub: currentFavClub || "",
                         }}
                         onClaimed={async () => {

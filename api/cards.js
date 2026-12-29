@@ -647,6 +647,31 @@ async function handleSummary(req, res, body) {
     const supabase = getServerSupabase();
     const { profile } = await loadCardProfile(supabase, gate.playerId, season);
     const summary = buildCollectionSummary(profile);
+
+    // Derive real arcade history for unclaimed returning players (e.g. Jarrod & live veterans)
+    if (
+      profile.loyaltyGrantVersion !== "cards_v1" &&
+      !summary.eligibleForLoyalty
+    ) {
+      try {
+        const derived = await deriveUserArcadeStatsFromSupabase(
+          supabase,
+          gate.playerId
+        );
+        if (derived && Number(derived.totalXp) > 0) {
+          summary.eligibleForLoyalty = true;
+          summary.derivedPreLaunchHistory = {
+            preLaunchXp: derived.totalXp,
+            level: derived.level,
+            podiums: derived.podiumsCount || 0,
+            cleanSweeps: derived.cleanSweeps || 0,
+          };
+        }
+      } catch {
+        // Non-fatal: client-side progression fallback still works
+      }
+    }
+
     let communityOwnership = { otherCollectors: 0, counts: {} };
     try {
       communityOwnership = await loadCommunityOwnershipStats(
