@@ -410,7 +410,9 @@ export function StandaloneArcadeApp() {
   const [jumpClubRequest, setJumpClubRequest] = useState(null);
 
   const navigateToCollection = useCallback((tab = "binder") => {
-    const safeTab = ["binder", "packs", "shop", "milestones"].includes(tab)
+    const safeTab = ["binder", "squad", "packs", "shop", "milestones"].includes(
+      tab
+    )
       ? tab
       : "binder";
     setCollectionView({ active: true, tab: safeTab });
@@ -448,13 +450,15 @@ export function StandaloneArcadeApp() {
     if (typeof document === "undefined") return;
     if (cardsEnabled && collectionView.active) {
       const sub =
-        collectionView.tab === "packs"
-          ? "Packs"
-          : collectionView.tab === "shop"
-            ? "Token Shop"
-            : collectionView.tab === "milestones"
-              ? "Milestones"
-              : "";
+        collectionView.tab === "squad"
+          ? "Best 22"
+          : collectionView.tab === "packs"
+            ? "Packs"
+            : collectionView.tab === "shop"
+              ? "Token Shop"
+              : collectionView.tab === "milestones"
+                ? "Milestones"
+                : "";
       document.title = sub
         ? `My Collection · ${sub} — Footy Daily Arcade`
         : "My Collection — Footy Daily Arcade";
