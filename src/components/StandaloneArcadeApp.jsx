@@ -76,12 +76,15 @@ function parseCollectionRoute(pathname) {
   const clean = String(pathname || "")
     .replace(/\/+$/, "")
     .toLowerCase();
-  const match = clean.match(/^\/(?:my-collection|cards)(?:\/(packs|shop|milestones))?$/);
+  const match = clean.match(
+    /^\/(?:my-collection|cards)(?:\/(squad|packs|shop|milestones))?$/
+  );
   if (!match) return { active: false, tab: "binder" };
   return { active: true, tab: match[1] || "binder" };
 }
 
 function collectionPathForTab(tab) {
+  if (tab === "squad") return "/my-collection/squad";
   if (tab === "packs") return "/my-collection/packs";
   if (tab === "shop") return "/my-collection/shop";
   if (tab === "milestones") return "/my-collection/milestones";
@@ -1341,48 +1344,6 @@ export function StandaloneArcadeApp() {
             </span>
           </div>
         </footer>
-      )}
-
-      {/* #6 — Native-Style Sticky Bottom Tab Bar on Mobile inside My Collection */}
-      {isCollectionMode && (
-        <nav
-          className="collection-mob-bottombar"
-          aria-label="My Collection quick navigation"
-        >
-          {[
-            { id: "binder", icon: "📖", label: "Binder" },
-            {
-              id: "packs",
-              icon: "🃏",
-              label: "Packs",
-              badge: activeCardsSummary?.unopenedPacks?.length || 0,
-            },
-            { id: "shop", icon: "🛒", label: "Shop" },
-            { id: "milestones", icon: "🏆", label: "Milestones" },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`collection-mob-tab ${
-                collectionView.tab === item.id ? "is-active" : ""
-              }`}
-              onClick={() => {
-                hapticTap(5);
-                navigateToCollection(item.id);
-                refreshCardsSummary(myPlayerId).catch(() => {});
-              }}
-              aria-current={collectionView.tab === item.id ? "page" : undefined}
-            >
-              <span className="collection-mob-tab-ico" aria-hidden="true">
-                {item.icon}
-                {item.badge > 0 && (
-                  <span className="collection-mob-tab-badge">{item.badge}</span>
-                )}
-              </span>
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </nav>
       )}
 
       {feedbackOpen && (

@@ -104,6 +104,20 @@ export function ArcadeMobileDrawer({
                 <button
                   type="button"
                   className={`nyt-drawer-item ${
+                    collectionTab === "squad" ? "is-active" : ""
+                  }`}
+                  onClick={() => {
+                    hapticTap(5);
+                    onClose?.();
+                    onOpenCollectionTab?.("squad");
+                  }}
+                >
+                  <span>🏟️ Best 22 Squad</span>
+                  <span className="nyt-drawer-meta">Oval</span>
+                </button>
+                <button
+                  type="button"
+                  className={`nyt-drawer-item ${
                     collectionTab === "packs" ? "is-active" : ""
                   }`}
                   onClick={() => {

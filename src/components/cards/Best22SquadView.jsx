@@ -1,0 +1,658 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { getClubSwatch } from "../../lib/cardsService.js";
+import { playSquadSlot } from "../../lib/cardsSoundEngine.js";
+
+// Authentic AFL Best 22 formation: 6 on-field lines (18) + 4 Interchange (22 total)
+const FIELD_LINES = [
+  {
+    id: "backs",
+    label: "Full Backs",
+    slots: [
+      { id: "bp1", code: "BP", pos: "DEF" },
+      { id: "fb", code: "FB", pos: "DEF" },
+      { id: "bp2", code: "BP", pos: "DEF" },
+    ],
+  },
+  {
+    id: "halfbacks",
+    label: "Half Backs",
+    slots: [
+      { id: "hbf1", code: "HBF", pos: "DEF" },
+      { id: "chb", code: "CHB", pos: "DEF" },
+      { id: "hbf2", code: "HBF", pos: "DEF" },
+    ],
+  },
+  {
+    id: "centre",
+    label: "Centre",
+    slots: [
+      { id: "w1", code: "W", pos: "MID" },
+      { id: "c", code: "C", pos: "MID" },
+      { id: "w2", code: "W", pos: "MID" },
+    ],
+  },
+  {
+    id: "followers",
+    label: "Followers",
+    slots: [
+      { id: "ruc", code: "RUC", pos: "RUC" },
+      { id: "rr", code: "RR", pos: "MID" },
+      { id: "rov", code: "ROV", pos: "MID" },
+    ],
+  },
+  {
+    id: "halfforwards",
+    label: "Half Forwards",
+    slots: [
+      { id: "hff1", code: "HFF", pos: "FWD" },
+      { id: "chf", code: "CHF", pos: "FWD" },
+      { id: "hff2", code: "HFF", pos: "FWD" },
+    ],
+  },
+  {
+    id: "forwards",
+    label: "Full Forwards",
+    slots: [
+      { id: "fp1", code: "FP", pos: "FWD" },
+      { id: "ff", code: "FF", pos: "FWD" },
+      { id: "fp2", code: "FP", pos: "FWD" },
+    ],
+  },
+];
+
+const INTERCHANGE_SLOTS = [
+  { id: "int1", code: "INT", pos: "ANY" },
+  { id: "int2", code: "INT", pos: "ANY" },
+  { id: "int3", code: "INT", pos: "ANY" },
+  { id: "int4", code: "INT", pos: "ANY" },
+];
+
+const ALL_SLOTS = [
+  ...FIELD_LINES.flatMap((line) => line.slots),
+  ...INTERCHANGE_SLOTS,
+];
+
+function getStorageKey(playerId) {
+  return `fda_cards_best22_v1_${playerId || "guest"}`;
+}
+
+function shortSurname(fullName) {
+  const parts = String(fullName || "").trim().split(/\s+/);
+  if (parts.length <= 1) return parts[0] || "";
+  return parts[parts.length - 1];
+}
+
+function normalisePos(pos) {
+  const p = String(pos || "").toUpperCase();
+  if (p.includes("RUC")) return "RUC";
+  if (p.includes("DEF")) return "DEF";
+  if (p.includes("FWD")) return "FWD";
+  if (p.includes("MID")) return "MID";
+  return "MID";
+}
+
+function hapticTap(pattern = 8) {
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export default function Best22SquadView({
+  playerId,
+  rosterPlayers = [],
+  collection = {},
+  onToast,
+}) {
+  const storageKey = getStorageKey(playerId);
+
+  const ownedPlayers = useMemo(() => {
+    return rosterPlayers
+      .filter((p) => collection?.[p.id]?.totalPulled >= 1)
+      .map((p) => ({
+        ...p,
+        posNorm: normalisePos(p.pos),
+        variant: collection[p.id]?.variant || "base",
+        totalPulled: collection[p.id]?.totalPulled || 1,
+      }))
+      .sort((a, b) => (b.ovr || 0) - (a.ovr || 0) || a.name.localeCompare(b.name));
+  }, [rosterPlayers, collection]);
+
+  const ownedById = useMemo(
+    () => new Map(ownedPlayers.map((p) => [p.id, p])),
+    [ownedPlayers]
+  );
+
+  // Map of slotId -> playerId
+  const [squad, setSquad] = useState(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
+
+  // Reload if playerId changes
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      const parsed = raw ? JSON.parse(raw) : {};
+      setSquad(parsed && typeof parsed === "object" ? parsed : {});
+    } catch {
+      setSquad({});
+    }
+  }, [storageKey]);
+
+  // Persist changes
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(squad));
+    } catch {
+      // ignore
+    }
+  }, [storageKey, squad]);
+
+  // Clean out any playerIds no longer owned
+  const cleanSquad = useMemo(() => {
+    const out = {};
+    for (const slot of ALL_SLOTS) {
+      const pid = squad[slot.id];
+      if (pid && ownedById.has(pid)) {
+        out[slot.id] = pid;
+      }
+    }
+    return out;
+  }, [squad, ownedById]);
+
+  const slotByPlayerId = useMemo(() => {
+    const map = new Map();
+    for (const [slotId, pid] of Object.entries(cleanSquad)) {
+      map.set(pid, slotId);
+    }
+    return map;
+  }, [cleanSquad]);
+
+  // Picker modal state
+  const [pickingSlot, setPickingSlot] = useState(null);
+  const [pickerSearch, setPickerSearch] = useState("");
+  const [showAllPositions, setShowAllPositions] = useState(false);
+
+  // Live Team OVR & Line Ratings
+  const stats = useMemo(() => {
+    const filledEntries = ALL_SLOTS.map((s) => ({
+      slot: s,
+      player: cleanSquad[s.id] ? ownedById.get(cleanSquad[s.id]) : null,
+    })).filter((x) => x.player);
+
+    const filledCount = filledEntries.length;
+    const avgOvr =
+      filledCount > 0
+        ? Math.round(
+            filledEntries.reduce((sum, x) => sum + (x.player.ovr || 0), 0) /
+              filledCount
+          )
+        : 0;
+
+    const lineAvg = (posFilter) => {
+      const group = filledEntries.filter((x) => posFilter(x.slot));
+      if (!group.length) return "—";
+      return Math.round(
+        group.reduce((sum, x) => sum + (x.player.ovr || 0), 0) / group.length
+      );
+    };
+
+    const foilCount = filledEntries.filter(
+      (x) =>
+        x.player.variant === "silver_foil" || x.player.variant === "gold_holo"
+    ).length;
+
+    return {
+      filledCount,
+      avgOvr,
+      defAvg: lineAvg((s) => s.pos === "DEF"),
+      midAvg: lineAvg((s) => s.pos === "MID" || s.pos === "RUC"),
+      fwdAvg: lineAvg((s) => s.pos === "FWD"),
+      foilCount,
+    };
+  }, [cleanSquad, ownedById]);
+
+  const handleAutoFill = () => {
+    if (!ownedPlayers.length) {
+      onToast?.("Open some packs first to build your Best 22!", "info");
+      return;
+    }
+    hapticTap(10);
+    playSquadSlot();
+    const used = new Set();
+    const next = {};
+
+    // Pass 1: Match exact preferred position for all 18 on-field slots
+    for (const slot of FIELD_LINES.flatMap((l) => l.slots)) {
+      const bestMatch = ownedPlayers.find(
+        (p) => !used.has(p.id) && p.posNorm === slot.pos
+      );
+      if (bestMatch) {
+        next[slot.id] = bestMatch.id;
+        used.add(bestMatch.id);
+      }
+    }
+    // Pass 2: Fill any remaining on-field + interchange slots with highest OVR remaining
+    for (const slot of ALL_SLOTS) {
+      if (next[slot.id]) continue;
+      const bestAny = ownedPlayers.find((p) => !used.has(p.id));
+      if (bestAny) {
+        next[slot.id] = bestAny.id;
+        used.add(bestAny.id);
+      }
+    }
+    setSquad(next);
+    onToast?.(
+      `Auto-filled your top ${Object.keys(next).length} owned cards!`,
+      "ok"
+    );
+  };
+
+  const handleClear = () => {
+    hapticTap(6);
+    setSquad({});
+    onToast?.("Cleared Best 22 squad.", "info");
+  };
+
+  const handleAssignPlayer = (slotId, targetPlayerId) => {
+    hapticTap(8);
+    playSquadSlot();
+    setSquad((prev) => {
+      const next = { ...prev };
+      // If player is already in another slot, swap cleanly
+      const existingSlot = Object.keys(next).find(
+        (k) => next[k] === targetPlayerId
+      );
+      const displacedPlayer = next[slotId];
+      if (existingSlot && existingSlot !== slotId) {
+        if (displacedPlayer) {
+          next[existingSlot] = displacedPlayer;
+        } else {
+          delete next[existingSlot];
+        }
+      }
+      next[slotId] = targetPlayerId;
+      return next;
+    });
+    setPickingSlot(null);
+    setPickerSearch("");
+  };
+
+  const handleRemoveFromSlot = (slotId) => {
+    hapticTap(6);
+    setSquad((prev) => {
+      const next = { ...prev };
+      delete next[slotId];
+      return next;
+    });
+    setPickingSlot(null);
+  };
+
+  const handleShareSquad = async () => {
+    if (stats.filledCount === 0) {
+      onToast?.("Add players or tap Auto-Fill Best 22 first!", "info");
+      return;
+    }
+    hapticTap(8);
+    const fmtPlayer = (slot) => {
+      const pid = cleanSquad[slot.id];
+      const p = pid ? ownedById.get(pid) : null;
+      if (!p) return "—";
+      const badge =
+        p.variant === "gold_holo"
+          ? "✨"
+          : p.variant === "silver_foil"
+            ? "✦"
+            : "";
+      return `${shortSurname(p.name)} (${p.ovr}${badge})`;
+    };
+
+    const linesText = FIELD_LINES.map(
+      (line) => `${line.label.toUpperCase()}: ${line.slots.map(fmtPlayer).join(" · ")}`
+    );
+    const benchText = `INT: ${INTERCHANGE_SLOTS.map(fmtPlayer).join(" · ")}`;
+
+    const text = [
+      `🏟️ My 2027 Footy Daily Arcade Best 22`,
+      `⭐ Team OVR: ${stats.avgOvr} (${stats.filledCount}/22 filled · DEF ${stats.defAvg} / MID ${stats.midAvg} / FWD ${stats.fwdAvg})`,
+      "",
+      ...linesText,
+      benchText,
+      "",
+      "Build yours at footy-daily-arcade.vercel.app/my-collection/squad",
+    ].join("\n");
+
+    try {
+      if (navigator.share && window.innerWidth <= 720) {
+        await navigator.share({ title: "My 2027 Best 22 Squad", text });
+        return;
+      }
+    } catch {
+      // fall through to clipboard
+    }
+
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast?.("Best 22 team sheet copied to clipboard!", "ok");
+    } catch {
+      onToast?.("Could not copy automatically — try again.", "err");
+    }
+  };
+
+  const pickerCandidates = useMemo(() => {
+    if (!pickingSlot) return [];
+    const q = pickerSearch.trim().toLowerCase();
+    return ownedPlayers.filter((p) => {
+      if (
+        !showAllPositions &&
+        pickingSlot.pos !== "ANY" &&
+        p.posNorm !== pickingSlot.pos
+      ) {
+        return false;
+      }
+      if (q) {
+        const hay = `${p.name} ${p.club} ${p.pos} ${p.guernsey}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [pickingSlot, ownedPlayers, pickerSearch, showAllPositions]);
+
+  const renderSlotTile = (slot, isBench = false) => {
+    const pid = cleanSquad[slot.id];
+    const p = pid ? ownedById.get(pid) : null;
+    const swatch = p ? getClubSwatch(p.club) : null;
+    const variantCls =
+      p?.variant === "gold_holo"
+        ? "is-gold-holo"
+        : p?.variant === "silver_foil"
+          ? "is-silver-foil"
+          : "";
+    const outOfPos =
+      p && slot.pos !== "ANY" && p.posNorm !== slot.pos;
+
+    return (
+      <button
+        key={slot.id}
+        type="button"
+        className={`b22-slot ${p ? "is-filled" : "is-empty"} ${
+          isBench ? "is-bench" : ""
+        } ${variantCls}`}
+        onClick={() => {
+          hapticTap(5);
+          setShowAllPositions(slot.pos === "ANY");
+          setPickerSearch("");
+          setPickingSlot(slot);
+        }}
+        title={
+          p
+            ? `${p.name} (${p.club}, ${p.ovr} OVR ${p.posNorm}) — tap to swap`
+            : `Tap to assign ${slot.code} (${slot.pos})`
+        }
+      >
+        <span className="b22-slot-pos">
+          {slot.code}
+          {outOfPos ? "*" : ""}
+        </span>
+        {p ? (
+          <>
+            <span
+              className="b22-slot-clubbar"
+              style={{
+                background: `linear-gradient(90deg, ${swatch.primary}, ${swatch.accent})`,
+              }}
+            />
+            <span className="b22-slot-ovr">{p.ovr}</span>
+            <span className="b22-slot-name">{shortSurname(p.name)}</span>
+            <span className="b22-slot-meta">
+              #{p.guernsey} · {p.club.slice(0, 3).toUpperCase()}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="b22-slot-plus">+</span>
+            <span className="b22-slot-hint">{slot.pos === "ANY" ? "Bench" : slot.pos}</span>
+          </>
+        )}
+      </button>
+    );
+  };
+
+  return (
+    <div className="b22-wrap">
+      {/* Top Team OVR & Actions Bar */}
+      <div className="b22-header-card">
+        <div className="b22-ovr-block">
+          <div className="b22-ovr-circle">
+            <span className="b22-ovr-num">{stats.avgOvr || "—"}</span>
+            <span className="b22-ovr-lbl">TEAM OVR</span>
+          </div>
+          <div className="b22-line-stats">
+            <div className="b22-title-row">
+              <strong>My 2027 Best 22</strong>
+              <span className="b22-filled-pill">{stats.filledCount}/22</span>
+            </div>
+            <div className="b22-line-pills">
+              <span>DEF <strong>{stats.defAvg}</strong></span>
+              <span>MID <strong>{stats.midAvg}</strong></span>
+              <span>FWD <strong>{stats.fwdAvg}</strong></span>
+              {stats.foilCount > 0 && (
+                <span className="is-foil">✨ {stats.foilCount} Foil</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="b22-actions">
+          <button
+            type="button"
+            className="btn btn-sm btn-p"
+            onClick={handleAutoFill}
+            disabled={ownedPlayers.length === 0}
+          >
+            ⚡ Auto-Fill Best 22
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={handleShareSquad}
+            disabled={stats.filledCount === 0}
+          >
+            📤 Share Squad
+          </button>
+          {stats.filledCount > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={handleClear}
+              title="Clear all 22 slots"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* AFL Footy Oval Pitch */}
+      <div className="b22-oval" role="region" aria-label="Best 22 AFL Footy Oval">
+        <div className="b22-oval-markings" aria-hidden="true">
+          <div className="b22-arc is-top" />
+          <div className="b22-centre-square">
+            <div className="b22-centre-circle" />
+          </div>
+          <div className="b22-arc is-bottom" />
+        </div>
+
+        <div className="b22-pitch-lines">
+          {FIELD_LINES.map((line) => (
+            <div key={line.id} className="b22-line">
+              <div className="b22-line-label">{line.label}</div>
+              <div className="b22-line-slots">
+                {line.slots.map((slot) => renderSlotTile(slot, false))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 4-Player Interchange Bench */}
+      <div className="b22-bench-card">
+        <div className="b22-bench-head">
+          <strong>Interchange Bench (4)</strong>
+          <span className="sub">Any position · tap any slot to assign or swap</span>
+        </div>
+        <div className="b22-bench-slots">
+          {INTERCHANGE_SLOTS.map((slot) => renderSlotTile(slot, true))}
+        </div>
+      </div>
+
+      {/* Slot Picker Modal */}
+      {pickingSlot && (
+        <div
+          className="cards-modal-backdrop"
+          style={{ zIndex: 1450 }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPickingSlot(null);
+          }}
+        >
+          <div
+            className="cards-modal-card b22-picker-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Select player for ${pickingSlot.code}`}
+          >
+            <div className="cards-modal-head">
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16 }}>
+                  Assign {pickingSlot.code}{" "}
+                  {pickingSlot.pos !== "ANY" ? `(${pickingSlot.pos})` : "(Bench)"}
+                </h3>
+                <div className="sub" style={{ fontSize: 12 }}>
+                  Choose from your {ownedPlayers.length} owned cards
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setPickingSlot(null)}
+                aria-label="Close"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="b22-picker-controls">
+              <input
+                type="search"
+                className="binder-search"
+                placeholder="Search owned players or club…"
+                value={pickerSearch}
+                onChange={(e) => setPickerSearch(e.target.value)}
+                autoFocus
+              />
+              <div className="b22-picker-toggles">
+                {pickingSlot.pos !== "ANY" && (
+                  <button
+                    type="button"
+                    className={`binder-chip ${!showAllPositions ? "is-active" : ""}`}
+                    onClick={() => setShowAllPositions((v) => !v)}
+                  >
+                    {showAllPositions
+                      ? `Showing All Positions`
+                      : `${pickingSlot.pos} Only · Show All`}
+                  </button>
+                )}
+                {cleanSquad[pickingSlot.id] && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => handleRemoveFromSlot(pickingSlot.id)}
+                  >
+                    Remove Current
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="b22-picker-list">
+              {pickerCandidates.length === 0 ? (
+                <div className="cards-empty" style={{ padding: "24px 12px" }}>
+                  No matching owned cards found.{" "}
+                  {!showAllPositions && pickingSlot.pos !== "ANY" && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ marginTop: 8 }}
+                      onClick={() => setShowAllPositions(true)}
+                    >
+                      Show all positions
+                    </button>
+                  )}
+                </div>
+              ) : (
+                pickerCandidates.slice(0, 120).map((p) => {
+                  const swatch = getClubSwatch(p.club);
+                  const assignedSlotId = slotByPlayerId.get(p.id);
+                  const isHere = assignedSlotId === pickingSlot.id;
+                  const assignedSlotCode = assignedSlotId
+                    ? ALL_SLOTS.find((s) => s.id === assignedSlotId)?.code
+                    : null;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={`b22-picker-row ${isHere ? "is-current" : ""} ${
+                        assignedSlotId && !isHere ? "is-assigned" : ""
+                      }`}
+                      onClick={() => handleAssignPlayer(pickingSlot.id, p.id)}
+                    >
+                      <span
+                        className="b22-picker-swatch"
+                        style={{
+                          background: `linear-gradient(135deg, ${swatch.primary}, ${swatch.accent})`,
+                        }}
+                      />
+                      <span className="b22-picker-ovr">{p.ovr}</span>
+                      <span className="b22-picker-info">
+                        <strong>
+                          {p.name}
+                          {p.variant === "gold_holo"
+                            ? " ✨"
+                            : p.variant === "silver_foil"
+                              ? " ✦"
+                              : ""}
+                        </strong>
+                        <span className="sub">
+                          {p.club} · #{p.guernsey} · {p.posNorm}
+                        </span>
+                      </span>
+                      <span className="b22-picker-action">
+                        {isHere
+                          ? "Selected"
+                          : assignedSlotCode
+                            ? `Swap (${assignedSlotCode})`
+                            : "Select"}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -8,6 +8,14 @@ import {
   getPackGuaranteeText,
   openQueuedPack,
 } from "../../lib/cardsService";
+import {
+  isCardsSfxMuted,
+  playCardFlip,
+  playFoilShimmer,
+  playPackRip,
+  subscribeCardsSfxMuted,
+  toggleCardsSfxMuted,
+} from "../../lib/cardsSoundEngine";
 import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
 import { GuernseyPattern } from "../ClubBadge";
@@ -27,6 +35,7 @@ function nextLevelMilestoneHint(level = 0) {
  * - #6 Physical "Tear / Rip" sealed pack interaction (tap or swipe tear-strip)
  * - #8 Walkout spotlight banner for Epic & Legendary hits (click-to-skip)
  * - #17 Live "How to Earn Packs" checklist drawer & empty-queue guide
+ * - #19 Optional Web Audio synthesized sound effects
  * - Space to flip next card, R for Reveal All, snappy 200ms/400ms flips
  */
 export function PackOpeningTheatreModal({
@@ -47,9 +56,12 @@ export function PackOpeningTheatreModal({
   const [flippedSet, setFlippedSet] = useState(() => new Set());
   const [walkoutCard, setWalkoutCard] = useState(null);
   const [showEarnGuide, setShowEarnGuide] = useState(false);
+  const [sfxMuted, setSfxMuted] = useState(() => isCardsSfxMuted());
 
   const swipeStartX = useRef(null);
   const walkoutTimer = useRef(null);
+
+  useEffect(() => subscribeCardsSfxMuted(setSfxMuted), []);
 
   const unopenedPacks = summary?.unopenedPacks || [];
 
@@ -75,6 +87,10 @@ export function PackOpeningTheatreModal({
         if (prev.has(slotIdx)) return prev;
         const isHigh = card.rarity === "legendary" || card.rarity === "epic";
         hapticTap(isHigh ? 16 : 6);
+        playCardFlip(card.rarity);
+        if (card.upgradedVariant === "silver_foil" || card.upgradedVariant === "gold_holo") {
+          playFoilShimmer(card.upgradedVariant);
+        }
         if (isHigh) {
           fireConfetti();
           triggerWalkout(card);
@@ -93,8 +109,19 @@ export function PackOpeningTheatreModal({
     const bestHit =
       activeReveal.cards.find((c) => c.rarity === "legendary") ||
       activeReveal.cards.find((c) => c.rarity === "epic") ||
+      activeReveal.cards.find((c) => c.rarity === "rare") ||
+      activeReveal.cards[0] ||
       null;
     if (bestHit) {
+      playCardFlip(bestHit.rarity);
+    }
+    const foilHit = activeReveal.cards.find(
+      (c) => c.upgradedVariant === "gold_holo" || c.upgradedVariant === "silver_foil"
+    );
+    if (foilHit) {
+      playFoilShimmer(foilHit.upgradedVariant);
+    }
+    if (bestHit && (bestHit.rarity === "legendary" || bestHit.rarity === "epic")) {
       fireConfetti();
       triggerWalkout(bestHit);
     }
@@ -108,6 +135,7 @@ export function PackOpeningTheatreModal({
       setOpeningPackId(pack.packId);
       setError("");
       hapticTap([10, 20, 14]);
+      playPackRip();
       try {
         const [data] = await Promise.all([
           openQueuedPack(playerId, pack.packId, {
@@ -302,6 +330,19 @@ export function PackOpeningTheatreModal({
               🪙 {(summary?.draftTokens ?? 0).toLocaleString()}
             </span>
           )}
+          <button
+            type="button"
+            className="btn btn-sm cards-sfx-btn"
+            onClick={() => {
+              hapticTap(4);
+              toggleCardsSfxMuted();
+            }}
+            title={sfxMuted ? "Unmute pack sound effects" : "Mute pack sound effects"}
+            aria-pressed={!sfxMuted}
+            aria-label={sfxMuted ? "Sound effects muted" : "Sound effects on"}
+          >
+            {sfxMuted ? "🔇" : "🔊"}
+          </button>
           <button
             type="button"
             className={`btn btn-sm ${showEarnGuide ? "btn-p" : ""}`}

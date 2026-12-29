@@ -9,9 +9,16 @@ import {
   getCompletedClubsCount,
   updatePinnedShowcase,
 } from "../../lib/cardsService";
+import {
+  isCardsSfxMuted,
+  playCraftSuccess,
+  subscribeCardsSfxMuted,
+  toggleCardsSfxMuted,
+} from "../../lib/cardsSoundEngine";
 import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
 import { GuernseyPattern } from "../ClubBadge";
+import Best22SquadView from "./Best22SquadView";
 import { CardInspectorModal } from "./CardInspectorModal";
 import { CraftPlayerModal } from "./CraftPlayerModal";
 import { PackOpeningTheatreModal } from "./PackOpeningTheatreModal";
@@ -35,6 +42,33 @@ function getCollectorRank(pct = 0) {
   if (p >= 30) return { id: "mgr", icon: "📋", label: "List Manager" };
   if (p >= 10) return { id: "scout", icon: "🔎", label: "Club Scout" };
   return { id: "rookie", icon: "🌱", label: "Rookie Collector" };
+}
+
+// #20 — Human-readable pack source labels for "Earned Since Last Visit" digest
+function formatPackSourceLabel(source = "") {
+  const s = String(source || "").toLowerCase();
+  if (s.includes("clean_sweep") || s.includes("sweep")) return "12-for-12 Clean Sweep";
+  if (s.includes("daily_play") || s.includes("daily")) return "3 Games Played";
+  const lvMatch = s.match(/level[_-]?(\d+)/i);
+  if (lvMatch) return `Level ${lvMatch[1]}`;
+  if (s.includes("level")) return "Level Up";
+  if (s.includes("podium")) return "Podium Finish";
+  if (s.includes("achievement")) return "Achievement Tier";
+  if (s.includes("loyalty")) return "Founding Collector";
+  if (s.includes("token_shop") || s.includes("shop")) return "Token Shop";
+  if (s.includes("seed")) return "Starter Pack";
+  return "Arcade Reward";
+}
+
+function formatPackLabel(pack) {
+  const sizeMap = { small: "Small", large: "Large", jumbo: "Jumbo" };
+  const tierMap = {
+    standard: "Standard",
+    club: pack?.clubId ? `${pack.clubId} Club` : "Club",
+    gold: "Gold",
+    elite: "Elite",
+  };
+  return `${sizeMap[pack?.size] || "Standard"} ${tierMap[pack?.tier] || "Standard"}`;
 }
 
 /**
@@ -200,10 +234,81 @@ export function ClubBinderModal({
   );
 
   const draftTokens = summary?.draftTokens ?? 0;
-  const unopenedCount = summary?.unopenedPacks?.length || 0;
+  const unopenedPacks = useMemo(
+    () => summary?.unopenedPacks || [],
+    [summary]
+  );
+  const unopenedCount = unopenedPacks.length;
   const isFoundingUser =
     summary?.loyaltyGrantVersion === "cards_v1" ||
     Boolean(summary?.badges?.includes("founding_collector"));
+
+  // #19 — Optional Web Audio SFX mute toggle synced across My Collection
+  const [sfxMuted, setSfxMuted] = useState(() => isCardsSfxMuted());
+  useEffect(() => subscribeCardsSfxMuted(setSfxMuted), []);
+
+  // #20 — "Earned Since Last Visit" Pack Digest
+  const seenPacksKey = playerId ? `fda_cards_seen_packs_v1_${playerId}` : "";
+  const [seenPackIds, setSeenPackIds] = useState(() => {
+    if (!seenPacksKey || typeof window === "undefined") return new Set();
+    try {
+      const raw = window.localStorage.getItem(seenPacksKey);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch {
+      return new Set();
+    }
+  });
+
+  useEffect(() => {
+    if (!seenPacksKey || typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(seenPacksKey);
+      const arr = raw ? JSON.parse(raw) : [];
+      setSeenPackIds(new Set(Array.isArray(arr) ? arr : []));
+    } catch {
+      setSeenPackIds(new Set());
+    }
+  }, [seenPacksKey]);
+
+  const packDigestItems = useMemo(() => {
+    if (!unopenedPacks.length) return [];
+    const unseen = unopenedPacks.filter(
+      (p) => p?.packId && !seenPackIds.has(p.packId)
+    );
+    if (!unseen.length) return [];
+    const grouped = new Map();
+    for (const p of unseen) {
+      const label = formatPackLabel(p);
+      const sourceLabel = formatPackSourceLabel(p.source);
+      const key = `${label}__${sourceLabel}`;
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        grouped.set(key, { key, label, sourceLabel, count: 1 });
+      }
+    }
+    return Array.from(grouped.values());
+  }, [unopenedPacks, seenPackIds]);
+
+  const dismissPackDigest = () => {
+    const next = new Set(seenPackIds);
+    for (const p of unopenedPacks) {
+      if (p?.packId) next.add(p.packId);
+    }
+    setSeenPackIds(next);
+    if (seenPacksKey && typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          seenPacksKey,
+          JSON.stringify(Array.from(next).slice(-200))
+        );
+      } catch {
+        // ignore
+      }
+    }
+  };
 
   // #14 — Sort 18 clubs by A-Z, Closest to 100%, or Most Missing
   const sortedClubs = useMemo(() => {
@@ -757,13 +862,15 @@ export function ClubBinderModal({
             </span>
           </div>
           <h1 className="collection-display-title">
-            {activeTab === "packs"
-              ? "My Collection · Packs"
-              : activeTab === "shop"
-                ? "My Collection · Token Shop"
-                : activeTab === "milestones"
-                  ? "My Collection · Milestones"
-                  : "My Collection"}
+            {activeTab === "squad"
+              ? "My Collection · Best 22"
+              : activeTab === "packs"
+                ? "My Collection · Packs"
+                : activeTab === "shop"
+                  ? "My Collection · Token Shop"
+                  : activeTab === "milestones"
+                    ? "My Collection · Milestones"
+                    : "My Collection"}
           </h1>
         </div>
         <div
@@ -782,6 +889,19 @@ export function ClubBinderModal({
           >
             🪙 {draftTokens.toLocaleString()}
           </span>
+          <button
+            type="button"
+            className="btn btn-sm cards-sfx-btn"
+            onClick={() => {
+              hapticTap(4);
+              toggleCardsSfxMuted();
+            }}
+            title={sfxMuted ? "Unmute sound effects" : "Mute sound effects"}
+            aria-pressed={!sfxMuted}
+            aria-label={sfxMuted ? "Sound effects muted" : "Sound effects on"}
+          >
+            {sfxMuted ? "🔇" : "🔊"}
+          </button>
           <button
             type="button"
             className="btn btn-sm"
@@ -818,9 +938,9 @@ export function ClubBinderModal({
         </div>
       </div>
 
-      {/* Prominent 4-Column Sub-Menu Navigation (no horizontal scroll on mobile) */}
+      {/* Prominent 5-Column Sub-Menu Navigation (no horizontal scroll on mobile) */}
       <div
-        className={`cards-hub-tabs ${fullPage ? "is-fullpage is-tile-grid" : ""}`}
+        className={`cards-hub-tabs ${fullPage ? "is-fullpage is-tile-grid is-five-tabs" : ""}`}
         role="tablist"
         aria-label="My Collection sections"
       >
@@ -850,6 +970,22 @@ export function ClubBinderModal({
               aria-label={`${newCardIds.size} new cards`}
             />
           )}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "squad"}
+          className={`cards-hub-tab ${fullPage ? "is-tile" : ""} ${
+            activeTab === "squad" ? "is-active" : ""
+          }`}
+          onClick={() => {
+            hapticTap(5);
+            setActiveTab("squad");
+          }}
+        >
+          <span className="cards-hub-tab-ico" aria-hidden="true">🏟️</span>
+          <span className="cards-hub-tab-lbl">Best 22</span>
+          <span className="cards-hub-tab-badge">Oval</span>
         </button>
         {fullPage && (
           <button
@@ -910,7 +1046,9 @@ export function ClubBinderModal({
           }}
         >
           <span className="cards-hub-tab-ico" aria-hidden="true">🏆</span>
-          <span className="cards-hub-tab-lbl">Milestones</span>
+          <span className="cards-hub-tab-lbl">
+            {fullPage ? "Goals" : "Milestones"}
+          </span>
           <span className="cards-hub-tab-badge">
             {collectorMilestones.filter((m) => m.value >= m.target).length}/
             {collectorMilestones.length}
@@ -918,11 +1056,61 @@ export function ClubBinderModal({
         </button>
       </div>
 
+      {/* #20 — "Earned Since Last Visit" Pack Digest Strip */}
+      {packDigestItems.length > 0 && activeTab !== "packs" && (
+        <div className="pack-digest-strip" role="status" aria-live="polite">
+          <div className="pack-digest-main">
+            <span className="pack-digest-title">🎁 Earned Since Last Visit</span>
+            <div className="pack-digest-chips">
+              {packDigestItems.map((item) => (
+                <span key={item.key} className="pack-digest-chip">
+                  <strong>+{item.count} {item.label}</strong>
+                  <span>({item.sourceLabel})</span>
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="pack-digest-actions">
+            <button
+              type="button"
+              className="btn btn-sm btn-p"
+              onClick={() => {
+                hapticTap(8);
+                dismissPackDigest();
+                if (fullPage) {
+                  setActiveTab("packs");
+                } else {
+                  onOpenPacks?.();
+                }
+              }}
+            >
+              Open Now →
+            </button>
+            <button
+              type="button"
+              className="pack-digest-close"
+              onClick={dismissPackDigest}
+              aria-label="Dismiss pack digest"
+              title="Dismiss"
+            >
+              &times;
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
         key={activeTab}
         className={`${fullPage ? "collection-page-body" : "cards-modal-body"} collection-tab-animate`}
       >
-        {activeTab === "packs" && fullPage ? (
+        {activeTab === "squad" ? (
+          <Best22SquadView
+            playerId={playerId}
+            rosterPlayers={rosterPlayers}
+            collection={collection}
+            onToast={onToast}
+          />
+        ) : activeTab === "packs" && fullPage ? (
           <PackOpeningTheatreModal
             playerId={playerId}
             summary={summary}
@@ -1876,6 +2064,7 @@ export function ClubBinderModal({
           draftTokens={draftTokens}
           communityOwnership={summary?.communityOwnership || null}
           onCrafted={async (res) => {
+            playCraftSuccess();
             await onSummaryChanged?.(res);
             checkMilestoneUnlock();
             onToast?.(
