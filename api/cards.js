@@ -107,53 +107,57 @@ async function handleOpenPack(req, res, body) {
 
   try {
     const supabase = getServerSupabase();
-    const { exists, rawUpdatedAt, profile } = await loadCardProfile(
-      supabase,
-      gate.playerId,
-      season
-    );
 
-    const targetPack = exists
-      ? profile.unopenedPacks.find((p) => p.packId === packId)
-      : null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const { exists, rawUpdatedAt, profile } = await loadCardProfile(
+        supabase,
+        gate.playerId,
+        season
+      );
 
-    if (!targetPack) {
-      return res.status(404).json({
-        ok: false,
-        code: "PACK_NOT_FOUND",
-        error: "Pack not found in unopenedPacks (may have already been opened).",
+      const targetPack = exists
+        ? profile.unopenedPacks.find((p) => p.packId === packId)
+        : null;
+
+      if (!targetPack) {
+        return res.status(404).json({
+          ok: false,
+          code: "PACK_NOT_FOUND",
+          error:
+            "Pack not found in unopenedPacks (may have already been opened).",
+        });
+      }
+
+      const effectiveProfile = { ...profile, autoScrapDuplicates: true };
+      const outcome = openPackOnProfile(effectiveProfile, targetPack, {
+        selectedClubId,
       });
+
+      const saved = await saveCardProfileAtomic(
+        supabase,
+        outcome.nextProfile,
+        rawUpdatedAt
+      );
+
+      if (!saved.conflict) {
+        return res.status(200).json({
+          ok: true,
+          season: outcome.nextProfile.season,
+          openedPack: outcome.openedPack,
+          cards: outcome.cards,
+          summary: outcome.summary,
+          draftTokens: outcome.nextProfile.draftTokens,
+          pity: outcome.nextProfile.pity,
+          unopenedPacks: outcome.nextProfile.unopenedPacks,
+        });
+      }
     }
 
-    const effectiveProfile = { ...profile, autoScrapDuplicates: true };
-    const outcome = openPackOnProfile(effectiveProfile, targetPack, {
-      selectedClubId,
-    });
-
-    const saved = await saveCardProfileAtomic(
-      supabase,
-      outcome.nextProfile,
-      rawUpdatedAt
-    );
-
-    if (saved.conflict) {
-      return res.status(409).json({
-        ok: false,
-        code: "PACK_CONFLICT",
-        error:
-          "Pack state changed concurrently (pack may already have been opened). Please refresh and retry.",
-      });
-    }
-
-    return res.status(200).json({
-      ok: true,
-      season: outcome.nextProfile.season,
-      openedPack: outcome.openedPack,
-      cards: outcome.cards,
-      summary: outcome.summary,
-      draftTokens: outcome.nextProfile.draftTokens,
-      pity: outcome.nextProfile.pity,
-      unopenedPacks: outcome.nextProfile.unopenedPacks,
+    return res.status(409).json({
+      ok: false,
+      code: "PACK_CONFLICT",
+      error:
+        "Pack state changed concurrently (pack may already have been opened). Please refresh and retry.",
     });
   } catch (err) {
     const status = Number(err?.status) || 500;

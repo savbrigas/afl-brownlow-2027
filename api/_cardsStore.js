@@ -59,102 +59,118 @@ async function loadFromAppSettingsFallback(supabase, pid, ssn) {
   };
 }
 
+const MAX_FALLBACK_CAS_RETRIES = 4;
+
 async function saveToAppSettingsFallback(
   supabase,
   row,
   expectedUpdatedAt,
   guards = {}
 ) {
-  const { data: settingsRow, error: readErr } = await supabase
-    .from(FALLBACK_SETTINGS_TABLE)
-    .select("theme, updated_at")
-    .eq("id", FALLBACK_SETTINGS_ID)
-    .maybeSingle();
-
-  if (readErr) {
-    throw new Error(`Failed reading fallback store: ${readErr.message}`);
-  }
-
-  const baseTheme =
-    settingsRow?.theme && typeof settingsRow.theme === "object"
-      ? settingsRow.theme
-      : {};
-  const prevMap =
-    baseTheme[FALLBACK_THEME_KEY] &&
-    typeof baseTheme[FALLBACK_THEME_KEY] === "object"
-      ? baseTheme[FALLBACK_THEME_KEY]
-      : {};
-
   const key = fallbackMapKey(row.player_id, row.season);
-  const existing = prevMap[key] || null;
 
-  // Enforce identical optimistic-concurrency and SQL WHERE guards
-  if (!expectedUpdatedAt) {
-    if (existing) {
-      return { ok: false, conflict: true, updatedAt: null };
+  for (let attempt = 0; attempt < MAX_FALLBACK_CAS_RETRIES; attempt += 1) {
+    const { data: settingsRow, error: readErr } = await supabase
+      .from(FALLBACK_SETTINGS_TABLE)
+      .select("theme, updated_at")
+      .eq("id", FALLBACK_SETTINGS_ID)
+      .maybeSingle();
+
+    if (readErr) {
+      throw new Error(`Failed reading fallback store: ${readErr.message}`);
     }
-  } else {
-    if (!existing || existing.updated_at !== expectedUpdatedAt) {
-      return { ok: false, conflict: true, updatedAt: null };
+
+    const baseTheme =
+      settingsRow?.theme && typeof settingsRow.theme === "object"
+        ? settingsRow.theme
+        : {};
+    const prevMap =
+      baseTheme[FALLBACK_THEME_KEY] &&
+      typeof baseTheme[FALLBACK_THEME_KEY] === "object"
+        ? baseTheme[FALLBACK_THEME_KEY]
+        : {};
+
+    const existing = prevMap[key] || null;
+
+    // Enforce identical per-user optimistic-concurrency and SQL WHERE guards.
+    // If THIS user's own profile changed, abort immediately (prevents double-open / double-spend).
+    if (!expectedUpdatedAt) {
+      if (existing && existing.updated_at) {
+        return { ok: false, conflict: true, updatedAt: null };
+      }
+    } else {
+      if (!existing || existing.updated_at !== expectedUpdatedAt) {
+        return { ok: false, conflict: true, updatedAt: null };
+      }
+      if (
+        typeof guards.minDraftTokens === "number" &&
+        (Number(existing.draft_tokens) || 0) < guards.minDraftTokens
+      ) {
+        return { ok: false, conflict: true, updatedAt: null };
+      }
+      if (
+        typeof guards.expectedDraftTokens === "number" &&
+        (Number(existing.draft_tokens) || 0) !== guards.expectedDraftTokens
+      ) {
+        return { ok: false, conflict: true, updatedAt: null };
+      }
+      if (guards.requireLoyaltyUnclaimed && existing.loyalty_grant_version != null) {
+        return { ok: false, conflict: true, updatedAt: null };
+      }
+      if (
+        typeof guards.requireUnownedCardId === "string" &&
+        existing.collection &&
+        existing.collection[guards.requireUnownedCardId]
+      ) {
+        return { ok: false, conflict: true, updatedAt: null };
+      }
     }
-    if (
-      typeof guards.minDraftTokens === "number" &&
-      (Number(existing.draft_tokens) || 0) < guards.minDraftTokens
-    ) {
-      return { ok: false, conflict: true, updatedAt: null };
+
+    const nextMap = {
+      ...prevMap,
+      [key]: row,
+    };
+    const nextTheme = {
+      ...baseTheme,
+      [FALLBACK_THEME_KEY]: nextMap,
+    };
+
+    let writeQuery = supabase
+      .from(FALLBACK_SETTINGS_TABLE)
+      .update({
+        theme: nextTheme,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", FALLBACK_SETTINGS_ID);
+
+    if (settingsRow?.updated_at) {
+      writeQuery = writeQuery.eq("updated_at", settingsRow.updated_at);
     }
-    if (
-      typeof guards.expectedDraftTokens === "number" &&
-      (Number(existing.draft_tokens) || 0) !== guards.expectedDraftTokens
-    ) {
-      return { ok: false, conflict: true, updatedAt: null };
+
+    const { data: updatedRows, error: writeErr } = await writeQuery.select(
+      "updated_at"
+    );
+    if (writeErr) {
+      throw new Error(
+        `Failed saving fallback card collection: ${writeErr.message}`
+      );
     }
-    if (guards.requireLoyaltyUnclaimed && existing.loyalty_grant_version != null) {
-      return { ok: false, conflict: true, updatedAt: null };
+    if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+      return {
+        ok: true,
+        conflict: false,
+        updatedAt: row.updated_at,
+      };
     }
-    if (
-      typeof guards.requireUnownedCardId === "string" &&
-      existing.collection &&
-      existing.collection[guards.requireUnownedCardId]
-    ) {
-      return { ok: false, conflict: true, updatedAt: null };
+
+    // Another user updated the shared app_settings row concurrently;
+    // brief jitter and retry with fresh settingsRow.
+    if (attempt < MAX_FALLBACK_CAS_RETRIES - 1) {
+      await new Promise((r) => setTimeout(r, 35 + Math.floor(Math.random() * 55)));
     }
   }
 
-  const nextMap = {
-    ...prevMap,
-    [key]: row,
-  };
-  const nextTheme = {
-    ...baseTheme,
-    [FALLBACK_THEME_KEY]: nextMap,
-  };
-
-  let writeQuery = supabase
-    .from(FALLBACK_SETTINGS_TABLE)
-    .update({
-      theme: nextTheme,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", FALLBACK_SETTINGS_ID);
-
-  if (settingsRow?.updated_at) {
-    writeQuery = writeQuery.eq("updated_at", settingsRow.updated_at);
-  }
-
-  const { data: updatedRows, error: writeErr } = await writeQuery.select("updated_at");
-  if (writeErr) {
-    throw new Error(`Failed saving fallback card collection: ${writeErr.message}`);
-  }
-  if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
-    return { ok: false, conflict: true, updatedAt: null };
-  }
-
-  return {
-    ok: true,
-    conflict: false,
-    updatedAt: row.updated_at,
-  };
+  return { ok: false, conflict: true, updatedAt: null };
 }
 
 /**
