@@ -850,6 +850,9 @@ export const arcadeService = {
             headers: {
               "Content-Type": "application/json",
               "x-arcade-player-id": profile.playerId,
+              ...(profile.nickname
+                ? { "x-arcade-player-nickname": String(profile.nickname).trim() }
+                : {}),
             },
             body: JSON.stringify({
               playerId: profile.playerId,

@@ -276,7 +276,12 @@ export function applyProgressionGrantsOnProfile(
     }
   }
 
-  // 4. Daily & Weekly Overall Podiums (1st/2nd/3rd)
+  // 4. Daily & Weekly Overall Podiums (1st/2nd/3rd) — strictly retrospective
+  // Only grant podium packs once the calendar day or Mon–Sun week has finished (< todayKey).
+  const todayCutoff =
+    typeof event.todayKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(event.todayKey.trim())
+      ? event.todayKey.trim()
+      : dateKey;
   const podiums = Array.isArray(event.podiums) ? event.podiums : [];
   for (const pod of podiums) {
     if (!pod || typeof pod !== "object") continue;
@@ -284,6 +289,19 @@ export function applyProgressionGrantsOnProfile(
     const periodKey = String(pod.periodKey || "").trim();
     const rank = Math.floor(Number(pod.rank) || 0);
     if (!periodKey || (scope !== "daily" && scope !== "weekly")) continue;
+
+    if (scope === "daily") {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(periodKey) || periodKey >= todayCutoff) {
+        continue;
+      }
+    } else if (scope === "weekly") {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(periodKey)) {
+        const wkEnd = addDaysKey(periodKey, 6);
+        if (!wkEnd || wkEnd >= todayCutoff) {
+          continue;
+        }
+      }
+    }
 
     const ledgerKey = `${scope}:${periodKey}`;
     if (ledger.podiums[ledgerKey]) continue;

@@ -601,6 +601,44 @@ describe("Stage 4 — Progression Hooks, Daily Caps & Founding Collector Loyalty
     assert.equal(nextDay.grantedPacks.length, 1);
   });
 
+  it("awards daily and weekly podium packs strictly retrospectively (never for ongoing day/week)", () => {
+    const base = createDefaultCardProfile("crew:Gunners");
+    const today = "2026-12-30"; // Wednesday of Mon 2026-12-28 .. Sun 2027-01-03
+
+    // Ongoing day (2026-12-30) and ongoing week (2026-12-28 -> ends 2027-01-03) must NOT grant packs
+    const ongoing = applyProgressionGrantsOnProfile(base, {
+      dateKey: today,
+      todayKey: today,
+      podiums: [
+        { scope: "daily", periodKey: "2026-12-30", rank: 1 },
+        { scope: "weekly", periodKey: "2026-12-28", rank: 1 },
+      ],
+    });
+    assert.equal(ongoing.grantedPacks.length, 0);
+
+    // Completed day (2026-12-29) and completed prior week (2026-12-21 -> ended 2026-12-27) DO grant packs
+    const completed = applyProgressionGrantsOnProfile(ongoing.nextProfile, {
+      dateKey: today,
+      todayKey: today,
+      podiums: [
+        { scope: "daily", periodKey: "2026-12-29", rank: 1 },
+        { scope: "weekly", periodKey: "2026-12-21", rank: 2 },
+      ],
+    });
+    assert.equal(completed.grantedPacks.length, 2);
+
+    // Re-syncing the same completed podiums is strictly idempotent
+    const repeat = applyProgressionGrantsOnProfile(completed.nextProfile, {
+      dateKey: today,
+      todayKey: today,
+      podiums: [
+        { scope: "daily", periodKey: "2026-12-29", rank: 1 },
+        { scope: "weekly", periodKey: "2026-12-21", rank: 2 },
+      ],
+    });
+    assert.equal(repeat.grantedPacks.length, 0);
+  });
+
   it("falls back club pack with invalid/missing clubId cleanly to standard of same size", () => {
     const fb = resolvePackSpec({ tier: "club", size: "jumbo", clubId: "", source: "test" });
     assert.equal(fb.tier, "standard");
