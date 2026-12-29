@@ -84,11 +84,6 @@ const ClubBinderModal = lazy(() =>
     default: m.ClubBinderModal,
   }))
 );
-const PackOpeningTheatreModal = lazy(() =>
-  import("./components/cards/PackOpeningTheatreModal").then((m) => ({
-    default: m.PackOpeningTheatreModal,
-  }))
-);
 const FoundingCollectorModal = lazy(() =>
   import("./components/cards/FoundingCollectorModal").then((m) => ({
     default: m.FoundingCollectorModal,
@@ -217,7 +212,7 @@ function BrownlowApp() {
   const [crewCardsEnabled, setCrewCardsEnabled] = useState(false);
   const [crewCardsSummary, setCrewCardsSummary] = useState(null);
   const [crewCollectionOpen, setCrewCollectionOpen] = useState(false);
-  const [crewPacksOpen, setCrewPacksOpen] = useState(false);
+  const [crewCollectionTab, setCrewCollectionTab] = useState("home");
   const [crewLoyaltyDismissed, setCrewLoyaltyDismissed] = useState(false);
 
   const [loading, setLoading] = useState(() => !bootCache);
@@ -2162,71 +2157,87 @@ function BrownlowApp() {
                   />
                 )}
 
-                {activeTab === "arcade" && (
-                  <DailyArcadeTab
-                    playerProfile={getCrewArcadeProfile(
-                      crewArcadeSeat,
-                      currentFavClub
-                    )}
-                    arcadeRows={arcadeRows}
-                    isPublicMode={false}
-                    cardsEnabled={crewCardsEnabled}
-                    cardsSummary={crewCardsSummary}
-                    onOpenCardsBinder={() => {
-                      setCrewCollectionOpen(true);
-                      refreshCrewCardsSummary().catch(() => {});
-                    }}
-                    onOpenPacks={() => {
-                      setCrewPacksOpen(true);
-                      refreshCrewCardsSummary().catch(() => {});
-                    }}
-                    onCardsSummaryChanged={refreshCrewCardsSummary}
-                    onSaveArcadeResult={handleSaveArcadeResult}
-                    onOpenPlayer={handleOpenPlayer}
-                    onOpenSync={() => setArcadeSyncOpen(true)}
-                    onToast={addToast}
-                  />
-                )}
-
-                {activeTab === "arcade" && crewCardsEnabled && crewCollectionOpen && (
-                  <Suspense fallback={null}>
-                    <ClubBinderModal
-                      playerId={crewArcadePlayerId}
-                      summary={crewCardsSummary}
-                      defaultClub={currentFavClub || ""}
-                      onSummaryChanged={refreshCrewCardsSummary}
-                      onOpenPacks={() => {
-                        setCrewCollectionOpen(false);
-                        setCrewPacksOpen(true);
-                      }}
-                      onToast={addToast}
-                      onClose={() => setCrewCollectionOpen(false)}
-                    />
-                  </Suspense>
-                )}
-
-                {activeTab === "arcade" && crewCardsEnabled && crewPacksOpen && (
-                  <Suspense fallback={null}>
-                    <PackOpeningTheatreModal
-                      playerId={crewArcadePlayerId}
-                      summary={crewCardsSummary}
-                      onPackOpened={refreshCrewCardsSummary}
-                      onOpenBinder={() => {
-                        setCrewPacksOpen(false);
+                {activeTab === "arcade" &&
+                  (crewCardsEnabled && crewCollectionOpen ? (
+                    <div>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          marginBottom: 10,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setCrewCollectionOpen(false)}
+                        >
+                          ← Back to Daily Games
+                        </button>
+                      </div>
+                      <Suspense
+                        fallback={
+                          <div
+                            className="sub"
+                            style={{ textAlign: "center", padding: "48px 0" }}
+                          >
+                            Loading My Collection...
+                          </div>
+                        }
+                      >
+                        <ClubBinderModal
+                          playerId={crewArcadePlayerId}
+                          summary={crewCardsSummary}
+                          defaultClub={currentFavClub || ""}
+                          controlledTab={crewCollectionTab}
+                          onTabChange={(nextTab) => {
+                            setCrewCollectionTab(nextTab);
+                            refreshCrewCardsSummary().catch(() => {});
+                          }}
+                          fullPage
+                          onBackToArcade={() => setCrewCollectionOpen(false)}
+                          onSummaryChanged={refreshCrewCardsSummary}
+                          onOpenPacks={() => setCrewCollectionTab("packs")}
+                          onToast={addToast}
+                          onClose={() => setCrewCollectionOpen(false)}
+                        />
+                      </Suspense>
+                    </div>
+                  ) : (
+                    <DailyArcadeTab
+                      playerProfile={getCrewArcadeProfile(
+                        crewArcadeSeat,
+                        currentFavClub
+                      )}
+                      arcadeRows={arcadeRows}
+                      isPublicMode={false}
+                      cardsEnabled={crewCardsEnabled}
+                      cardsSummary={crewCardsSummary}
+                      onOpenCardsBinder={() => {
+                        setCrewCollectionTab("home");
                         setCrewCollectionOpen(true);
+                        refreshCrewCardsSummary().catch(() => {});
                       }}
-                      onPlayDailyGames={() => setCrewPacksOpen(false)}
-                      onClose={() => setCrewPacksOpen(false)}
+                      onOpenPacks={() => {
+                        setCrewCollectionTab("packs");
+                        setCrewCollectionOpen(true);
+                        refreshCrewCardsSummary().catch(() => {});
+                      }}
+                      onCardsSummaryChanged={refreshCrewCardsSummary}
+                      onSaveArcadeResult={handleSaveArcadeResult}
+                      onOpenPlayer={handleOpenPlayer}
+                      onOpenSync={() => setArcadeSyncOpen(true)}
+                      onToast={addToast}
                     />
-                  </Suspense>
-                )}
+                  ))}
 
                 {activeTab === "arcade" &&
                   crewCardsEnabled &&
                   !crewLoyaltyDismissed &&
                   crewCardsSummary?.eligibleForLoyalty &&
-                  !crewCollectionOpen &&
-                  !crewPacksOpen && (
+                  !crewCollectionOpen && (
                     <Suspense fallback={null}>
                       <FoundingCollectorModal
                         playerId={crewArcadePlayerId}
@@ -2236,7 +2247,8 @@ function BrownlowApp() {
                         onClaimed={async () => {
                           setCrewLoyaltyDismissed(true);
                           await refreshCrewCardsSummary();
-                          setCrewPacksOpen(true);
+                          setCrewCollectionTab("packs");
+                          setCrewCollectionOpen(true);
                         }}
                         onClose={() => setCrewLoyaltyDismissed(true)}
                       />

@@ -47,12 +47,14 @@ function getCollectorRank(pct = 0) {
 // #20 — Human-readable pack source labels for "Earned Since Last Visit" digest
 function formatPackSourceLabel(source = "") {
   const s = String(source || "").toLowerCase();
+  if (s.includes("weekly_podium")) return "Weekly Podium";
+  if (s.includes("daily_podium")) return "Daily Podium";
+  if (s.includes("podium")) return "Podium Finish";
   if (s.includes("clean_sweep") || s.includes("sweep")) return "12-for-12 Clean Sweep";
   if (s.includes("daily_play") || s.includes("daily")) return "3 Games Played";
   const lvMatch = s.match(/level[_-]?(\d+)/i);
   if (lvMatch) return `Level ${lvMatch[1]}`;
   if (s.includes("level")) return "Level Up";
-  if (s.includes("podium")) return "Podium Finish";
   if (s.includes("achievement")) return "Achievement Tier";
   if (s.includes("loyalty")) return "Founding Collector";
   if (s.includes("token_shop") || s.includes("shop")) return "Token Shop";

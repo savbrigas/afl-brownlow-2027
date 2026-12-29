@@ -1514,12 +1514,7 @@ export function DailyArcadeTab({
               title="Open My Collection (Beta) — 2027 AFL Player Cards, Packs & Best 22"
               onClick={() => {
                 hapticTap(6);
-                const hasPacks = (cardsSummary?.unopenedPacks?.length || 0) > 0;
-                if (hasPacks && onOpenPacks) {
-                  onOpenPacks();
-                } else {
-                  onOpenCardsBinder();
-                }
+                onOpenCardsBinder();
               }}
             >
               🃏 <strong>My Collection</strong>{" "}
