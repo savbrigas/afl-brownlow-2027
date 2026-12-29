@@ -278,45 +278,59 @@ describe("Stage 2 — Pack Opening Engine, Guarantees, Club Packs & Pity Timer",
     assert.equal(saveRes.conflict, true);
   });
 
-  it("forces Epic+ at 25 cards (resetting cardsSinceEpic) and Legendary at 85 cards (resetting both)", () => {
+  it("increments pity by 1 per pack, forces Epic+ at 25 packs (resetting packsSinceEpic), and Legendary at 85 packs (resetting both)", () => {
     const minRng = () => 0.0001; // would always roll Common without pity
 
-    // Epic pity at card #25
+    // Opening a 6-card pack with no Epic+ increments both counters by +1 (not +6)
+    const dryPack = makePack({ packId: "p_dry", tier: "standard", size: "large" });
+    const dryProfile = {
+      ...createDefaultCardProfile("crew:Gunners"),
+      pity: { packsSinceEpic: 3, packsSinceLegendary: 10 },
+      unopenedPacks: [dryPack],
+    };
+    const dryOut = openPackOnProfile(dryProfile, dryPack, {
+      rng: minRng,
+      rosterIndex: roster,
+    });
+    assert.equal(dryOut.nextProfile.pity.packsSinceEpic, 4);
+    assert.equal(dryOut.nextProfile.pity.packsSinceLegendary, 11);
+
+    // Epic pity on pack #25 (packsSinceEpic === 24 -> triggers on final slot, resets to 0)
     const epicPack = makePack({ packId: "p_epic_pity", tier: "standard", size: "small" });
     const nearEpicProfile = {
       ...createDefaultCardProfile("crew:Gunners"),
-      pity: { cardsSinceEpic: PITY_EPIC_THRESHOLD - 1, cardsSinceLegendary: 24 },
+      pity: { packsSinceEpic: PITY_EPIC_THRESHOLD - 1, packsSinceLegendary: 24 },
       unopenedPacks: [epicPack],
     };
     const epicOut = openPackOnProfile(nearEpicProfile, epicPack, {
       rng: minRng,
       rosterIndex: roster,
     });
+    const lastEpicCard = epicOut.cards[epicOut.cards.length - 1];
     assert.ok(
-      rarityRank(epicOut.cards[0].rarity) >= rarityRank("epic"),
-      `Expected Epic+ on 25th card, got ${epicOut.cards[0].rarity}`
+      rarityRank(lastEpicCard.rarity) >= rarityRank("epic"),
+      `Expected Epic+ on final slot of 25th pack, got ${lastEpicCard.rarity}`
     );
-    assert.equal(epicOut.cards[0].pityTriggered, "epic");
-    // Cards 2 & 3 in this 3-card pack roll Common -> cardsSinceEpic should now be 2
-    assert.equal(epicOut.nextProfile.pity.cardsSinceEpic, 2);
-    assert.equal(epicOut.nextProfile.pity.cardsSinceLegendary, 27);
+    assert.equal(lastEpicCard.pityTriggered, "epic");
+    assert.equal(epicOut.nextProfile.pity.packsSinceEpic, 0);
+    assert.equal(epicOut.nextProfile.pity.packsSinceLegendary, 25);
 
-    // Legendary pity at card #85 (resets BOTH counters)
+    // Legendary pity on pack #85 (packsSinceLegendary === 84 -> triggers on final slot, resets BOTH to 0)
     const legPack = makePack({ packId: "p_leg_pity", tier: "standard", size: "small" });
     const nearLegProfile = {
       ...createDefaultCardProfile("crew:Gunners"),
-      pity: { cardsSinceEpic: 14, cardsSinceLegendary: PITY_LEGENDARY_THRESHOLD - 1 },
+      pity: { packsSinceEpic: 14, packsSinceLegendary: PITY_LEGENDARY_THRESHOLD - 1 },
       unopenedPacks: [legPack],
     };
     const legOut = openPackOnProfile(nearLegProfile, legPack, {
       rng: minRng,
       rosterIndex: roster,
     });
-    assert.equal(legOut.cards[0].rarity, "legendary");
-    assert.equal(legOut.cards[0].pityTriggered, "legendary");
-    // After card #1 resets both to 0, cards #2 and #3 increment both to 2
-    assert.equal(legOut.nextProfile.pity.cardsSinceEpic, 2);
-    assert.equal(legOut.nextProfile.pity.cardsSinceLegendary, 2);
+    const lastLegCard = legOut.cards[legOut.cards.length - 1];
+    assert.equal(lastLegCard.rarity, "legendary");
+    assert.equal(lastLegCard.pityTriggered, "legendary");
+    assert.equal(legOut.nextProfile.pity.packsSinceEpic, 0);
+    assert.equal(legOut.nextProfile.pity.packsSinceLegendary, 0);
   });
 });
 
@@ -411,7 +425,7 @@ describe("Stage 3 — Duplicates, Prestige, Vault, Shop, Crafting & Showcase", (
     const baseProfile = {
       ...createDefaultCardProfile("crew:Gunners"),
       draftTokens: 100,
-      pity: { cardsSinceEpic: 17, cardsSinceLegendary: 63 },
+      pity: { packsSinceEpic: 17, packsSinceLegendary: 63 },
     };
 
     // buy-club validations
@@ -465,7 +479,7 @@ describe("Stage 3 — Duplicates, Prestige, Vault, Shop, Crafting & Showcase", (
     assert.equal(crafted.tokensSpent, 75);
     assert.equal(crafted.draftTokens, 25);
     // Pity counters MUST remain untouched by direct crafting
-    assert.deepEqual(crafted.nextProfile.pity, { cardsSinceEpic: 17, cardsSinceLegendary: 63 });
+    assert.deepEqual(crafted.nextProfile.pity, { packsSinceEpic: 17, packsSinceLegendary: 63 });
 
     // Crafting an already-owned player must fail with 409
     assert.throws(

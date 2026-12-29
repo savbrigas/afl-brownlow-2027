@@ -304,9 +304,11 @@ export function openPackOnProfile(inputProfile, pack, options = {}) {
 
   const baseWeights = TIER_ODDS[tier];
   const pity = {
-    cardsSinceEpic: profile.pity.cardsSinceEpic,
-    cardsSinceLegendary: profile.pity.cardsSinceLegendary,
+    packsSinceEpic: profile.pity.packsSinceEpic,
+    packsSinceLegendary: profile.pity.packsSinceLegendary,
   };
+  const nextPacksSinceEpic = pity.packsSinceEpic + 1;
+  const nextPacksSinceLegendary = pity.packsSinceLegendary + 1;
 
   // Clone collection map shallowly per touched card
   const collection = { ...profile.collection };
@@ -317,23 +319,31 @@ export function openPackOnProfile(inputProfile, pack, options = {}) {
   let newCount = 0;
   let duplicateCount = 0;
   let autoScrappedTokensTotal = 0;
+  let pulledEpicOrHigherInPack = false;
+  let pulledLegendaryInPack = false;
   let epicPityTriggered = false;
   let legendaryPityTriggered = false;
 
   for (let i = 0; i < cardCount; i += 1) {
-    // 1. Increment card-based pity counters for every individual card rolled
-    pity.cardsSinceEpic += 1;
-    pity.cardsSinceLegendary += 1;
-
+    const isFinalSlot = i === cardCount - 1;
     const guarantee = getSlotGuarantee(tier, size, i);
     let desiredRarity;
     let pityTag = null;
 
-    // 2. Apply pity overrides (Legendary at 85, Epic+ at 25) or slot guarantees
-    if (pity.cardsSinceLegendary >= PITY_LEGENDARY_THRESHOLD) {
+    // 1. Apply pack-based pity overrides on the final slot if no hit yet in this pack
+    // (Legendary at 85 packs without one; Epic+ at 25 packs without one)
+    if (
+      isFinalSlot &&
+      nextPacksSinceLegendary >= PITY_LEGENDARY_THRESHOLD &&
+      !pulledLegendaryInPack
+    ) {
       desiredRarity = "legendary";
       pityTag = "legendary_pity";
-    } else if (pity.cardsSinceEpic >= PITY_EPIC_THRESHOLD) {
+    } else if (
+      isFinalSlot &&
+      nextPacksSinceEpic >= PITY_EPIC_THRESHOLD &&
+      !pulledEpicOrHigherInPack
+    ) {
       const epicPlusWeights =
         guarantee?.exactWeights || filterWeightsByMinRarity(baseWeights, "epic");
       desiredRarity = rollWeightedRarity(epicPlusWeights, rng);
@@ -350,7 +360,7 @@ export function openPackOnProfile(inputProfile, pack, options = {}) {
       desiredRarity = rollWeightedRarity(baseWeights, rng);
     }
 
-    // 3. Draw an actual player from the resolved pool (league or club)
+    // 2. Draw an actual player from the resolved pool (league or club)
     const { card, actualRarity } = drawCardFromPool(
       poolByRarity,
       desiredRarity,
@@ -363,19 +373,18 @@ export function openPackOnProfile(inputProfile, pack, options = {}) {
       throw err;
     }
 
-    // 4. Reset pity counters based on actual rarity pulled
-    // (Note: if Legendary pity fired on a club with 0 Legendaries, actualRarity will
-    // be "epic" and cardsSinceLegendary stays >= 85 so the player keeps their Legendary pity!)
+    // 3. Track whether this pack produced an Epic+ or Legendary pull
     if (actualRarity === "legendary") {
+      pulledLegendaryInPack = true;
+      pulledEpicOrHigherInPack = true;
       if (pityTag === "legendary_pity") legendaryPityTriggered = true;
-      pity.cardsSinceEpic = 0;
-      pity.cardsSinceLegendary = 0;
-    } else if (actualRarity === "epic") {
       if (pityTag === "epic_pity") epicPityTriggered = true;
-      pity.cardsSinceEpic = 0;
+    } else if (actualRarity === "epic") {
+      pulledEpicOrHigherInPack = true;
+      if (pityTag === "epic_pity") epicPityTriggered = true;
     }
 
-    // 5. Update collection, prestige variant, and Duplicate Vault / Auto-Scrap
+    // 4. Update collection, prestige variant, and Duplicate Vault / Auto-Scrap
     const existing = collection[card.id];
     let isNew = false;
     let isDuplicate = false;
@@ -437,6 +446,20 @@ export function openPackOnProfile(inputProfile, pack, options = {}) {
             ? "epic"
             : null,
     });
+  }
+
+  // 5. Update pack-based pity counters once for the completed pack
+  // (Note: if Legendary pity fired on a club with 0 Legendaries, actualRarity fell
+  // back to "epic", so packsSinceLegendary stays >= 85 until a Legendary is pulled.)
+  if (pulledLegendaryInPack) {
+    pity.packsSinceEpic = 0;
+    pity.packsSinceLegendary = 0;
+  } else if (pulledEpicOrHigherInPack) {
+    pity.packsSinceEpic = 0;
+    pity.packsSinceLegendary = nextPacksSinceLegendary;
+  } else {
+    pity.packsSinceEpic = nextPacksSinceEpic;
+    pity.packsSinceLegendary = nextPacksSinceLegendary;
   }
 
   // Remove the opened pack from unopenedPacks (first exact match by packId)

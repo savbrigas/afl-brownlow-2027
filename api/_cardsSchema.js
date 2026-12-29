@@ -24,8 +24,8 @@
  * @property {string} source - e.g. "daily_play", "clean_sweep", "level_up", "loyalty_v1", "token_shop"
  *
  * @typedef {Object} PityCounters
- * @property {number} cardsSinceEpic
- * @property {number} cardsSinceLegendary
+ * @property {number} packsSinceEpic
+ * @property {number} packsSinceLegendary
  *
  * @typedef {Object} UserCardCollectionProfile
  * @property {string} playerId
@@ -90,8 +90,8 @@ export function createDefaultCardProfile(
     loyaltyGrantVersion: null,
     pinnedShowcase: [],
     pity: {
-      cardsSinceEpic: 0,
-      cardsSinceLegendary: 0,
+      packsSinceEpic: 0,
+      packsSinceLegendary: 0,
     },
     unopenedPacks: [],
     collection: {},
@@ -159,10 +159,17 @@ export function normalizeCardProfile(
 
   const rawPity = raw.pity && typeof raw.pity === "object" ? raw.pity : {};
   const pity = {
-    cardsSinceEpic: Math.max(0, Math.floor(Number(rawPity.cardsSinceEpic) || 0)),
-    cardsSinceLegendary: Math.max(
+    packsSinceEpic: Math.max(
       0,
-      Math.floor(Number(rawPity.cardsSinceLegendary) || 0)
+      Math.floor(
+        Number(rawPity.packsSinceEpic ?? rawPity.cardsSinceEpic) || 0
+      )
+    ),
+    packsSinceLegendary: Math.max(
+      0,
+      Math.floor(
+        Number(rawPity.packsSinceLegendary ?? rawPity.cardsSinceLegendary) || 0
+      )
     ),
   };
 

@@ -89,8 +89,8 @@ export function buildSeededTestProfile({
     loyaltyGrantVersion: null,
     pinnedShowcase: [],
     pity: {
-      cardsSinceEpic: 0,
-      cardsSinceLegendary: 0,
+      packsSinceEpic: 0,
+      packsSinceLegendary: 0,
     },
     unopenedPacks: starterPacks,
     collection: {},
