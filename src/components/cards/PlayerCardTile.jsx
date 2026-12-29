@@ -91,6 +91,8 @@ export function PlayerCardTile({
   revealAnim = "",
   isFounding = false,
   isRecentlyPulled = false,
+  isPinned = false,
+  onTogglePin = null,
   tiltRef = null,
 }) {
   const clipId = useId();
@@ -277,12 +279,33 @@ export function PlayerCardTile({
           <span>{card.pos || "AFL"}</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
-          <span
-            className="pcard-club-tag"
-            style={{ background: swatch.primary, color: "#ffffff" }}
-          >
-            {card.club}
-          </span>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+            {onTogglePin && (
+              <button
+                type="button"
+                className={`pcard-pin-star ${isPinned ? "is-pinned" : ""}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTogglePin(card);
+                }}
+                aria-label={
+                  isPinned
+                    ? `Unpin ${card.name} from Showcase`
+                    : `Pin ${card.name} to Showcase`
+                }
+                aria-pressed={isPinned}
+                title={isPinned ? "Pinned to Showcase" : "Pin to Showcase"}
+              >
+                {isPinned ? "★" : "☆"}
+              </button>
+            )}
+            <span
+              className="pcard-club-tag"
+              style={{ background: swatch.primary, color: "#ffffff" }}
+            >
+              {card.club}
+            </span>
+          </div>
           {isFounding && (
             <span className="pcard-founding-stamp" title="Founding Collector Edition">
               FOUNDING

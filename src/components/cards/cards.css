@@ -2546,6 +2546,664 @@
   }
 }
 
+/* =====================================================================
+   STANDALONE "MY COLLECTION" EXPERIENCE (#1–#18, #20)
+   ===================================================================== */
+
+/* #2 — Club-Coloured Ambient Backdrop Wash */
+.app-shell.is-collection-mode {
+  background-image:
+    radial-gradient(
+      ellipse 85% 45% at 50% 0%,
+      color-mix(in srgb, var(--ambient-c1, #1d4ed8) 14%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 60% 35% at 88% 12%,
+      color-mix(in srgb, var(--ambient-c2, #f59e0b) 10%, transparent) 0%,
+      transparent 70%
+    );
+}
+[data-theme="dark"] .app-shell.is-collection-mode {
+  background-image:
+    radial-gradient(
+      ellipse 85% 48% at 50% 0%,
+      color-mix(in srgb, var(--ambient-c1, #1d4ed8) 28%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 60% 35% at 88% 12%,
+      color-mix(in srgb, var(--ambient-c2, #f59e0b) 16%, transparent) 0%,
+      transparent 70%
+    );
+}
+
+/* #1 — Dedicated My Collection Top Header Takeover */
+.app-header.is-collection-header {
+  border-bottom: 1.5px solid color-mix(in srgb, var(--ambient-c1, #2563eb) 35%, rgba(148, 163, 184, 0.28));
+}
+.collection-header-brand-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.collection-header-crest {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 60%, #b45309 100%);
+  border: 1px solid rgba(253, 224, 71, 0.65);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28);
+  flex-shrink: 0;
+}
+.collection-header-wordmark {
+  letter-spacing: -0.025em;
+  font-weight: 900;
+}
+.collection-games-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.35));
+  background: var(--surface-2, rgba(148, 163, 184, 0.12));
+  color: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.collection-games-switch:hover {
+  border-color: #2563eb;
+}
+@media (max-width: 560px) {
+  .collection-games-switch span {
+    display: none;
+  }
+}
+
+/* #3, #4, #15 — Broadcast Typography, Collector Rank & Season 2027 Pill */
+.collection-head-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.collection-season-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.12);
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  color: #1d4ed8;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.collection-season-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #22c55e;
+}
+.collection-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+.collection-rank-pill.is-prem,
+.collection-rank-pill.is-hof {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(217, 119, 6, 0.14));
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #b45309;
+}
+.collection-display-title {
+  margin: 0;
+  font-size: clamp(21px, 3vw, 27px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+/* #5 — Custom Collection Footer */
+.arc-legal-footer.is-collection-footer {
+  padding-bottom: 28px;
+}
+.collection-footer-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.collection-mini-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* #6 — Native-Style Sticky Bottom Tab Bar on Mobile */
+.collection-mob-bottombar {
+  display: none;
+}
+@media (max-width: 720px) {
+  .app-shell.is-collection-mode {
+    padding-bottom: 72px;
+  }
+  .collection-mob-bottombar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 950;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(148, 163, 184, 0.28);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.12);
+  }
+  .collection-mob-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 5px 4px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: #64748b;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .collection-mob-tab.is-active {
+    color: #2563eb;
+    background: rgba(37, 99, 235, 0.1);
+  }
+  .collection-mob-tab-ico {
+    position: relative;
+    font-size: 18px;
+    line-height: 1;
+  }
+  .collection-mob-tab-badge {
+    position: absolute;
+    top: -5px;
+    right: -10px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 9.5px;
+    font-weight: 900;
+    line-height: 16px;
+    text-align: center;
+  }
+}
+
+/* #9 — Compact Sticky Mini-Bar on Scroll */
+.collection-scroll-minibar {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  width: min(1080px, calc(100vw - 20px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  font-size: 12.5px;
+  animation: collectionFadeSlide 0.18s ease-out;
+}
+.collection-scroll-minibar-left,
+.collection-scroll-minibar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.cards-token-pill.is-mini {
+  padding: 3px 8px;
+  font-size: 11.5px;
+}
+
+/* #10 — Smooth GPU View Transitions */
+.collection-tab-animate {
+  animation: collectionFadeSlide 0.2s ease-out;
+}
+@keyframes collectionFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* #11 — Collector Overview Hero Strip */
+.collection-overview-strip {
+  display: grid;
+  grid-template-columns: minmax(210px, auto) minmax(0, 1fr) auto;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.collection-ov-ring-card,
+.collection-ov-showcase-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.09));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+}
+.collection-ov-showcase-card {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+}
+.collection-ov-showcase-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.collection-ov-showcase-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.collection-ov-pin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.3));
+  background: var(--card, #ffffff);
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.collection-ov-big {
+  font-size: 22px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.collection-ov-big span {
+  font-size: 13px;
+  font-weight: 700;
+  font-style: normal;
+  opacity: 0.65;
+}
+.collection-ov-pack-cta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(245, 158, 11, 0.6);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(245, 158, 11, 0.08));
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.collection-ov-pack-cta strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 900;
+}
+.collection-ov-pack-cta span {
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+@media (max-width: 760px) {
+  .collection-overview-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* #13 — Favourite Club Quick-Access Spotlight */
+.collection-fav-spotlight {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 13px;
+  margin-bottom: 12px;
+  border-radius: 11px;
+  border: 1.5px solid color-mix(in srgb, var(--fav-c1, #2563eb) 45%, transparent);
+  background: color-mix(in srgb, var(--fav-c1, #2563eb) 10%, transparent);
+  color: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.collection-fav-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* #12 — Recent Pulls Horizontal Strip */
+.collection-recent-wrap {
+  margin-bottom: 12px;
+}
+.collection-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.collection-recent-strip {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+.collection-recent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  background: var(--card, #ffffff);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.collection-recent-ovr {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+/* #8 — Slim 18-Club Quick-Jump Dot Scrubber Rail */
+.collection-club-dock {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 6px 2px 8px;
+  margin-bottom: 10px;
+  scrollbar-width: none;
+}
+.collection-club-dock::-webkit-scrollbar {
+  display: none;
+}
+.collection-dock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.28));
+  background: var(--surface-2, rgba(148, 163, 184, 0.09));
+  color: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.collection-dock-pill.is-active {
+  border-color: #2563eb;
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+}
+.collection-dock-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+}
+
+/* #14 — Trophy Case / Rare Vault Illuminated Shelves */
+.collection-vault-empty {
+  text-align: center;
+  padding: 36px 16px;
+  border-radius: 14px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.09));
+  border: 1px dashed var(--border, rgba(148, 163, 184, 0.35));
+}
+.collection-vault-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.collection-vault-shelf {
+  padding: 14px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.06) 0%, rgba(15, 23, 42, 0.02) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+}
+.collection-vault-shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.collection-vault-shelf-head span {
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+/* #16 — Grid Density Variants (Compact / Standard / Large) */
+.binder-grid.is-density-compact {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+.binder-grid.is-density-large {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
+}
+@media (max-width: 640px) {
+  .binder-grid.is-density-compact {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .binder-grid.is-density-large {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+/* #17 — Active Filter Chips + Reset All */
+.binder-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 10px;
+}
+.binder-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(37, 99, 235, 0.4);
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.binder-filter-reset {
+  border: none;
+  background: none;
+  padding: 3px 6px;
+  color: #dc2626;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* #18 — In-Place Pin to Showcase Star Button on Owned Cards */
+.pcard-pin-star {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(255, 255, 255, 0.85);
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.pcard-pin-star:hover {
+  transform: scale(1.12);
+}
+.pcard-pin-star.is-pinned {
+  background: #f59e0b;
+  border-color: #fde68a;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.45);
+}
+
+/* #20 — Milestone Celebration Banner */
+.collection-milestone-toast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.18), rgba(251, 191, 36, 0.16));
+  border-bottom: 1.5px solid rgba(22, 163, 74, 0.45);
+  font-size: 13px;
+}
+
+/* Dark Mode Overrides for Standalone My Collection (#1–#20) */
+[data-theme="dark"] .collection-season-pill {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+}
+[data-theme="dark"] .collection-rank-pill.is-prem,
+[data-theme="dark"] .collection-rank-pill.is-hof {
+  color: #fde68a;
+}
+[data-theme="dark"] .collection-mini-link {
+  color: #60a5fa;
+}
+[data-theme="dark"] .collection-mob-bottombar {
+  background: rgba(11, 17, 32, 0.96);
+  border-top-color: rgba(148, 163, 184, 0.2);
+}
+[data-theme="dark"] .collection-mob-tab {
+  color: #94a3b8;
+}
+[data-theme="dark"] .collection-mob-tab.is-active {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+}
+[data-theme="dark"] .collection-scroll-minibar {
+  background: rgba(15, 23, 42, 0.94);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #f1f5f9;
+}
+[data-theme="dark"] .collection-ov-ring-card,
+[data-theme="dark"] .collection-ov-showcase-card {
+  background: #111b2e;
+  border-color: rgba(148, 163, 184, 0.2);
+}
+[data-theme="dark"] .collection-ov-pin-chip,
+[data-theme="dark"] .collection-recent-chip {
+  background: #0f172a;
+  color: #f1f5f9;
+}
+[data-theme="dark"] .collection-dock-pill.is-active {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+[data-theme="dark"] .collection-vault-shelf {
+  background: linear-gradient(180deg, #111b2e 0%, #0b1120 100%);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+[data-theme="dark"] .binder-filter-chip {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+}
+[data-theme="dark"] .pcard-pin-star {
+  background: rgba(15, 23, 42, 0.85);
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+[data-theme="dark"] .pcard-pin-star.is-pinned {
+  background: #f59e0b;
+  color: #ffffff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .collection-tab-animate,
+  .collection-scroll-minibar {
+    animation: none;
+  }
+  .pcard-pin-star {
+    transition: none;
+  }
+}
+
+
 
 
 

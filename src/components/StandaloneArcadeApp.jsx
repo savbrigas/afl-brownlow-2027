@@ -44,7 +44,11 @@ import { calcPlayerProgression } from "../lib/arcadeProgression";
 import { calcStreak } from "../lib/arcadeStreak";
 import { readChallengeFromUrl } from "../lib/arcadeShare";
 import { FESTIVE_GREETING, isFestivePeriod } from "../lib/festiveTheme";
-import { fetchCardsSummary, getCollectionFlair } from "../lib/cardsService";
+import {
+  fetchCardsSummary,
+  getClubSwatch,
+  getCollectionFlair,
+} from "../lib/cardsService";
 import { PackQueuePill } from "./cards/PackQueuePill";
 
 const ArcadeFeedbackModal = lazy(() =>
@@ -399,6 +403,8 @@ export function StandaloneArcadeApp() {
       : { active: false, tab: "binder" }
   );
   const [loyaltyDismissed, setLoyaltyDismissed] = useState(false);
+  const [ambientClub, setAmbientClub] = useState("");
+  const [jumpClubRequest, setJumpClubRequest] = useState(null);
 
   const navigateToCollection = useCallback((tab = "binder") => {
     const safeTab = ["binder", "packs", "shop", "milestones"].includes(tab)
@@ -874,13 +880,47 @@ export function StandaloneArcadeApp() {
   };
 
   const festive = isFestivePeriod(todayKey);
+  const isCollectionMode = Boolean(
+    activeCardsEnabled && collectionView.active && myPlayerId
+  );
+  const ambientClubCode = ambientClub || profile?.club || "";
+  const ambientSwatch = ambientClubCode ? getClubSwatch(ambientClubCode) : null;
+  const shellStyle =
+    isCollectionMode && ambientSwatch
+      ? {
+          "--ambient-c1": ambientSwatch.primary,
+          "--ambient-c2": ambientSwatch.accent || ambientSwatch.stripe || ambientSwatch.primary,
+        }
+      : undefined;
+
+  const collectionFooterStats = useMemo(() => {
+    const col = activeCardsSummary?.collection || {};
+    let totalPulls = 0;
+    let foilCount = 0;
+    for (const entry of Object.values(col)) {
+      if (!entry) continue;
+      totalPulls += Number(entry.totalPulled) || 0;
+      if (entry.variant === "silver_foil" || entry.variant === "gold_holo") {
+        foilCount += 1;
+      }
+    }
+    return {
+      totalPulls,
+      foilCount,
+      owned: activeCardsSummary?.completion?.ownedUnique ?? 0,
+      total: activeCardsSummary?.completion?.totalRoster ?? 897,
+    };
+  }, [activeCardsSummary]);
 
   return (
     <div
-      className="app-shell nyt-arcade-theme"
+      className={`app-shell nyt-arcade-theme ${
+        isCollectionMode ? "is-collection-mode" : ""
+      }`}
       data-festive={festive ? "christmas" : undefined}
+      style={shellStyle}
     >
-      {festive && (
+      {festive && !isCollectionMode && (
         <div className="xmas-snow" aria-hidden="true">
           {Array.from({ length: 18 }, (_, i) => (
             <span key={i} className={`xmas-flake f-${i + 1}`}>
@@ -889,7 +929,9 @@ export function StandaloneArcadeApp() {
           ))}
         </div>
       )}
-      <header className="app-header">
+      <header
+        className={`app-header ${isCollectionMode ? "is-collection-header" : ""}`}
+      >
         <div className="app-header-in arc-header-in">
           <div className="nyt-header-left">
             <button
@@ -918,78 +960,124 @@ export function StandaloneArcadeApp() {
               </svg>
             </button>
 
-            <button
-              type="button"
-              className="brand arc-brand-btn"
-              onClick={handleHeaderHome}
-              aria-label="Footy Daily Arcade Home"
-            >
-              <span className="brand-crest fd-logo-wrap" aria-hidden="true">
-                <FootyDailyLogo size={36} />
-              </span>
-              <div style={{ minWidth: 0 }}>
-                <h1 className="brand-title nf-brand-title">
-                  <span className="brand-title-full">Footy Daily Arcade</span>
-                  <span className="brand-title-mob">Footy Arcade</span>
-                </h1>
+            {isCollectionMode ? (
+              <div className="collection-header-brand-wrap">
+                <button
+                  type="button"
+                  className="brand arc-brand-btn"
+                  onClick={() => navigateToCollection("binder")}
+                  aria-label="My Collection Home"
+                >
+                  <span className="collection-header-crest" aria-hidden="true">
+                    🃏
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <h1 className="brand-title nf-brand-title collection-header-wordmark">
+                      My Collection
+                    </h1>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className="collection-games-switch"
+                  onClick={handleHeaderHome}
+                  title="Switch back to Daily Games"
+                >
+                  🎮 <span>Daily Games</span>
+                </button>
               </div>
-            </button>
+            ) : (
+              <button
+                type="button"
+                className="brand arc-brand-btn"
+                onClick={handleHeaderHome}
+                aria-label="Footy Daily Arcade Home"
+              >
+                <span className="brand-crest fd-logo-wrap" aria-hidden="true">
+                  <FootyDailyLogo size={36} />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <h1 className="brand-title nf-brand-title">
+                    <span className="brand-title-full">Footy Daily Arcade</span>
+                    <span className="brand-title-mob">Footy Arcade</span>
+                  </h1>
+                </div>
+              </button>
+            )}
           </div>
 
-          <ArcadeNavBar
-            variant="header"
-            categories={ARCADE_CATEGORIES}
-            games={orderedLiveGames}
-            activeGameId={activeGameId}
-            boardGameFilter={boardGameFilter}
-            completedIds={completedTodaySet}
-            isCollectionActive={Boolean(activeCardsEnabled && collectionView.active)}
-            onHome={handleHeaderHome}
-            onOpenGame={handleHeaderOpenGame}
-            onOpenLeaderboard={handleHeaderOpenLeaderboard}
-            onOpenArchive={handleHeaderOpenArchive}
-          />
+          {!isCollectionMode && (
+            <ArcadeNavBar
+              variant="header"
+              categories={ARCADE_CATEGORIES}
+              games={orderedLiveGames}
+              activeGameId={activeGameId}
+              boardGameFilter={boardGameFilter}
+              completedIds={completedTodaySet}
+              isCollectionActive={false}
+              onHome={handleHeaderHome}
+              onOpenGame={handleHeaderOpenGame}
+              onOpenLeaderboard={handleHeaderOpenLeaderboard}
+              onOpenArchive={handleHeaderOpenArchive}
+            />
+          )}
 
           <div className="header-actions nf-header-actions">
-            {activeCardsEnabled && (
-              <PackQueuePill
-                count={activeCardsSummary?.unopenedPacks?.length || 0}
-                active={Boolean(collectionView.active)}
+            {isCollectionMode ? (
+              <button
+                type="button"
+                className="cards-token-pill"
+                style={{ cursor: "pointer" }}
                 onClick={() => {
-                  const hasPacks = (activeCardsSummary?.unopenedPacks?.length || 0) > 0;
-                  navigateToCollection(
-                    hasPacks && !collectionView.active ? "packs" : "binder"
-                  );
-                  refreshCardsSummary(myPlayerId).catch(() => {});
+                  hapticTap(5);
+                  navigateToCollection("shop");
                 }}
-              />
+                title="Open Club Pack Token Shop"
+              >
+                🪙 {(activeCardsSummary?.draftTokens ?? 0).toLocaleString()}
+              </button>
+            ) : (
+              <>
+                {activeCardsEnabled && (
+                  <PackQueuePill
+                    count={activeCardsSummary?.unopenedPacks?.length || 0}
+                    active={false}
+                    onClick={() => {
+                      const hasPacks =
+                        (activeCardsSummary?.unopenedPacks?.length || 0) > 0;
+                      navigateToCollection(hasPacks ? "packs" : "binder");
+                      refreshCardsSummary(myPlayerId).catch(() => {});
+                    }}
+                  />
+                )}
+
+                <ArcadeStreakChip info={streakInfo} todayKey={todayKey} />
+
+                <ArcadeFreeKickChip
+                  available={freeKickAvailable}
+                  usedGameId={
+                    freeKickRecord?.dateKey === todayKey
+                      ? freeKickRecord.usedGameId
+                      : ""
+                  }
+                />
+
+                <button
+                  type="button"
+                  className="nf-header-progress"
+                  onClick={handleHeaderHome}
+                  title={`${completedTodaySet.size} of ${orderedLiveGames.length} daily games completed`}
+                  aria-label={`${completedTodaySet.size} of ${orderedLiveGames.length} daily games completed`}
+                >
+                  <DailyProgressRing
+                    done={completedTodaySet.size}
+                    total={orderedLiveGames.length}
+                    size={36}
+                  />
+                  <span className="nf-header-prog-lbl">Daily Progress</span>
+                </button>
+              </>
             )}
-
-            <ArcadeStreakChip info={streakInfo} todayKey={todayKey} />
-
-            <ArcadeFreeKickChip
-              available={freeKickAvailable}
-              usedGameId={
-                freeKickRecord?.dateKey === todayKey
-                  ? freeKickRecord.usedGameId
-                  : ""
-              }
-            />
-
-            <button
-              type="button"
-              className="nf-header-progress"
-              onClick={handleHeaderHome}
-              title={`${completedTodaySet.size} of ${orderedLiveGames.length} daily games completed`}
-              aria-label={`${completedTodaySet.size} of ${orderedLiveGames.length} daily games completed`}
-            >
-              <DailyProgressRing
-                done={completedTodaySet.size}
-                total={orderedLiveGames.length}
-                size={36}
-              />
-              <span className="nf-header-prog-lbl">Daily Progress</span>
-            </button>
 
             <button
               type="button"
@@ -1107,6 +1195,8 @@ export function StandaloneArcadeApp() {
                 }}
                 fullPage
                 onBackToArcade={exitCollection}
+                jumpClubRequest={jumpClubRequest}
+                onActiveClubChange={setAmbientClub}
                 completedTodayCount={completedTodaySet.size}
                 currentLevel={myCareerTier?.level || 0}
                 onSummaryChanged={() => refreshCardsSummary(myPlayerId)}
@@ -1180,51 +1270,120 @@ export function StandaloneArcadeApp() {
         </ErrorBoundary>
       </main>
 
-      <footer className="arc-legal-footer" role="contentinfo">
-        <div className="arc-legal-footer-in">
-          {festive && (
-            <div className="xmas-footer-greet">
-              🎄❄️ {FESTIVE_GREETING} 🎅🎁
+      {isCollectionMode ? (
+        <footer className="arc-legal-footer is-collection-footer" role="contentinfo">
+          <div className="arc-legal-footer-in">
+            <div className="collection-footer-stats">
+              <span>🃏 <strong>{collectionFooterStats.owned}/{collectionFooterStats.total}</strong> Unique</span>
+              <span>·</span>
+              <span>📦 <strong>{collectionFooterStats.totalPulls.toLocaleString()}</strong> Total Pulls</span>
+              <span>·</span>
+              <span>✨ <strong>{collectionFooterStats.foilCount}</strong> Foil / Holo</span>
+              <span>·</span>
+              <button
+                type="button"
+                className="collection-mini-link"
+                onClick={handleHeaderHome}
+              >
+                🎮 Back to Daily Games
+              </button>
             </div>
-          )}
-          <div className="arc-footer-actions">
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                hapticTap(6);
-                setFeedbackOpen(true);
-              }}
-            >
-              🐛 Report Bug / Feedback
-            </button>
-            {(profile?.playerId === "crew:Gunners" ||
-              profile?.nickname?.trim().toLowerCase() === "gunners") && (
+            <strong>My Collection · Season 2027 (Independent Fan Project)</strong>
+            <span>
+              Unofficial AFL fan project — not affiliated with or endorsed by
+              the Australian Football League or any AFL club.
+            </span>
+          </div>
+        </footer>
+      ) : (
+        <footer className="arc-legal-footer" role="contentinfo">
+          <div className="arc-legal-footer-in">
+            {festive && (
+              <div className="xmas-footer-greet">
+                🎄❄️ {FESTIVE_GREETING} 🎅🎁
+              </div>
+            )}
+            <div className="arc-footer-actions">
               <button
                 type="button"
                 className="btn btn-sm"
                 onClick={() => {
                   hapticTap(6);
-                  setAdminInboxOpen(true);
+                  setFeedbackOpen(true);
                 }}
               >
-                📬 Gunners Admin Inbox
-                {feedbackList.filter((f) => f.status !== "resolved").length > 0
-                  ? ` (${feedbackList.filter((f) => f.status !== "resolved").length})`
-                  : ""}
+                🐛 Report Bug / Feedback
               </button>
-            )}
+              {(profile?.playerId === "crew:Gunners" ||
+                profile?.nickname?.trim().toLowerCase() === "gunners") && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    hapticTap(6);
+                    setAdminInboxOpen(true);
+                  }}
+                >
+                  📬 Gunners Admin Inbox
+                  {feedbackList.filter((f) => f.status !== "resolved").length > 0
+                    ? ` (${feedbackList.filter((f) => f.status !== "resolved").length})`
+                    : ""}
+                </button>
+              )}
+            </div>
+            <strong>Independent Fan Project — Not Affiliated with the AFL</strong>
+            <span>
+              Footy Daily Arcade is an unofficial, fan-created trivia &amp;
+              statistics project and is not affiliated with, endorsed by, or
+              sponsored by the Australian Football League (AFL) or any AFL club.
+              Team names and historical match statistics are used solely for
+              descriptive trivia identification.
+            </span>
           </div>
-          <strong>Independent Fan Project — Not Affiliated with the AFL</strong>
-          <span>
-            Footy Daily Arcade is an unofficial, fan-created trivia &amp;
-            statistics project and is not affiliated with, endorsed by, or
-            sponsored by the Australian Football League (AFL) or any AFL club.
-            Team names and historical match statistics are used solely for
-            descriptive trivia identification.
-          </span>
-        </div>
-      </footer>
+        </footer>
+      )}
+
+      {/* #6 — Native-Style Sticky Bottom Tab Bar on Mobile inside My Collection */}
+      {isCollectionMode && (
+        <nav
+          className="collection-mob-bottombar"
+          aria-label="My Collection quick navigation"
+        >
+          {[
+            { id: "binder", icon: "📖", label: "Binder" },
+            {
+              id: "packs",
+              icon: "🃏",
+              label: "Packs",
+              badge: activeCardsSummary?.unopenedPacks?.length || 0,
+            },
+            { id: "shop", icon: "🛒", label: "Shop" },
+            { id: "milestones", icon: "🏆", label: "Milestones" },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`collection-mob-tab ${
+                collectionView.tab === item.id ? "is-active" : ""
+              }`}
+              onClick={() => {
+                hapticTap(5);
+                navigateToCollection(item.id);
+                refreshCardsSummary(myPlayerId).catch(() => {});
+              }}
+              aria-current={collectionView.tab === item.id ? "page" : undefined}
+            >
+              <span className="collection-mob-tab-ico" aria-hidden="true">
+                {item.icon}
+                {item.badge > 0 && (
+                  <span className="collection-mob-tab-badge">{item.badge}</span>
+                )}
+              </span>
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
 
       {feedbackOpen && (
         <Suspense fallback={null}>
@@ -1294,8 +1453,18 @@ export function StandaloneArcadeApp() {
               }
             : undefined
         }
-        isCollectionActive={Boolean(activeCardsEnabled && collectionView.active)}
+        onOpenCollectionTab={(tab) => {
+          navigateToCollection(tab);
+          refreshCardsSummary(myPlayerId).catch(() => {});
+        }}
+        onJumpFavouriteClub={(club) => {
+          navigateToCollection("binder");
+          setJumpClubRequest({ club, nonce: Date.now() });
+        }}
+        isCollectionActive={isCollectionMode}
+        collectionTab={collectionView.tab}
         unopenedPackCount={activeCardsSummary?.unopenedPacks?.length || 0}
+        draftTokens={activeCardsSummary?.draftTokens ?? 0}
       />
 
       {showLoyaltyModal && myPlayerId && (

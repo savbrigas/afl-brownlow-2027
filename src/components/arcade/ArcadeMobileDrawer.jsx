@@ -22,8 +22,12 @@ export function ArcadeMobileDrawer({
   onOpenSync,
   onOpenCards,
   onOpenPacks,
+  onOpenCollectionTab,
+  onJumpFavouriteClub,
   isCollectionActive = false,
+  collectionTab = "binder",
   unopenedPackCount = 0,
+  draftTokens = 0,
 }) {
   const [lbExpanded, setLbExpanded] = useState(false);
 
@@ -49,12 +53,18 @@ export function ArcadeMobileDrawer({
         className="nyt-drawer"
         role="dialog"
         aria-modal="true"
-        aria-label="Footy Daily Arcade menu"
+        aria-label={
+          isCollectionActive
+            ? "My Collection menu"
+            : "Footy Daily Arcade menu"
+        }
       >
         <div className="nyt-drawer-head">
           <div className="nyt-drawer-brand">
             <FootyDailyLogo size={30} />
-            <strong>Footy Daily Arcade</strong>
+            <strong>
+              {isCollectionActive ? "My Collection" : "Footy Daily Arcade"}
+            </strong>
           </div>
           <button
             type="button"
@@ -70,7 +80,111 @@ export function ArcadeMobileDrawer({
         </div>
 
         <div className="nyt-drawer-scroll">
-          <div className="nyt-drawer-sec">
+          {/* #7 — Dedicated My Collection Slide-Out Menu */}
+          {isCollectionActive ? (
+            <>
+              <div className="nyt-drawer-sec">
+                <div className="nyt-drawer-sec-lbl">
+                  SEASON 2027 COLLECTOR HUB
+                </div>
+                <button
+                  type="button"
+                  className={`nyt-drawer-item ${
+                    collectionTab === "binder" ? "is-active" : ""
+                  }`}
+                  onClick={() => {
+                    hapticTap(5);
+                    onClose?.();
+                    onOpenCollectionTab?.("binder");
+                  }}
+                >
+                  <span>📖 18-Club Binder</span>
+                  <span className="nyt-drawer-meta">→</span>
+                </button>
+                <button
+                  type="button"
+                  className={`nyt-drawer-item ${
+                    collectionTab === "packs" ? "is-active" : ""
+                  }`}
+                  onClick={() => {
+                    hapticTap(5);
+                    onClose?.();
+                    onOpenCollectionTab?.("packs");
+                  }}
+                >
+                  <span>🃏 Unopened Packs</span>
+                  <span className="nyt-drawer-meta">
+                    {unopenedPackCount > 0 ? `${unopenedPackCount} Ready` : "0"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`nyt-drawer-item ${
+                    collectionTab === "shop" ? "is-active" : ""
+                  }`}
+                  onClick={() => {
+                    hapticTap(5);
+                    onClose?.();
+                    onOpenCollectionTab?.("shop");
+                  }}
+                >
+                  <span>🛒 Club Pack Token Shop</span>
+                  <span className="nyt-drawer-meta">
+                    🪙 {draftTokens.toLocaleString()}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`nyt-drawer-item ${
+                    collectionTab === "milestones" ? "is-active" : ""
+                  }`}
+                  onClick={() => {
+                    hapticTap(5);
+                    onClose?.();
+                    onOpenCollectionTab?.("milestones");
+                  }}
+                >
+                  <span>🏆 Collector Milestones</span>
+                  <span className="nyt-drawer-meta">→</span>
+                </button>
+                {profile?.club && onJumpFavouriteClub && (
+                  <button
+                    type="button"
+                    className="nyt-drawer-item"
+                    onClick={() => {
+                      hapticTap(6);
+                      onClose?.();
+                      onJumpFavouriteClub(profile.club);
+                    }}
+                  >
+                    <span>❤️ My Club ({profile.club})</span>
+                    <span className="nyt-drawer-meta">Jump →</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="nyt-drawer-sec">
+                <div className="nyt-drawer-sec-lbl">SWITCH MODE</div>
+                <button
+                  type="button"
+                  className="nyt-drawer-item"
+                  style={{ fontWeight: 800 }}
+                  onClick={() => {
+                    hapticTap(6);
+                    onClose?.();
+                    onHome?.();
+                  }}
+                >
+                  <span>🎮 Back to Daily Games</span>
+                  <span className="nyt-drawer-meta">
+                    {completedIds ? `${completedIds.size}/${games.length}` : "→"}
+                  </span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="nyt-drawer-sec">
             <button
               type="button"
               className={`nyt-drawer-item ${!activeGameId ? "is-active" : ""}`}
@@ -198,6 +312,8 @@ export function ArcadeMobileDrawer({
               </div>
             );
           })}
+            </>
+          )}
         </div>
 
         <div className="nyt-drawer-foot">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import roster2027 from "../../data/afl_roster_2027.json";
 import {
@@ -7,7 +7,9 @@ import {
   RARITY_ORDER,
   getClubSwatch,
   getCompletedClubsCount,
+  updatePinnedShowcase,
 } from "../../lib/cardsService";
+import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
 import { GuernseyPattern } from "../ClubBadge";
 import { CardInspectorModal } from "./CardInspectorModal";
@@ -25,14 +27,18 @@ function parseGuernseySort(g) {
   return Number.isFinite(n) && n > 0 ? n : 999;
 }
 
+// #4 — Dynamic Collector Rank tier based on 2027 album completion %
+function getCollectorRank(pct = 0) {
+  const p = Number(pct) || 0;
+  if (p >= 90) return { id: "hof", icon: "👑", label: "Hall of Fame Curator" };
+  if (p >= 60) return { id: "prem", icon: "🏆", label: "Premiership Curator" };
+  if (p >= 30) return { id: "mgr", icon: "📋", label: "List Manager" };
+  if (p >= 10) return { id: "scout", icon: "🔎", label: "Club Scout" };
+  return { id: "rookie", icon: "🌱", label: "Rookie Collector" };
+}
+
 /**
- * 2027 AFL "My Collection" Hub (supports both full-page standalone mode at /my-collection
- * and modal fallback):
- *   - 📖 18-Club Binder (Grid & Page-Flip Album mode, Club Master trophy,
- *     Prestige/Variant filter, Position chips, Search, owned Card Inspector, tap-to-craft)
- *   - 🃏 Packs (inline Pack Queue & Pack-Opening Theatre)
- *   - 🛒 Club Pack Token Shop (POST /api/cards/buy-club)
- *   - 🏆 Collector Milestones
+ * 2027 AFL "My Collection" Hub (full-page standalone mode at /my-collection).
  */
 export function ClubBinderModal({
   playerId,
@@ -42,7 +48,8 @@ export function ClubBinderModal({
   controlledTab = null,
   onTabChange,
   fullPage = false,
-  onBackToArcade,
+  jumpClubRequest = null,
+  onActiveClubChange,
   completedTodayCount = 0,
   currentLevel = 0,
   onSummaryChanged,
@@ -51,6 +58,10 @@ export function ClubBinderModal({
   onClose,
 }) {
   const rosterPlayers = useMemo(() => roster2027.players || [], []);
+  const rosterById = useMemo(
+    () => new Map(rosterPlayers.map((p) => [p.id, p])),
+    [rosterPlayers]
+  );
   const clubs = useMemo(() => {
     const set = new Set(rosterPlayers.map((p) => p.club));
     return Array.from(set).sort();
@@ -65,19 +76,57 @@ export function ClubBinderModal({
     setInternalTab(next);
     onTabChange?.(next);
   };
-  const [viewMode, setViewMode] = useState("grid"); // grid | album (#11)
+  const [viewMode, setViewMode] = useState("grid"); // grid | album | vault (#14)
+  const [gridDensity, setGridDensity] = useState(() => {
+    if (typeof window === "undefined") return "standard";
+    try {
+      const saved = window.localStorage.getItem("fda_collection_density");
+      if (["compact", "standard", "large"].includes(saved)) return saved;
+    } catch {
+      // ignore
+    }
+    return "standard";
+  });
   const [albumClubsExpanded, setAlbumClubsExpanded] = useState(false);
-  const [clubSort, setClubSort] = useState("az"); // az | closest | missing (#14)
-  const [albumSort, setAlbumSort] = useState("guernsey"); // guernsey | ovr (#11)
+  const [clubSort, setClubSort] = useState("az"); // az | closest | missing
+  const [albumSort, setAlbumSort] = useState("guernsey"); // guernsey | ovr
   const [selectedClub, setSelectedClub] = useState("ALL");
   const [rarityFilter, setRarityFilter] = useState("all");
-  const [positionFilter, setPositionFilter] = useState("all"); // all | MID | FWD | DEF | RUC (#12)
-  const [variantFilter, setVariantFilter] = useState("all"); // all | silver_foil | gold_holo (#13)
+  const [positionFilter, setPositionFilter] = useState("all"); // all | MID | FWD | DEF | RUC
+  const [variantFilter, setVariantFilter] = useState("all"); // all | silver_foil | gold_holo
   const [ownedFilter, setOwnedFilter] = useState("all"); // all | owned | missing
   const [search, setSearch] = useState("");
   const [craftTarget, setCraftTarget] = useState(null);
   const [inspectTarget, setInspectTarget] = useState(null);
   const [showcasePickerOpen, setShowcasePickerOpen] = useState(false);
+  const [pinningId, setPinningId] = useState("");
+  const [scrolledPast, setScrolledPast] = useState(false); // #9 Sticky Mini-Bar
+  const [celebratedMilestone, setCelebratedMilestone] = useState(null); // #20
+  const lastJumpNonceRef = useRef(0);
+
+  // Sync external "Jump to My Club" requests from slide-out drawer (#7)
+  useEffect(() => {
+    if (
+      jumpClubRequest?.club &&
+      jumpClubRequest.nonce &&
+      jumpClubRequest.nonce !== lastJumpNonceRef.current
+    ) {
+      lastJumpNonceRef.current = jumpClubRequest.nonce;
+      setSelectedClub(jumpClubRequest.club);
+      setViewMode("grid");
+    }
+  }, [jumpClubRequest]);
+
+  // #9 — Track page scroll to slide in compact Sticky Mini-Bar
+  useEffect(() => {
+    if (!fullPage || typeof window === "undefined") return undefined;
+    const onScroll = () => {
+      setScrolledPast(window.scrollY > 280);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [fullPage]);
 
   // #20 — Track cards pulled since the user last viewed the Binder
   const seenStorageKey = playerId ? `fda_cards_binder_seen_${playerId}` : "";
@@ -395,6 +444,221 @@ export function ClubBinderModal({
     ];
   }, [collection, completion, rosterPlayers.length]);
 
+  // #2 — Notify parent of active club so ambient backdrop glow updates dynamically
+  useEffect(() => {
+    onActiveClubChange?.(effectiveClub === "ALL" ? defaultClub || "" : effectiveClub);
+  }, [effectiveClub, defaultClub, onActiveClubChange]);
+
+  // #4 — Dynamic Collector Rank
+  const collectorRank = useMemo(
+    () => getCollectorRank(completion.completionPct || 0),
+    [completion.completionPct]
+  );
+
+  // #11 — Silver Foil & Gold Holo counts + pinned showcase card objects
+  const { silverCount, goldCount } = useMemo(() => {
+    let s = 0;
+    let g = 0;
+    for (const entry of Object.values(collection)) {
+      if (!entry || entry.totalPulled < 1) continue;
+      if (entry.variant === "gold_holo") g += 1;
+      else if (entry.variant === "silver_foil") s += 1;
+    }
+    return { silverCount: s, goldCount: g };
+  }, [collection]);
+
+  const pinnedIds = useMemo(
+    () => (Array.isArray(summary?.pinnedShowcase) ? summary.pinnedShowcase : []),
+    [summary]
+  );
+
+  const pinnedCards = useMemo(
+    () =>
+      pinnedIds
+        .map((id) => {
+          const c = rosterById.get(id);
+          const e = collection[id];
+          return c && e ? { card: c, entry: e } : null;
+        })
+        .filter(Boolean),
+    [pinnedIds, rosterById, collection]
+  );
+
+  // #12 — Recent Pulls Activity Strip (last 10 owned cards by firstPulledAt)
+  const recentPulls = useMemo(() => {
+    const list = [];
+    for (const [cid, entry] of Object.entries(collection)) {
+      if (!entry || entry.totalPulled < 1) continue;
+      const card = rosterById.get(cid);
+      if (!card) continue;
+      const ts = entry.firstPulledAt ? Date.parse(entry.firstPulledAt) : 0;
+      list.push({ card, entry, ts: Number.isNaN(ts) ? 0 : ts });
+    }
+    list.sort(
+      (a, b) =>
+        b.ts - a.ts ||
+        (RARITY_RANK[b.card.rarity] || 0) - (RARITY_RANK[a.card.rarity] || 0)
+    );
+    return list.slice(0, 10);
+  }, [collection, rosterById]);
+
+  // #13 — Favourite Club Quick-Access Spotlight
+  const favouriteClubSpotlight = useMemo(() => {
+    const code = String(defaultClub || "").trim().toUpperCase();
+    if (!code || !clubs.includes(code)) return null;
+    const cStat = completion.byClub?.[code] || { owned: 0, total: 0, pct: 0 };
+    const lockedLegs = rosterPlayers.filter(
+      (p) =>
+        p.club === code &&
+        p.rarity === "legendary" &&
+        !(collection[p.id] && collection[p.id].totalPulled >= 1)
+    ).length;
+    return {
+      code,
+      swatch: getClubSwatch(code),
+      owned: cStat.owned,
+      total: cStat.total,
+      pct: cStat.pct,
+      lockedLegs,
+    };
+  }, [defaultClub, clubs, completion.byClub, rosterPlayers, collection]);
+
+  // #14 — Trophy Case / Rare Vault shelves (Gold Holo, Legendaries, Epics, Silver Foil)
+  const vaultShelves = useMemo(() => {
+    const goldHolos = [];
+    const legendaries = [];
+    const epics = [];
+    const silverFoils = [];
+    for (const card of rosterPlayers) {
+      const entry = collection[card.id];
+      if (!entry || entry.totalPulled < 1) continue;
+      if (entry.variant === "gold_holo") goldHolos.push({ card, entry });
+      else if (card.rarity === "legendary") legendaries.push({ card, entry });
+      else if (card.rarity === "epic") epics.push({ card, entry });
+      else if (entry.variant === "silver_foil") silverFoils.push({ card, entry });
+    }
+    const byOvr = (a, b) => (b.card.ovr || 0) - (a.card.ovr || 0);
+    return [
+      { id: "gold", title: "🌟 Gold Holo Shelf", items: goldHolos.sort(byOvr) },
+      { id: "leg", title: "👑 Legendary Vault", items: legendaries.sort(byOvr) },
+      { id: "epic", title: "⚡ Epic Showcase", items: epics.sort(byOvr) },
+      { id: "silver", title: "✨ Silver Foil Shelf", items: silverFoils.sort(byOvr) },
+    ].filter((s) => s.items.length > 0);
+  }, [rosterPlayers, collection]);
+
+  // #16 — Persist grid density preference
+  const changeGridDensity = (next) => {
+    hapticTap(4);
+    setGridDensity(next);
+    try {
+      window.localStorage.setItem("fda_collection_density", next);
+    } catch {
+      // ignore
+    }
+  };
+
+  // #17 — Active filter chips & 1-tap reset
+  const activeFilterChips = useMemo(() => {
+    const chips = [];
+    if (ownedFilter !== "all") {
+      chips.push({
+        id: "owned",
+        label: ownedFilter === "owned" ? "Owned Only" : "Missing Only",
+        clear: () => setOwnedFilter("all"),
+      });
+    }
+    if (positionFilter !== "all") {
+      chips.push({
+        id: "pos",
+        label: `Pos: ${positionFilter}`,
+        clear: () => setPositionFilter("all"),
+      });
+    }
+    if (rarityFilter !== "all") {
+      chips.push({
+        id: "rarity",
+        label: RARITY_META[rarityFilter]?.label || rarityFilter,
+        clear: () => setRarityFilter("all"),
+      });
+    }
+    if (variantFilter !== "all") {
+      chips.push({
+        id: "variant",
+        label: variantFilter === "gold_holo" ? "🌟 Gold Holo" : "✨ Silver Foil",
+        clear: () => setVariantFilter("all"),
+      });
+    }
+    if (search.trim()) {
+      chips.push({
+        id: "search",
+        label: `"${search.trim()}"`,
+        clear: () => setSearch(""),
+      });
+    }
+    return chips;
+  }, [ownedFilter, positionFilter, rarityFilter, variantFilter, search]);
+
+  const resetAllFilters = () => {
+    hapticTap(5);
+    setOwnedFilter("all");
+    setPositionFilter("all");
+    setRarityFilter("all");
+    setVariantFilter("all");
+    setSearch("");
+  };
+
+  // #18 — In-place 1-tap Pin / Unpin to Showcase directly on owned cards
+  const handleTogglePinCard = async (card) => {
+    if (!card || pinningId) return;
+    const isAlreadyPinned = pinnedIds.includes(card.id);
+    if (!isAlreadyPinned && pinnedIds.length >= 3) {
+      onToast?.("Showcase full (3/3) — unpin a card first to swap.");
+      return;
+    }
+    setPinningId(card.id);
+    hapticTap(8);
+    try {
+      const nextIds = isAlreadyPinned
+        ? pinnedIds.filter((id) => id !== card.id)
+        : [...pinnedIds, card.id].slice(0, 3);
+      const res = await updatePinnedShowcase(playerId, nextIds);
+      await onSummaryChanged?.(res);
+      onToast?.(
+        isAlreadyPinned
+          ? `Unpinned ${card.name} from Showcase`
+          : `⭐ Pinned ${card.name} to Showcase (${nextIds.length}/3)`
+      );
+    } catch (err) {
+      onToast?.(err?.message || "Could not update Showcase.");
+    } finally {
+      setPinningId("");
+    }
+  };
+
+  // #20 — Check for newly unlocked Milestones after a pack rip or craft
+  const checkMilestoneUnlock = () => {
+    if (!playerId || typeof window === "undefined") return;
+    const key = `fda_cards_milestones_${playerId}`;
+    let prevDone = [];
+    try {
+      prevDone = JSON.parse(window.localStorage.getItem(key) || "[]");
+    } catch {
+      prevDone = [];
+    }
+    const prevSet = new Set(Array.isArray(prevDone) ? prevDone : []);
+    const nowDone = collectorMilestones.filter((m) => m.value >= m.target);
+    const newlyUnlocked = nowDone.find((m) => !prevSet.has(m.id));
+    try {
+      window.localStorage.setItem(key, JSON.stringify(nowDone.map((m) => m.id)));
+    } catch {
+      // ignore
+    }
+    if (newlyUnlocked && prevSet.size > 0) {
+      setCelebratedMilestone(newlyUnlocked);
+      fireConfetti();
+    }
+  };
+
   const hubContent = (
     <div
       className={
@@ -406,31 +670,93 @@ export function ClubBinderModal({
       aria-modal={fullPage ? undefined : "true"}
       aria-label="My Collection — 2027 AFL Player Cards"
     >
-      <div className={fullPage ? "collection-page-head" : "cards-modal-head"}>
-        <div>
-          {fullPage && onBackToArcade && (
+      {/* #9 — Compact Sticky Mini-Bar on Scroll */}
+      {fullPage && scrolledPast && (
+        <div className="collection-scroll-minibar">
+          <div className="collection-scroll-minibar-left">
+            {selectedClubBanner ? (
+              <>
+                <span
+                  className="binder-club-dot"
+                  style={{ background: selectedClubBanner.swatch.primary }}
+                />
+                <strong>{selectedClubBanner.swatch.name}</strong>
+                <span>
+                  {selectedClubBanner.owned}/{selectedClubBanner.total}
+                </span>
+              </>
+            ) : (
+              <>
+                <strong>My Collection</strong>
+                <span>
+                  {completion.ownedUnique}/{completion.totalRoster} (
+                  {completion.completionPct}%)
+                </span>
+              </>
+            )}
+          </div>
+          <div className="collection-scroll-minibar-right">
+            <span className="cards-token-pill is-mini">
+              🪙 {draftTokens.toLocaleString()}
+            </span>
             <button
               type="button"
-              className="collection-back-link"
+              className="btn btn-sm"
               onClick={() => {
                 hapticTap(5);
-                onBackToArcade();
+                window.scrollTo({ top: 0, behavior: "smooth" });
               }}
             >
-              &larr; Back to Daily Games
+              ↑ Top
             </button>
-          )}
-          <div className="arc-kicker">
-            MY COLLECTION · SEASON {summary?.season || "2027"}
           </div>
-          <h1
-            style={{
-              margin: "2px 0 0",
-              fontSize: fullPage ? 24 : 19,
-              fontWeight: 900,
-              lineHeight: 1.15,
-            }}
-          >
+        </div>
+      )}
+
+      {/* #20 — Milestone Celebration Banner */}
+      {celebratedMilestone && (
+        <div className="collection-milestone-toast" role="status">
+          <span>
+            🎉 <strong>Milestone Unlocked:</strong> {celebratedMilestone.icon}{" "}
+            {celebratedMilestone.title}!
+          </span>
+          <div style={{ display: "flex", gap: 6 }}>
+            <button
+              type="button"
+              className="btn btn-p btn-sm"
+              onClick={() => {
+                setCelebratedMilestone(null);
+                setActiveTab("milestones");
+              }}
+            >
+              View Milestones →
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setCelebratedMilestone(null)}
+              aria-label="Dismiss milestone banner"
+            >
+              &times;
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className={fullPage ? "collection-page-head" : "cards-modal-head"}>
+        <div>
+          <div className="collection-head-pills">
+            {/* #15 — Season Selector Pill */}
+            <span className="collection-season-pill">
+              <span className="collection-season-dot" aria-hidden="true" />
+              Season {summary?.season || "2027"} · Series 1
+            </span>
+            {/* #4 — Dynamic Collector Rank Crest */}
+            <span className={`collection-rank-pill is-${collectorRank.id}`}>
+              {collectorRank.icon} {collectorRank.label}
+            </span>
+          </div>
+          <h1 className="collection-display-title">
             {activeTab === "packs"
               ? "My Collection · Packs"
               : activeTab === "shop"
@@ -465,7 +791,7 @@ export function ClubBinderModal({
             }}
             title="Pin up to 3 favourite cards to your profile showcase"
           >
-            ⭐ Showcase ({(summary?.pinnedShowcase || []).length}/3)
+            ⭐ Showcase ({pinnedIds.length}/3)
           </button>
           {!fullPage && onOpenPacks && (
             <button
@@ -592,7 +918,10 @@ export function ClubBinderModal({
         </button>
       </div>
 
-      <div className={fullPage ? "collection-page-body" : "cards-modal-body"}>
+      <div
+        key={activeTab}
+        className={`${fullPage ? "collection-page-body" : "cards-modal-body"} collection-tab-animate`}
+      >
         {activeTab === "packs" && fullPage ? (
           <PackOpeningTheatreModal
             playerId={playerId}
@@ -600,8 +929,9 @@ export function ClubBinderModal({
             completedTodayCount={completedTodayCount}
             currentLevel={currentLevel}
             embedded
-            onPackOpened={() => {
-              onSummaryChanged?.();
+            onPackOpened={async () => {
+              await onSummaryChanged?.();
+              checkMilestoneUnlock();
             }}
             onOpenBinder={() => setActiveTab("binder")}
           />
@@ -618,7 +948,7 @@ export function ClubBinderModal({
             onToast={onToast}
           />
         ) : activeTab === "milestones" ? (
-              /* #20 — Collector Milestones View */
+              /* Collector Milestones View */
               <div className="milestones-grid">
                 {collectorMilestones.map((m) => {
                   const pct = Math.min(
@@ -661,7 +991,208 @@ export function ClubBinderModal({
               </div>
             ) : (
               <>
-                {/* Overall Completion Header + Grid / Album Mode Toggle (#11) */}
+                {/* #11 — Collector Overview Dashboard Strip (fullPage) */}
+                {fullPage && (
+                  <div className="collection-overview-strip">
+                    <div className="collection-ov-ring-card">
+                      <svg
+                        className="collection-ov-ring"
+                        viewBox="0 0 64 64"
+                        width="62"
+                        height="62"
+                        aria-hidden="true"
+                      >
+                        <circle
+                          cx="32"
+                          cy="32"
+                          r="26"
+                          fill="none"
+                          stroke="rgba(148,163,184,0.22)"
+                          strokeWidth="6"
+                        />
+                        <circle
+                          cx="32"
+                          cy="32"
+                          r="26"
+                          fill="none"
+                          stroke="#2563eb"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeDasharray={`${Math.round(
+                            (Math.min(100, completion.completionPct || 0) / 100) * 163.36
+                          )} 163.36`}
+                          transform="rotate(-90 32 32)"
+                        />
+                      </svg>
+                      <div>
+                        <div className="collection-ov-big">
+                          {completion.ownedUnique}
+                          <span>/{completion.totalRoster}</span>
+                        </div>
+                        <div className="sub" style={{ fontSize: 11.5 }}>
+                          {completion.completionPct}% Complete · ✨ {silverCount}{" "}
+                          · 🌟 {goldCount}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="collection-ov-showcase-card">
+                      <div className="collection-ov-showcase-head">
+                        <span>⭐ Pinned Showcase ({pinnedCards.length}/3)</span>
+                        <button
+                          type="button"
+                          className="collection-mini-link"
+                          onClick={() => {
+                            hapticTap(5);
+                            setShowcasePickerOpen(true);
+                          }}
+                        >
+                          Edit
+                        </button>
+                      </div>
+                      {pinnedCards.length > 0 ? (
+                        <div className="collection-ov-showcase-pills">
+                          {pinnedCards.map(({ card, entry }) => {
+                            const sw = getClubSwatch(card.club);
+                            return (
+                              <button
+                                key={card.id}
+                                type="button"
+                                className="collection-ov-pin-chip"
+                                onClick={() => {
+                                  hapticTap(5);
+                                  setInspectTarget(card);
+                                }}
+                              >
+                                <span
+                                  className="binder-club-dot"
+                                  style={{ background: sw.primary }}
+                                />
+                                <span>{card.name}</span>
+                                <strong>{card.ovr}</strong>
+                                {entry.variant === "gold_holo" && <span>🌟</span>}
+                                {entry.variant === "silver_foil" && <span>✨</span>}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="sub" style={{ fontSize: 11.5 }}>
+                          Tap ☆ on any owned card to pin it to your Showcase.
+                        </div>
+                      )}
+                    </div>
+
+                    {unopenedCount > 0 && (
+                      <button
+                        type="button"
+                        className="collection-ov-pack-cta"
+                        onClick={() => {
+                          hapticTap(8);
+                          setActiveTab("packs");
+                        }}
+                      >
+                        <span style={{ fontSize: 22 }} aria-hidden="true">🃏</span>
+                        <div>
+                          <strong>
+                            {unopenedCount} Pack{unopenedCount === 1 ? "" : "s"} Ready
+                          </strong>
+                          <span>Open now →</span>
+                        </div>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* #13 — Favourite Club Quick-Access Spotlight */}
+                {favouriteClubSpotlight &&
+                  effectiveClub !== favouriteClubSpotlight.code &&
+                  viewMode !== "vault" && (
+                    <button
+                      type="button"
+                      className="collection-fav-spotlight"
+                      style={{
+                        "--fav-c1": favouriteClubSpotlight.swatch.primary,
+                      }}
+                      onClick={() => {
+                        hapticTap(6);
+                        setSelectedClub(favouriteClubSpotlight.code);
+                      }}
+                    >
+                      <span className="collection-fav-left">
+                        <span
+                          className="binder-club-dot"
+                          style={{
+                            background: favouriteClubSpotlight.swatch.primary,
+                            width: 11,
+                            height: 11,
+                          }}
+                        />
+                        <span>
+                          <strong>
+                            ❤️ Jump to {favouriteClubSpotlight.swatch.name}
+                          </strong>{" "}
+                          · {favouriteClubSpotlight.owned}/
+                          {favouriteClubSpotlight.total} owned (
+                          {favouriteClubSpotlight.pct}%)
+                          {favouriteClubSpotlight.lockedLegs > 0
+                            ? ` · ${favouriteClubSpotlight.lockedLegs} Legendary left`
+                            : ""}
+                        </span>
+                      </span>
+                      <span style={{ fontWeight: 800 }}>View Club →</span>
+                    </button>
+                  )}
+
+                {/* #12 — Recent Pulls Activity Strip */}
+                {recentPulls.length > 0 && viewMode !== "vault" && (
+                  <div className="collection-recent-wrap">
+                    <div className="collection-recent-head">
+                      <span>⚡ Recent Pulls</span>
+                      <span className="sub" style={{ fontSize: 11 }}>
+                        Tap any card to inspect
+                      </span>
+                    </div>
+                    <div className="collection-recent-strip">
+                      {recentPulls.map(({ card, entry }) => {
+                        const sw = getClubSwatch(card.club);
+                        const rMeta = RARITY_META[card.rarity] || RARITY_META.common;
+                        return (
+                          <button
+                            key={card.id}
+                            type="button"
+                            className={`collection-recent-chip rarity-${card.rarity}`}
+                            style={{ borderColor: rMeta.border }}
+                            onClick={() => {
+                              hapticTap(5);
+                              setInspectTarget(card);
+                            }}
+                          >
+                            <span
+                              className="binder-club-dot"
+                              style={{ background: sw.primary }}
+                            />
+                            <span className="collection-recent-name">
+                              {card.name}
+                            </span>
+                            <strong className="collection-recent-ovr">
+                              {card.ovr}
+                            </strong>
+                            {entry.variant === "gold_holo" ? (
+                              <span>🌟</span>
+                            ) : entry.variant === "silver_foil" ? (
+                              <span>✨</span>
+                            ) : card.rarity === "legendary" ? (
+                              <span>👑</span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Overall Completion Header + View Mode (#14 Vault) + Grid Density (#16) */}
                 <div style={{ marginBottom: 12 }}>
                   <div
                     style={{
@@ -678,7 +1209,7 @@ export function ClubBinderModal({
                         {completion.totalRoster} ({completion.completionPct}%)
                       </strong>
                       <div className="sub" style={{ fontSize: 11.5 }}>
-                        Tap owned cards to inspect · Tap locked cards to Direct Craft
+                        Tap owned cards to inspect · ☆ to pin · Locked cards to Craft
                         {isFoundingUser ? " · 🏅 Founding Collector" : ""}
                       </div>
                     </div>
@@ -708,7 +1239,38 @@ export function ClubBinderModal({
                         >
                           📖 Album
                         </button>
+                        <button
+                          type="button"
+                          className={viewMode === "vault" ? "active" : ""}
+                          onClick={() => {
+                            hapticTap(4);
+                            setViewMode("vault");
+                          }}
+                        >
+                          🏆 Vault
+                        </button>
                       </div>
+
+                      {/* #16 — Grid Density Toggle */}
+                      {viewMode !== "vault" && (
+                        <div className="seg" role="group" aria-label="Card grid density">
+                          {[
+                            { id: "compact", label: "S" },
+                            { id: "standard", label: "M" },
+                            { id: "large", label: "L" },
+                          ].map((d) => (
+                            <button
+                              key={d.id}
+                              type="button"
+                              className={gridDensity === d.id ? "active" : ""}
+                              onClick={() => changeGridDensity(d.id)}
+                              title={`${d.id} card size`}
+                            >
+                              {d.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
 
                       {/* #14 — Club Sort Control */}
                       <select
@@ -1079,7 +1641,7 @@ export function ClubBinderModal({
                     <option value="gold_holo">🌟 Gold Holo</option>
                   </select>
 
-                  {/* #11 — Instant Player / #Guernsey Search Bar */}
+                  {/* Instant Player / #Guernsey Search Bar */}
                   <div className="binder-search-wrap">
                     <span className="binder-search-ico" aria-hidden="true">🔍</span>
                     <input
@@ -1103,16 +1665,146 @@ export function ClubBinderModal({
                   </div>
                 </div>
 
-                {/* Player Card Grid */}
-                {filteredPlayers.length === 0 ? (
+                {/* #17 — Active Filter Summary Pills + 1-Tap Reset All */}
+                {viewMode !== "vault" && activeFilterChips.length > 0 && (
+                  <div className="binder-active-filters">
+                    <span className="sub" style={{ fontSize: 11.5, fontWeight: 700 }}>
+                      Showing {filteredPlayers.length} of{" "}
+                      {effectiveClub === "ALL"
+                        ? rosterPlayers.length
+                        : selectedClubBanner?.total || rosterPlayers.length}
+                    </span>
+                    {activeFilterChips.map((chip) => (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        className="binder-filter-chip"
+                        onClick={() => {
+                          hapticTap(4);
+                          chip.clear();
+                        }}
+                      >
+                        <span>{chip.label}</span>
+                        <span aria-hidden="true">&times;</span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="binder-filter-reset"
+                      onClick={resetAllFilters}
+                    >
+                      Reset All
+                    </button>
+                  </div>
+                )}
+
+                {/* #8 — Sticky 18-Club Quick-Jump Dot Scrubber Rail */}
+                {fullPage && viewMode !== "vault" && (
+                  <div
+                    className="collection-club-dock"
+                    role="navigation"
+                    aria-label="Quick jump to AFL club"
+                  >
+                    <button
+                      type="button"
+                      className={`collection-dock-pill ${
+                        effectiveClub === "ALL" ? "is-active" : ""
+                      }`}
+                      onClick={() => {
+                        hapticTap(4);
+                        setViewMode("grid");
+                        setSelectedClub("ALL");
+                      }}
+                    >
+                      ALL
+                    </button>
+                    {clubs.map((code) => {
+                      const sw = getClubSwatch(code);
+                      return (
+                        <button
+                          key={code}
+                          type="button"
+                          className={`collection-dock-pill ${
+                            effectiveClub === code ? "is-active" : ""
+                          }`}
+                          onClick={() => {
+                            hapticTap(4);
+                            setSelectedClub(code);
+                          }}
+                          title={sw.name}
+                        >
+                          <span
+                            className="collection-dock-dot"
+                            style={{ background: sw.primary }}
+                          />
+                          <span>{code}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* #14 — Trophy Case / Rare Vault View OR Standard Binder Grid */}
+                {viewMode === "vault" ? (
+                  vaultShelves.length === 0 ? (
+                    <div className="collection-vault-empty">
+                      <div style={{ fontSize: 32 }}>🏆</div>
+                      <strong>Your Rare Vault is waiting</strong>
+                      <p className="sub" style={{ fontSize: 12.5, margin: "4px 0 0" }}>
+                        Pull Epics, Legendaries, Silver Foils, or Gold Holos to
+                        display them on your illuminated Trophy Case shelves.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="collection-vault-shelves">
+                      {vaultShelves.map((shelf) => (
+                        <section key={shelf.id} className="collection-vault-shelf">
+                          <div className="collection-vault-shelf-head">
+                            <strong>{shelf.title}</strong>
+                            <span>{shelf.items.length} cards</span>
+                          </div>
+                          <div className={`binder-grid is-density-${gridDensity}`}>
+                            {shelf.items.map(({ card, entry }) => (
+                              <PlayerCardTile
+                                key={card.id}
+                                card={card}
+                                owned
+                                variant={entry.variant || "base"}
+                                totalPulled={entry.totalPulled || 1}
+                                spareCount={entry.spareCount || 0}
+                                isFounding={isFoundingUser}
+                                isPinned={pinnedIds.includes(card.id)}
+                                onTogglePin={handleTogglePinCard}
+                                onInspectClick={(target) => {
+                                  hapticTap(6);
+                                  setInspectTarget(target);
+                                }}
+                              />
+                            ))}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  )
+                ) : filteredPlayers.length === 0 ? (
                   <div
                     className="sub"
                     style={{ textAlign: "center", padding: "28px 0" }}
                   >
-                    No players match your current filter.
+                    No players match your current filter.{" "}
+                    {activeFilterChips.length > 0 && (
+                      <button
+                        type="button"
+                        className="binder-filter-reset"
+                        style={{ marginLeft: 6 }}
+                        onClick={resetAllFilters}
+                      >
+                        Reset Filters
+                      </button>
+                    )}
                   </div>
                 ) : (
-                  <div className="binder-grid">
+                  <div className={`binder-grid is-density-${gridDensity}`}>
                     {filteredPlayers.map((card) => {
                       const entry = collection[card.id];
                       const isOwned = Boolean(entry && entry.totalPulled >= 1);
@@ -1126,6 +1818,8 @@ export function ClubBinderModal({
                           spareCount={entry?.spareCount || 0}
                           isFounding={isFoundingUser}
                           isRecentlyPulled={isOwned && newCardIds.has(card.id)}
+                          isPinned={isOwned && pinnedIds.includes(card.id)}
+                          onTogglePin={isOwned ? handleTogglePinCard : null}
                           craftCost={CRAFT_TOKEN_COSTS[card.rarity] || 75}
                           onInspectClick={
                             isOwned
@@ -1183,6 +1877,7 @@ export function ClubBinderModal({
           communityOwnership={summary?.communityOwnership || null}
           onCrafted={async (res) => {
             await onSummaryChanged?.(res);
+            checkMilestoneUnlock();
             onToast?.(
               `🔨 Crafted ${craftTarget.name} (-${res.tokensSpent.toLocaleString()}🪙)!`
             );
