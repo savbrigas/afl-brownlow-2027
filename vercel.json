@@ -1,6 +1,26 @@
 {
   "rewrites": [
     {
+      "source": "/api/cards/:action*",
+      "destination": "/api/cards?action=:action*"
+    },
+    {
+      "source": "/api/packs/:action*",
+      "destination": "/api/cards?action=packs/:action*"
+    },
+    {
+      "source": "/api/collection/:action*",
+      "destination": "/api/cards?action=collection/:action*"
+    },
+    {
+      "source": "/api/loyalty/:action*",
+      "destination": "/api/cards?action=loyalty/:action*"
+    },
+    {
+      "source": "/api/progression/:action*",
+      "destination": "/api/cards?action=progression/:action*"
+    },
+    {
       "source": "/g/:game",
       "destination": "/api/og?game=:game"
     },

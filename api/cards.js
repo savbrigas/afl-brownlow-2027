@@ -1,0 +1,643 @@
+import { getServerSupabase } from "./_pushHelper.js";
+import {
+  extractRequestPlayerId,
+  isCardsEnabledForUser,
+  requireCardsFeatureAccess,
+} from "./_cardsFeatureGate.js";
+import { CURRENT_CARDS_SEASON } from "./_cardsSchema.js";
+import { loadCardProfile, saveCardProfileAtomic } from "./_cardsStore.js";
+import { openPackOnProfile } from "./_packEngine.js";
+import {
+  buyClubPackOnProfile,
+  craftCardOnProfile,
+  scrapDuplicatesOnProfile,
+  updateShowcaseOnProfile,
+} from "./_cardsEconomy.js";
+import {
+  applyProgressionGrantsOnProfile,
+  claimLoyaltyOnProfile,
+  deriveUserArcadeStatsFromSupabase,
+  getMelbourneDateKey,
+} from "./_cardsProgression.js";
+
+/**
+ * Consolidated Serverless Function for the AFL Player Cards & Pack Opening System.
+ *
+ * Consolidates all 7 card/pack/vault/shop/craft/showcase/loyalty/progression
+ * endpoints into 1 Vercel Serverless Function (staying comfortably under
+ * Vercel Hobby's 12-function limit).
+ *
+ * Supported POST routes (via vercel.json rewrites to /api/cards?action=...):
+ *   - POST /api/cards/packs/open             (alias: /api/cards/open, /api/packs/open)
+ *   - POST /api/cards/packs/buy-club         (alias: /api/cards/buy-club, /api/packs/buy-club)
+ *   - POST /api/cards/collection/scrap       (alias: /api/cards/scrap, /api/collection/scrap)
+ *   - POST /api/cards/collection/craft       (alias: /api/cards/craft, /api/collection/craft)
+ *   - POST /api/cards/collection/showcase    (alias: /api/cards/showcase, /api/collection/showcase)
+ *   - POST /api/cards/loyalty/claim          (alias: /api/cards/claim, /api/loyalty/claim)
+ *   - POST /api/cards/progression/sync-packs (alias: /api/cards/sync-packs, /api/progression/sync-packs)
+ */
+
+function parseJsonBody(req) {
+  if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) {
+    return req.body;
+  }
+  if (typeof req.body === "string" && req.body.trim()) {
+    return JSON.parse(req.body);
+  }
+  if (Buffer.isBuffer(req.body) && req.body.length > 0) {
+    return JSON.parse(req.body.toString("utf8"));
+  }
+  return {};
+}
+
+export function resolveCardsAction(req, body = {}) {
+  const rawQuery = req?.query?.action;
+  let action = "";
+  if (Array.isArray(rawQuery)) {
+    action = rawQuery.filter(Boolean).join("/");
+  } else if (typeof rawQuery === "string" && rawQuery.trim()) {
+    action = rawQuery.trim();
+  }
+
+  if (!action && typeof req?.url === "string") {
+    const pathname = req.url.split("?")[0] || "";
+    const stripped = pathname
+      .replace(/^\/api\/cards\/?/i, "")
+      .replace(/^\/api\/?/i, "");
+    if (stripped && stripped.toLowerCase() !== "cards") {
+      action = stripped;
+    }
+  }
+
+  if (!action && typeof body?.action === "string") {
+    action = body.action.trim();
+  }
+
+  return action
+    .replace(/^\/+|\/+$/g, "")
+    .toLowerCase();
+}
+
+async function handleOpenPack(req, res, body) {
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+
+  const packId = String(body?.packId || "").trim();
+  if (!packId) {
+    return res
+      .status(400)
+      .json({ ok: false, code: "MISSING_PACK_ID", error: "packId is required." });
+  }
+
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+  const selectedClubId = body?.clubId
+    ? String(body.clubId).trim().toUpperCase()
+    : "";
+
+  try {
+    const supabase = getServerSupabase();
+    const { exists, rawUpdatedAt, profile } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      season
+    );
+
+    const targetPack = exists
+      ? profile.unopenedPacks.find((p) => p.packId === packId)
+      : null;
+
+    if (!targetPack) {
+      return res.status(404).json({
+        ok: false,
+        code: "PACK_NOT_FOUND",
+        error: "Pack not found in unopenedPacks (may have already been opened).",
+      });
+    }
+
+    const outcome = openPackOnProfile(profile, targetPack, { selectedClubId });
+
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt
+    );
+
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "PACK_CONFLICT",
+        error:
+          "Pack state changed concurrently (pack may already have been opened). Please refresh and retry.",
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      season: outcome.nextProfile.season,
+      openedPack: outcome.openedPack,
+      cards: outcome.cards,
+      summary: outcome.summary,
+      draftTokens: outcome.nextProfile.draftTokens,
+      pity: outcome.nextProfile.pity,
+      unopenedPacks: outcome.nextProfile.unopenedPacks,
+    });
+  } catch (err) {
+    const status = Number(err?.status) || 500;
+    return res.status(status).json({
+      ok: false,
+      code: err?.code || "PACK_OPEN_ERROR",
+      error: err?.message || "Failed to open pack.",
+    });
+  }
+}
+
+async function handleBuyClubPack(req, res, body) {
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.userId || body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+
+  try {
+    const supabase = getServerSupabase();
+    const { rawUpdatedAt, profile } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      season
+    );
+
+    const outcome = buyClubPackOnProfile(profile, {
+      size: body?.size,
+      clubId: body?.clubId,
+    });
+
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt,
+      {
+        minDraftTokens: outcome.tokensSpent,
+        expectedDraftTokens: profile.draftTokens,
+      }
+    );
+
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please refresh and retry.",
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      season: outcome.nextProfile.season,
+      pack: outcome.pack,
+      tokensSpent: outcome.tokensSpent,
+      draftTokens: outcome.draftTokens,
+      unopenedPacks: outcome.unopenedPacks,
+    });
+  } catch (err) {
+    const status = Number(err?.status) || 500;
+    return res.status(status).json({
+      ok: false,
+      code: err?.code || "BUY_CLUB_PACK_ERROR",
+      error: err?.message || "Failed to purchase Club Pack.",
+    });
+  }
+}
+
+async function handleScrap(req, res, body) {
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.userId || body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+
+  try {
+    const supabase = getServerSupabase();
+    const { rawUpdatedAt, profile } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      season
+    );
+
+    const outcome = scrapDuplicatesOnProfile(profile, {
+      mode: body?.mode,
+      rarity: body?.rarity,
+      autoScrapDuplicates: body?.autoScrapDuplicates,
+    });
+
+    // Empty vault fast-path: return 200 OK cleanly with tokensEarned: 0 without an unnecessary DB write
+    if (outcome.mode !== "toggle_auto_scrap" && outcome.scrappedSpares === 0) {
+      return res.status(200).json({
+        ok: true,
+        season: profile.season,
+        mode: outcome.mode,
+        ...(outcome.rarity ? { rarity: outcome.rarity } : {}),
+        tokensEarned: 0,
+        scrappedSpares: 0,
+        scrappedCards: 0,
+        draftTokens: profile.draftTokens,
+        autoScrapDuplicates: profile.autoScrapDuplicates,
+      });
+    }
+
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt,
+      { expectedDraftTokens: profile.draftTokens }
+    );
+
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please refresh and retry.",
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      season: outcome.nextProfile.season,
+      mode: outcome.mode,
+      ...(outcome.rarity ? { rarity: outcome.rarity } : {}),
+      tokensEarned: outcome.tokensEarned,
+      scrappedSpares: outcome.scrappedSpares,
+      scrappedCards: outcome.scrappedCards,
+      draftTokens: outcome.draftTokens,
+      autoScrapDuplicates: outcome.autoScrapDuplicates,
+    });
+  } catch (err) {
+    const status = Number(err?.status) || 500;
+    return res.status(status).json({
+      ok: false,
+      code: err?.code || "SCRAP_ERROR",
+      error: err?.message || "Failed to update Duplicate Vault.",
+    });
+  }
+}
+
+async function handleCraft(req, res, body) {
+  // Note: body.playerId is the AFL card ID to craft, so resolve the account ID
+  // from x-arcade-player-id header or body.userId / body.accountPlayerId.
+  const accountId = String(
+    req.headers?.["x-arcade-player-id"] ||
+      req.headers?.["X-Arcade-Player-Id"] ||
+      body?.userId ||
+      body?.accountPlayerId ||
+      req.query?.userId ||
+      ""
+  ).trim();
+
+  const gate = requireCardsFeatureAccess(req, res, accountId);
+  if (!gate.allowed) return;
+
+  const cardId = String(body?.playerId || body?.cardId || "").trim();
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+
+  try {
+    const supabase = getServerSupabase();
+    const { rawUpdatedAt, profile } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      season
+    );
+
+    const outcome = craftCardOnProfile(profile, { cardId });
+
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt,
+      {
+        minDraftTokens: outcome.tokensSpent,
+        expectedDraftTokens: profile.draftTokens,
+        requireUnownedCardId: outcome.card.id,
+      }
+    );
+
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please refresh and retry.",
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      season: outcome.nextProfile.season,
+      card: outcome.card,
+      collectionEntry: outcome.collectionEntry,
+      tokensSpent: outcome.tokensSpent,
+      draftTokens: outcome.draftTokens,
+    });
+  } catch (err) {
+    const status = Number(err?.status) || 500;
+    return res.status(status).json({
+      ok: false,
+      code: err?.code || "CRAFT_CARD_ERROR",
+      error: err?.message || "Failed to craft player card.",
+    });
+  }
+}
+
+async function handleShowcase(req, res, body) {
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.userId || body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+
+  try {
+    const supabase = getServerSupabase();
+    const { rawUpdatedAt, profile } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      season
+    );
+
+    const outcome = updateShowcaseOnProfile(profile, {
+      playerIds: body?.playerIds ?? body?.pinnedShowcase,
+    });
+
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt
+    );
+
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please refresh and retry.",
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      season: outcome.nextProfile.season,
+      pinnedShowcase: outcome.pinnedShowcase,
+    });
+  } catch (err) {
+    const status = Number(err?.status) || 500;
+    return res.status(status).json({
+      ok: false,
+      code: err?.code || "SHOWCASE_ERROR",
+      error: err?.message || "Failed to update pinned showcase.",
+    });
+  }
+}
+
+async function handleLoyaltyClaim(req, res, body) {
+  const gate = requireCardsFeatureAccess(req, res);
+  if (!gate.allowed) return;
+
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+
+  try {
+    const supabase = getServerSupabase();
+    const { rawUpdatedAt, profile } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      season
+    );
+
+    let history = {
+      preLaunchXp: body?.preLaunchXp,
+      level: body?.level,
+      podiums: body?.podiums,
+      cleanSweeps: body?.cleanSweeps,
+      achievements: body?.achievements,
+      favouriteClub: body?.favouriteClub,
+    };
+
+    if (history.preLaunchXp === undefined || history.preLaunchXp === null) {
+      const derived = await deriveUserArcadeStatsFromSupabase(
+        supabase,
+        gate.playerId
+      );
+      history = {
+        preLaunchXp: derived.totalXp,
+        level: history.level ?? derived.level,
+        podiums: history.podiums ?? derived.podiumsCount,
+        cleanSweeps: history.cleanSweeps ?? derived.cleanSweeps,
+        achievements: Array.isArray(history.achievements)
+          ? history.achievements
+          : [],
+        favouriteClub: history.favouriteClub || "",
+      };
+    }
+
+    const outcome = claimLoyaltyOnProfile(profile, history);
+
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt,
+      {
+        requireLoyaltyUnclaimed: true,
+      }
+    );
+
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "LOYALTY_ALREADY_CLAIMED",
+        error:
+          "Loyalty claim conflicted with a concurrent update or was already claimed.",
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      season: outcome.nextProfile.season,
+      loyaltyGrantVersion: outcome.loyaltyGrantVersion,
+      tierBand: outcome.tierBand,
+      level: outcome.level,
+      preLaunchXp: outcome.preLaunchXp,
+      grantedPacks: outcome.grantedPacks,
+      tokensGranted: outcome.tokensGranted,
+      draftTokens: outcome.draftTokens,
+      kickers: outcome.kickers,
+      badge: outcome.badge,
+      badges: outcome.badges,
+      unopenedPacksCount: outcome.nextProfile.unopenedPacks.length,
+    });
+  } catch (err) {
+    const status = Number(err?.status) || 500;
+    return res.status(status).json({
+      ok: false,
+      code: err?.code || "LOYALTY_CLAIM_ERROR",
+      error: err?.message || "Failed to claim Founding Collector loyalty bundle.",
+    });
+  }
+}
+
+async function handleProgressionSync(req, res, body) {
+  const playerId = String(
+    extractRequestPlayerId(req) || body?.userId || ""
+  ).trim();
+
+  // Live-player safety: silently no-op for non-test users (never 403)
+  if (!playerId || !isCardsEnabledForUser(playerId)) {
+    return res.status(200).json({
+      ok: true,
+      skipped: true,
+      grantedPacks: [],
+    });
+  }
+
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+  const dateKey =
+    typeof body?.dateKey === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(body.dateKey.trim())
+      ? body.dateKey.trim()
+      : getMelbourneDateKey();
+
+  try {
+    const supabase = getServerSupabase();
+
+    const needsDerived =
+      body?.gamesCompletedToday === undefined ||
+      (body?.newLevel === undefined && body?.level === undefined);
+
+    const derived = needsDerived
+      ? await deriveUserArcadeStatsFromSupabase(supabase, playerId, dateKey)
+      : null;
+
+    const event = {
+      dateKey,
+      gamesCompletedToday:
+        body?.gamesCompletedToday !== undefined
+          ? body.gamesCompletedToday
+          : derived?.gamesCompletedToday || 0,
+      cleanSweepToday:
+        body?.cleanSweepToday !== undefined
+          ? Boolean(body.cleanSweepToday)
+          : Boolean(derived?.cleanSweepToday),
+      oldLevel: body?.oldLevel,
+      newLevel:
+        body?.newLevel !== undefined
+          ? body.newLevel
+          : body?.level !== undefined
+            ? body.level
+            : derived?.level || 0,
+      initializeBaseline: Boolean(body?.initializeBaseline),
+      podiums: Array.isArray(body?.podiums)
+        ? body.podiums
+        : derived?.podiumEvents || [],
+      achievements: Array.isArray(body?.achievements) ? body.achievements : [],
+    };
+
+    const MAX_RETRIES = 3;
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
+      const { rawUpdatedAt, profile } = await loadCardProfile(
+        supabase,
+        playerId,
+        season
+      );
+
+      const outcome = applyProgressionGrantsOnProfile(profile, event);
+      if (!outcome.changed) {
+        return res.status(200).json({
+          ok: true,
+          skipped: false,
+          dateKey: outcome.dateKey,
+          grantedPacks: [],
+          unopenedPacksCount: profile.unopenedPacks.length,
+        });
+      }
+
+      const saved = await saveCardProfileAtomic(
+        supabase,
+        outcome.nextProfile,
+        rawUpdatedAt
+      );
+
+      if (saved.ok) {
+        return res.status(200).json({
+          ok: true,
+          skipped: false,
+          dateKey: outcome.dateKey,
+          grantedPacks: outcome.grantedPacks,
+          unopenedPacksCount: outcome.nextProfile.unopenedPacks.length,
+        });
+      }
+
+      if (!saved.conflict) break;
+    }
+
+    return res.status(409).json({
+      ok: false,
+      code: "PROGRESSION_SYNC_CONFLICT",
+      error: "Concurrent progression update conflict. Please retry.",
+    });
+  } catch (err) {
+    const status = Number(err?.status) || 500;
+    return res.status(status).json({
+      ok: false,
+      code: err?.code || "PROGRESSION_SYNC_ERROR",
+      error: err?.message || "Failed to sync progression packs.",
+    });
+  }
+}
+
+const ACTION_ROUTES = {
+  "packs/open": handleOpenPack,
+  open: handleOpenPack,
+  "packs/buy-club": handleBuyClubPack,
+  "buy-club": handleBuyClubPack,
+  "collection/scrap": handleScrap,
+  scrap: handleScrap,
+  "collection/craft": handleCraft,
+  craft: handleCraft,
+  "collection/showcase": handleShowcase,
+  showcase: handleShowcase,
+  "loyalty/claim": handleLoyaltyClaim,
+  claim: handleLoyaltyClaim,
+  "progression/sync-packs": handleProgressionSync,
+  "sync-packs": handleProgressionSync,
+};
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ ok: false, error: "Method not allowed" });
+  }
+
+  let body;
+  try {
+    body = parseJsonBody(req);
+  } catch {
+    return res.status(400).json({ ok: false, error: "Invalid JSON payload" });
+  }
+
+  const action = resolveCardsAction(req, body);
+  const routeHandler = ACTION_ROUTES[action];
+
+  if (!routeHandler) {
+    return res.status(404).json({
+      ok: false,
+      code: "UNKNOWN_CARDS_ACTION",
+      error: `Unknown cards API action: "${action || "(empty)"}".`,
+    });
+  }
+
+  return routeHandler(req, res, body);
+}

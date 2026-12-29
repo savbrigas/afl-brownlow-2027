@@ -845,7 +845,7 @@ export const arcadeService = {
       // to allowlisted test users; returns silent no-op for live players).
       if (typeof fetch === "function" && profile?.playerId) {
         try {
-          fetch("/api/progression/sync-packs", {
+          fetch("/api/cards/progression/sync-packs", {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
