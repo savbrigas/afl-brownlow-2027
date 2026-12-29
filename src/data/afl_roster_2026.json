@@ -436,21 +436,21 @@
       "rarity": "legendary"
     },
     {
-      "id": "afl_2026_ashcroft_will",
-      "name": "Will Ashcroft",
-      "club": "BRL",
-      "guernsey": 8,
-      "pos": "MID",
-      "ovr": 92,
-      "rarity": "legendary"
-    },
-    {
       "id": "afl_2026_mccluggage_hugh",
       "name": "Hugh McCluggage",
       "club": "BRL",
       "guernsey": 6,
       "pos": "MID",
-      "ovr": 89,
+      "ovr": 90,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_ashcroft_will",
+      "name": "Will Ashcroft",
+      "club": "BRL",
+      "guernsey": 8,
+      "pos": "MID",
+      "ovr": 90,
       "rarity": "epic"
     },
     {
@@ -459,7 +459,7 @@
       "club": "BRL",
       "guernsey": 5,
       "pos": "MID",
-      "ovr": 88,
+      "ovr": 89,
       "rarity": "epic"
     },
     {
@@ -468,7 +468,7 @@
       "club": "BRL",
       "guernsey": 33,
       "pos": "FWD",
-      "ovr": 88,
+      "ovr": 89,
       "rarity": "epic"
     },
     {
@@ -477,7 +477,7 @@
       "club": "BRL",
       "guernsey": 7,
       "pos": "DEF",
-      "ovr": 86,
+      "ovr": 87,
       "rarity": "epic"
     },
     {
@@ -855,7 +855,7 @@
       "club": "CAR",
       "guernsey": 29,
       "pos": "MID",
-      "ovr": 89,
+      "ovr": 90,
       "rarity": "epic"
     },
     {
@@ -882,7 +882,7 @@
       "club": "CAR",
       "guernsey": 10,
       "pos": "FWD",
-      "ovr": 85,
+      "ovr": 86,
       "rarity": "epic"
     },
     {
@@ -2281,15 +2281,6 @@
       "rarity": "common"
     },
     {
-      "id": "afl_2026_brayshaw_andrew",
-      "name": "Andrew Brayshaw",
-      "club": "FRE",
-      "guernsey": 8,
-      "pos": "MID",
-      "ovr": 93,
-      "rarity": "legendary"
-    },
-    {
       "id": "afl_2026_serong_caleb",
       "name": "Caleb Serong",
       "club": "FRE",
@@ -2299,13 +2290,22 @@
       "rarity": "legendary"
     },
     {
+      "id": "afl_2026_brayshaw_andrew",
+      "name": "Andrew Brayshaw",
+      "club": "FRE",
+      "guernsey": 8,
+      "pos": "MID",
+      "ovr": 92,
+      "rarity": "legendary"
+    },
+    {
       "id": "afl_2026_jackson_luke",
       "name": "Luke Jackson",
       "club": "FRE",
       "guernsey": 9,
       "pos": "RUCK",
-      "ovr": 90,
-      "rarity": "epic"
+      "ovr": 92,
+      "rarity": "legendary"
     },
     {
       "id": "afl_2026_bolton_shai",
@@ -2695,12 +2695,21 @@
       "rarity": "common"
     },
     {
+      "id": "afl_2026_petracca_christian",
+      "name": "Christian Petracca",
+      "club": "GCS",
+      "guernsey": 3,
+      "pos": "MID",
+      "ovr": 93,
+      "rarity": "legendary"
+    },
+    {
       "id": "afl_2026_rowell_matt",
       "name": "Matt Rowell",
       "club": "GCS",
       "guernsey": 18,
       "pos": "MID",
-      "ovr": 94,
+      "ovr": 93,
       "rarity": "legendary"
     },
     {
@@ -2713,21 +2722,12 @@
       "rarity": "legendary"
     },
     {
-      "id": "afl_2026_petracca_christian",
-      "name": "Christian Petracca",
-      "club": "GCS",
-      "guernsey": 3,
-      "pos": "MID",
-      "ovr": 91,
-      "rarity": "epic"
-    },
-    {
       "id": "afl_2026_miller_touk",
       "name": "Touk Miller",
       "club": "GCS",
       "guernsey": 11,
       "pos": "MID",
-      "ovr": 89,
+      "ovr": 90,
       "rarity": "epic"
     },
     {
@@ -2736,7 +2736,7 @@
       "club": "GCS",
       "guernsey": 2,
       "pos": "DEF",
-      "ovr": 87,
+      "ovr": 88,
       "rarity": "epic"
     },
     {
@@ -3136,6 +3136,15 @@
       "rarity": "legendary"
     },
     {
+      "id": "afl_2026_cameron_jeremy",
+      "name": "Jeremy Cameron",
+      "club": "GEE",
+      "guernsey": 5,
+      "pos": "FWD",
+      "ovr": 92,
+      "rarity": "legendary"
+    },
+    {
       "id": "afl_2026_greene_toby",
       "name": "Toby Greene",
       "club": "GEE",
@@ -3145,11 +3154,11 @@
       "rarity": "legendary"
     },
     {
-      "id": "afl_2026_cameron_jeremy",
-      "name": "Jeremy Cameron",
+      "id": "afl_2026_holmes_max",
+      "name": "Max Holmes",
       "club": "GEE",
-      "guernsey": 5,
-      "pos": "FWD",
+      "guernsey": 9,
+      "pos": "MID",
       "ovr": 90,
       "rarity": "epic"
     },
@@ -3160,15 +3169,6 @@
       "guernsey": 35,
       "pos": "FWD",
       "ovr": 90,
-      "rarity": "epic"
-    },
-    {
-      "id": "afl_2026_holmes_max",
-      "name": "Max Holmes",
-      "club": "GEE",
-      "guernsey": 9,
-      "pos": "MID",
-      "ovr": 89,
       "rarity": "epic"
     },
     {
@@ -3591,7 +3591,7 @@
       "club": "GWS",
       "guernsey": 17,
       "pos": "MID",
-      "ovr": 88,
+      "ovr": 89,
       "rarity": "epic"
     },
     {
@@ -3991,21 +3991,21 @@
       "rarity": "legendary"
     },
     {
-      "id": "afl_2026_merrett_zach",
-      "name": "Zach Merrett",
-      "club": "HAW",
-      "guernsey": 7,
-      "pos": "MID",
-      "ovr": 92,
-      "rarity": "legendary"
-    },
-    {
       "id": "afl_2026_gunston_jack",
       "name": "Jack Gunston",
       "club": "HAW",
       "guernsey": 19,
       "pos": "FWD",
-      "ovr": 89,
+      "ovr": 90,
+      "rarity": "epic"
+    },
+    {
+      "id": "afl_2026_merrett_zach",
+      "name": "Zach Merrett",
+      "club": "HAW",
+      "guernsey": 7,
+      "pos": "MID",
+      "ovr": 90,
       "rarity": "epic"
     },
     {
@@ -4419,8 +4419,8 @@
       "club": "MEL",
       "guernsey": 36,
       "pos": "FWD",
-      "ovr": 92,
-      "rarity": "legendary"
+      "ovr": 91,
+      "rarity": "epic"
     },
     {
       "id": "afl_2026_steele_jack",
@@ -4428,7 +4428,7 @@
       "club": "MEL",
       "guernsey": 9,
       "pos": "MID",
-      "ovr": 88,
+      "ovr": 89,
       "rarity": "epic"
     },
     {
@@ -4887,7 +4887,7 @@
       "club": "NTH",
       "guernsey": 3,
       "pos": "MID",
-      "ovr": 89,
+      "ovr": 90,
       "rarity": "epic"
     },
     {
@@ -4896,7 +4896,7 @@
       "club": "NTH",
       "guernsey": 9,
       "pos": "MID",
-      "ovr": 89,
+      "ovr": 90,
       "rarity": "epic"
     },
     {
@@ -5346,7 +5346,7 @@
       "club": "PTA",
       "guernsey": 18,
       "pos": "FWD",
-      "ovr": 89,
+      "ovr": 90,
       "rarity": "epic"
     },
     {
@@ -5355,7 +5355,7 @@
       "club": "PTA",
       "guernsey": 1,
       "pos": "MID",
-      "ovr": 87,
+      "ovr": 88,
       "rarity": "epic"
     },
     {
@@ -6291,7 +6291,7 @@
       "club": "STK",
       "guernsey": 7,
       "pos": "DEF",
-      "ovr": 93,
+      "ovr": 92,
       "rarity": "legendary"
     },
     {
@@ -6300,7 +6300,7 @@
       "club": "STK",
       "guernsey": 6,
       "pos": "MID",
-      "ovr": 89,
+      "ovr": 90,
       "rarity": "epic"
     },
     {
@@ -6309,7 +6309,7 @@
       "club": "STK",
       "guernsey": 35,
       "pos": "DEF",
-      "ovr": 88,
+      "ovr": 89,
       "rarity": "epic"
     },
     {
@@ -6718,15 +6718,6 @@
       "rarity": "common"
     },
     {
-      "id": "afl_2026_grundy_brodie",
-      "name": "Brodie Grundy",
-      "club": "SYD",
-      "guernsey": 4,
-      "pos": "RUCK",
-      "ovr": 93,
-      "rarity": "legendary"
-    },
-    {
       "id": "afl_2026_heeney_isaac",
       "name": "Isaac Heeney",
       "club": "SYD",
@@ -6736,12 +6727,21 @@
       "rarity": "legendary"
     },
     {
+      "id": "afl_2026_grundy_brodie",
+      "name": "Brodie Grundy",
+      "club": "SYD",
+      "guernsey": 4,
+      "pos": "RUCK",
+      "ovr": 92,
+      "rarity": "legendary"
+    },
+    {
       "id": "afl_2026_warner_chad",
       "name": "Chad Warner",
       "club": "SYD",
       "guernsey": 1,
       "pos": "FWD",
-      "ovr": 90,
+      "ovr": 91,
       "rarity": "epic"
     },
     {
@@ -6750,7 +6750,7 @@
       "club": "SYD",
       "guernsey": 21,
       "pos": "MID",
-      "ovr": 90,
+      "ovr": 91,
       "rarity": "epic"
     },
     {
@@ -7146,7 +7146,7 @@
       "club": "WBD",
       "guernsey": 20,
       "pos": "MID",
-      "ovr": 90,
+      "ovr": 91,
       "rarity": "epic"
     },
     {
@@ -7155,7 +7155,7 @@
       "club": "WBD",
       "guernsey": 21,
       "pos": "MID",
-      "ovr": 89,
+      "ovr": 90,
       "rarity": "epic"
     },
     {

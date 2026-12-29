@@ -14,7 +14,7 @@
  *   - Uncommon  (70–77): ~25%
  *   - Rare      (78–84): ~15%
  *   - Epic      (85–91): ~7%
- *   - Legendary (92–94): ~3% (strictly max 2 per club)
+ *   - Legendary (92–94): ~3% (pure league-wide talent, no per-club cap)
  */
 
 import fs from "node:fs";
@@ -31,7 +31,6 @@ const OUTPUT_PATH = path.join(ROOT, "src", "data", "afl_roster_2026.json");
 const SEASON = "2026";
 const MAX_BASE_OVR = 94;
 const MIN_BASE_OVR = 55;
-const MAX_LEGENDARIES_PER_CLUB = 2;
 
 const OFFICIAL_18_CLUBS = new Set([
   "ADE",
@@ -240,33 +239,24 @@ function buildScoredPlayers() {
 
 function assignTiersAndOvr(sortedPlayers) {
   const total = sortedPlayers.length;
-  const targetLeg = Math.round(total * 0.028); // ~25 (~2.8% -> ~3%, max 2 per club)
+  const targetLeg = Math.round(total * 0.028); // ~25 (~2.8% -> ~3%, pure league-wide talent)
   const targetEpic = Math.round(total * 0.07); // ~7%
   const targetRare = Math.round(total * 0.15); // ~15%
   const targetUncommon = Math.round(total * 0.25); // ~25%
 
-  // Step 1: Select Legendaries (~3%, strictly max 2 per club)
-  const legSet = new Set();
-  const legByClub = {};
-  for (const pl of sortedPlayers) {
-    if (legSet.size >= targetLeg) break;
-    const cCount = legByClub[pl.club] || 0;
-    if (cCount >= MAX_LEGENDARIES_PER_CLUB) continue;
-    legSet.add(pl);
-    legByClub[pl.club] = cCount + 1;
-  }
-
-  // Step 2: Partition remaining players into Epic -> Rare -> Uncommon -> Common
-  const remaining = sortedPlayers.filter((pl) => !legSet.has(pl));
-  const legendaryList = sortedPlayers.filter((pl) => legSet.has(pl));
-  const epicList = remaining.slice(0, targetEpic);
-  const rareList = remaining.slice(targetEpic, targetEpic + targetRare);
-  const uncommonList = remaining.slice(
-    targetEpic + targetRare,
-    targetEpic + targetRare + targetUncommon
+  // Partition purely by league-wide talent score (no per-club cap)
+  const legendaryList = sortedPlayers.slice(0, targetLeg);
+  const epicList = sortedPlayers.slice(targetLeg, targetLeg + targetEpic);
+  const rareList = sortedPlayers.slice(
+    targetLeg + targetEpic,
+    targetLeg + targetEpic + targetRare
   );
-  const commonList = remaining.slice(
-    targetEpic + targetRare + targetUncommon
+  const uncommonList = sortedPlayers.slice(
+    targetLeg + targetEpic + targetRare,
+    targetLeg + targetEpic + targetRare + targetUncommon
+  );
+  const commonList = sortedPlayers.slice(
+    targetLeg + targetEpic + targetRare + targetUncommon
   );
 
   // Map each tier smoothly across its exact OVR range (highest composite -> top of range)
