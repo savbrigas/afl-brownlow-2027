@@ -13,8 +13,28 @@ const DEFAULT_TEST_USER_IDS = "crew:Gunners,crew:Jarrod";
 const DEFAULT_TEST_NICKNAMES = "jarrod";
 
 const NICKNAME_CACHE_TTL_MS = 5 * 60 * 1000;
+const NICKNAME_EMPTY_RETRY_MS = 15 * 1000;
 let cachedNicknamePlayerIds = new Set();
 let cachedNicknameFetchedAt = 0;
+
+function matchesAllowlistedNickname(rawName, targetNames) {
+  const n = String(rawName || "")
+    .trim()
+    .toLowerCase();
+  if (!n || !targetNames || targetNames.size === 0) return false;
+  if (targetNames.has(n)) return true;
+  for (const t of targetNames) {
+    if (
+      n.startsWith(`${t} `) ||
+      n.startsWith(`${t}_`) ||
+      n.startsWith(`${t}-`) ||
+      n.startsWith(`${t}.`)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function parseBoolEnv(val, defaultValue = false) {
   if (val === undefined || val === null || String(val).trim() === "") {
@@ -59,10 +79,15 @@ export function getCardsFeatureConfig(env = process.env) {
     env?.CARDS_TEST_USER_IDS,
     DEFAULT_TEST_USER_IDS
   );
+  const testNicknames = parseLowerSetEnv(
+    env?.CARDS_TEST_NICKNAMES,
+    DEFAULT_TEST_NICKNAMES
+  );
   return {
     enabled,
     publicRollout,
     testUserIds,
+    testNicknames,
   };
 }
 
@@ -76,12 +101,13 @@ export async function ensureTestNicknameAllowlistHydrated(
 ) {
   const cfg = getCardsFeatureConfig(env);
   if (!cfg.enabled || cfg.publicRollout || !supabase) return;
-  if (Date.now() - cachedNicknameFetchedAt < NICKNAME_CACHE_TTL_MS) return;
+  const ttl =
+    cachedNicknamePlayerIds.size > 0
+      ? NICKNAME_CACHE_TTL_MS
+      : NICKNAME_EMPTY_RETRY_MS;
+  if (Date.now() - cachedNicknameFetchedAt < ttl) return;
 
-  const targetNames = parseLowerSetEnv(
-    env?.CARDS_TEST_NICKNAMES,
-    DEFAULT_TEST_NICKNAMES
-  );
+  const targetNames = cfg.testNicknames;
   if (targetNames.size === 0) {
     cachedNicknamePlayerIds = new Set();
     cachedNicknameFetchedAt = Date.now();
@@ -105,9 +131,9 @@ export async function ensureTestNicknameAllowlistHydrated(
         ? theme.arcadeRows
         : {};
     for (const r of Object.values(arcadeRowsObj)) {
-      const nick = String(r?.nickname || "").trim().toLowerCase();
-      const pid = String(r?.player_id || "").trim().toLowerCase();
-      if (nick && pid && targetNames.has(nick)) {
+      const nick = r?.nickname || "";
+      const pid = String(r?.player_id || r?.playerId || "").trim().toLowerCase();
+      if (pid && matchesAllowlistedNickname(nick, targetNames)) {
         resolved.add(pid);
       }
     }
@@ -115,9 +141,9 @@ export async function ensureTestNicknameAllowlistHydrated(
     // Legacy array format if ever present
     const scores = Array.isArray(theme.arcadeScores) ? theme.arcadeScores : [];
     for (const s of scores) {
-      const nick = String(s?.nickname || "").trim().toLowerCase();
-      const pid = String(s?.player_id || "").trim().toLowerCase();
-      if (nick && pid && targetNames.has(nick)) {
+      const nick = s?.nickname || "";
+      const pid = String(s?.player_id || s?.playerId || "").trim().toLowerCase();
+      if (pid && matchesAllowlistedNickname(nick, targetNames)) {
         resolved.add(pid);
       }
     }
@@ -128,9 +154,11 @@ export async function ensureTestNicknameAllowlistHydrated(
         ? theme.arcadeAccounts
         : {};
     for (const [key, acc] of Object.entries(accounts)) {
-      const nick = String(acc?.nickname || "").trim().toLowerCase();
-      const pid = String(acc?.playerId || key || "").trim().toLowerCase();
-      if (nick && pid && targetNames.has(nick)) {
+      const nick = acc?.nickname || "";
+      const pid = String(acc?.playerId || acc?.player_id || key || "")
+        .trim()
+        .toLowerCase();
+      if (pid && matchesAllowlistedNickname(nick, targetNames)) {
         resolved.add(pid);
       }
     }
@@ -138,7 +166,7 @@ export async function ensureTestNicknameAllowlistHydrated(
     cachedNicknamePlayerIds = resolved;
     cachedNicknameFetchedAt = Date.now();
   } catch {
-    // Non-fatal: static testUserIds still work
+    // Non-fatal: static testUserIds & request nickname header still work
   }
 }
 
@@ -155,7 +183,24 @@ export function extractRequestPlayerId(req) {
   return String(headerId || bodyId || queryId || "").trim();
 }
 
-export function isCardsEnabledForUser(playerId, env = process.env) {
+export function extractRequestNickname(req) {
+  if (!req) return "";
+  const headerNick =
+    req.headers?.["x-arcade-player-nickname"] ||
+    req.headers?.["X-Arcade-Player-Nickname"] ||
+    "";
+  const bodyNick =
+    req.body && typeof req.body === "object" ? req.body.nickname || "" : "";
+  const queryNick =
+    req.query && typeof req.query === "object" ? req.query.nickname || "" : "";
+  return String(headerNick || bodyNick || queryNick || "").trim();
+}
+
+export function isCardsEnabledForUser(
+  playerId,
+  env = process.env,
+  nickname = ""
+) {
   const cfg = getCardsFeatureConfig(env);
   if (!cfg.enabled) return false;
   if (cfg.publicRollout) return true;
@@ -165,6 +210,9 @@ export function isCardsEnabledForUser(playerId, env = process.env) {
   const lower = pid.toLowerCase();
   for (const allowedId of cfg.testUserIds) {
     if (allowedId.toLowerCase() === lower) return true;
+  }
+  if (nickname && matchesAllowlistedNickname(nickname, cfg.testNicknames)) {
+    return true;
   }
   if (env === process.env && cachedNicknamePlayerIds.has(lower)) {
     return true;
@@ -185,7 +233,8 @@ export function requireCardsFeatureAccess(
   const playerId = String(
     explicitPlayerId || extractRequestPlayerId(req) || ""
   ).trim();
-  const allowed = isCardsEnabledForUser(playerId, env);
+  const nickname = extractRequestNickname(req);
+  const allowed = isCardsEnabledForUser(playerId, env, nickname);
 
   if (!allowed) {
     const payload = {

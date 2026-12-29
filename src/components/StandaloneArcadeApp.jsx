@@ -48,6 +48,7 @@ import {
   fetchCardsSummary,
   getClubSwatch,
   getCollectionFlair,
+  setCardsRequestNickname,
 } from "../lib/cardsService";
 import { PackQueuePill } from "./cards/PackQueuePill";
 
@@ -475,23 +476,30 @@ export function StandaloneArcadeApp() {
     }
   }, [cardsEnabled, collectionView]);
 
-  const refreshCardsSummary = useCallback(async (pid) => {
-    const targetId = String(pid || "").trim();
-    if (!targetId) {
-      setCardsEnabled(false);
-      setCardsSummary(null);
-      return null;
-    }
-    const res = await fetchCardsSummary(targetId);
-    setCardsEnabled(Boolean(res.enabled));
-    setCardsSummary(res.enabled ? res.summary : null);
-    return res.enabled ? res.summary : null;
-  }, []);
+  const myNickname = profile?.nickname || "";
+
+  const refreshCardsSummary = useCallback(
+    async (pid, nick = myNickname) => {
+      const targetId = String(pid || "").trim();
+      setCardsRequestNickname(nick || "");
+      if (!targetId) {
+        setCardsEnabled(false);
+        setCardsSummary(null);
+        return null;
+      }
+      const res = await fetchCardsSummary(targetId, nick || "");
+      setCardsEnabled(Boolean(res.enabled));
+      setCardsSummary(res.enabled ? res.summary : null);
+      return res.enabled ? res.summary : null;
+    },
+    [myNickname]
+  );
 
   useEffect(() => {
+    setCardsRequestNickname(myNickname);
     if (!myPlayerId) return undefined;
     let active = true;
-    fetchCardsSummary(myPlayerId).then((res) => {
+    fetchCardsSummary(myPlayerId, myNickname).then((res) => {
       if (!active) return;
       setCardsEnabled(Boolean(res.enabled));
       setCardsSummary(res.enabled ? res.summary : null);
@@ -499,7 +507,7 @@ export function StandaloneArcadeApp() {
     return () => {
       active = false;
     };
-  }, [myPlayerId, syncRevision]);
+  }, [myPlayerId, myNickname, syncRevision]);
 
   const activeCardsEnabled = Boolean(myPlayerId && cardsEnabled);
   const activeCardsSummary = myPlayerId ? cardsSummary : null;

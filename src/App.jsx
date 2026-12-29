@@ -73,6 +73,11 @@ const ActivityDrawer = lazy(() =>
     default: m.ActivityDrawer,
   }))
 );
+const ArcadeSyncPanel = lazy(() =>
+  import("./components/arcade/ArcadeSyncPanel").then((m) => ({
+    default: m.ArcadeSyncPanel,
+  }))
+);
 const ClubModal = lazy(() =>
   import("./components/ClubModal").then((m) => ({ default: m.ClubModal }))
 );
@@ -192,6 +197,7 @@ function BrownlowApp() {
   const [bootCache] = useState(() => dataService.readCachedBootstrap());
   const [verifiedPin, setVerifiedPin] = useState(readVerifiedCrewPin);
   const [arcadeRows, setArcadeRows] = useState([]);
+  const [arcadeSyncOpen, setArcadeSyncOpen] = useState(false);
 
   const [loading, setLoading] = useState(() => !bootCache);
   const [currentSeat, setCurrentSeat] = useState(
@@ -2122,8 +2128,72 @@ function BrownlowApp() {
                     isPublicMode={false}
                     onSaveArcadeResult={handleSaveArcadeResult}
                     onOpenPlayer={handleOpenPlayer}
+                    onOpenSync={() => setArcadeSyncOpen(true)}
                     onToast={addToast}
                   />
+                )}
+
+                {arcadeSyncOpen && (
+                  <div
+                    className="ov"
+                    style={{ zIndex: 1300 }}
+                    onClick={(e) => {
+                      if (e.target === e.currentTarget) setArcadeSyncOpen(false);
+                    }}
+                  >
+                    <div
+                      className="mod mod-mob-sheet"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label="Sync Account to Footy Daily Arcade"
+                      style={{ maxWidth: 480, width: "100%" }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 10,
+                          marginBottom: 12,
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: 16, fontWeight: 900 }}>
+                            🔄 Sync to Footy Daily Arcade
+                          </div>
+                          <div className="sub" style={{ fontSize: 12 }}>
+                            Carry your{" "}
+                            <strong>{currentSeat || CONFIG.USERS[0]}</strong>{" "}
+                            progress &amp; My Collection across devices
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setArcadeSyncOpen(false)}
+                          aria-label="Close"
+                        >
+                          &times;
+                        </button>
+                      </div>
+                      <Suspense
+                        fallback={
+                          <div className="sub" style={{ padding: "18px 0" }}>
+                            Loading sync tools…
+                          </div>
+                        }
+                      >
+                        <ArcadeSyncPanel
+                          profile={getCrewArcadeProfile(
+                            currentSeat || CONFIG.USERS[0],
+                            currentFavClub
+                          )}
+                          defaultMode="setup"
+                          onToast={addToast}
+                        />
+                      </Suspense>
+                    </div>
+                  </div>
                 )}
 
                 {activeTab === "admin" && isAdmin && (

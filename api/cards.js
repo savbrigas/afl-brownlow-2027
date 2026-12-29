@@ -1,6 +1,7 @@
 import { getServerSupabase } from "./_pushHelper.js";
 import {
   ensureTestNicknameAllowlistHydrated,
+  extractRequestNickname,
   extractRequestPlayerId,
   isCardsEnabledForUser,
   requireCardsFeatureAccess,
@@ -520,8 +521,10 @@ async function handleProgressionSync(req, res, body) {
     extractRequestPlayerId(req) || body?.userId || ""
   ).trim();
 
+  const nickname = extractRequestNickname(req);
+
   // Live-player safety: silently no-op for non-test users (never 403)
-  if (!playerId || !isCardsEnabledForUser(playerId)) {
+  if (!playerId || !isCardsEnabledForUser(playerId, process.env, nickname)) {
     return res.status(200).json({
       ok: true,
       skipped: true,

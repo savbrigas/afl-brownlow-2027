@@ -146,21 +146,37 @@ export function getClubSwatch(code) {
   );
 }
 
+let activeCardsNickname = "";
+
+export function setCardsRequestNickname(nickname = "") {
+  activeCardsNickname = String(nickname || "").trim();
+}
+
+function buildCardsHeaders(playerId, extra = {}) {
+  const headers = {
+    "x-arcade-player-id": String(playerId || "").trim(),
+    ...extra,
+  };
+  if (activeCardsNickname) {
+    headers["x-arcade-player-nickname"] = activeCardsNickname;
+  }
+  return headers;
+}
+
 /**
  * Fetches GET /api/cards/summary.
  * Returns { enabled: false } cleanly on 403 CARDS_FEATURE_DISABLED so live
  * players outside the feature gate never see errors or Phase 1 UI.
  */
-export async function fetchCardsSummary(playerId) {
+export async function fetchCardsSummary(playerId, nickname = "") {
   const pid = String(playerId || "").trim();
   if (!pid) return { enabled: false, summary: null };
+  if (nickname) setCardsRequestNickname(nickname);
 
   try {
     const resp = await fetch("/api/cards/summary", {
       method: "GET",
-      headers: {
-        "x-arcade-player-id": pid,
-      },
+      headers: buildCardsHeaders(pid),
     });
     if (resp.status === 403) {
       return { enabled: false, summary: null };
@@ -181,10 +197,9 @@ export async function fetchCardsSummary(playerId) {
 export async function openQueuedPack(playerId, packId, { clubId = "" } = {}) {
   const resp = await fetch("/api/cards/open", {
     method: "POST",
-    headers: {
+    headers: buildCardsHeaders(playerId, {
       "Content-Type": "application/json",
-      "x-arcade-player-id": String(playerId || "").trim(),
-    },
+    }),
     body: JSON.stringify({
       packId,
       ...(clubId ? { clubId } : {}),
@@ -244,10 +259,9 @@ export async function claimFoundingCollector(playerId, history = {}) {
 
   const resp = await fetch("/api/cards/loyalty-claim", {
     method: "POST",
-    headers: {
+    headers: buildCardsHeaders(playerId, {
       "Content-Type": "application/json",
-      "x-arcade-player-id": String(playerId || "").trim(),
-    },
+    }),
     body: JSON.stringify(payload),
   });
   const data = await resp.json().catch(() => ({}));
@@ -275,10 +289,9 @@ export async function scrapDuplicates(
 
   const resp = await fetch("/api/cards/scrap", {
     method: "POST",
-    headers: {
+    headers: buildCardsHeaders(playerId, {
       "Content-Type": "application/json",
-      "x-arcade-player-id": String(playerId || "").trim(),
-    },
+    }),
     body: JSON.stringify(payload),
   });
   const data = await resp.json().catch(() => ({}));
@@ -297,10 +310,9 @@ export async function scrapDuplicates(
 export async function buyClubPack(playerId, { size, clubId } = {}) {
   const resp = await fetch("/api/cards/buy-club", {
     method: "POST",
-    headers: {
+    headers: buildCardsHeaders(playerId, {
       "Content-Type": "application/json",
-      "x-arcade-player-id": String(playerId || "").trim(),
-    },
+    }),
     body: JSON.stringify({ size, clubId }),
   });
   const data = await resp.json().catch(() => ({}));
@@ -319,10 +331,9 @@ export async function buyClubPack(playerId, { size, clubId } = {}) {
 export async function craftPlayerCard(accountPlayerId, cardId) {
   const resp = await fetch("/api/cards/craft", {
     method: "POST",
-    headers: {
+    headers: buildCardsHeaders(accountPlayerId, {
       "Content-Type": "application/json",
-      "x-arcade-player-id": String(accountPlayerId || "").trim(),
-    },
+    }),
     body: JSON.stringify({ playerId: cardId }),
   });
   const data = await resp.json().catch(() => ({}));
@@ -341,10 +352,9 @@ export async function craftPlayerCard(accountPlayerId, cardId) {
 export async function updatePinnedShowcase(accountPlayerId, playerIds = []) {
   const resp = await fetch("/api/cards/showcase", {
     method: "POST",
-    headers: {
+    headers: buildCardsHeaders(accountPlayerId, {
       "Content-Type": "application/json",
-      "x-arcade-player-id": String(accountPlayerId || "").trim(),
-    },
+    }),
     body: JSON.stringify({ playerIds }),
   });
   const data = await resp.json().catch(() => ({}));

@@ -656,7 +656,7 @@ export function DailyArcadeTab({
         )}
         onToggleRival={handleToggleRival}
         onEditProfile={isPublicMode ? onEditProfile : undefined}
-        onOpenSync={isPublicMode ? onOpenSync : undefined}
+        onOpenSync={onOpenSync || undefined}
         cardsEnabled={cardsEnabled}
         cardsSummary={cardsSummary}
         onOpenCardsBinder={onOpenCardsBinder}
@@ -1502,7 +1502,7 @@ export function DailyArcadeTab({
               ? ` · ${myProg.unlockedTierCount}🎖️`
               : ""}
           </button>
-          {isPublicMode && onOpenSync && (
+          {onOpenSync && (
             <button
               type="button"
               className="nyt-metric nyt-metric-btn"
