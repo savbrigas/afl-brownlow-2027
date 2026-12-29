@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { XP_REWARDS } from "../../lib/arcadeProgression";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
 import { shareResult } from "../../lib/arcadeShare";
 import { fireConfetti } from "../../lib/confetti";
@@ -150,23 +149,6 @@ export function ArcadePostGameModal({
           : comparison.prevPb
             ? `Prev: ${shortPbValue(comparison.prevPb.summary, comparison.prevPb.score)}`
             : "Best PB";
-
-  const projectedPodium =
-    !xpDelta?.isArchive &&
-    score > 0 &&
-    (comparison?.totalPlayersToday || 0) >= 2 &&
-    comparison?.dailyRank >= 1 &&
-    comparison?.dailyRank <= 3
-      ? {
-          medal:
-            comparison.dailyRank === 1
-              ? "🥇"
-              : comparison.dailyRank === 2
-                ? "🥈"
-                : "🥉",
-          xp: XP_REWARDS.dailyGamePodium[comparison.dailyRank - 1],
-        }
-      : null;
 
   const handleCopyShare = async () => {
     hapticTap(6);
@@ -410,13 +392,7 @@ export function ArcadePostGameModal({
                     {xpDelta.nextTier.xpToNextLevel.toLocaleString()} XP to Lvl{" "}
                     {xpDelta.nextTier.level + 1}
                   </span>
-                  {projectedPodium ? (
-                    <span className="arc-pg-podium-txt">
-                      {projectedPodium.medal} +{projectedPodium.xp} Podium pace
-                    </span>
-                  ) : (
-                    <span>{xpDelta.nextTier.totalXp.toLocaleString()} total</span>
-                  )}
+                  <span>{xpDelta.nextTier.totalXp.toLocaleString()} total</span>
                 </div>
 
                 {showXpDetail && xpDelta.items.length > 0 && (

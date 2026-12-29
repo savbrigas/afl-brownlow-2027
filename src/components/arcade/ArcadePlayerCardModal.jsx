@@ -451,6 +451,11 @@ export function ArcadePlayerCardModal({
                     </tr>
                   </tbody>
                 </table>
+                <div className="sub" style={{ fontSize: 11, marginTop: 6 }}>
+                  Podium XP &amp; crowns are awarded retrospectively after each
+                  day (midnight AEST/AEDT) or week (Sunday midnight) finishes —
+                  never on the spot.
+                </div>
               </div>
             </div>
           )}
