@@ -4058,6 +4058,161 @@
   }
 }
 
+/* =====================================================================
+   DESKTOP OPTIMIZATION (>= 1024px / >= 1280px) — Fuller View & Sizing
+   ===================================================================== */
+@media (min-width: 1024px) {
+  .app-shell.is-collection-mode .app-main {
+    max-width: 1440px;
+    padding: 24px 32px 44px;
+  }
+  .collection-page-shell {
+    max-width: 1380px;
+    border-radius: 22px;
+  }
+  .collection-page-head {
+    padding: 22px 28px 18px;
+  }
+  .collection-display-title {
+    font-size: 26px;
+  }
+  .cards-hub-tabs.is-fullpage.is-tile-grid.is-six-tabs {
+    padding: 14px 28px;
+    gap: 12px;
+  }
+  .cards-hub-tabs.is-tile-grid.is-six-tabs .cards-hub-tab.is-tile {
+    padding: 12px 10px;
+  }
+  .collection-page-body {
+    padding: 22px 28px 32px;
+  }
+  .pack-digest-strip {
+    margin: 14px 28px 0;
+    padding: 14px 20px;
+  }
+
+  /* Home Dashboard on Desktop */
+  .mc-home-wrap {
+    gap: 20px;
+  }
+  .mc-home-hero {
+    padding: 22px 26px;
+  }
+  .mc-home-kpis {
+    gap: 12px;
+  }
+  .mc-home-kpi {
+    padding: 14px 12px;
+  }
+  .mc-home-kpi-val {
+    font-size: 18px;
+  }
+  .mc-home-fav-card {
+    padding: 22px 26px;
+  }
+  .mc-home-fav-title {
+    font-size: 23px;
+  }
+  .mc-home-links-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .mc-home-link-card {
+    padding: 18px 18px;
+  }
+  .mc-home-showcase-card {
+    padding: 20px 24px;
+  }
+  .mc-home-showcase-grid {
+    max-width: 780px;
+    gap: 16px;
+  }
+
+  /* 18-Club Binder Grid on Desktop */
+  .binder-grid {
+    grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+    gap: 14px;
+  }
+  .binder-grid.is-density-compact {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 10px;
+  }
+  .binder-grid.is-density-large {
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: 16px;
+  }
+
+  /* Best 22 Footy Oval on Desktop */
+  .b22-header-card {
+    padding: 18px 22px;
+  }
+  .b22-oval {
+    padding: 28px 32px;
+    border-radius: 220px / 72px;
+  }
+  .b22-pitch-lines {
+    gap: 16px;
+  }
+  .b22-line-slots {
+    max-width: 760px;
+    gap: 14px;
+  }
+  .b22-slot {
+    min-height: 88px;
+    padding: 18px 10px 10px;
+  }
+  .b22-slot-name {
+    font-size: 13.5px;
+  }
+  .b22-bench-card {
+    padding: 18px 22px;
+  }
+  .b22-bench-slots {
+    gap: 14px;
+  }
+
+  /* Packs Queue & Reveal Theatre on Desktop */
+  .pack-queue-grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+  }
+  .pack-reveal-grid.is-jumbo {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .pack-reveal-grid.is-large {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 820px;
+    margin: 0 auto;
+    gap: 16px;
+  }
+
+  /* Token Shop & Milestones on Desktop */
+  .shop-pack-stack {
+    max-width: 960px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .milestones-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .app-shell.is-collection-mode .app-main {
+    max-width: 1520px;
+    padding: 26px 44px 48px;
+  }
+  .collection-page-shell {
+    max-width: 1440px;
+  }
+  .binder-grid {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .collection-tab-animate,
   .collection-scroll-minibar {
