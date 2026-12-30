@@ -9,7 +9,7 @@ import {
 import { CURRENT_CARDS_SEASON } from "./_cardsSchema.js";
 import {
   loadCardProfile,
-  loadCommunityOwnershipStats,
+  loadSummaryBundle,
   saveCardProfileAtomic,
 } from "./_cardsStore.js";
 import { openPackOnProfile } from "./_packEngine.js";
@@ -24,6 +24,7 @@ import {
   applyProgressionGrantsOnProfile,
   claimLoyaltyOnProfile,
   deriveUserArcadeStatsFromSupabase,
+  deriveUserArcadeStatsFromTheme,
   getMelbourneDateKey,
 } from "./_cardsProgression.js";
 
@@ -645,7 +646,11 @@ async function handleSummary(req, res, body) {
 
   try {
     const supabase = getServerSupabase();
-    const { profile } = await loadCardProfile(supabase, gate.playerId, season);
+    const { profile, communityOwnership, theme } = await loadSummaryBundle(
+      supabase,
+      gate.playerId,
+      season
+    );
     const summary = buildCollectionSummary(profile);
 
     // Derive real arcade history for unclaimed returning players (e.g. Jarrod & live veterans)
@@ -654,10 +659,9 @@ async function handleSummary(req, res, body) {
       !summary.eligibleForLoyalty
     ) {
       try {
-        const derived = await deriveUserArcadeStatsFromSupabase(
-          supabase,
-          gate.playerId
-        );
+        const derived = theme
+          ? deriveUserArcadeStatsFromTheme(theme, gate.playerId)
+          : await deriveUserArcadeStatsFromSupabase(supabase, gate.playerId);
         if (derived && Number(derived.totalXp) > 0) {
           summary.eligibleForLoyalty = true;
           summary.derivedPreLaunchHistory = {
@@ -672,20 +676,10 @@ async function handleSummary(req, res, body) {
       }
     }
 
-    let communityOwnership = { otherCollectors: 0, counts: {} };
-    try {
-      communityOwnership = await loadCommunityOwnershipStats(
-        supabase,
-        season,
-        gate.playerId
-      );
-    } catch {
-      // Non-fatal: summary still loads cleanly if ownership aggregation fails
-    }
     return res.status(200).json({
       ok: true,
       ...summary,
-      communityOwnership,
+      communityOwnership: communityOwnership || { otherCollectors: 0, counts: {} },
     });
   } catch (err) {
     const status = Number(err?.status) || 500;

@@ -163,6 +163,55 @@ function buildCardsHeaders(playerId, extra = {}) {
   return headers;
 }
 
+const CARDS_SUMMARY_CACHE_PREFIX = "fda_cards_summary_cache_v1_";
+
+export function readCachedCardsSummary(playerId) {
+  const pid = String(playerId || "").trim();
+  if (!pid || typeof window === "undefined" || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(`${CARDS_SUMMARY_CACHE_PREFIX}${pid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedCardsSummary(playerId, summary) {
+  const pid = String(playerId || "").trim();
+  if (!pid || typeof window === "undefined" || !window.localStorage) return;
+  try {
+    if (!summary) {
+      window.localStorage.removeItem(`${CARDS_SUMMARY_CACHE_PREFIX}${pid}`);
+      return;
+    }
+    const slim = {
+      ok: true,
+      season: summary.season || "2027",
+      draftTokens: Number(summary.draftTokens) || 0,
+      unopenedPacks: Array.isArray(summary.unopenedPacks)
+        ? summary.unopenedPacks
+        : [],
+      loyaltyGrantVersion: summary.loyaltyGrantVersion ?? null,
+      eligibleForLoyalty: Boolean(summary.eligibleForLoyalty),
+      pinnedShowcase: Array.isArray(summary.pinnedShowcase)
+        ? summary.pinnedShowcase
+        : [],
+      completion: summary.completion || null,
+      badges: Array.isArray(summary.badges) ? summary.badges : [],
+      _cachedAt: Date.now(),
+    };
+    window.localStorage.setItem(
+      `${CARDS_SUMMARY_CACHE_PREFIX}${pid}`,
+      JSON.stringify(slim)
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 /**
  * Fetches GET /api/cards/summary.
  * Returns { enabled: false } cleanly on 403 CARDS_FEATURE_DISABLED so live
@@ -179,12 +228,14 @@ export async function fetchCardsSummary(playerId, nickname = "") {
       headers: buildCardsHeaders(pid),
     });
     if (resp.status === 403) {
-      return { enabled: false, summary: null };
+      writeCachedCardsSummary(pid, null);
+      return { enabled: false, disabled: true, summary: null };
     }
     const data = await resp.json().catch(() => null);
     if (!resp.ok || !data?.ok) {
       return { enabled: false, summary: null, error: data?.error || "Failed to load cards." };
     }
+    writeCachedCardsSummary(pid, data);
     return { enabled: true, summary: data };
   } catch {
     return { enabled: false, summary: null };

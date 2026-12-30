@@ -30,7 +30,7 @@ import {
   countVoteEntries,
   downloadBackupJson,
 } from "./lib/backupService";
-import { fetchCardsSummary } from "./lib/cardsService";
+import { fetchCardsSummary, readCachedCardsSummary } from "./lib/cardsService";
 import { fireConfetti } from "./lib/confetti";
 import {
   calcStandings,
@@ -209,7 +209,7 @@ function BrownlowApp() {
   const [verifiedPin, setVerifiedPin] = useState(readVerifiedCrewPin);
   const [arcadeRows, setArcadeRows] = useState([]);
   const [arcadeSyncOpen, setArcadeSyncOpen] = useState(false);
-  const [crewCardsEnabled, setCrewCardsEnabled] = useState(false);
+  const [crewCardsEnabled, setCrewCardsEnabled] = useState(true);
   const [crewCardsSummary, setCrewCardsSummary] = useState(null);
   const [crewCollectionOpen, setCrewCollectionOpen] = useState(false);
   const [crewCollectionTab, setCrewCollectionTab] = useState("home");
@@ -1259,18 +1259,36 @@ function BrownlowApp() {
 
   const refreshCrewCardsSummary = async () => {
     const res = await fetchCardsSummary(crewArcadePlayerId, crewArcadeSeat);
-    setCrewCardsEnabled(Boolean(res.enabled));
-    setCrewCardsSummary(res.enabled ? res.summary : null);
-    return res.enabled ? res.summary : null;
+    if (res.disabled) {
+      setCrewCardsEnabled(false);
+      setCrewCardsSummary(null);
+      return null;
+    }
+    if (res.enabled && res.summary) {
+      setCrewCardsEnabled(true);
+      setCrewCardsSummary(res.summary);
+      return res.summary;
+    }
+    return null;
   };
 
   useEffect(() => {
     if (activeTab !== "arcade") return undefined;
+    setCrewCardsEnabled(true);
+    const cached = readCachedCardsSummary(crewArcadePlayerId);
+    if (cached) {
+      setCrewCardsSummary((prev) => prev || cached);
+    }
     let active = true;
     fetchCardsSummary(crewArcadePlayerId, crewArcadeSeat).then((res) => {
       if (!active) return;
-      setCrewCardsEnabled(Boolean(res.enabled));
-      setCrewCardsSummary(res.enabled ? res.summary : null);
+      if (res.disabled) {
+        setCrewCardsEnabled(false);
+        setCrewCardsSummary(null);
+      } else if (res.enabled && res.summary) {
+        setCrewCardsEnabled(true);
+        setCrewCardsSummary(res.summary);
+      }
     });
     return () => {
       active = false;

@@ -173,6 +173,19 @@ async function saveToAppSettingsFallback(
   return { ok: false, conflict: true, updatedAt: null };
 }
 
+// Cache fallback mode per warm serverless container to avoid repeated failing
+// queries against arcade_card_collections when anon RLS falls back to app_settings.
+const FALLBACK_CACHE_TTL_MS = 10 * 60 * 1000;
+let useFallbackTableUntil = 0;
+
+function shouldSkipDirectTable() {
+  return Date.now() < useFallbackTableUntil;
+}
+
+function markDirectTableUnavailable() {
+  useFallbackTableUntil = Date.now() + FALLBACK_CACHE_TTL_MS;
+}
+
 /**
  * Loads a user's season-versioned card collection profile from Supabase.
  * Uses `public.arcade_card_collections` when service_role / table grants are present,
@@ -187,6 +200,10 @@ export async function loadCardProfile(
   const pid = String(playerId || "").trim();
   const ssn = String(season || CURRENT_CARDS_SEASON).trim();
 
+  if (shouldSkipDirectTable()) {
+    return loadFromAppSettingsFallback(supabase, pid, ssn);
+  }
+
   const { data, error } = await supabase
     .from(TABLE)
     .select("*")
@@ -196,6 +213,7 @@ export async function loadCardProfile(
 
   if (error) {
     if (isTablePermissionOrMissingError(error)) {
+      markDirectTableUnavailable();
       return loadFromAppSettingsFallback(supabase, pid, ssn);
     }
     throw new Error(`Failed to load card collection: ${error.message}`);
@@ -237,6 +255,15 @@ export async function saveCardProfileAtomic(
   const row = cardProfileToRow(profile);
   row.updated_at = nextMonotonicIso(expectedUpdatedAt);
 
+  if (shouldSkipDirectTable()) {
+    return saveToAppSettingsFallback(
+      supabase,
+      row,
+      expectedUpdatedAt || null,
+      guards
+    );
+  }
+
   if (!expectedUpdatedAt) {
     const { data, error } = await supabase
       .from(TABLE)
@@ -246,6 +273,7 @@ export async function saveCardProfileAtomic(
 
     if (error) {
       if (isTablePermissionOrMissingError(error)) {
+        markDirectTableUnavailable();
         return saveToAppSettingsFallback(supabase, row, null, guards);
       }
       if (error.code === "23505") {
@@ -297,6 +325,7 @@ export async function saveCardProfileAtomic(
 
   if (error) {
     if (isTablePermissionOrMissingError(error)) {
+      markDirectTableUnavailable();
       return saveToAppSettingsFallback(supabase, row, expectedUpdatedAt, guards);
     }
     throw new Error(`Failed to save card collection: ${error.message}`);
@@ -316,66 +345,26 @@ export async function saveCardProfileAtomic(
 const OWNERSHIP_CACHE_TTL_MS = 60 * 1000;
 const ownershipCacheBySeason = new Map();
 
-async function fetchAllSeasonCollections(supabase, season) {
+function extractSeasonRowsFromTheme(theme, season) {
   const ssn = String(season || CURRENT_CARDS_SEASON).trim();
-  const cached = ownershipCacheBySeason.get(ssn);
-  if (cached && Date.now() - cached.fetchedAt < OWNERSHIP_CACHE_TTL_MS) {
-    return cached.rows;
-  }
-
-  let rows = [];
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select("player_id, collection")
-    .eq("season", ssn);
-
-  if (error) {
-    if (!isTablePermissionOrMissingError(error)) {
-      throw new Error(`Failed to load community ownership: ${error.message}`);
-    }
-    const { data: settingsRow, error: fbErr } = await supabase
-      .from(FALLBACK_SETTINGS_TABLE)
-      .select("theme")
-      .eq("id", FALLBACK_SETTINGS_ID)
-      .maybeSingle();
-    if (fbErr) {
-      throw new Error(`Failed to load fallback ownership: ${fbErr.message}`);
-    }
-    const map =
-      settingsRow?.theme &&
-      typeof settingsRow.theme[FALLBACK_THEME_KEY] === "object"
-        ? settingsRow.theme[FALLBACK_THEME_KEY]
-        : {};
-    rows = Object.values(map)
-      .filter((r) => r && String(r.season || CURRENT_CARDS_SEASON) === ssn)
-      .map((r) => ({
-        player_id: r.player_id,
-        collection: r.collection,
-      }));
-  } else {
-    rows = Array.isArray(data) ? data : [];
-  }
-
-  ownershipCacheBySeason.set(ssn, { fetchedAt: Date.now(), rows });
-  return rows;
+  const map =
+    theme && typeof theme[FALLBACK_THEME_KEY] === "object"
+      ? theme[FALLBACK_THEME_KEY]
+      : {};
+  return Object.values(map)
+    .filter((r) => r && String(r.season || CURRENT_CARDS_SEASON) === ssn)
+    .map((r) => ({
+      player_id: r.player_id,
+      collection: r.collection,
+    }));
 }
 
-/**
- * Computes how many *other* active collectors own each cardId for a given season.
- * Returns { otherCollectors, counts } so the UI can display "X% of other users own this".
- */
-export async function loadCommunityOwnershipStats(
-  supabase,
-  season = CURRENT_CARDS_SEASON,
-  excludePlayerId = ""
-) {
+export function computeCommunityOwnershipFromRows(rows, excludePlayerId = "") {
   const exclude = String(excludePlayerId || "").trim().toLowerCase();
-  const rows = await fetchAllSeasonCollections(supabase, season);
-
   let otherCollectors = 0;
   const counts = {};
 
-  for (const row of rows) {
+  for (const row of rows || []) {
     const pid = String(row?.player_id || "").trim().toLowerCase();
     if (!pid || (exclude && pid === exclude)) continue;
     const col =
@@ -398,4 +387,165 @@ export async function loadCommunityOwnershipStats(
 
   return { otherCollectors, counts };
 }
+
+async function fetchAllSeasonCollections(supabase, season) {
+  const ssn = String(season || CURRENT_CARDS_SEASON).trim();
+  const cached = ownershipCacheBySeason.get(ssn);
+  if (cached && Date.now() - cached.fetchedAt < OWNERSHIP_CACHE_TTL_MS) {
+    return cached.rows;
+  }
+
+  let rows = [];
+  if (shouldSkipDirectTable()) {
+    const { data: settingsRow, error: fbErr } = await supabase
+      .from(FALLBACK_SETTINGS_TABLE)
+      .select("theme")
+      .eq("id", FALLBACK_SETTINGS_ID)
+      .maybeSingle();
+    if (fbErr) {
+      throw new Error(`Failed to load fallback ownership: ${fbErr.message}`);
+    }
+    rows = extractSeasonRowsFromTheme(settingsRow?.theme, ssn);
+  } else {
+    const { data, error } = await supabase
+      .from(TABLE)
+      .select("player_id, collection")
+      .eq("season", ssn);
+
+    if (error) {
+      if (!isTablePermissionOrMissingError(error)) {
+        throw new Error(`Failed to load community ownership: ${error.message}`);
+      }
+      markDirectTableUnavailable();
+      const { data: settingsRow, error: fbErr } = await supabase
+        .from(FALLBACK_SETTINGS_TABLE)
+        .select("theme")
+        .eq("id", FALLBACK_SETTINGS_ID)
+        .maybeSingle();
+      if (fbErr) {
+        throw new Error(`Failed to load fallback ownership: ${fbErr.message}`);
+      }
+      rows = extractSeasonRowsFromTheme(settingsRow?.theme, ssn);
+    } else {
+      rows = Array.isArray(data) ? data : [];
+    }
+  }
+
+  ownershipCacheBySeason.set(ssn, { fetchedAt: Date.now(), rows });
+  return rows;
+}
+
+/**
+ * Computes how many *other* active collectors own each cardId for a given season.
+ * Returns { otherCollectors, counts } so the UI can display "X% of other users own this".
+ */
+export async function loadCommunityOwnershipStats(
+  supabase,
+  season = CURRENT_CARDS_SEASON,
+  excludePlayerId = ""
+) {
+  const rows = await fetchAllSeasonCollections(supabase, season);
+  return computeCommunityOwnershipFromRows(rows, excludePlayerId);
+}
+
+/**
+ * Loads the player's profile + community ownership stats in a single DB roundtrip
+ * when using the app_settings fallback (avoiding 3x giant JSONB downloads per summary).
+ * Also returns `theme` when loaded from app_settings so callers can derive pre-launch
+ * loyalty history in-memory with zero extra queries.
+ */
+export async function loadSummaryBundle(
+  supabase,
+  playerId,
+  season = CURRENT_CARDS_SEASON
+) {
+  const pid = String(playerId || "").trim();
+  const ssn = String(season || CURRENT_CARDS_SEASON).trim();
+
+  async function loadFallbackSingleRead() {
+    const { data, error } = await supabase
+      .from(FALLBACK_SETTINGS_TABLE)
+      .select("theme")
+      .eq("id", FALLBACK_SETTINGS_ID)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Failed to load card collection fallback: ${error.message}`);
+    }
+
+    const theme = data?.theme && typeof data.theme === "object" ? data.theme : {};
+    const map =
+      theme[FALLBACK_THEME_KEY] && typeof theme[FALLBACK_THEME_KEY] === "object"
+        ? theme[FALLBACK_THEME_KEY]
+        : {};
+    const row = map?.[fallbackMapKey(pid, ssn)] || null;
+
+    const profileResult = !row
+      ? {
+          exists: false,
+          rawUpdatedAt: null,
+          profile: createDefaultCardProfile(pid, ssn),
+        }
+      : {
+          exists: true,
+          rawUpdatedAt: row.updated_at || null,
+          profile: rowToCardProfile(row, pid, ssn),
+        };
+
+    const seasonRows = extractSeasonRowsFromTheme(theme, ssn);
+    ownershipCacheBySeason.set(ssn, { fetchedAt: Date.now(), rows: seasonRows });
+    const communityOwnership = computeCommunityOwnershipFromRows(seasonRows, pid);
+
+    return {
+      ...profileResult,
+      communityOwnership,
+      theme,
+    };
+  }
+
+  if (shouldSkipDirectTable()) {
+    return loadFallbackSingleRead();
+  }
+
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("*")
+    .eq("player_id", pid)
+    .eq("season", ssn)
+    .maybeSingle();
+
+  if (error) {
+    if (isTablePermissionOrMissingError(error)) {
+      markDirectTableUnavailable();
+      return loadFallbackSingleRead();
+    }
+    throw new Error(`Failed to load card collection: ${error.message}`);
+  }
+
+  const profileResult = !data
+    ? {
+        exists: false,
+        rawUpdatedAt: null,
+        profile: createDefaultCardProfile(pid, ssn),
+      }
+    : {
+        exists: true,
+        rawUpdatedAt: data.updated_at || null,
+        profile: rowToCardProfile(data, pid, ssn),
+      };
+
+  let communityOwnership = { otherCollectors: 0, counts: {} };
+  try {
+    communityOwnership = await loadCommunityOwnershipStats(supabase, ssn, pid);
+  } catch {
+    // Non-fatal
+  }
+
+  return {
+    ...profileResult,
+    communityOwnership,
+    theme: null,
+  };
+}
+
 

@@ -48,6 +48,7 @@ import {
   fetchCardsSummary,
   getClubSwatch,
   getCollectionFlair,
+  readCachedCardsSummary,
   setCardsRequestNickname,
 } from "../lib/cardsService";
 import { PackQueuePill } from "./cards/PackQueuePill";
@@ -399,9 +400,13 @@ export function StandaloneArcadeApp() {
   );
   const myCareerTier = myProgression?.careerTier || null;
 
-  // My Collection standalone mode state (strictly gated by server-side CARDS_FEATURE_ENABLED / testUserIds)
-  const [cardsEnabled, setCardsEnabled] = useState(false);
-  const [cardsSummary, setCardsSummary] = useState(null);
+  // My Collection standalone mode state — live for all players, hydrated at 0ms from cache
+  const [cardsEnabled, setCardsEnabled] = useState(() =>
+    Boolean(profile?.playerId && profile.playerId !== "pub:guest")
+  );
+  const [cardsSummary, setCardsSummary] = useState(() =>
+    profile?.playerId ? readCachedCardsSummary(profile.playerId) : null
+  );
   const [collectionView, setCollectionView] = useState(() =>
     typeof window !== "undefined"
       ? parseCollectionRoute(window.location.pathname)
@@ -488,21 +493,44 @@ export function StandaloneArcadeApp() {
         return null;
       }
       const res = await fetchCardsSummary(targetId, nick || "");
-      setCardsEnabled(Boolean(res.enabled));
-      setCardsSummary(res.enabled ? res.summary : null);
-      return res.enabled ? res.summary : null;
+      if (res.disabled) {
+        setCardsEnabled(false);
+        setCardsSummary(null);
+        return null;
+      }
+      if (res.enabled && res.summary) {
+        setCardsEnabled(true);
+        setCardsSummary(res.summary);
+        return res.summary;
+      }
+      return null;
     },
     [myNickname]
   );
 
   useEffect(() => {
     setCardsRequestNickname(myNickname);
-    if (!myPlayerId) return undefined;
+    if (!myPlayerId || myPlayerId === "pub:guest") {
+      setCardsEnabled(false);
+      setCardsSummary(null);
+      return undefined;
+    }
+    // Show My Collection pill immediately from cache while refreshing live data in background
+    setCardsEnabled(true);
+    const cached = readCachedCardsSummary(myPlayerId);
+    if (cached) {
+      setCardsSummary((prev) => prev || cached);
+    }
     let active = true;
     fetchCardsSummary(myPlayerId, myNickname).then((res) => {
       if (!active) return;
-      setCardsEnabled(Boolean(res.enabled));
-      setCardsSummary(res.enabled ? res.summary : null);
+      if (res.disabled) {
+        setCardsEnabled(false);
+        setCardsSummary(null);
+      } else if (res.enabled && res.summary) {
+        setCardsEnabled(true);
+        setCardsSummary(res.summary);
+      }
     });
     return () => {
       active = false;

@@ -4059,157 +4059,251 @@
 }
 
 /* =====================================================================
-   DESKTOP OPTIMIZATION (>= 1024px / >= 1280px) — Fuller View & Sizing
+   DESKTOP OPTIMIZATION (>= 1024px) — Compact, High-Density 1-Screen View
    ===================================================================== */
 @media (min-width: 1024px) {
   .app-shell.is-collection-mode .app-main {
-    max-width: 1440px;
-    padding: 24px 32px 44px;
+    max-width: 1240px;
+    padding: 10px 20px 22px;
   }
   .collection-page-shell {
-    max-width: 1380px;
-    border-radius: 22px;
+    max-width: 1200px;
+    border-radius: 16px;
   }
   .collection-page-head {
-    padding: 22px 28px 18px;
+    padding: 10px 18px;
   }
   .collection-display-title {
-    font-size: 26px;
+    font-size: 19px;
+  }
+  .collection-page-head .sub,
+  .collection-page-sub {
+    font-size: 12px;
   }
   .cards-hub-tabs.is-fullpage.is-tile-grid.is-six-tabs {
-    padding: 14px 28px;
-    gap: 12px;
+    padding: 7px 18px;
+    gap: 8px;
   }
   .cards-hub-tabs.is-tile-grid.is-six-tabs .cards-hub-tab.is-tile {
-    padding: 12px 10px;
+    flex-direction: row;
+    justify-content: center;
+    padding: 7px 10px;
+    gap: 6px;
+    min-height: 36px;
+  }
+  .cards-hub-tabs.is-tile-grid.is-six-tabs .cards-hub-tab.is-tile .tab-ico {
+    font-size: 15px;
+    line-height: 1;
+  }
+  .cards-hub-tabs.is-tile-grid.is-six-tabs .cards-hub-tab.is-tile .tab-lbl {
+    font-size: 12.5px;
   }
   .collection-page-body {
-    padding: 22px 28px 32px;
+    padding: 12px 18px 18px;
   }
   .pack-digest-strip {
-    margin: 14px 28px 0;
-    padding: 14px 20px;
+    margin: 8px 18px 0;
+    padding: 8px 14px;
   }
 
-  /* Home Dashboard on Desktop */
+  /* Home Dashboard on Desktop — Compact 1-Screen Overview */
   .mc-home-wrap {
-    gap: 20px;
+    gap: 10px;
   }
   .mc-home-hero {
-    padding: 22px 26px;
+    padding: 12px 16px;
+    gap: 8px;
+  }
+  .mc-home-big-stat {
+    font-size: 22px;
   }
   .mc-home-kpis {
-    gap: 12px;
+    gap: 8px;
   }
   .mc-home-kpi {
-    padding: 14px 12px;
+    padding: 7px 8px;
   }
   .mc-home-kpi-val {
-    font-size: 18px;
+    font-size: 15px;
+  }
+  .mc-home-rarities {
+    padding-top: 8px;
+    gap: 6px;
   }
   .mc-home-fav-card {
-    padding: 22px 26px;
+    padding: 12px 16px;
   }
   .mc-home-fav-title {
-    font-size: 23px;
+    font-size: 18px;
   }
   .mc-home-links-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
+    gap: 8px;
   }
   .mc-home-link-card {
-    padding: 18px 18px;
+    padding: 10px 12px;
   }
   .mc-home-showcase-card {
-    padding: 20px 24px;
+    padding: 12px 16px;
   }
   .mc-home-showcase-grid {
-    max-width: 780px;
-    gap: 16px;
-  }
-
-  /* 18-Club Binder Grid on Desktop */
-  .binder-grid {
-    grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-    gap: 14px;
-  }
-  .binder-grid.is-density-compact {
-    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    max-width: 660px;
     gap: 10px;
   }
+
+  /* 18-Club Binder Grid on Desktop — More Cards Visible Above the Fold */
+  .binder-grid {
+    grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
+    gap: 10px;
+  }
+  .binder-grid.is-density-compact {
+    grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+    gap: 8px;
+  }
   .binder-grid.is-density-large {
-    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
   }
 
-  /* Best 22 Footy Oval on Desktop */
+  /* Best 22 Footy Oval on Desktop — Fits Entire 22 on One Screen */
+  .b22-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 232px;
+    grid-template-rows: auto 1fr;
+    gap: 10px 12px;
+    align-items: stretch;
+  }
   .b22-header-card {
-    padding: 18px 22px;
+    grid-column: 1 / -1;
+    padding: 8px 14px;
+    gap: 10px;
+  }
+  .b22-ovr-circle {
+    width: 46px;
+    height: 46px;
+  }
+  .b22-ovr-num {
+    font-size: 17px;
+  }
+  .b22-ovr-lbl {
+    font-size: 7.5px;
   }
   .b22-oval {
-    padding: 28px 32px;
-    border-radius: 220px / 72px;
+    grid-column: 1;
+    padding: 12px 16px;
+    border-radius: 150px / 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
   .b22-pitch-lines {
-    gap: 16px;
+    gap: 6px;
+  }
+  .b22-line {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .b22-line-label {
+    text-align: right;
+    margin: 0;
+    font-size: 10.5px;
+    line-height: 1.15;
   }
   .b22-line-slots {
-    max-width: 760px;
-    gap: 14px;
+    max-width: 100%;
+    gap: 8px;
   }
   .b22-slot {
-    min-height: 88px;
-    padding: 18px 10px 10px;
+    min-height: 52px;
+    padding: 12px 8px 5px;
+    border-radius: 10px;
+  }
+  .b22-slot-pos {
+    top: 3px;
+    left: 6px;
+    font-size: 8.5px;
+  }
+  .b22-slot-ovr {
+    top: 3px;
+    right: 6px;
+    font-size: 11px;
   }
   .b22-slot-name {
-    font-size: 13.5px;
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .b22-slot-meta {
+    font-size: 9.5px;
+  }
+  .b22-slot-plus {
+    font-size: 14px;
+    line-height: 1;
+  }
+  .b22-slot-hint {
+    font-size: 9.5px;
   }
   .b22-bench-card {
-    padding: 18px 22px;
+    grid-column: 2;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .b22-bench-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .b22-bench-head .sub {
+    font-size: 10.5px;
   }
   .b22-bench-slots {
-    gap: 14px;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    flex: 1;
+  }
+  .b22-bench-slots .b22-slot {
+    min-height: 62px;
   }
 
   /* Packs Queue & Reveal Theatre on Desktop */
   .pack-queue-grid {
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px;
   }
   .pack-reveal-grid.is-jumbo {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 14px;
+    gap: 10px;
   }
   .pack-reveal-grid.is-large {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    max-width: 820px;
+    max-width: 720px;
     margin: 0 auto;
-    gap: 16px;
+    gap: 12px;
   }
 
   /* Token Shop & Milestones on Desktop */
   .shop-pack-stack {
-    max-width: 960px;
-    margin-left: auto;
-    margin-right: auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    max-width: 100%;
+  }
+  .shop-foil-pack {
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 8px 10px;
+    padding: 10px;
+  }
+  .shop-foil-pack > :last-child {
+    grid-column: 1 / -1;
+    width: 100%;
   }
   .milestones-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .app-shell.is-collection-mode .app-main {
-    max-width: 1520px;
-    padding: 26px 44px 48px;
-  }
-  .collection-page-shell {
-    max-width: 1440px;
-  }
-  .binder-grid {
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 16px;
+    gap: 10px;
   }
 }
 

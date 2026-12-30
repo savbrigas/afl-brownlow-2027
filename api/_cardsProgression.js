@@ -671,14 +671,25 @@ export async function deriveUserArcadeStatsFromSupabase(
   playerId,
   todayKey = getMelbourneDateKey()
 ) {
-  const pid = String(playerId || "").trim();
   const { data, error } = await supabase
     .from("app_settings")
     .select("theme")
     .eq("id", "global")
     .maybeSingle();
 
-  if (error || !data?.theme?.arcadeRows || typeof data.theme.arcadeRows !== "object") {
+  if (error || !data?.theme) {
+    return deriveUserArcadeStatsFromTheme(null, playerId, todayKey);
+  }
+  return deriveUserArcadeStatsFromTheme(data.theme, playerId, todayKey);
+}
+
+export function deriveUserArcadeStatsFromTheme(
+  theme,
+  playerId,
+  todayKey = getMelbourneDateKey()
+) {
+  const pid = String(playerId || "").trim();
+  if (!theme?.arcadeRows || typeof theme.arcadeRows !== "object") {
     return {
       todayKey,
       gamesCompletedToday: 0,
@@ -691,7 +702,7 @@ export async function deriveUserArcadeStatsFromSupabase(
     };
   }
 
-  const rows = Object.values(data.theme.arcadeRows).filter(
+  const rows = Object.values(theme.arcadeRows).filter(
     (r) => r && r.player_id && r.date_key && r.game_id
   );
 
