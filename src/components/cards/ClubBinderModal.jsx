@@ -2180,7 +2180,7 @@ export function ClubBinderModal({
                                 variant={entry.variant || "base"}
                                 totalPulled={entry.totalPulled || 1}
                                 spareCount={entry.spareCount || 0}
-                                isFounding={isFoundingUser}
+                                isFounding={Boolean(entry?.founding)}
                                 isPinned={pinnedIds.includes(card.id)}
                                 onTogglePin={handleTogglePinCard}
                                 onInspectClick={(target) => {
@@ -2224,7 +2224,7 @@ export function ClubBinderModal({
                           variant={entry?.variant || "base"}
                           totalPulled={entry?.totalPulled || 0}
                           spareCount={entry?.spareCount || 0}
-                          isFounding={isFoundingUser}
+                          isFounding={Boolean(entry?.founding)}
                           isRecentlyPulled={isOwned && newCardIds.has(card.id)}
                           isPinned={isOwned && pinnedIds.includes(card.id)}
                           onTogglePin={isOwned ? handleTogglePinCard : null}
@@ -2265,7 +2265,7 @@ export function ClubBinderModal({
           card={inspectTarget}
           entry={collection[inspectTarget.id]}
           pinnedShowcase={summary?.pinnedShowcase || []}
-          isFounding={isFoundingUser}
+          isFounding={Boolean(collection[inspectTarget.id]?.founding)}
           communityOwnership={summary?.communityOwnership || null}
           onPrev={() => stepInspectCard(-1)}
           onNext={() => stepInspectCard(1)}

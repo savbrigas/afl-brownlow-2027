@@ -206,6 +206,7 @@ export function normalizeCardProfile(
         spareCount,
         variant,
         firstPulledAt: String(item.firstPulledAt || new Date().toISOString()),
+        ...(item.founding ? { founding: true } : {}),
       };
     }
   }

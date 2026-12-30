@@ -385,6 +385,7 @@ export function openPackOnProfile(inputProfile, pack, options = {}) {
     }
 
     // 4. Update collection, prestige variant, and Duplicate Vault / Auto-Scrap
+    const isFoundingPack = String(pack?.source || "").startsWith("loyalty_");
     const existing = collection[card.id];
     let isNew = false;
     let isDuplicate = false;
@@ -393,6 +394,7 @@ export function openPackOnProfile(inputProfile, pack, options = {}) {
     let totalPulled = 1;
     let spareCount = 0;
     let variant = "base";
+    const cardFounding = Boolean(existing?.founding || isFoundingPack);
 
     if (!existing) {
       isNew = true;
@@ -402,6 +404,7 @@ export function openPackOnProfile(inputProfile, pack, options = {}) {
         spareCount: 0,
         variant: "base",
         firstPulledAt: nowIso,
+        ...(isFoundingPack ? { founding: true } : {}),
       };
     } else {
       isDuplicate = true;
@@ -424,6 +427,7 @@ export function openPackOnProfile(inputProfile, pack, options = {}) {
         spareCount,
         variant,
         firstPulledAt: existing.firstPulledAt || nowIso,
+        ...(cardFounding ? { founding: true } : {}),
       };
     }
 
@@ -432,6 +436,7 @@ export function openPackOnProfile(inputProfile, pack, options = {}) {
       ...card,
       isNew,
       isDuplicate,
+      founding: isFoundingPack,
       variant,
       upgradedVariant,
       autoScrappedTokens,
