@@ -1542,70 +1542,342 @@
   opacity: 0.72;
 }
 
-/* #6 — Sealed Pack Tear-Strip Interaction */
+/* #6 — Interactive 60fps Sealed Pack Tear-Strip & Burst Theatre */
 .pack-tear-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 18px 12px 24px;
+  padding: 12px 12px 18px;
+}
+.sealed-pouch-stage-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 0 6px;
 }
 .sealed-pack-pouch {
-  width: min(290px, 86vw);
-  min-height: 360px;
+  position: relative;
+  width: min(278px, 84vw);
+  min-height: 356px;
   border-radius: 18px;
   color: #ffffff;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.35);
+  border: 2px solid rgba(255, 255, 255, 0.36);
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.34);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  cursor: pointer;
+  overflow: visible;
+  cursor: grab;
   user-select: none;
-  touch-action: pan-y;
-  transition: transform 220ms ease, opacity 220ms ease;
+  touch-action: none;
+  will-change: transform, opacity;
+  transform: perspective(800px)
+    rotateZ(calc(var(--rip, 0) * -2.2deg))
+    scale(calc(1 + var(--rip, 0) * 0.03));
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
 }
-.sealed-pack-pouch:hover {
-  transform: translateY(-3px) scale(1.015);
+.sealed-pack-pouch.is-dragging {
+  cursor: grabbing;
+  transition: none;
 }
-.sealed-pack-pouch.is-tearing {
-  transform: scale(1.08) translateY(-10px);
+.sealed-pack-pouch:hover:not(.is-dragging):not(.is-ripping):not(.is-bursting) {
+  transform: perspective(800px) translateY(-4px) scale(1.02);
+}
+.sealed-pack-pouch.is-ripping {
+  cursor: default;
+  animation: packEnergyShake 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+}
+.sealed-pack-pouch.is-bursting {
+  cursor: default;
+  transform: scale(1.16) translateY(-10px);
   opacity: 0;
+  transition: transform 210ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease-out;
+}
+.sealed-pack-foil-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+.sealed-pack-foil-sheen::after {
+  content: "";
+  position: absolute;
+  inset: -40% -70%;
+  background: linear-gradient(
+    112deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.28) 49%,
+    rgba(255, 255, 255, 0.08) 54%,
+    transparent 64%
+  );
+  transform: translateX(-45%);
+  animation: pouchFoilSweep 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes pouchFoilSweep {
+  0%, 15% { transform: translateX(-55%); }
+  55%, 100% { transform: translateX(55%); }
+}
+
+/* Foil Top Crimp + Interactive Peel-Off Tear Cap */
+.sealed-tear-cap {
+  position: relative;
+  z-index: 4;
+  border-radius: 16px 16px 0 0;
+  overflow: hidden;
+  transform-origin: 12% 100%;
+  will-change: transform, opacity;
+  transform: translate3d(
+      calc(var(--rip, 0) * 34px),
+      calc(var(--rip, 0) * -22px),
+      0
+    )
+    rotate(calc(var(--rip, 0) * 10deg));
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+.sealed-pack-pouch.is-dragging .sealed-tear-cap {
+  transition: none;
+}
+.sealed-pack-pouch.is-ripping .sealed-tear-cap,
+.sealed-pack-pouch.is-bursting .sealed-tear-cap {
+  transform: translate3d(135px, -74px, 0) rotate(24deg);
+  opacity: 0;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out;
+}
+.sealed-crimp-top,
+.sealed-crimp-bottom {
+  height: 10px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.24) 0px,
+    rgba(255, 255, 255, 0.24) 3px,
+    rgba(15, 23, 42, 0.34) 3px,
+    rgba(15, 23, 42, 0.34) 6px
+  );
+  opacity: 0.72;
+}
+.sealed-crimp-bottom {
+  border-radius: 0 0 16px 16px;
 }
 .sealed-tear-strip {
-  padding: 11px 12px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 14px;
   text-align: center;
   font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.08em;
-  background: rgba(15, 23, 42, 0.38);
-  border-bottom: 2px dashed rgba(255, 255, 255, 0.65);
+  background: rgba(15, 23, 42, 0.46);
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.78);
 }
+.sealed-tear-zipper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  will-change: transform;
+  transform: translateX(calc(var(--rip, 0) * 140px));
+  transition: transform 180ms ease;
+}
+.sealed-pack-pouch.is-dragging .sealed-tear-zipper {
+  transition: none;
+}
+.sealed-tear-label {
+  white-space: nowrap;
+}
+
+/* Glowing Energy Seam along the cut line */
+.sealed-energy-seam {
+  position: relative;
+  z-index: 5;
+  height: 6px;
+  margin-top: -3px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(254, 240, 138, 0.95) 20%,
+    #ffffff 50%,
+    rgba(254, 240, 138, 0.95) 80%,
+    transparent 100%
+  );
+  opacity: calc(var(--rip, 0) * 1);
+  transform: scaleY(calc(0.5 + var(--rip, 0) * 1.4));
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.sealed-pack-pouch.is-ripping .sealed-energy-seam {
+  opacity: 1;
+  animation: seamPulse 340ms ease-in-out infinite alternate;
+}
+@keyframes seamPulse {
+  0% { transform: scaleY(1.2) scaleX(0.96); opacity: 0.82; }
+  100% { transform: scaleY(2.6) scaleX(1.04); opacity: 1; }
+}
+@keyframes packEnergyShake {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.03); }
+  20% { transform: translate3d(-4px, -2px, 0) rotate(-1.6deg) scale(1.04); }
+  40% { transform: translate3d(4px, 1px, 0) rotate(1.6deg) scale(1.05); }
+  60% { transform: translate3d(-3px, 2px, 0) rotate(-1.2deg) scale(1.045); }
+  80% { transform: translate3d(3px, -2px, 0) rotate(1.3deg) scale(1.055); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.04); }
+}
+
+/* Rarity-Coloured Radial Light Burst Flash */
+.pack-burst-flash {
+  position: absolute;
+  inset: -40px;
+  z-index: 10;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(147, 197, 253, 0.72) 38%,
+    transparent 72%
+  );
+  animation: packBurstFlash 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.pack-burst-flash.is-rare {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(59, 130, 246, 0.85) 38%,
+    transparent 72%
+  );
+}
+.pack-burst-flash.is-epic {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(168, 85, 247, 0.9) 38%,
+    transparent 74%
+  );
+}
+.pack-burst-flash.is-legendary {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(251, 191, 36, 0.95) 36%,
+    rgba(245, 158, 11, 0.45) 58%,
+    transparent 76%
+  );
+}
+@keyframes packBurstFlash {
+  0% { opacity: 0.2; transform: scale(0.35); }
+  45% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+
 .sealed-pouch-body {
+  position: relative;
   flex: 1;
-  padding: 24px 18px;
+  padding: 22px 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
   gap: 8px;
+  overflow: hidden;
+}
+.sealed-pouch-guernsey {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.22;
+  pointer-events: none;
+}
+.sealed-pouch-icon {
+  position: relative;
+  z-index: 1;
+  font-size: 46px;
+  line-height: 1;
 }
 .sealed-pouch-tier {
+  position: relative;
+  z-index: 1;
   font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.08em;
-  opacity: 0.88;
+  opacity: 0.9;
 }
 .sealed-pouch-title {
-  font-size: 21px;
+  position: relative;
+  z-index: 1;
+  font-size: 20px;
   font-weight: 900;
   line-height: 1.15;
 }
 .sealed-pouch-sub {
-  font-size: 12.5px;
+  position: relative;
+  z-index: 1;
+  font-size: 12px;
   opacity: 0.92;
-  margin-top: 4px;
+  margin-top: 2px;
+}
+.pack-tear-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Staggered Card Deal-In & Premium Foil Card-Back Shimmer */
+.pcard-back {
+  position: relative;
+  overflow: hidden;
+}
+.pcard-back.is-deal-in {
+  animation: cardDealIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--deal-i, 0) * 42ms);
+  will-change: transform, opacity;
+}
+@keyframes cardDealIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.pcard-back-sheen {
+  position: absolute;
+  inset: -30% -60%;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 62%
+  );
+  pointer-events: none;
+  transform: translateX(-40%);
+  transition: transform 360ms ease;
+}
+.pcard-back:hover .pcard-back-sheen {
+  transform: translateX(40%);
+}
+.pcard-back.is-rarity-epic .pcard-back-emblem,
+.pcard-back.is-rarity-legendary .pcard-back-emblem {
+  animation: highBackPulse 1.4s ease-in-out infinite alternate;
+}
+@keyframes highBackPulse {
+  0% { transform: scale(1); opacity: 0.88; }
+  100% { transform: scale(1.14); opacity: 1; }
+}
+.pcard-back-cta {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.82;
 }
 
 /* #8 — Epic / Legendary Walkout Spotlight Banner */
@@ -4309,13 +4581,22 @@
 
 @media (prefers-reduced-motion: reduce) {
   .collection-tab-animate,
-  .collection-scroll-minibar {
+  .collection-scroll-minibar,
+  .sealed-pack-foil-sheen::after,
+  .sealed-pack-pouch.is-ripping,
+  .sealed-pack-pouch.is-ripping .sealed-energy-seam,
+  .pack-burst-flash,
+  .pcard-back.is-deal-in,
+  .pcard-back.is-rarity-epic .pcard-back-emblem,
+  .pcard-back.is-rarity-legendary .pcard-back-emblem {
     animation: none;
   }
   .pcard-pin-star,
   .b22-slot,
   .mc-home-link-card,
-  .mc-home-fav-card {
+  .mc-home-fav-card,
+  .sealed-pack-pouch,
+  .sealed-tear-cap {
     transition: none;
   }
 }

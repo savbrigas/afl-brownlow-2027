@@ -50,7 +50,9 @@ export function PackOpeningTheatreModal({
   onClose,
 }) {
   const [stagedPack, setStagedPack] = useState(null);
-  const [tearing, setTearing] = useState(false);
+  // ripPhase: "idle" | "ripping" | "burst"
+  const [ripPhase, setRipPhase] = useState("idle");
+  const [burstRarity, setBurstRarity] = useState("common");
   const [openingPackId, setOpeningPackId] = useState("");
   const [error, setError] = useState("");
   const [activeReveal, setActiveReveal] = useState(null);
@@ -59,12 +61,28 @@ export function PackOpeningTheatreModal({
   const [showEarnGuide, setShowEarnGuide] = useState(false);
   const [sfxMuted, setSfxMuted] = useState(() => isCardsSfxMuted());
 
-  const swipeStartX = useRef(null);
+  const pouchRef = useRef(null);
+  const dragStateRef = useRef({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    moved: false,
+    progress: 0,
+  });
   const walkoutTimer = useRef(null);
+  const revealTimersRef = useRef([]);
 
   useEffect(() => subscribeCardsSfxMuted(setSfxMuted), []);
 
   const unopenedPacks = summary?.unopenedPacks || [];
+
+  const clearRevealTimers = useCallback(() => {
+    for (const id of revealTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    revealTimersRef.current = [];
+  }, []);
 
   const triggerWalkout = useCallback((card) => {
     if (!card || (card.rarity !== "epic" && card.rarity !== "legendary")) return;
@@ -72,14 +90,15 @@ export function PackOpeningTheatreModal({
     setWalkoutCard(card);
     walkoutTimer.current = window.setTimeout(() => {
       setWalkoutCard(null);
-    }, 950);
+    }, 1050);
   }, []);
 
   useEffect(
     () => () => {
       if (walkoutTimer.current) window.clearTimeout(walkoutTimer.current);
+      clearRevealTimers();
     },
-    []
+    [clearRevealTimers]
   );
 
   const handleFlipCard = useCallback(
@@ -106,57 +125,113 @@ export function PackOpeningTheatreModal({
 
   const handleRevealAll = useCallback(() => {
     if (!activeReveal?.cards?.length) return;
+    clearRevealTimers();
     hapticTap(12);
+    const unflipped = activeReveal.cards
+      .map((card, idx) => ({ card, idx }))
+      .filter(({ idx }) => !flippedSet.has(idx));
+    if (unflipped.length === 0) return;
+
     const bestHit =
-      activeReveal.cards.find((c) => c.rarity === "legendary") ||
-      activeReveal.cards.find((c) => c.rarity === "epic") ||
-      activeReveal.cards.find((c) => c.rarity === "rare") ||
-      activeReveal.cards[0] ||
+      unflipped.find(({ card }) => card.rarity === "legendary")?.card ||
+      unflipped.find(({ card }) => card.rarity === "epic")?.card ||
+      unflipped.find(({ card }) => card.rarity === "rare")?.card ||
+      unflipped[0]?.card ||
       null;
+
     if (bestHit) {
       playCardFlip(bestHit.rarity);
     }
-    const foilHit = activeReveal.cards.find(
-      (c) => c.upgradedVariant === "gold_holo" || c.upgradedVariant === "silver_foil"
-    );
+    const foilHit = unflipped.find(
+      ({ card }) =>
+        card.upgradedVariant === "gold_holo" || card.upgradedVariant === "silver_foil"
+    )?.card;
     if (foilHit) {
       playFoilShimmer(foilHit.upgradedVariant);
     }
+
+    // Satisfying domino wave across the spread (50ms stagger)
+    unflipped.forEach(({ idx }, wavePos) => {
+      const tid = window.setTimeout(() => {
+        setFlippedSet((prev) => {
+          if (prev.has(idx)) return prev;
+          const next = new Set(prev);
+          next.add(idx);
+          return next;
+        });
+      }, wavePos * 50);
+      revealTimersRef.current.push(tid);
+    });
+
     if (bestHit && (bestHit.rarity === "legendary" || bestHit.rarity === "epic")) {
-      fireConfetti();
-      triggerWalkout(bestHit);
+      const celebrationDelay = Math.min(280, unflipped.length * 35);
+      const tid = window.setTimeout(() => {
+        fireConfetti();
+        triggerWalkout(bestHit);
+      }, celebrationDelay);
+      revealTimersRef.current.push(tid);
     }
-    setFlippedSet(new Set(activeReveal.cards.map((_, i) => i)));
-  }, [activeReveal, triggerWalkout]);
+  }, [activeReveal, flippedSet, clearRevealTimers, triggerWalkout]);
+
+  const setPouchRipCss = useCallback((progress, dragging = false) => {
+    const el = pouchRef.current;
+    if (!el) return;
+    const clamped = Math.max(0, Math.min(1, progress));
+    el.style.setProperty("--rip", clamped.toFixed(3));
+    if (dragging) {
+      el.classList.add("is-dragging");
+    } else {
+      el.classList.remove("is-dragging");
+    }
+  }, []);
 
   const executeRipPack = useCallback(
     async (pack) => {
       if (!pack || openingPackId) return;
-      setTearing(true);
+      clearRevealTimers();
+      setStagedPack(pack);
+      setRipPhase("ripping");
+      setPouchRipCss(1, false);
       setOpeningPackId(pack.packId);
       setError("");
-      hapticTap([10, 20, 14]);
+      hapticTap([12, 24, 16]);
       playPackRip();
       try {
         const [data] = await Promise.all([
           openQueuedPack(playerId, pack.packId, {
             clubId: pack.clubId || "",
           }),
-          new Promise((r) => window.setTimeout(r, 230)),
+          new Promise((r) => window.setTimeout(r, 420)),
         ]);
+
+        // Determine highest rarity in the pack to colour the light-burst flash
+        const rankOrder = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
+        let topRarity = "common";
+        for (const c of data?.cards || []) {
+          if ((rankOrder[c.rarity] || 0) > (rankOrder[topRarity] || 0)) {
+            topRarity = c.rarity;
+          }
+        }
+        setBurstRarity(topRarity);
+        setRipPhase("burst");
+        hapticTap(topRarity === "legendary" || topRarity === "epic" ? 20 : 10);
+
+        await new Promise((r) => window.setTimeout(r, 240));
+
         setStagedPack(null);
-        setTearing(false);
+        setRipPhase("idle");
         setActiveReveal(data);
         setFlippedSet(new Set());
         onPackOpened?.(data);
       } catch (err) {
-        setTearing(false);
+        setRipPhase("idle");
+        setPouchRipCss(0, false);
         setError(err?.message || "Failed to open pack. Please refresh and retry.");
       } finally {
         setOpeningPackId("");
       }
     },
-    [openingPackId, playerId, onPackOpened]
+    [openingPackId, playerId, onPackOpened, clearRevealTimers, setPouchRipCss]
   );
 
   // Keyboard shortcuts: Escape to close, Space = flip next card (or tear staged pack), R = Reveal All
@@ -390,9 +465,9 @@ export function PackOpeningTheatreModal({
             </div>
           )}
 
-          {/* #6 — Sealed Pack Tear-Strip Stage */}
+          {/* #6 — Interactive 60fps Sealed Pack Tear-Strip Stage */}
           {stagedPack && !activeReveal ? (
-            <div className="pack-tear-stage">
+            <div className={`pack-tear-stage is-phase-${ripPhase}`}>
               {(() => {
                 const tMeta =
                   PACK_TIER_META[stagedPack.tier] || PACK_TIER_META.standard;
@@ -405,72 +480,173 @@ export function PackOpeningTheatreModal({
                   stagedPack.tier === "club" && clubInfo
                     ? `linear-gradient(145deg, ${clubInfo.primary} 0%, ${clubInfo.stripe} 100%)`
                     : tMeta.gradient;
+                const isBusy = ripPhase !== "idle";
+
+                const handlePouchPointerDown = (e) => {
+                  if (isBusy) return;
+                  if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") {
+                    return;
+                  }
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                  dragStateRef.current = {
+                    active: true,
+                    pointerId: e.pointerId,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    moved: false,
+                    progress: 0,
+                  };
+                  setPouchRipCss(0.06, true);
+                };
+
+                const handlePouchPointerMove = (e) => {
+                  const st = dragStateRef.current;
+                  if (!st.active || st.pointerId !== e.pointerId || isBusy) return;
+                  const dx = e.clientX - st.startX;
+                  const dy = e.clientY - st.startY;
+                  const dist = Math.abs(dx);
+                  if (dist > 8 || Math.abs(dy) > 8) {
+                    st.moved = true;
+                  }
+                  const width = pouchRef.current?.offsetWidth || 260;
+                  const tearSpan = Math.max(115, width * 0.56);
+                  const progress = Math.min(1, dist / tearSpan);
+                  st.progress = progress;
+                  setPouchRipCss(progress, true);
+
+                  if (progress >= 0.62) {
+                    st.active = false;
+                    e.currentTarget.releasePointerCapture?.(e.pointerId);
+                    executeRipPack(stagedPack);
+                  }
+                };
+
+                const handlePouchPointerEnd = (e) => {
+                  const st = dragStateRef.current;
+                  if (!st.active || st.pointerId !== e.pointerId) return;
+                  st.active = false;
+                  e.currentTarget.releasePointerCapture?.(e.pointerId);
+                  if (isBusy) return;
+                  const dx = Math.abs(e.clientX - st.startX);
+                  // Quick tap/click OR dragged past 38% opens immediately; otherwise spring back
+                  if (!st.moved || dx < 14 || st.progress >= 0.38) {
+                    executeRipPack(stagedPack);
+                  } else {
+                    setPouchRipCss(0, false);
+                  }
+                };
 
                 return (
                   <>
-                    <div
-                      className={`sealed-pack-pouch ${tearing ? "is-tearing" : ""}`}
-                      style={{ background: bg }}
-                      onPointerDown={(e) => {
-                        swipeStartX.current = e.clientX;
-                      }}
-                      onPointerUp={(e) => {
-                        if (tearing) return;
-                        const dx =
-                          swipeStartX.current != null
-                            ? Math.abs(e.clientX - swipeStartX.current)
-                            : 0;
-                        swipeStartX.current = null;
-                        if (dx >= 28 || dx < 12) {
-                          executeRipPack(stagedPack);
-                        }
-                      }}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          executeRipPack(stagedPack);
-                        }
-                      }}
-                      aria-label={`Tear open ${sMeta.label} ${tMeta.label}`}
-                    >
-                      <div className="sealed-tear-strip">
-                        <span>✂️ TAP OR SWIPE TO TEAR OPEN</span>
-                      </div>
-                      <div className="sealed-pouch-body">
-                        <div style={{ fontSize: 44 }} aria-hidden="true">
-                          {tMeta.icon}
+                    <div className="sealed-pouch-stage-box">
+                      {ripPhase === "burst" && (
+                        <div
+                          className={`pack-burst-flash is-${burstRarity}`}
+                          aria-hidden="true"
+                        />
+                      )}
+
+                      <div
+                        ref={pouchRef}
+                        className={`sealed-pack-pouch is-tier-${stagedPack.tier} ${
+                          ripPhase === "ripping"
+                            ? "is-ripping"
+                            : ripPhase === "burst"
+                              ? "is-bursting"
+                              : ""
+                        }`}
+                        style={{ background: bg, "--rip": 0 }}
+                        onPointerDown={handlePouchPointerDown}
+                        onPointerMove={handlePouchPointerMove}
+                        onPointerUp={handlePouchPointerEnd}
+                        onPointerCancel={() => {
+                          dragStateRef.current.active = false;
+                          if (!isBusy) setPouchRipCss(0, false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            executeRipPack(stagedPack);
+                          }
+                        }}
+                        aria-label={`Swipe or tap to rip open ${sMeta.label} ${tMeta.label}`}
+                      >
+                        <div className="sealed-pack-foil-sheen" aria-hidden="true" />
+
+                        {/* Interactive Top Foil Tear-Cap */}
+                        <div className="sealed-tear-cap">
+                          <div className="sealed-crimp-top" aria-hidden="true" />
+                          <div className="sealed-tear-strip">
+                            <span className="sealed-tear-zipper" aria-hidden="true">
+                              ✂️
+                            </span>
+                            <span className="sealed-tear-label">
+                              {ripPhase === "ripping"
+                                ? "RIPPING FOIL…"
+                                : ripPhase === "burst"
+                                  ? "DEALING CARDS!"
+                                  : "SWIPE ACROSS OR TAP TO RIP"}
+                            </span>
+                          </div>
                         </div>
-                        <div className="sealed-pouch-tier">
-                          2027 SERIES 1 · {sMeta.cards} CARDS
+
+                        {/* Glowing Energy Seam revealed as foil tears */}
+                        <div className="sealed-energy-seam" aria-hidden="true" />
+
+                        <div className="sealed-pouch-body">
+                          {stagedPack.tier === "club" && stagedPack.clubId && (
+                            <svg
+                              viewBox="0 0 24 24"
+                              preserveAspectRatio="none"
+                              className="sealed-pouch-guernsey"
+                              aria-hidden="true"
+                            >
+                              <GuernseyPattern code={stagedPack.clubId} />
+                            </svg>
+                          )}
+                          <div className="sealed-pouch-icon" aria-hidden="true">
+                            {tMeta.icon}
+                          </div>
+                          <div className="sealed-pouch-tier">
+                            2027 SERIES 1 · {sMeta.cards} CARDS
+                          </div>
+                          <div className="sealed-pouch-title">
+                            {sMeta.label} {tMeta.label}
+                            {clubInfo ? ` · ${clubInfo.name}` : ""}
+                          </div>
+                          <div className="sealed-pouch-sub">
+                            {getPackGuaranteeText(stagedPack.tier, stagedPack.size)}
+                          </div>
                         </div>
-                        <div className="sealed-pouch-title">
-                          {sMeta.label} {tMeta.label}
-                          {clubInfo ? ` · ${clubInfo.name}` : ""}
-                        </div>
-                        <div className="sealed-pouch-sub">
-                          {getPackGuaranteeText(stagedPack.tier, stagedPack.size)}
-                        </div>
+                        <div className="sealed-crimp-bottom" aria-hidden="true" />
                       </div>
                     </div>
 
-                    <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+                    <div className="pack-tear-controls">
                       <button
                         type="button"
                         className="btn btn-sm"
-                        disabled={Boolean(openingPackId)}
-                        onClick={() => setStagedPack(null)}
+                        disabled={isBusy}
+                        onClick={() => {
+                          setPouchRipCss(0, false);
+                          setStagedPack(null);
+                        }}
                       >
                         ← Back to Queue
                       </button>
                       <button
                         type="button"
                         className="btn btn-p btn-sm"
-                        disabled={Boolean(openingPackId)}
+                        disabled={isBusy}
                         onClick={() => executeRipPack(stagedPack)}
                       >
-                        {openingPackId ? "Ripping..." : "⚡ Tear Open Now (Space)"}
+                        {ripPhase === "ripping"
+                          ? "✨ Ripping Pack…"
+                          : ripPhase === "burst"
+                            ? "🃏 Dealing…"
+                            : "⚡ Rip Open Now (Space)"}
                       </button>
                     </div>
                   </>
@@ -519,6 +695,7 @@ export function PackOpeningTheatreModal({
                     className="btn btn-sm"
                     onClick={() => {
                       hapticTap(5);
+                      clearRevealTimers();
                       setActiveReveal(null);
                       setFlippedSet(new Set());
                     }}
@@ -540,16 +717,22 @@ export function PackOpeningTheatreModal({
                       <button
                         key={`${card.id}_${idx}`}
                         type="button"
-                        className={`pcard-back is-rarity-${card.rarity}`}
+                        className={`pcard-back is-deal-in is-rarity-${card.rarity}`}
                         style={{
                           "--pcard-border": rMeta.border,
                           "--pcard-glow": rMeta.glow,
+                          "--deal-i": idx,
                         }}
                         onClick={() => handleFlipCard(idx, card)}
                         aria-label={`Reveal ${rMeta.label} Player (card ${idx + 1} of ${activeReveal.cards.length})`}
                       >
+                        <div className="pcard-back-sheen" aria-hidden="true" />
                         <div className="pcard-back-emblem" aria-hidden="true">
-                          🏉
+                          {card.rarity === "legendary"
+                            ? "👑"
+                            : card.rarity === "epic"
+                              ? "⚡"
+                              : "🏉"}
                         </div>
                         <div
                           className="pcard-back-tier"
@@ -557,8 +740,8 @@ export function PackOpeningTheatreModal({
                         >
                           {rMeta.label} Player
                         </div>
-                        <div style={{ fontSize: 11.5, opacity: 0.8 }}>
-                          Tap / Space · #{idx + 1}
+                        <div className="pcard-back-cta">
+                          Tap to Flip · #{idx + 1}
                         </div>
                       </button>
                     );
@@ -608,7 +791,10 @@ export function PackOpeningTheatreModal({
                       <button
                         type="button"
                         className="btn btn-p btn-sm"
-                        onClick={() => executeRipPack(unopenedPacks[0])}
+                        onClick={() => {
+                          setActiveReveal(null);
+                          executeRipPack(unopenedPacks[0]);
+                        }}
                         disabled={Boolean(openingPackId)}
                       >
                         {openingPackId
