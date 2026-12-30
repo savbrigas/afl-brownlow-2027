@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG, DEFAULT_THEME, clubColor, clubName } from "../data/config";
 import {
   ARCADE_CATEGORIES,
