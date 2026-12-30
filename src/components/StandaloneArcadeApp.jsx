@@ -1142,116 +1142,123 @@ export function StandaloneArcadeApp() {
                   />
                 )}
 
-                <ArcadeStreakChip info={streakInfo} todayKey={todayKey} />
+                <span className="nf-hdr-divider" aria-hidden="true" />
 
-                <ArcadeFreeKickChip
-                  available={freeKickAvailable}
-                  usedGameId={
-                    freeKickRecord?.dateKey === todayKey
-                      ? freeKickRecord.usedGameId
-                      : ""
-                  }
-                />
+                <div className="nf-hdr-status-group">
+                  <ArcadeStreakChip info={streakInfo} todayKey={todayKey} />
 
-                <button
-                  type="button"
-                  className="nf-header-progress"
-                  onClick={handleHeaderHome}
-                  title={`${completedTodaySet.size} of ${orderedLiveGames.length} daily games completed`}
-                  aria-label={`${completedTodaySet.size} of ${orderedLiveGames.length} daily games completed`}
-                >
-                  <DailyProgressRing
-                    done={completedTodaySet.size}
-                    total={orderedLiveGames.length}
-                    size={36}
+                  <ArcadeFreeKickChip
+                    available={freeKickAvailable}
+                    usedGameId={
+                      freeKickRecord?.dateKey === todayKey
+                        ? freeKickRecord.usedGameId
+                        : ""
+                    }
                   />
-                  <span className="nf-header-prog-lbl">Daily Progress</span>
-                </button>
+
+                  <button
+                    type="button"
+                    className="nf-header-progress"
+                    onClick={handleHeaderHome}
+                    title={`${completedTodaySet.size} of ${orderedLiveGames.length} daily games completed`}
+                    aria-label={`${completedTodaySet.size} of ${orderedLiveGames.length} daily games completed`}
+                  >
+                    <DailyProgressRing
+                      done={completedTodaySet.size}
+                      total={orderedLiveGames.length}
+                      size={34}
+                    />
+                  </button>
+                </div>
               </>
             )}
 
-            <button
-              type="button"
-              className="chip nf-profile-chip"
-              onClick={() => {
-                hapticTap(6);
-                if (profile?.playerId) {
-                  setSelectedPlayerCard({
-                    playerId: profile.playerId,
-                    nickname: profile.nickname,
-                    club: profile.club || "",
-                    isSupporter: Boolean(profile.isSupporter || vaultUnlocked),
-                    initialTab: "trophies",
-                  });
-                } else {
-                  openProfileModal("profile");
-                }
-              }}
-              title={
-                profile?.playerId && myCareerTier
-                  ? `Open ${profile.nickname}'s Profile · Level ${myCareerTier.level} (${myCareerTier.current.name})`
-                  : "Set your nickname & AFL club"
-              }
-              aria-label="Open player profile and achievements"
-            >
-              {profile?.club ? (
-                <ClubBadge code={profile.club} showCode={false} />
-              ) : (
-                <span className="av">
-                  {profile?.nickname ? profile.nickname[0].toUpperCase() : "?"}
-                </span>
-              )}
-              <span>
-                {profile?.nickname || "Profile"}
-                {vaultUnlocked ? " ☕" : ""}
-              </span>
-              {myCareerTier && (
-                <span className="nf-chip-lvl">Lv {myCareerTier.level}</span>
-              )}
-            </button>
+            <span className="nf-hdr-divider" aria-hidden="true" />
 
-            {profile && (
+            <div className="nf-hdr-account-group">
               <button
                 type="button"
-                className="refresh-btn nf-theme-btn"
-                onClick={handleToggleDark}
-                aria-label="Toggle dark mode"
-                title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              >
-                {isDark ? "☀️" : "🌙"}
-              </button>
-            )}
-
-            {(profile?.playerId === "crew:Gunners" ||
-              profile?.nickname?.trim().toLowerCase() === "gunners") && (
-              <button
-                type="button"
-                className="refresh-btn nf-theme-btn arc-admin-inbox-btn"
+                className="chip nf-profile-chip"
                 onClick={() => {
                   hapticTap(6);
-                  setAdminInboxOpen(true);
+                  if (profile?.playerId) {
+                    setSelectedPlayerCard({
+                      playerId: profile.playerId,
+                      nickname: profile.nickname,
+                      club: profile.club || "",
+                      isSupporter: Boolean(profile.isSupporter || vaultUnlocked),
+                      initialTab: "trophies",
+                    });
+                  } else {
+                    openProfileModal("profile");
+                  }
                 }}
-                aria-label="Open Gunners Admin Inbox"
-                title="Gunners Admin Inbox & Brownlow Account Link"
+                title={
+                  profile?.playerId && myCareerTier
+                    ? `Open ${profile.nickname}'s Profile · Level ${myCareerTier.level} (${myCareerTier.current.name})`
+                    : "Set your nickname & AFL club"
+                }
+                aria-label="Open player profile and achievements"
               >
-                📬
-                {feedbackList.filter((f) => f.status !== "resolved").length > 0 && (
-                  <span className="arc-inbox-dot">
-                    {feedbackList.filter((f) => f.status !== "resolved").length}
+                {profile?.club ? (
+                  <ClubBadge code={profile.club} showCode={false} />
+                ) : (
+                  <span className="av">
+                    {profile?.nickname ? profile.nickname[0].toUpperCase() : "?"}
                   </span>
                 )}
+                <span>
+                  {profile?.nickname || "Profile"}
+                  {vaultUnlocked ? " ☕" : ""}
+                </span>
+                {myCareerTier && (
+                  <span className="nf-chip-lvl">Lv {myCareerTier.level}</span>
+                )}
               </button>
-            )}
 
-            {showCrewLink && (
-              <a
-                href="/"
-                className="btn btn-sm pub-crew-link"
-                title="Brownlow Crew Predictor Login"
-              >
-                Crew
-              </a>
-            )}
+              {profile && (
+                <button
+                  type="button"
+                  className="refresh-btn nf-theme-btn"
+                  onClick={handleToggleDark}
+                  aria-label="Toggle dark mode"
+                  title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                >
+                  {isDark ? "☀️" : "🌙"}
+                </button>
+              )}
+
+              {(profile?.playerId === "crew:Gunners" ||
+                profile?.nickname?.trim().toLowerCase() === "gunners") && (
+                <button
+                  type="button"
+                  className="refresh-btn nf-theme-btn arc-admin-inbox-btn"
+                  onClick={() => {
+                    hapticTap(6);
+                    setAdminInboxOpen(true);
+                  }}
+                  aria-label="Open Gunners Admin Inbox"
+                  title="Gunners Admin Inbox & Brownlow Account Link"
+                >
+                  📬
+                  {feedbackList.filter((f) => f.status !== "resolved").length > 0 && (
+                    <span className="arc-inbox-dot">
+                      {feedbackList.filter((f) => f.status !== "resolved").length}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {showCrewLink && (
+                <a
+                  href="/"
+                  className="btn btn-sm pub-crew-link"
+                  title="Brownlow Crew Predictor Login"
+                >
+                  Crew
+                </a>
+              )}
+            </div>
           </div>
         </div>
       </header>
