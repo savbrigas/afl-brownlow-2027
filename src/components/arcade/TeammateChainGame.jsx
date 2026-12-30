@@ -71,6 +71,10 @@ function scoreTeammateChain(hops, par, usedHint) {
 
 const MAX_HOPS = 6;
 
+const TEAMMATE_CHAIN_DATE_OVERRIDES = {
+  "2026-12-31": 42, // Lachie Neale -> Max Holmes (replaces Jarman Impey -> Ryan Lester)
+};
+
 export function TeammateChainGame({
   currentSeat,
   currentPlayerId = "",
@@ -90,7 +94,11 @@ export function TeammateChainGame({
   const puzzleNum = getPuzzleNumber(dateKey);
 
   const puzzle = useMemo(() => {
-    const baseIdx = seededIndex(dateKey, "teammatechain_v1", TM_PUZZLES.length);
+    const overrideIdx = TEAMMATE_CHAIN_DATE_OVERRIDES[dateKey];
+    const baseIdx =
+      overrideIdx !== undefined
+        ? overrideIdx
+        : seededIndex(dateKey, "teammatechain_v1", TM_PUZZLES.length);
     const idx = (baseIdx + practiceOffset) % TM_PUZZLES.length;
     return TM_PUZZLES[idx];
   }, [dateKey, practiceOffset]);
@@ -111,16 +119,16 @@ export function TeammateChainGame({
   });
   const [usedHint, setUsedHint] = useState(() => {
     const draft = readArcadeDraft(currentSeat, "teammatechain", dateKey);
-    return Boolean(draft?.usedHint);
+    return draft?.chain?.[0] === puzzle.s ? Boolean(draft?.usedHint) : false;
   });
   const [gaveUp, setGaveUp] = useState(() => {
     const draft = readArcadeDraft(currentSeat, "teammatechain", dateKey);
-    return Boolean(draft?.gaveUp);
+    return draft?.chain?.[0] === puzzle.s ? Boolean(draft?.gaveUp) : false;
   });
   const [usedFreeKick, setUsedFreeKick] = useState(() => {
     if (todayResult?.usedFreeKick) return true;
     const draft = readArcadeDraft(currentSeat, "teammatechain", dateKey);
-    return Boolean(draft?.usedFreeKick);
+    return draft?.chain?.[0] === puzzle.s ? Boolean(draft?.usedFreeKick) : false;
   });
   const [pendingFreeKick, setPendingFreeKick] = useState(false);
   const [query, setQuery] = useState("");
