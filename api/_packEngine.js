@@ -89,6 +89,7 @@ export function loadRosterIndex() {
     epic: [],
     legendary: [],
   };
+  const byClub = {};
   const byClubAndRarity = {};
   const clubs = new Set();
 
@@ -96,6 +97,8 @@ export function loadRosterIndex() {
     if (!card || !card.id) continue;
     byId[card.id] = card;
     clubs.add(card.club);
+    if (!byClub[card.club]) byClub[card.club] = [];
+    byClub[card.club].push(card);
     if (byRarity[card.rarity]) {
       byRarity[card.rarity].push(card);
     }
@@ -117,8 +120,10 @@ export function loadRosterIndex() {
     season: String(raw?.season || CURRENT_CARDS_SEASON),
     version: String(raw?.version || "2027.1"),
     players,
+    totalPlayers: players.length,
     byId,
     byRarity,
+    byClub,
     byClubAndRarity,
     clubs,
   };

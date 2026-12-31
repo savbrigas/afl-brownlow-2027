@@ -8,11 +8,12 @@ import {
 } from "./_cardsFeatureGate.js";
 import { CURRENT_CARDS_SEASON } from "./_cardsSchema.js";
 import {
+  buildCollectorLeaderboardFromTheme,
   loadCardProfile,
   loadSummaryBundle,
   saveCardProfileAtomic,
 } from "./_cardsStore.js";
-import { openPackOnProfile } from "./_packEngine.js";
+import { loadRosterIndex, openPackOnProfile } from "./_packEngine.js";
 import {
   buildCollectionSummary,
   buyClubPackOnProfile,
@@ -27,6 +28,15 @@ import {
   deriveUserArcadeStatsFromTheme,
   getMelbourneDateKey,
 } from "./_cardsProgression.js";
+import {
+  claimClubMasterOnProfile,
+  claimSetChallengeOnProfile,
+  evaluateSetChallenges,
+  getDailyClashOpponent,
+  openLuckyDipOnProfile,
+  pickLuckyDipOnProfile,
+  playDailyClashOnProfile,
+} from "./_cardsModes.js";
 
 /**
  * Consolidated Serverless Function for the AFL Player Cards & Pack Opening System.
@@ -676,10 +686,38 @@ async function handleSummary(req, res, body) {
       }
     }
 
+    const rosterIndex = loadRosterIndex();
+    const todayKey = getMelbourneDateKey();
+    const setChallenges = evaluateSetChallenges(profile, rosterIndex);
+    const clubMasters = profile.grantLedger?.clubMasters || {};
+    const dailyClashToday = profile.grantLedger?.dailyClash?.[todayKey] || null;
+    const dailyClashOpponent = getDailyClashOpponent(todayKey, rosterIndex);
+    const pendingLuckyDip = profile.pendingLuckyDip
+      ? {
+          ...profile.pendingLuckyDip,
+          candidates: (profile.pendingLuckyDip.candidates || [])
+            .map((id) => rosterIndex.byId[id])
+            .filter(Boolean)
+            .map((card) => ({
+              ...card,
+              alreadyOwned: Boolean(profile.collection[card.id]?.totalPulled >= 1),
+            })),
+        }
+      : null;
+    const collectorLeaderboard = theme
+      ? buildCollectorLeaderboardFromTheme(theme, season, rosterIndex)
+      : [];
+
     return res.status(200).json({
       ok: true,
       ...summary,
       communityOwnership: communityOwnership || { otherCollectors: 0, counts: {} },
+      setChallenges,
+      clubMasters,
+      dailyClashToday,
+      dailyClashOpponent,
+      pendingLuckyDip,
+      collectorLeaderboard,
     });
   } catch (err) {
     const status = Number(err?.status) || 500;
@@ -687,6 +725,267 @@ async function handleSummary(req, res, body) {
       ok: false,
       code: err?.code || "SUMMARY_ERROR",
       error: err?.message || "Failed to load collection summary.",
+    });
+  }
+}
+
+async function handleClaimClubMaster(req, res, body) {
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.userId || body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+
+  try {
+    const supabase = getServerSupabase();
+    const { rawUpdatedAt, profile } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      season
+    );
+    const outcome = claimClubMasterOnProfile(profile, { clubId: body?.clubId });
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt
+    );
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please retry.",
+      });
+    }
+    return res.status(200).json({
+      ok: true,
+      clubId: outcome.clubId,
+      tokensAwarded: outcome.tokensAwarded,
+      bonusPack: outcome.bonusPack,
+      badge: outcome.badge,
+      draftTokens: outcome.nextProfile.draftTokens,
+      unopenedPacks: outcome.nextProfile.unopenedPacks,
+      clubMasters: outcome.nextProfile.grantLedger.clubMasters,
+    });
+  } catch (err) {
+    return res.status(Number(err?.status) || 500).json({
+      ok: false,
+      code: err?.code || "CLUB_MASTER_ERROR",
+      error: err?.message || "Failed to claim Club Master reward.",
+    });
+  }
+}
+
+async function handleClaimSetChallenge(req, res, body) {
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.userId || body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+
+  try {
+    const supabase = getServerSupabase();
+    const { rawUpdatedAt, profile } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      season
+    );
+    const outcome = claimSetChallengeOnProfile(profile, { setId: body?.setId });
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt
+    );
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please retry.",
+      });
+    }
+    return res.status(200).json({
+      ok: true,
+      setId: outcome.setId,
+      title: outcome.title,
+      tokensAwarded: outcome.tokensAwarded,
+      bonusPack: outcome.bonusPack,
+      draftTokens: outcome.nextProfile.draftTokens,
+      unopenedPacks: outcome.nextProfile.unopenedPacks,
+      setChallenges: evaluateSetChallenges(outcome.nextProfile),
+    });
+  } catch (err) {
+    return res.status(Number(err?.status) || 500).json({
+      ok: false,
+      code: err?.code || "SET_CHALLENGE_ERROR",
+      error: err?.message || "Failed to claim Set Challenge reward.",
+    });
+  }
+}
+
+async function handleDailyClash(req, res, body) {
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.userId || body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+  const dateKey =
+    typeof body?.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.dateKey.trim())
+      ? body.dateKey.trim()
+      : getMelbourneDateKey();
+
+  try {
+    const supabase = getServerSupabase();
+    const { rawUpdatedAt, profile } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      season
+    );
+    const outcome = playDailyClashOnProfile(profile, {
+      cardIds: body?.cardIds,
+      dateKey,
+    });
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt
+    );
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please retry.",
+      });
+    }
+    return res.status(200).json({
+      ok: true,
+      dateKey: outcome.dateKey,
+      rivalName: outcome.rivalName,
+      wins: outcome.wins,
+      losses: outcome.losses,
+      draws: outcome.draws,
+      wonMatch: outcome.wonMatch,
+      tokensEarned: outcome.tokensEarned,
+      rounds: outcome.rounds,
+      record: outcome.record,
+      draftTokens: outcome.nextProfile.draftTokens,
+    });
+  } catch (err) {
+    return res.status(Number(err?.status) || 500).json({
+      ok: false,
+      code: err?.code || "DAILY_CLASH_ERROR",
+      error: err?.message || "Failed to play Daily 5-Card Clash.",
+    });
+  }
+}
+
+async function handleLuckyDipOpen(req, res, body) {
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.userId || body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+
+  try {
+    const supabase = getServerSupabase();
+    const { rawUpdatedAt, profile } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      season
+    );
+    const outcome = openLuckyDipOnProfile(profile, {
+      packId: body?.packId || "",
+      buyWithTokens: Boolean(body?.buyWithTokens),
+    });
+
+    if (!outcome.resumed) {
+      const guards =
+        outcome.tokensSpent > 0
+          ? {
+              minDraftTokens: outcome.tokensSpent,
+              expectedDraftTokens: profile.draftTokens,
+            }
+          : {};
+      const saved = await saveCardProfileAtomic(
+        supabase,
+        outcome.nextProfile,
+        rawUpdatedAt,
+        guards
+      );
+      if (saved.conflict) {
+        return res.status(409).json({
+          ok: false,
+          code: "COLLECTION_CONFLICT",
+          error: "Collection updated concurrently. Please retry.",
+        });
+      }
+    }
+
+    return res.status(200).json({
+      ok: true,
+      resumed: outcome.resumed,
+      tokensSpent: outcome.tokensSpent,
+      draftTokens: outcome.nextProfile.draftTokens,
+      unopenedPacks: outcome.nextProfile.unopenedPacks,
+      pendingLuckyDip: {
+        ...outcome.pendingLuckyDip,
+        candidates: outcome.candidates,
+      },
+    });
+  } catch (err) {
+    return res.status(Number(err?.status) || 500).json({
+      ok: false,
+      code: err?.code || "LUCKY_DIP_OPEN_ERROR",
+      error: err?.message || "Failed to open Lucky Dip Choice Pack.",
+    });
+  }
+}
+
+async function handleLuckyDipPick(req, res, body) {
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.userId || body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+  const season = String(body?.season || CURRENT_CARDS_SEASON).trim();
+
+  try {
+    const supabase = getServerSupabase();
+    const { rawUpdatedAt, profile } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      season
+    );
+    const outcome = pickLuckyDipOnProfile(profile, { cardId: body?.cardId });
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt
+    );
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please retry.",
+      });
+    }
+    return res.status(200).json({
+      ok: true,
+      pickedCard: outcome.pickedCard,
+      draftTokens: outcome.draftTokens,
+    });
+  } catch (err) {
+    return res.status(Number(err?.status) || 500).json({
+      ok: false,
+      code: err?.code || "LUCKY_DIP_PICK_ERROR",
+      error: err?.message || "Failed to claim Lucky Dip player.",
     });
   }
 }
@@ -709,6 +1008,13 @@ const ACTION_ROUTES = {
   claim: { handler: handleLoyaltyClaim, methods: ["POST"] },
   "progression/sync-packs": { handler: handleProgressionSync, methods: ["POST"] },
   "sync-packs": { handler: handleProgressionSync, methods: ["POST"] },
+  "claim-club-master": { handler: handleClaimClubMaster, methods: ["POST"] },
+  "claim-set-challenge": { handler: handleClaimSetChallenge, methods: ["POST"] },
+  "daily-clash": { handler: handleDailyClash, methods: ["POST"] },
+  "lucky-dip/open": { handler: handleLuckyDipOpen, methods: ["POST"] },
+  "lucky-dip-open": { handler: handleLuckyDipOpen, methods: ["POST"] },
+  "lucky-dip/pick": { handler: handleLuckyDipPick, methods: ["POST"] },
+  "lucky-dip-pick": { handler: handleLuckyDipPick, methods: ["POST"] },
 };
 
 export default async function handler(req, res) {

@@ -195,3 +195,117 @@ export function playCraftSuccess() {
   playTone(ctx, 493.88, 0.05, 0.22, "sine", 0.065);
   playTone(ctx, 587.33, 0.1, 0.26, "triangle", 0.075);
 }
+
+// Soft tactile tick for tab switches & filter clicks
+export function playTabSwitch() {
+  const ctx = getContext();
+  if (!ctx) return;
+  playTone(ctx, 460, 0, 0.04, "sine", 0.038, 580);
+}
+
+// Rarity-scaled radial burst swell when a ripped pack opens
+export function playPackBurst(rarity = "common") {
+  const ctx = getContext();
+  if (!ctx) return;
+  const r = String(rarity || "common").toLowerCase();
+  if (r === "legendary") {
+    playTone(ctx, 220, 0, 0.28, "triangle", 0.07, 880);
+    playTone(ctx, 523.25, 0.06, 0.26, "sine", 0.075, 1046.5);
+  } else if (r === "epic") {
+    playTone(ctx, 260, 0, 0.24, "triangle", 0.065, 660);
+    playTone(ctx, 440, 0.05, 0.22, "sine", 0.065, 880);
+  } else if (r === "rare") {
+    playTone(ctx, 300, 0, 0.18, "triangle", 0.055, 600);
+  } else {
+    playTone(ctx, 280, 0, 0.14, "sine", 0.045, 480);
+  }
+}
+
+// Metallic coin ka-ching for Token Shop purchases
+export function playShopPurchase() {
+  const ctx = getContext();
+  if (!ctx) return;
+  playTone(ctx, 987.77, 0, 0.09, "sine", 0.065);
+  playTone(ctx, 1318.51, 0.065, 0.22, "triangle", 0.075);
+}
+
+// Triumphant 4-note fanfare for Club Master & Mini-Binder Set rewards
+export function playRewardFanfare() {
+  const ctx = getContext();
+  if (!ctx) return;
+  const notes = [523.25, 659.25, 783.99, 1046.5];
+  notes.forEach((n, i) => {
+    playTone(ctx, n, i * 0.07, i === 3 ? 0.4 : 0.18, i === 3 ? "triangle" : "sine", 0.08);
+  });
+}
+
+// 5-Card Clash round outcome audio ("win" | "draw" | "loss")
+export function playClashRound(outcome = "win") {
+  const ctx = getContext();
+  if (!ctx) return;
+  if (outcome === "win") {
+    playTone(ctx, 440, 0, 0.09, "triangle", 0.065, 587.33);
+    playTone(ctx, 659.25, 0.065, 0.16, "sine", 0.075);
+  } else if (outcome === "draw") {
+    playTone(ctx, 360, 0, 0.09, "triangle", 0.05);
+    playTone(ctx, 360, 0.09, 0.09, "triangle", 0.045);
+  } else {
+    playTone(ctx, 260, 0, 0.14, "sawtooth", 0.045, 165);
+  }
+}
+
+// Final 5-Card Clash match result fanfare
+export function playClashVictory(won = true) {
+  const ctx = getContext();
+  if (!ctx) return;
+  if (won) {
+    const chord = [440, 554.37, 659.25, 880];
+    chord.forEach((n, i) => {
+      playTone(ctx, n, i * 0.06, 0.34, "triangle", 0.075);
+    });
+  } else {
+    playTone(ctx, 349.23, 0, 0.18, "triangle", 0.055, 293.66);
+    playTone(ctx, 261.63, 0.14, 0.24, "sine", 0.05);
+  }
+}
+
+// Rapid 3-card fan whoosh for Lucky Dip choice reveal
+export function playLuckyDipDeal() {
+  const ctx = getContext();
+  if (!ctx) return;
+  [0, 0.08, 0.16].forEach((offset, i) => {
+    playTone(ctx, 340 + i * 90, offset, 0.1, "triangle", 0.055, 520 + i * 110);
+  });
+}
+
+// Shimmering lock-in chime when picking 1-of-3 Lucky Dip card
+export function playLuckyDipPick() {
+  const ctx = getContext();
+  if (!ctx) return;
+  playTone(ctx, 587.33, 0, 0.14, "triangle", 0.075);
+  playTone(ctx, 880, 0.06, 0.22, "sine", 0.08);
+  playTone(ctx, 1174.66, 0.12, 0.3, "triangle", 0.075);
+}
+
+// Subtle pin/unpin click for Showcase
+export function playPinToggle(pinned = true) {
+  const ctx = getContext();
+  if (!ctx) return;
+  playTone(
+    ctx,
+    pinned ? 520 : 480,
+    0,
+    0.07,
+    "triangle",
+    0.05,
+    pinned ? 780 : 340
+  );
+}
+
+// Gentle low buzz for invalid action / insufficient tokens
+export function playErrorBuzz() {
+  const ctx = getContext();
+  if (!ctx) return;
+  playTone(ctx, 190, 0, 0.12, "sawtooth", 0.04, 150);
+}
+

@@ -62,6 +62,7 @@ export const PACK_TIERS = Object.freeze([
   "club",
   "gold",
   "elite",
+  "lucky_dip",
 ]);
 
 export const PACK_SIZES = Object.freeze(["small", "large", "jumbo"]);
@@ -102,7 +103,11 @@ export function createDefaultCardProfile(
       highestGrantedLevel: 0,
       podiums: {},
       achievementTiers: {},
+      clubMasters: {},
+      setChallenges: {},
+      dailyClash: {},
     },
+    pendingLuckyDip: null,
   };
 }
 
@@ -117,6 +122,23 @@ function normalizeGrantLedger(rawLedger) {
     }
     return out;
   };
+  const cleanClashMap = (obj) => {
+    const out = {};
+    if (obj && typeof obj === "object") {
+      for (const [k, v] of Object.entries(obj)) {
+        if (k && v && typeof v === "object") {
+          out[String(k)] = {
+            wins: Math.max(0, Math.floor(Number(v.wins) || 0)),
+            losses: Math.max(0, Math.floor(Number(v.losses) || 0)),
+            draws: Math.max(0, Math.floor(Number(v.draws) || 0)),
+            tokensEarned: Math.max(0, Math.floor(Number(v.tokensEarned) || 0)),
+            playedAt: String(v.playedAt || ""),
+          };
+        }
+      }
+    }
+    return out;
+  };
   return {
     dailyPlay: cleanBoolMap(src.dailyPlay),
     cleanSweep: cleanBoolMap(src.cleanSweep),
@@ -126,6 +148,9 @@ function normalizeGrantLedger(rawLedger) {
     ),
     podiums: cleanBoolMap(src.podiums),
     achievementTiers: cleanBoolMap(src.achievementTiers),
+    clubMasters: cleanBoolMap(src.clubMasters),
+    setChallenges: cleanBoolMap(src.setChallenges),
+    dailyClash: cleanClashMap(src.dailyClash),
   };
 }
 
@@ -223,6 +248,24 @@ export function normalizeCardProfile(
       ? raw.seedPreLaunchHistory
       : null;
 
+  const rawLucky =
+    raw.pendingLuckyDip && typeof raw.pendingLuckyDip === "object"
+      ? raw.pendingLuckyDip
+      : null;
+  const pendingLuckyDip =
+    rawLucky && Array.isArray(rawLucky.candidates) && rawLucky.candidates.length > 0
+      ? {
+          packId: String(rawLucky.packId || ""),
+          source: String(rawLucky.source || "lucky_dip"),
+          rarity: String(rawLucky.rarity || "rare"),
+          candidates: rawLucky.candidates
+            .map((id) => String(id || "").trim())
+            .filter(Boolean)
+            .slice(0, 3),
+          createdAt: String(rawLucky.createdAt || new Date().toISOString()),
+        }
+      : null;
+
   return {
     playerId: base.playerId,
     season: base.season,
@@ -239,6 +282,7 @@ export function normalizeCardProfile(
     collection,
     badges,
     grantLedger,
+    pendingLuckyDip,
     ...(seedPreLaunchHistory ? { seedPreLaunchHistory } : {}),
     ...(raw.updatedAt ? { updatedAt: String(raw.updatedAt) } : {}),
   };
@@ -272,6 +316,7 @@ export function rowToCardProfile(
       collection: row.collection,
       badges: meta.badges,
       grantLedger: meta.grantLedger,
+      pendingLuckyDip: meta.pendingLuckyDip || null,
       seedPreLaunchHistory: meta.seedPreLaunchHistory,
       updatedAt: row.updated_at,
     },
@@ -288,6 +333,7 @@ export function cardProfileToRow(profile) {
   const progressionMeta = {
     badges: norm.badges,
     grantLedger: norm.grantLedger,
+    ...(norm.pendingLuckyDip ? { pendingLuckyDip: norm.pendingLuckyDip } : {}),
     ...(norm.seedPreLaunchHistory
       ? { seedPreLaunchHistory: norm.seedPreLaunchHistory }
       : {}),

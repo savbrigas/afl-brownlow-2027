@@ -12,6 +12,7 @@ import {
   isCardsSfxMuted,
   playCardFlip,
   playFoilShimmer,
+  playPackBurst,
   playPackRip,
   subscribeCardsSfxMuted,
   toggleCardsSfxMuted,
@@ -34,7 +35,7 @@ function nextLevelMilestoneHint(level = 0) {
  * Pack Queue & Pack-Opening Theatre:
  * - #6 Physical "Tear / Rip" sealed pack interaction (tap or swipe tear-strip)
  * - #8 Walkout spotlight banner for Epic & Legendary hits (click-to-skip)
- * - #17 Live "How to Earn Packs" checklist drawer & empty-queue guide
+ * - #17 Live "How to Earn Packs" checklist drawer & Lucky Dip 1-of-3 Choice Packs
  * - #19 Optional Web Audio synthesized sound effects
  * - Space to flip next card, R for Reveal All, snappy 200ms/400ms flips
  */
@@ -45,6 +46,7 @@ export function PackOpeningTheatreModal({
   currentLevel = 0,
   embedded = false,
   onPackOpened,
+  onOpenLuckyDip,
   onOpenBinder,
   onPlayDailyGames,
   onClose,
@@ -214,6 +216,7 @@ export function PackOpeningTheatreModal({
         }
         setBurstRarity(topRarity);
         setRipPhase("burst");
+        playPackBurst(topRarity);
         hapticTap(topRarity === "legendary" || topRarity === "epic" ? 20 : 10);
 
         await new Promise((r) => window.setTimeout(r, 240));
@@ -885,11 +888,16 @@ export function PackOpeningTheatreModal({
                       <span>
                         {tMeta.icon} {tMeta.short}
                       </span>
-                      <span>{sMeta.cards} Cards</span>
+                      <span>
+                        {pack.tier === "lucky_dip"
+                          ? "Pick 1 of 3"
+                          : `${sMeta.cards} Cards`}
+                      </span>
                     </div>
                     <div className="pack-tile-title">
-                      {sMeta.label} {tMeta.label}
-                      {clubInfo ? ` · ${clubInfo.name}` : ""}
+                      {pack.tier === "lucky_dip"
+                        ? "Lucky Dip Choice Pack"
+                        : `${sMeta.label} ${tMeta.label}${clubInfo ? ` · ${clubInfo.name}` : ""}`}
                     </div>
                     <div className="pack-tile-sub">
                       {getPackGuaranteeText(pack.tier, pack.size)}
@@ -899,11 +907,15 @@ export function PackOpeningTheatreModal({
                       className="pack-rip-btn"
                       onClick={() => {
                         hapticTap(8);
-                        setStagedPack(pack);
+                        if (pack.tier === "lucky_dip") {
+                          onOpenLuckyDip?.(pack);
+                        } else {
+                          setStagedPack(pack);
+                        }
                       }}
                       disabled={Boolean(openingPackId)}
                     >
-                      ✂️ Rip Pack
+                      {pack.tier === "lucky_dip" ? "🎲 Pick 1 of 3" : "✂️ Rip Pack"}
                     </button>
                   </div>
                 );

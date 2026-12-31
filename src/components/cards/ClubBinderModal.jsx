@@ -5,13 +5,20 @@ import {
   CRAFT_TOKEN_COSTS,
   RARITY_META,
   RARITY_ORDER,
+  claimClubMasterReward,
+  claimSetChallengeReward,
   getClubSwatch,
   getCompletedClubsCount,
+  openLuckyDipChoice,
   updatePinnedShowcase,
 } from "../../lib/cardsService";
 import {
   isCardsSfxMuted,
   playCraftSuccess,
+  playErrorBuzz,
+  playPinToggle,
+  playRewardFanfare,
+  playTabSwitch,
   subscribeCardsSfxMuted,
   toggleCardsSfxMuted,
 } from "../../lib/cardsSoundEngine";
@@ -21,6 +28,8 @@ import { GuernseyPattern } from "../ClubBadge";
 import Best22SquadView from "./Best22SquadView";
 import { CardInspectorModal } from "./CardInspectorModal";
 import { CraftPlayerModal } from "./CraftPlayerModal";
+import { DailyCardClashView } from "./DailyCardClashView";
+import { LuckyDipModal } from "./LuckyDipModal";
 import { PackOpeningTheatreModal } from "./PackOpeningTheatreModal";
 import { PlayerCardTile } from "./PlayerCardTile";
 import { ShowcasePickerModal } from "./ShowcasePickerModal";
@@ -110,9 +119,71 @@ export function ClubBinderModal({
   const activeTab =
     controlledTab && controlledTab !== "vault" ? controlledTab : internalTab;
   const setActiveTab = (next) => {
+    if (next !== activeTab) playTabSwitch();
     setInternalTab(next);
     onTabChange?.(next);
   };
+  const [squadSubTab, setSquadSubTab] = useState("best22"); // best22 | clash
+  const [milestonesSubTab, setMilestonesSubTab] = useState("sets"); // sets | leaderboard | milestones
+  const [activeLuckyDip, setActiveLuckyDip] = useState(null);
+  const [claimingClubMaster, setClaimingClubMaster] = useState("");
+  const [claimingSetId, setClaimingSetId] = useState("");
+
+  const handleClaimClubMaster = async (clubCode) => {
+    if (!clubCode || claimingClubMaster) return;
+    setClaimingClubMaster(clubCode);
+    hapticTap(12);
+    try {
+      const res = await claimClubMasterReward(playerId, clubCode);
+      playRewardFanfare();
+      fireConfetti();
+      await onSummaryChanged?.(res);
+      onToast?.(
+        `👑 ${getClubSwatch(clubCode).name} Master claimed! +${res.tokensAwarded}🪙 & 1 Large Gold Pack!`,
+        "ok"
+      );
+    } catch (err) {
+      playErrorBuzz();
+      onToast?.(err?.message || "Could not claim Club Master reward.", "err");
+    } finally {
+      setClaimingClubMaster("");
+    }
+  };
+
+  const handleClaimSetChallenge = async (setId) => {
+    if (!setId || claimingSetId) return;
+    setClaimingSetId(setId);
+    hapticTap(12);
+    try {
+      const res = await claimSetChallengeReward(playerId, setId);
+      playRewardFanfare();
+      fireConfetti();
+      await onSummaryChanged?.(res);
+      onToast?.(
+        `🎁 "${res.title}" reward claimed! +${res.tokensAwarded}🪙${res.bonusPack ? " & Bonus Pack!" : "!"}`,
+        "ok"
+      );
+    } catch (err) {
+      playErrorBuzz();
+      onToast?.(err?.message || "Could not claim Set Challenge reward.", "err");
+    } finally {
+      setClaimingSetId("");
+    }
+  };
+
+  const handleOpenQueuedLuckyDip = async (pack) => {
+    if (!pack?.packId) return;
+    hapticTap(10);
+    try {
+      const res = await openLuckyDipChoice(playerId, { packId: pack.packId });
+      await onSummaryChanged?.(res);
+      setActiveLuckyDip(res.pendingLuckyDip);
+    } catch (err) {
+      playErrorBuzz();
+      onToast?.(err?.message || "Could not open Lucky Dip Choice Pack.", "err");
+    }
+  };
+
   const [viewMode, setViewMode] = useState("grid"); // grid | album | vault (#14)
   const [gridDensity, setGridDensity] = useState(() => {
     if (typeof window === "undefined") return "standard";
@@ -1485,13 +1556,53 @@ export function ClubBinderModal({
             )}
           </div>
         ) : activeTab === "squad" ? (
-          <Best22SquadView
-            key={playerId || "guest"}
-            playerId={playerId}
-            rosterPlayers={rosterPlayers}
-            collection={collection}
-            onToast={onToast}
-          />
+          <div>
+            <div className="collection-subtab-bar">
+              <button
+                type="button"
+                className={`collection-subtab-pill ${squadSubTab === "best22" ? "is-active" : ""}`}
+                onClick={() => {
+                  if (squadSubTab !== "best22") playTabSwitch();
+                  setSquadSubTab("best22");
+                }}
+              >
+                🏟️ Best 22 Oval
+              </button>
+              <button
+                type="button"
+                className={`collection-subtab-pill ${squadSubTab === "clash" ? "is-active" : ""}`}
+                onClick={() => {
+                  if (squadSubTab !== "clash") playTabSwitch();
+                  setSquadSubTab("clash");
+                }}
+              >
+                ⚔️ Daily 5-Card Clash
+                {!summary?.dailyClashToday && (
+                  <span className="collection-subtab-dot" aria-label="Available today" />
+                )}
+              </button>
+            </div>
+
+            {squadSubTab === "clash" ? (
+              <DailyCardClashView
+                playerId={playerId}
+                summary={summary}
+                onClashComplete={async () => {
+                  await onSummaryChanged?.();
+                }}
+                onOpenPacks={() => setActiveTab("packs")}
+                onToast={onToast}
+              />
+            ) : (
+              <Best22SquadView
+                key={playerId || "guest"}
+                playerId={playerId}
+                rosterPlayers={rosterPlayers}
+                collection={collection}
+                onToast={onToast}
+              />
+            )}
+          </div>
         ) : activeTab === "packs" && fullPage ? (
           <PackOpeningTheatreModal
             playerId={playerId}
@@ -1503,6 +1614,7 @@ export function ClubBinderModal({
               await onSummaryChanged?.();
               checkMilestoneUnlock();
             }}
+            onOpenLuckyDip={handleOpenQueuedLuckyDip}
             onOpenBinder={() => setActiveTab("binder")}
             onPlayDailyGames={onBackToArcade}
           />
@@ -1516,9 +1628,171 @@ export function ClubBinderModal({
             onOpenPacks={
               fullPage ? () => setActiveTab("packs") : onOpenPacks
             }
+            onOpenLuckyDip={(pending) => setActiveLuckyDip(pending)}
             onToast={onToast}
           />
         ) : activeTab === "milestones" ? (
+          <div>
+            <div className="collection-subtab-bar">
+              <button
+                type="button"
+                className={`collection-subtab-pill ${milestonesSubTab === "sets" ? "is-active" : ""}`}
+                onClick={() => {
+                  if (milestonesSubTab !== "sets") playTabSwitch();
+                  setMilestonesSubTab("sets");
+                }}
+              >
+                📚 Mini-Binder Sets
+                {(summary?.setChallenges || []).some((s) => s.claimable) && (
+                  <span className="collection-subtab-dot" aria-label="Reward ready" />
+                )}
+              </button>
+              <button
+                type="button"
+                className={`collection-subtab-pill ${milestonesSubTab === "leaderboard" ? "is-active" : ""}`}
+                onClick={() => {
+                  if (milestonesSubTab !== "leaderboard") playTabSwitch();
+                  setMilestonesSubTab("leaderboard");
+                }}
+              >
+                🏆 Collector Leaderboard
+              </button>
+              <button
+                type="button"
+                className={`collection-subtab-pill ${milestonesSubTab === "milestones" ? "is-active" : ""}`}
+                onClick={() => {
+                  if (milestonesSubTab !== "milestones") playTabSwitch();
+                  setMilestonesSubTab("milestones");
+                }}
+              >
+                🏅 Milestones
+              </button>
+            </div>
+
+            {milestonesSubTab === "sets" ? (
+              /* #9 — Position & Line Set Challenges ("Mini-Binders") */
+              <div className="milestones-grid">
+                {(summary?.setChallenges || []).map((s) => {
+                  const pct = Math.min(
+                    100,
+                    Math.round((s.current / Math.max(1, s.target)) * 100)
+                  );
+                  return (
+                    <div
+                      key={s.id}
+                      className={`milestone-card ${s.claimed ? "is-done" : s.claimable ? "is-claimable" : ""}`}
+                    >
+                      <div className="milestone-top">
+                        <span>
+                          {s.icon} <strong>{s.title}</strong>
+                        </span>
+                        <span style={{ fontSize: 12, fontWeight: 900 }}>
+                          {s.claimed
+                            ? "✅ Claimed"
+                            : `${s.current}/${s.target}`}
+                        </span>
+                      </div>
+                      <div className="sub" style={{ fontSize: 12, marginTop: 3 }}>
+                        {s.description}
+                      </div>
+                      <div className="set-reward-line">
+                        🎁 Reward: <strong>{s.rewardLabel}</strong>
+                      </div>
+                      <div className="binder-progress-bar" style={{ marginTop: 6 }}>
+                        <div
+                          className="binder-progress-fill"
+                          style={{
+                            width: `${pct}%`,
+                            background: s.completed
+                              ? "linear-gradient(90deg, #16a34a, #22c55e)"
+                              : undefined,
+                          }}
+                        />
+                      </div>
+                      {s.claimable && (
+                        <button
+                          type="button"
+                          className="btn btn-p btn-sm"
+                          style={{ width: "100%", marginTop: 8 }}
+                          disabled={claimingSetId === s.id}
+                          onClick={() => handleClaimSetChallenge(s.id)}
+                        >
+                          {claimingSetId === s.id
+                            ? "Claiming…"
+                            : "🎁 Claim Set Reward"}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : milestonesSubTab === "leaderboard" ? (
+              /* #14 — Collector Leaderboard */
+              <div className="collector-lb-wrap">
+                {(summary?.collectorLeaderboard || []).length === 0 ? (
+                  <div className="sub" style={{ textAlign: "center", padding: "24px 0" }}>
+                    Collector rankings will appear as players build their 2027 Binders.
+                  </div>
+                ) : (
+                  <div className="collector-lb-list">
+                    {(summary?.collectorLeaderboard || []).map((row, idx) => {
+                      const isMe =
+                        String(row.playerId || "").toLowerCase() ===
+                        String(playerId || "").toLowerCase();
+                      const sw = row.club ? getClubSwatch(row.club) : null;
+                      const medal =
+                        idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                      return (
+                        <div
+                          key={row.playerId}
+                          className={`collector-lb-row ${isMe ? "is-me" : ""}`}
+                        >
+                          <span className="collector-lb-rank">{medal}</span>
+                          <span className="collector-lb-identity">
+                            {sw && (
+                              <span
+                                className="binder-club-dot"
+                                style={{ background: sw.primary }}
+                              />
+                            )}
+                            <strong>
+                              {row.nickname}
+                              {isMe ? " (You)" : ""}
+                            </strong>
+                            {row.isFoundingCollector && (
+                              <span className="collector-lb-badge" title="Founding Collector">
+                                🏅
+                              </span>
+                            )}
+                            {row.clubsCompleted > 0 && (
+                              <span className="collector-lb-badge" title={`${row.clubsCompleted} Club(s) Mastered`}>
+                                👑{row.clubsCompleted}
+                              </span>
+                            )}
+                          </span>
+                          <span className="collector-lb-stats">
+                            <strong>
+                              {row.uniqueOwned}/{row.totalRoster}
+                            </strong>{" "}
+                            <span className="sub">({row.completionPct}%)</span>
+                            {(row.foilCount > 0 || row.holoCount > 0) && (
+                              <span className="collector-lb-foils">
+                                ✨{row.foilCount + row.holoCount}
+                              </span>
+                            )}
+                            {row.legendaryCount > 0 && (
+                              <span className="collector-lb-legs">
+                                👑{row.legendaryCount}L
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
               /* Collector Milestones View */
               <div className="milestones-grid">
                 {collectorMilestones.map((m) => {
@@ -1560,7 +1834,9 @@ export function ClubBinderModal({
                   );
                 })}
               </div>
-            ) : (
+            )}
+          </div>
+        ) : (
               <>
                 {/* Compact Favourite Club Quick-Jump in Binder when viewing ALL */}
                 {!fullPage &&
@@ -1909,9 +2185,30 @@ export function ClubBinderModal({
                             {selectedClubBanner.swatch.name} ({selectedClubBanner.code})
                           </strong>
                           {selectedClubBanner.isComplete && (
-                            <span className="club-master-ribbon">
-                              🏆 CLUB MASTER
-                            </span>
+                            <>
+                              <span className="club-master-ribbon">
+                                🏆 CLUB MASTER
+                              </span>
+                              {!summary?.clubMasters?.[selectedClubBanner.code] ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-p btn-sm"
+                                  disabled={claimingClubMaster === selectedClubBanner.code}
+                                  onClick={() => handleClaimClubMaster(selectedClubBanner.code)}
+                                >
+                                  {claimingClubMaster === selectedClubBanner.code
+                                    ? "Claiming…"
+                                    : "🎁 Claim Master Reward (+100🪙 & Large Gold Pack)"}
+                                </button>
+                              ) : (
+                                <span
+                                  className="club-master-ribbon"
+                                  style={{ background: "rgba(22, 163, 74, 0.85)" }}
+                                >
+                                  ✅ Reward Claimed
+                                </span>
+                              )}
+                            </>
                           )}
                         </div>
                         <span style={{ fontSize: 13, fontWeight: 800 }}>
@@ -2300,6 +2597,7 @@ export function ClubBinderModal({
           playerId={playerId}
           summary={summary}
           onSaved={async (res) => {
+            playPinToggle(Boolean(res?.pinnedShowcase?.length));
             await onSummaryChanged?.(res);
             onToast?.(
               res?.pinnedShowcase?.length
@@ -2308,6 +2606,19 @@ export function ClubBinderModal({
             );
           }}
           onClose={() => setShowcasePickerOpen(false)}
+        />
+      )}
+
+      {activeLuckyDip && (
+        <LuckyDipModal
+          playerId={playerId}
+          pendingLuckyDip={activeLuckyDip}
+          onPicked={async () => {
+            await onSummaryChanged?.();
+            checkMilestoneUnlock();
+          }}
+          onClose={() => setActiveLuckyDip(null)}
+          onToast={onToast}
         />
       )}
     </>

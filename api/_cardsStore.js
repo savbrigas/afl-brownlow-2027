@@ -548,4 +548,143 @@ export async function loadSummaryBundle(
   };
 }
 
+/**
+ * Computes the Top 30 Collector Leaderboard (#14) purely in-memory from the
+ * already-loaded `app_settings.theme` payload (zero extra DB queries).
+ */
+export function buildCollectorLeaderboardFromTheme(
+  theme,
+  season = CURRENT_CARDS_SEASON,
+  rosterIndex
+) {
+  if (!theme || typeof theme !== "object" || !rosterIndex) return [];
+  const ssn = String(season || CURRENT_CARDS_SEASON).trim();
+  const cardMap =
+    theme[FALLBACK_THEME_KEY] && typeof theme[FALLBACK_THEME_KEY] === "object"
+      ? theme[FALLBACK_THEME_KEY]
+      : {};
+
+  // Build nickname & club lookup from arcadeAccounts + arcadeRows
+  const metaByPid = new Map();
+  const accounts =
+    theme.arcadeAccounts && typeof theme.arcadeAccounts === "object"
+      ? theme.arcadeAccounts
+      : {};
+  for (const [key, acc] of Object.entries(accounts)) {
+    const pid = String(acc?.playerId || acc?.player_id || key || "").trim();
+    if (!pid) continue;
+    metaByPid.set(pid.toLowerCase(), {
+      nickname: String(acc?.nickname || "").trim(),
+      club: String(acc?.club || "").trim().toUpperCase(),
+    });
+  }
+
+  const arcadeRows =
+    theme.arcadeRows && typeof theme.arcadeRows === "object"
+      ? theme.arcadeRows
+      : {};
+  for (const r of Object.values(arcadeRows)) {
+    const pid = String(r?.player_id || r?.playerId || "").trim();
+    if (!pid) continue;
+    const low = pid.toLowerCase();
+    const prev = metaByPid.get(low) || { nickname: "", club: "" };
+    if (!prev.nickname && r?.nickname) prev.nickname = String(r.nickname).trim();
+    if (!prev.club && r?.club) prev.club = String(r.club).trim().toUpperCase();
+    metaByPid.set(low, prev);
+  }
+
+  const totalRoster = rosterIndex.totalPlayers || 1;
+  const clubTotals = {};
+  for (const [code, list] of Object.entries(rosterIndex.byClub || {})) {
+    clubTotals[code] = list.length;
+  }
+
+  const rows = [];
+  for (const raw of Object.values(cardMap)) {
+    if (!raw || String(raw.season || CURRENT_CARDS_SEASON) !== ssn) continue;
+    const pid = String(raw.player_id || "").trim();
+    if (!pid) continue;
+    const col = raw.collection && typeof raw.collection === "object" ? raw.collection : {};
+
+    let uniqueOwned = 0;
+    let foilCount = 0;
+    let holoCount = 0;
+    let legendaryCount = 0;
+    let epicCount = 0;
+    const clubOwned = {};
+
+    for (const [cardId, entry] of Object.entries(col)) {
+      if (!entry || Number(entry.totalPulled) < 1) continue;
+      const card = rosterIndex.byId[cardId];
+      if (!card) continue;
+      uniqueOwned += 1;
+      if (entry.variant === "gold_holo") holoCount += 1;
+      else if (entry.variant === "silver_foil") foilCount += 1;
+      if (card.rarity === "legendary") legendaryCount += 1;
+      else if (card.rarity === "epic") epicCount += 1;
+      if (card.club) {
+        clubOwned[card.club] = (clubOwned[card.club] || 0) + 1;
+      }
+    }
+
+    if (uniqueOwned === 0) continue;
+
+    let clubsCompleted = 0;
+    for (const [code, total] of Object.entries(clubTotals)) {
+      if (total > 0 && (clubOwned[code] || 0) >= total) {
+        clubsCompleted += 1;
+      }
+    }
+
+    const meta = metaByPid.get(pid.toLowerCase()) || { nickname: "", club: "" };
+    const fallbackName = pid.startsWith("crew:")
+      ? pid.slice(5)
+      : meta.nickname || `Collector ${pid.slice(-4)}`;
+    const nickname = meta.nickname || fallbackName;
+    const badges = Array.isArray(raw.progression_meta?.badges)
+      ? raw.progression_meta.badges
+      : [];
+    const isFoundingCollector =
+      raw.loyalty_grant_version === "cards_v1" ||
+      badges.includes("founding_collector");
+
+    // Weighted collector score for tie-breaking & prestige
+    const collectorScore =
+      uniqueOwned * 10 +
+      foilCount * 15 +
+      holoCount * 40 +
+      epicCount * 12 +
+      legendaryCount * 35 +
+      clubsCompleted * 200;
+
+    rows.push({
+      playerId: pid,
+      nickname,
+      club: meta.club || "",
+      uniqueOwned,
+      totalRoster,
+      completionPct: Number(((uniqueOwned / totalRoster) * 100).toFixed(1)),
+      foilCount,
+      holoCount,
+      legendaryCount,
+      clubsCompleted,
+      collectorScore,
+      isFoundingCollector,
+      pinnedShowcase: Array.isArray(raw.pinned_showcase)
+        ? raw.pinned_showcase.slice(0, 3)
+        : [],
+    });
+  }
+
+  rows.sort(
+    (a, b) =>
+      b.uniqueOwned - a.uniqueOwned ||
+      b.collectorScore - a.collectorScore ||
+      a.nickname.localeCompare(b.nickname)
+  );
+
+  return rows.slice(0, 30);
+}
+
+
 

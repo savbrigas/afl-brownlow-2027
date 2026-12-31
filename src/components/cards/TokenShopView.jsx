@@ -3,11 +3,18 @@ import { GuernseyPattern, JUMPER_PATH } from "../ClubBadge";
 import {
   CLUB_PACK_ODDS,
   CLUB_PACK_TOKEN_COSTS,
+  LUCKY_DIP_TOKEN_COST,
   PACK_SIZE_META,
   buyClubPack,
   getClubSwatch,
   getPackGuaranteeText,
+  openLuckyDipChoice,
 } from "../../lib/cardsService";
+import {
+  playErrorBuzz,
+  playShopPurchase,
+  playUiClick,
+} from "../../lib/cardsSoundEngine";
 import { hapticTap } from "../../lib/haptics";
 
 const SHOP_SIZES = ["small", "large", "jumbo"];
@@ -19,8 +26,8 @@ const SIZE_TIER_ACCENT = {
 };
 
 /**
- * Phase 2 — Club Pack Token Shop UI (POST /api/cards/buy-club).
- * Finalised prices: Small 100 | Large 200 | Jumbo 420 Draft Tokens.
+ * Phase 2 + #17 — Club Pack & Lucky Dip Choice Pack Token Shop UI.
+ * Finalised prices: Small 100 | Large 200 | Jumbo 420 | Lucky Dip 150 Draft Tokens.
  */
 export function TokenShopView({
   playerId,
@@ -29,6 +36,7 @@ export function TokenShopView({
   defaultClub = "",
   onPurchased,
   onOpenPacks,
+  onOpenLuckyDip,
   onToast,
 }) {
   const initialClub =
@@ -37,6 +45,7 @@ export function TokenShopView({
       : clubs[0] || "COL";
   const [selectedClub, setSelectedClub] = useState(initialClub);
   const [buyingSize, setBuyingSize] = useState("");
+  const [buyingLuckyDip, setBuyingLuckyDip] = useState(false);
   const [error, setError] = useState("");
   const [lastBought, setLastBought] = useState(null);
 
@@ -44,17 +53,22 @@ export function TokenShopView({
   const byClub = summary?.completion?.byClub || {};
   const sw = getClubSwatch(selectedClub);
   const clubStat = byClub[selectedClub] || { owned: 0, total: 0, pct: 0 };
+  const hasPendingLuckyDip = Boolean(summary?.pendingLuckyDip?.candidates?.length);
 
   const handleBuy = async (size) => {
-    if (buyingSize) return;
+    if (buyingSize || buyingLuckyDip) return;
     const cost = CLUB_PACK_TOKEN_COSTS[size];
-    if (draftTokens < cost) return;
+    if (draftTokens < cost) {
+      playErrorBuzz();
+      return;
+    }
 
     setBuyingSize(size);
     setError("");
     hapticTap(10);
     try {
       const res = await buyClubPack(playerId, { size, clubId: selectedClub });
+      playShopPurchase();
       setLastBought({
         size,
         clubId: selectedClub,
@@ -66,14 +80,81 @@ export function TokenShopView({
         `🛡️ Bought ${PACK_SIZE_META[size].label} ${sw.name} Club Pack (-${res.tokensSpent}🪙)`
       );
     } catch (err) {
+      playErrorBuzz();
       setError(err?.message || "Could not purchase Club Pack.");
     } finally {
       setBuyingSize("");
     }
   };
 
+  const handleBuyLuckyDip = async () => {
+    if (buyingLuckyDip || buyingSize) return;
+    if (!hasPendingLuckyDip && draftTokens < LUCKY_DIP_TOKEN_COST) {
+      playErrorBuzz();
+      return;
+    }
+    setBuyingLuckyDip(true);
+    setError("");
+    hapticTap(10);
+    try {
+      const res = await openLuckyDipChoice(playerId, { buyWithTokens: true });
+      if (!res.resumed) playShopPurchase();
+      await onPurchased?.(res);
+      onOpenLuckyDip?.(res.pendingLuckyDip);
+    } catch (err) {
+      playErrorBuzz();
+      setError(err?.message || "Could not open Lucky Dip Choice Pack.");
+    } finally {
+      setBuyingLuckyDip(false);
+    }
+  };
+
   return (
     <div>
+      {/* #17 — Featured Lucky Dip 1-of-3 Choice Pack */}
+      <div className="lucky-dip-shop-card">
+        <div className="lucky-dip-shop-info">
+          <div className="lucky-dip-shop-kicker">🎲 PICK 1 OF 3 · FAVOURS UNOWNED</div>
+          <div className="lucky-dip-shop-title">Lucky Dip Choice Pack (Rare+)</div>
+          <div className="lucky-dip-shop-sub">
+            Reveal 3 Rare, Epic, or Legendary players and pick the 1 you need most for your Binder!
+          </div>
+        </div>
+        <button
+          type="button"
+          className={`shop-foil-buy-btn ${
+            hasPendingLuckyDip || draftTokens >= LUCKY_DIP_TOKEN_COST
+              ? "is-ready"
+              : "is-locked"
+          }`}
+          disabled={
+            buyingLuckyDip ||
+            Boolean(buyingSize) ||
+            (!hasPendingLuckyDip && draftTokens < LUCKY_DIP_TOKEN_COST)
+          }
+          onClick={handleBuyLuckyDip}
+        >
+          {buyingLuckyDip ? (
+            <span>Opening…</span>
+          ) : hasPendingLuckyDip ? (
+            <>
+              <strong>Resume</strong>
+              <span>Pick 1/3</span>
+            </>
+          ) : draftTokens >= LUCKY_DIP_TOKEN_COST ? (
+            <>
+              <strong>Open</strong>
+              <span>{LUCKY_DIP_TOKEN_COST}🪙</span>
+            </>
+          ) : (
+            <>
+              <strong>{LUCKY_DIP_TOKEN_COST}🪙</strong>
+              <small>Need {LUCKY_DIP_TOKEN_COST - draftTokens} more</small>
+            </>
+          )}
+        </button>
+      </div>
+
       {lastBought && (
         <div className="shop-success-banner">
           <span>
@@ -86,6 +167,7 @@ export function TokenShopView({
               className="btn btn-p btn-sm"
               onClick={() => {
                 hapticTap(8);
+                playUiClick();
                 onOpenPacks();
               }}
             >

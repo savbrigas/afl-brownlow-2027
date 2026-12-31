@@ -79,6 +79,13 @@ export const PACK_TIER_META = Object.freeze({
     accent: "#9333ea",
     gradient: "linear-gradient(135deg, #3b0764 0%, #7e22ce 55%, #f59e0b 100%)",
   },
+  lucky_dip: {
+    label: "Lucky Dip Choice",
+    short: "Lucky Dip",
+    icon: "🎲",
+    accent: "#10b981",
+    gradient: "linear-gradient(135deg, #064e3b 0%, #059669 52%, #f59e0b 100%)",
+  },
 });
 
 export const PACK_SIZE_META = Object.freeze({
@@ -88,6 +95,9 @@ export const PACK_SIZE_META = Object.freeze({
 });
 
 export function getPackGuaranteeText(tier, size) {
+  if (tier === "lucky_dip") {
+    return "Pick 1 of 3 Rare+ players · favours unowned";
+  }
   if (size === "small") {
     if (tier === "gold") return "3 cards · #3 Rare+ guaranteed";
     if (tier === "elite") return "3 cards · #3 Epic+ guaranteed";
@@ -280,6 +290,8 @@ export const CLUB_PACK_TOKEN_COSTS = Object.freeze({
   jumbo: 420,
 });
 
+export const LUCKY_DIP_TOKEN_COST = 150;
+
 export const CRAFT_TOKEN_COSTS = Object.freeze({
   common: 75,
   uncommon: 180,
@@ -287,6 +299,69 @@ export const CRAFT_TOKEN_COSTS = Object.freeze({
   epic: 1100,
   legendary: 2400,
 });
+
+async function postCardsAction(playerId, action, payload = {}, defaultErr = "Action failed.") {
+  const resp = await fetch(`/api/cards/${action}`, {
+    method: "POST",
+    headers: buildCardsHeaders(playerId, {
+      "Content-Type": "application/json",
+    }),
+    body: JSON.stringify(payload),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data?.ok) {
+    const err = new Error(data?.error || defaultErr);
+    err.status = resp.status;
+    err.code = data?.code || "CARDS_ACTION_FAILED";
+    throw err;
+  }
+  return data;
+}
+
+export function claimClubMasterReward(playerId, clubId) {
+  return postCardsAction(
+    playerId,
+    "claim-club-master",
+    { clubId },
+    "Could not claim Club Master reward."
+  );
+}
+
+export function claimSetChallengeReward(playerId, setId) {
+  return postCardsAction(
+    playerId,
+    "claim-set-challenge",
+    { setId },
+    "Could not claim Set Challenge reward."
+  );
+}
+
+export function playDailyCardClash(playerId, cardIds, dateKey = "") {
+  return postCardsAction(
+    playerId,
+    "daily-clash",
+    { cardIds, ...(dateKey ? { dateKey } : {}) },
+    "Could not play Daily 5-Card Clash."
+  );
+}
+
+export function openLuckyDipChoice(playerId, { packId = "", buyWithTokens = false } = {}) {
+  return postCardsAction(
+    playerId,
+    "lucky-dip/open",
+    { ...(packId ? { packId } : {}), ...(buyWithTokens ? { buyWithTokens: true } : {}) },
+    "Could not open Lucky Dip Choice Pack."
+  );
+}
+
+export function pickLuckyDipChoice(playerId, cardId) {
+  return postCardsAction(
+    playerId,
+    "lucky-dip/pick",
+    { cardId },
+    "Could not claim Lucky Dip player."
+  );
+}
 
 export const CLUB_PACK_ODDS = Object.freeze({
   common: 56,

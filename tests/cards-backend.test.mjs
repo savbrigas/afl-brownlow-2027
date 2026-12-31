@@ -779,3 +779,140 @@ describe("Stage 6 — Collection Summary & Test-User Seeding", () => {
     assert.equal(seeded.unopenedPacks[4].clubId, "COL");
   });
 });
+
+describe("Stage 7 — Daily Clash (#4), Club Master (#8), Set Challenges (#9), Lucky Dip (#17)", () => {
+  it("claims Club Master reward only when 100% of a club is owned and rejects double-claim", async () => {
+    const { claimClubMasterOnProfile } = await import("../api/_cardsModes.js");
+    const clubCode = "STK";
+    const clubCards = roster.byClub[clubCode];
+    const profile = createDefaultCardProfile("crew:Gunners");
+
+    // Incomplete club must reject
+    assert.throws(
+      () => claimClubMasterOnProfile(profile, { clubId: clubCode, rosterIndex: roster }),
+      /Complete all/
+    );
+
+    // Fill 100% of club
+    for (const c of clubCards) {
+      profile.collection[c.id] = {
+        totalPulled: 1,
+        spareCount: 0,
+        variant: "base",
+        firstPulledAt: "2026-12-31T00:00:00.000Z",
+      };
+    }
+
+    const res = claimClubMasterOnProfile(profile, {
+      clubId: clubCode,
+      rosterIndex: roster,
+    });
+    assert.equal(res.tokensAwarded, 100);
+    assert.equal(res.bonusPack.tier, "gold");
+    assert.equal(res.bonusPack.size, "large");
+    assert.equal(res.nextProfile.grantLedger.clubMasters[clubCode], true);
+
+    // Second claim must reject
+    assert.throws(
+      () => claimClubMasterOnProfile(res.nextProfile, { clubId: clubCode, rosterIndex: roster }),
+      /already been claimed/
+    );
+  });
+
+  it("evaluates and claims Mini-Binder Set Challenges atomically", async () => {
+    const { evaluateSetChallenges, claimSetChallengeOnProfile } = await import(
+      "../api/_cardsModes.js"
+    );
+    const profile = createDefaultCardProfile("crew:Gunners");
+    // Own 1 player from all 18 clubs
+    for (const list of Object.values(roster.byClub)) {
+      const c = list[0];
+      profile.collection[c.id] = {
+        totalPulled: 1,
+        spareCount: 0,
+        variant: "base",
+        firstPulledAt: "2026-12-31T00:00:00.000Z",
+      };
+    }
+    const sets = evaluateSetChallenges(profile, roster);
+    const tour = sets.find((s) => s.id === "set_all_18_clubs");
+    assert.equal(tour.completed, true);
+    assert.equal(tour.claimable, true);
+
+    const claimed = claimSetChallengeOnProfile(profile, {
+      setId: "set_all_18_clubs",
+      rosterIndex: roster,
+    });
+    assert.equal(claimed.tokensAwarded, 75);
+    assert.equal(claimed.bonusPack.tier, "lucky_dip");
+
+    assert.throws(
+      () =>
+        claimSetChallengeOnProfile(claimed.nextProfile, {
+          setId: "set_all_18_clubs",
+          rosterIndex: roster,
+        }),
+      /already been claimed/
+    );
+  });
+
+  it("runs Daily 5-Card Clash once per day and credits Draft Tokens", async () => {
+    const { playDailyClashOnProfile } = await import("../api/_cardsModes.js");
+    const profile = createDefaultCardProfile("crew:Gunners");
+    const top5 = roster.players.slice(0, 5);
+    for (const c of top5) {
+      profile.collection[c.id] = {
+        totalPulled: 3,
+        spareCount: 0,
+        variant: "silver_foil",
+        firstPulledAt: "2026-12-31T00:00:00.000Z",
+      };
+    }
+    const res = playDailyClashOnProfile(profile, {
+      cardIds: top5.map((c) => c.id),
+      dateKey: "2026-12-31",
+      rosterIndex: roster,
+    });
+    assert.equal(res.rounds.length, 5);
+    assert.ok(res.tokensEarned >= 10);
+    assert.equal(res.nextProfile.draftTokens, res.tokensEarned);
+
+    // Same day second attempt rejected
+    assert.throws(
+      () =>
+        playDailyClashOnProfile(res.nextProfile, {
+          cardIds: top5.map((c) => c.id),
+          dateKey: "2026-12-31",
+          rosterIndex: roster,
+        }),
+      /already completed/
+    );
+  });
+
+  it("opens Lucky Dip 1-of-3 Choice Pack and claims the selected player", async () => {
+    const { openLuckyDipOnProfile, pickLuckyDipOnProfile } = await import(
+      "../api/_cardsModes.js"
+    );
+    const profile = createDefaultCardProfile("crew:Gunners");
+    profile.draftTokens = 200;
+
+    const opened = openLuckyDipOnProfile(profile, {
+      buyWithTokens: true,
+      rosterIndex: roster,
+    });
+    assert.equal(opened.tokensSpent, 150);
+    assert.equal(opened.candidates.length, 3);
+    assert.equal(opened.nextProfile.draftTokens, 50);
+
+    const chosenId = opened.candidates[1].id;
+    const picked = pickLuckyDipOnProfile(opened.nextProfile, {
+      cardId: chosenId,
+      rosterIndex: roster,
+    });
+    assert.equal(picked.pickedCard.id, chosenId);
+    assert.equal(picked.pickedCard.isNew, true);
+    assert.equal(picked.nextProfile.pendingLuckyDip, null);
+    assert.equal(picked.nextProfile.collection[chosenId].totalPulled, 1);
+  });
+});
+
