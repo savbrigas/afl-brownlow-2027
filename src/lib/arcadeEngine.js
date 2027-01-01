@@ -293,6 +293,7 @@ export function markSeenHowTo(gameId) {
 }
 
 const FAVORITES_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_favorites_v1`;
+const FAVORITES_UPDATED_KEY = `${CONFIG.LOCAL_STORAGE_KEY}_arcade_favorites_ts_v1`;
 
 export function readFavoriteGames() {
   try {
@@ -303,12 +304,30 @@ export function readFavoriteGames() {
   }
 }
 
-export function saveFavoriteGames(ids = []) {
+export function readFavoriteGamesUpdatedAt() {
+  try {
+    return String(localStorage.getItem(FAVORITES_UPDATED_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+export function saveFavoriteGames(ids = [], updatedAt = new Date().toISOString()) {
   const clean = Array.from(new Set((ids || []).filter((id) => typeof id === "string")));
   try {
     localStorage.setItem(FAVORITES_KEY, JSON.stringify(clean));
+    if (updatedAt) {
+      localStorage.setItem(FAVORITES_UPDATED_KEY, String(updatedAt));
+    }
   } catch {
     // ignore storage error
+  }
+  if (typeof window !== "undefined") {
+    try {
+      window.dispatchEvent(new CustomEvent("fda_favorites_changed", { detail: clean }));
+    } catch {
+      // ignore
+    }
   }
   return clean;
 }

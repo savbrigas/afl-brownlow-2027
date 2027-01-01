@@ -1,5 +1,9 @@
 import { CONFIG, DEFAULT_THEME } from "../data/config";
-import { readFavoriteGames, saveFavoriteGames } from "./arcadeEngine";
+import {
+  readFavoriteGames,
+  readFavoriteGamesUpdatedAt,
+  saveFavoriteGames,
+} from "./arcadeEngine";
 import {
   getArcadeShareUrl,
   hashSupporterEmail,
@@ -337,10 +341,24 @@ export async function syncCloudAccount(
     autoUnlockedVault = true;
   }
 
-  const mergedFavs = Array.from(
-    new Set([...(existing.favorites || []), ...localFavs])
-  );
-  saveFavoriteGames(mergedFavs);
+  const localFavTs = readFavoriteGamesUpdatedAt();
+  const cloudFavTs = String(existing.favoritesUpdatedAt || "").trim();
+  let mergedFavs;
+  let finalFavTs;
+  if (localFavTs && (!cloudFavTs || localFavTs >= cloudFavTs)) {
+    // Local favourites are authoritative (preserves both additions and removals)
+    mergedFavs = Array.from(new Set(localFavs));
+    finalFavTs = localFavTs;
+  } else if (cloudFavTs && Array.isArray(existing.favorites)) {
+    mergedFavs = Array.from(new Set(existing.favorites));
+    finalFavTs = cloudFavTs;
+  } else {
+    mergedFavs = Array.from(
+      new Set([...(existing.favorites || []), ...localFavs])
+    );
+    finalFavTs = new Date().toISOString();
+  }
+  saveFavoriteGames(mergedFavs, finalFavTs);
 
   const mergedArchive = mergeArchiveMaps(existing.archiveResults, localArchive);
   writeArchiveMap(mergedArchive);
@@ -358,6 +376,7 @@ export async function syncCloudAccount(
     isSupporter,
     vaultAccess: mergedVault.unlocked ? mergedVault : null,
     favorites: mergedFavs,
+    favoritesUpdatedAt: finalFavTs,
     archiveResults: mergedArchive,
     codeHash: codeHash || existing.codeHash || "",
     pinHash: finalPinHash,
@@ -402,11 +421,76 @@ export async function syncCloudAccount(
 }
 
 /**
+ * Authoritatively persists a user's favourite games list (additions AND removals)
+ * to Supabase for ALL signed-in accounts, including Brownlow Crew seats (crew:*).
+ */
+export async function saveCloudFavoriteGames(
+  playerId,
+  favorites = [],
+  updatedAt = new Date().toISOString()
+) {
+  const pid = String(playerId || "").trim();
+  if (!pid || pid === "pub:guest" || !isSupabaseConfigured) {
+    return { ok: false };
+  }
+  const cleanFavs = Array.from(
+    new Set((favorites || []).filter((id) => typeof id === "string"))
+  );
+  const ts = String(updatedAt || new Date().toISOString());
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const { data, error } = await supabase
+      .from("app_settings")
+      .select("theme, updated_at")
+      .eq("id", "global")
+      .maybeSingle();
+    if (error) return { ok: false, error: error.message };
+
+    const baseTheme =
+      data?.theme && typeof data.theme === "object"
+        ? data.theme
+        : { ...DEFAULT_THEME };
+    const accounts = {
+      ...(baseTheme.arcadeAccounts && typeof baseTheme.arcadeAccounts === "object"
+        ? baseTheme.arcadeAccounts
+        : {}),
+    };
+    const existing =
+      accounts[pid] && typeof accounts[pid] === "object" ? accounts[pid] : {};
+
+    accounts[pid] = {
+      ...existing,
+      playerId: pid,
+      favorites: cleanFavs,
+      favoritesUpdatedAt: ts,
+      updatedAt: ts,
+    };
+
+    let q = supabase
+      .from("app_settings")
+      .update({
+        theme: { ...baseTheme, arcadeAccounts: accounts },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", "global");
+    if (data?.updated_at) {
+      q = q.eq("updated_at", data.updated_at);
+    }
+    const { data: updatedRows, error: writeErr } = await q.select("updated_at");
+    if (writeErr) return { ok: false, error: writeErr.message };
+    if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+      return { ok: true, favorites: cleanFavs, favoritesUpdatedAt: ts };
+    }
+  }
+  return { ok: false };
+}
+
+/**
  * Quietly pulls cloud preferences (Archive Pass, favourites, archive results, club)
- * on app startup for an already-linked playerId.
+ * on app startup for any signed-in playerId (including crew:* accounts for favourites).
  */
 export async function pullCloudAccountPreferences(profile) {
-  if (!profile?.playerId || profile.isCrew || !isSupabaseConfigured) {
+  if (!profile?.playerId || profile.playerId === "pub:guest" || !isSupabaseConfigured) {
     return null;
   }
   const { data, error } = await supabase
@@ -419,12 +503,27 @@ export async function pullCloudAccountPreferences(profile) {
   const acct = data.theme.arcadeAccounts[profile.playerId];
   if (!acct) return null;
 
-  if (Array.isArray(acct.favorites) && acct.favorites.length > 0) {
-    const mergedFavs = Array.from(
-      new Set([...readFavoriteGames(), ...acct.favorites])
-    );
-    saveFavoriteGames(mergedFavs);
+  // Authoritative timestamp-based favourites sync (preserves both additions & removals)
+  if (Array.isArray(acct.favorites)) {
+    const localFavTs = readFavoriteGamesUpdatedAt();
+    const cloudFavTs = String(acct.favoritesUpdatedAt || "").trim();
+    if (!localFavTs || (cloudFavTs && cloudFavTs > localFavTs)) {
+      saveFavoriteGames(acct.favorites, cloudFavTs || new Date().toISOString());
+    } else if (localFavTs && (!cloudFavTs || localFavTs > cloudFavTs)) {
+      saveCloudFavoriteGames(profile.playerId, readFavoriteGames(), localFavTs).catch(
+        () => {}
+      );
+    }
   }
+
+  if (profile.isCrew) {
+    return {
+      club: profile.club || "",
+      nickname: profile.nickname,
+      vaultUnlocked: true,
+    };
+  }
+
   if (acct.archiveResults && typeof acct.archiveResults === "object") {
     writeArchiveMap(mergeArchiveMaps(readArchiveResults(), acct.archiveResults));
   }

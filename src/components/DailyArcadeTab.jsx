@@ -23,8 +23,8 @@ import {
   seededIndex,
 } from "../lib/arcadeEngine";
 import {
-  readLocalSyncMeta,
-  syncCloudAccount,
+  pullCloudAccountPreferences,
+  saveCloudFavoriteGames,
 } from "../lib/arcadeAccountSync";
 import {
   calcPlayerProgression,
@@ -335,32 +335,41 @@ export function DailyArcadeTab({
     [orderedLiveGames, favoriteSet]
   );
 
-  const pushPrefsIfSynced = () => {
-    if (
-      isPublicMode &&
-      playerProfile?.playerId &&
-      playerProfile.playerId !== "pub:guest" &&
-      readLocalSyncMeta().playerId === playerProfile.playerId
-    ) {
-      syncCloudAccount(playerProfile).catch(() => {});
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onFavsChanged = (e) => {
+      const next = Array.isArray(e?.detail) ? e.detail : readFavoriteGames();
+      setFavoriteIds(next);
+    };
+    window.addEventListener("fda_favorites_changed", onFavsChanged);
+    return () => window.removeEventListener("fda_favorites_changed", onFavsChanged);
+  }, []);
+
+  useEffect(() => {
+    if (!playerProfile?.playerId || playerProfile.playerId === "pub:guest") return;
+    if (playerProfile.isCrew) {
+      pullCloudAccountPreferences(playerProfile).catch(() => {});
     }
-  };
+  }, [playerProfile]);
 
   const handleToggleFavorite = (gameId) => {
     hapticTap(7);
     const meta = ARCADE_GAMES.find((g) => g.id === gameId);
+    const nowIso = new Date().toISOString();
     setFavoriteIds((prev) => {
       const exists = prev.includes(gameId);
       const next = exists
         ? prev.filter((id) => id !== gameId)
         : [...prev, gameId];
-      saveFavoriteGames(next);
+      saveFavoriteGames(next, nowIso);
       onToast?.(
         exists
           ? `Removed ${meta?.name || "game"} from Favourites`
           : `Pinned ${meta?.name || "game"} to Favourites ★`
       );
-      window.setTimeout(pushPrefsIfSynced, 50);
+      if (playerId && playerId !== "pub:guest") {
+        saveCloudFavoriteGames(playerId, next, nowIso).catch(() => {});
+      }
       return next;
     });
   };
