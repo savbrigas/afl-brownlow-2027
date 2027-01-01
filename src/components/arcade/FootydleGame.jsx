@@ -265,12 +265,14 @@ export function FootydleGame({
     const qClean = qRaw.replace(/['’.()-]/g, "");
     const used = new Set(activeGuesses);
 
+    const qTokens = qClean.split(/\s+/).filter(Boolean);
     const matches = players.filter((p) => {
       if (used.has(p[0])) return false;
       const nLow = p[0].toLowerCase();
       if (nLow.includes(qRaw)) return true;
       const nClean = nLow.replace(/['’.()-]/g, "");
-      return qClean.length >= 2 && nClean.includes(qClean);
+      if (qClean.length >= 2 && nClean.includes(qClean)) return true;
+      return qTokens.length > 1 && qTokens.every((tk) => nClean.includes(tk));
     });
 
     matches.sort((a, b) => {

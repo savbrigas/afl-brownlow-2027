@@ -265,7 +265,13 @@ export function FootyGridGame({
         const hay = pl[0].toLowerCase().replace(/['’.()-]/g, "");
         return qTokens.every((tk) => hay.includes(tk));
       })
-      .slice(0, 8);
+      .sort((a, b) => {
+        const aAct = (a[2] & 512) ? 1 : 0;
+        const bAct = (b[2] & 512) ? 1 : 0;
+        if (aAct !== bAct) return bAct - aAct;
+        return a[0].localeCompare(b[0]);
+      })
+      .slice(0, 10);
   }, [data, query, activeCell, isDone, pendingFreeKick, usedPlayers]);
 
   const finalizeDaily = (cells, guessesUsed, gaveUp, fkUsed = Boolean(dailyState.usedFreeKick)) => {
