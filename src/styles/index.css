@@ -20852,6 +20852,215 @@ button.active .pill-cnt {
 [data-theme="dark"] .nf-tile-diff.is-brutal {
   color: #fca5a5;
 }
+@media (max-width: 520px) {
+  .nf-tile-diff-lbl {
+    display: none;
+  }
+}
+
+/* =====================================================================
+   SLEEK USER CARD REDESIGN (#1–#4)
+   ===================================================================== */
+.arc-tier-slim {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.09));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+  margin-bottom: 10px;
+}
+.arc-tier-slim-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+.arc-tier-slim-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.arc-tier-xp-txt {
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+.arc-xp-info-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.45));
+  background: transparent;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.arc-xp-info-ico.is-open {
+  font-style: normal;
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+.arc-info-drawer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+}
+.arc-xp-compact-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.arc-xp-mini-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  opacity: 0.82;
+}
+
+/* 4-Column Hairline Stat Strip */
+.arc-pcard-hairline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--border, rgba(148, 163, 184, 0.24));
+  border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.24));
+  margin-bottom: 10px;
+}
+.arc-pcard-hl-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 4px;
+  text-align: center;
+}
+.arc-pcard-hl-cell + .arc-pcard-hl-cell {
+  border-left: 1px solid var(--border, rgba(148, 163, 184, 0.2));
+}
+.arc-pcard-hl-cell strong {
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.arc-pcard-hl-cell span {
+  font-size: 10.5px;
+  opacity: 0.72;
+  margin-top: 2px;
+}
+
+/* Compact 2/3-Column Today Score Grid */
+.arc-today-compact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 720px) {
+  .arc-today-compact-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.arc-today-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.24));
+  background: var(--surface-2, rgba(148, 163, 184, 0.07));
+}
+.arc-today-tile.is-won {
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(34, 197, 94, 0.07);
+}
+.arc-today-tile.is-unplayed {
+  opacity: 0.56;
+}
+.arc-today-tile-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.arc-today-tile-ico {
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.arc-today-tile-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.arc-today-tile-copy strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.arc-today-tile-copy small {
+  font-size: 10px;
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Unified Hardware Strip & Slim Monthly Row */
+.arc-hw-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.arc-hw-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 6px;
+  border-radius: 11px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.26));
+  background: var(--surface-2, rgba(148, 163, 184, 0.08));
+}
+.arc-hw-pill.is-gold {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(251, 191, 36, 0.1);
+}
+.arc-hw-pill.is-silver {
+  border-color: rgba(148, 163, 184, 0.5);
+}
+.arc-hw-pill.is-bronze {
+  border-color: rgba(180, 83, 9, 0.45);
+}
+.arc-hw-pill strong {
+  font-size: 14px;
+  font-weight: 900;
+}
+.arc-hw-pill span {
+  font-size: 10px;
+  opacity: 0.75;
+}
+.arc-month-slim-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.arc-month-slim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
 
 
 

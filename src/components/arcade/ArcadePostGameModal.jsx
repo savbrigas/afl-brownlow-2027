@@ -596,7 +596,7 @@ export function ArcadePostGameModal({
                   className="btn nyt-pill-outline"
                   onClick={handleCopyShare}
                 >
-                  {copied ? "✓ Copied!" : "Share Result"}
+                  {copied ? "✓ Copied" : "Share"}
                 </button>
                 <button
                   type="button"
@@ -604,10 +604,10 @@ export function ArcadePostGameModal({
                   onClick={handleChallengeMate}
                 >
                   {challenged
-                    ? "✓ Link Ready!"
+                    ? "✓ Link!"
                     : challengeMatch
                       ? "⚔️ Rematch"
-                      : "⚔️ Challenge Mate"}
+                      : "⚔️ Challenge"}
                 </button>
                 <button
                   type="button"
@@ -617,7 +617,7 @@ export function ArcadePostGameModal({
                     setView("leaderboard");
                   }}
                 >
-                  Leaderboard
+                  Board
                 </button>
               </div>
             </div>

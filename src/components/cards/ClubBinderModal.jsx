@@ -1073,9 +1073,13 @@ export function ClubBinderModal({
             setActiveTab("squad");
           }}
         >
-          <span className="cards-hub-tab-ico" aria-hidden="true">🏟️</span>
-          <span className="cards-hub-tab-lbl">Best 22</span>
-          <span className="cards-hub-tab-badge">Oval</span>
+          <span className="cards-hub-tab-ico" aria-hidden="true">🎮</span>
+          <span className="cards-hub-tab-lbl">Play</span>
+          {!summary?.dailyClashToday ? (
+            <span className="cards-hub-tab-badge is-hot">Live</span>
+          ) : (
+            <span className="cards-hub-tab-badge">3 Modes</span>
+          )}
         </button>
         {fullPage && (
           <button
@@ -1195,15 +1199,15 @@ export function ClubBinderModal({
       >
         {activeTab === "home" && fullPage ? (
           <div className="mc-home-wrap">
-            {/* 1. Collection Stats Overview Hero */}
+            {/* 1. Sleek Collection Overview Hero */}
             <div className="mc-home-hero">
               <div className="mc-home-hero-top">
                 <div className="mc-home-ring-block">
                   <svg
                     className="collection-ov-ring"
                     viewBox="0 0 64 64"
-                    width="74"
-                    height="74"
+                    width="68"
+                    height="68"
                     aria-hidden="true"
                   >
                     <circle
@@ -1234,67 +1238,51 @@ export function ClubBinderModal({
                       <span>/{completion.totalRoster}</span>
                     </div>
                     <div className="mc-home-sub-stat">
-                      <strong>{completion.completionPct}%</strong> of 2027 AFL Roster
+                      <strong>{completion.completionPct}%</strong> ·{" "}
+                      {getCompletedClubsCount(completion.byClub)}/18 Clubs · ✨{silverCount} · 🌟
+                      {goldCount}
                     </div>
                   </div>
                 </div>
 
-                <div className="mc-home-kpis">
-                  <div className="mc-home-kpi">
-                    <span className="mc-home-kpi-val">
-                      {getCompletedClubsCount(completion.byClub)}/18
-                    </span>
-                    <span className="mc-home-kpi-lbl">Clubs 100%</span>
-                  </div>
-                  <div className="mc-home-kpi">
-                    <span className="mc-home-kpi-val">
-                      🪙 {draftTokens.toLocaleString()}
-                    </span>
-                    <span className="mc-home-kpi-lbl">Draft Tokens</span>
-                  </div>
-                  <div className="mc-home-kpi">
-                    <span className="mc-home-kpi-val">✨ {silverCount}</span>
-                    <span className="mc-home-kpi-lbl">Silver Foil</span>
-                  </div>
-                  <div className="mc-home-kpi">
-                    <span className="mc-home-kpi-val">🌟 {goldCount}</span>
-                    <span className="mc-home-kpi-lbl">Gold Holo</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Rarity Breakdown Strip */}
-              <div className="mc-home-rarities">
-                {RARITY_ORDER.map((rKey) => {
-                  const rMeta = RARITY_META[rKey] || RARITY_META.common;
-                  const stat = completion.byRarity?.[rKey] || {
-                    owned: 0,
-                    total: 0,
-                  };
-                  return (
+                <div className="mc-home-hero-ctas">
+                  {unopenedCount > 0 ? (
                     <button
-                      key={rKey}
                       type="button"
-                      className="mc-home-rarity-pill"
+                      className="btn btn-sm btn-p"
                       onClick={() => {
-                        hapticTap(5);
-                        setSelectedClub("ALL");
-                        setRarityFilter(rKey);
-                        setActiveTab("binder");
+                        hapticTap(7);
+                        setActiveTab("packs");
                       }}
-                      title={`View ${rMeta.label} cards in Binder`}
                     >
-                      <span
-                        className="mc-home-rarity-dot"
-                        style={{ background: rMeta.color }}
-                      />
-                      <span>{rMeta.label}</span>
-                      <strong>
-                        {stat.owned}/{stat.total}
-                      </strong>
+                      🃏 Open {unopenedCount} {unopenedCount === 1 ? "Pack" : "Packs"}
                     </button>
-                  );
-                })}
+                  ) : (
+                    onBackToArcade && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-p"
+                        onClick={() => {
+                          hapticTap(7);
+                          onBackToArcade();
+                        }}
+                      >
+                        🎮 Play Arcade for Packs
+                      </button>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      hapticTap(6);
+                      setSquadSubTab("clash");
+                      setActiveTab("squad");
+                    }}
+                  >
+                    ⚔️ {summary?.dailyClashToday ? "View Clash" : "Play Daily Clash"}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1402,10 +1390,10 @@ export function ClubBinderModal({
                   setActiveTab("squad");
                 }}
               >
-                <span className="mc-home-link-ico" aria-hidden="true">🏟️</span>
+                <span className="mc-home-link-ico" aria-hidden="true">🎮</span>
                 <div className="mc-home-link-body">
-                  <strong>Best 22 Squad</strong>
-                  <span>Build your 2027 AFL Footy Oval lineup</span>
+                  <strong>Play Modes</strong>
+                  <span>Best 22 Oval · Daily Clash · Weekly Draft</span>
                 </div>
                 <span className="mc-home-link-arrow">→</span>
               </button>

@@ -1605,9 +1605,44 @@ export function DailyArcadeTab({
         </div>
 
         <div className="nyt-hub-metrics">
-          <span className="nyt-metric">
+          <button
+            type="button"
+            className="nyt-metric nyt-metric-btn"
+            title="View your Today scorecard & Best Day stats"
+            onClick={() => {
+              if (!playerProfile?.playerId) return;
+              hapticTap(6);
+              setSelectedPlayerCard({
+                playerId: playerProfile.playerId,
+                nickname: playerProfile.nickname || "You",
+                club: playerProfile.club || "",
+                isSupporter: Boolean(playerProfile.isSupporter || vaultUnlocked),
+                initialTab: "today",
+              });
+            }}
+          >
             <strong>{(myRow?.todayPts || 0).toLocaleString()}</strong> Today
-          </span>
+          </button>
+          <button
+            type="button"
+            className="nyt-metric nyt-metric-btn"
+            title={`Level ${myProg.careerTier.level} (${myProg.careerTier.current.name}) · ${myProg.playStreak}d streak · Tap for Trophies & Sync`}
+            onClick={() => {
+              if (!playerProfile?.playerId) return;
+              hapticTap(6);
+              setSelectedPlayerCard({
+                playerId: playerProfile.playerId,
+                nickname: playerProfile.nickname || "You",
+                club: playerProfile.club || "",
+                isSupporter: Boolean(playerProfile.isSupporter || vaultUnlocked),
+                initialTab: "trophies",
+              });
+            }}
+          >
+            {myProg.careerTier.current.icon}{" "}
+            <strong>Lvl {myProg.careerTier.level}</strong>
+            {myProg.playStreak > 0 ? ` · 🔥${myProg.playStreak}d` : ""}
+          </button>
           {trackedRival && (() => {
             const rivalRow = leaderboard.find(
               (r) => r.playerId === trackedRival.playerId
@@ -1640,66 +1675,17 @@ export function DailyArcadeTab({
                   });
                 }}
               >
-                ⚔️ vs <strong>{rivalRow?.nickname || trackedRival.nickname}</strong>:{" "}
+                ⚔️ <strong>{rivalRow?.nickname || trackedRival.nickname}</strong>:{" "}
                 {!canShowDiff
-                  ? "Play to compare"
+                  ? "Play"
                   : diff > 0
-                    ? `+${diff} pts`
+                    ? `+${diff}`
                     : diff < 0
-                      ? `${diff} pts`
+                      ? `${diff}`
                       : "Tied"}
               </button>
             );
           })()}
-          <button
-            type="button"
-            className="nyt-metric nyt-metric-btn"
-            title={
-              myBestDaily.bestDailyPts > 0
-                ? `Best Ever Daily Score: ${myBestDaily.bestDailyPts.toLocaleString()} pts across ${myBestDaily.bestDailyGames} game${myBestDaily.bestDailyGames === 1 ? "" : "s"} (${formatShortDate(myBestDaily.bestDailyDate, todayKey, yesterdayKey)}) — tap for full scorecard`
-                : "Play today to set your Best Ever Daily Score"
-            }
-            onClick={() => {
-              if (!playerProfile?.playerId) return;
-              hapticTap(6);
-              setSelectedPlayerCard({
-                playerId: playerProfile.playerId,
-                nickname: playerProfile.nickname || "You",
-                club: playerProfile.club || "",
-                isSupporter: Boolean(playerProfile.isSupporter || vaultUnlocked),
-                initialTab: "today",
-              });
-            }}
-          >
-            🏆 <strong>{myBestDaily.bestDailyPts.toLocaleString()}</strong> Best
-            Day
-          </button>
-          <span className="nyt-metric">
-            <strong>{(myRow?.totalPts || 0).toLocaleString()}</strong> All-Time
-          </span>
-          <button
-            type="button"
-            className="nyt-metric nyt-metric-btn"
-            title={`Level ${myProg.careerTier.level} (${myProg.careerTier.current.name}) · ${myProg.careerTier.totalXp.toLocaleString()} XP (${myProg.careerTier.xpToNextLevel.toLocaleString()} XP to Lvl ${myProg.careerTier.level + 1}) · ${myProg.unlockedTierCount}/${myProg.totalTierCount} Milestone Tiers — tap to open Trophy Cabinet`}
-            onClick={() => {
-              if (!playerProfile?.playerId) return;
-              hapticTap(6);
-              setSelectedPlayerCard({
-                playerId: playerProfile.playerId,
-                nickname: playerProfile.nickname || "You",
-                club: playerProfile.club || "",
-                isSupporter: Boolean(playerProfile.isSupporter || vaultUnlocked),
-                initialTab: "trophies",
-              });
-            }}
-          >
-            {myProg.careerTier.current.icon}{" "}
-            <strong>Lvl {myProg.careerTier.level}</strong> ·{" "}
-            {myProg.careerTier.current.name}
-            {myProg.unlockedTierCount > 0
-              ? ` · ${myProg.unlockedTierCount}🎖️`
-              : ""}
-          </button>
           {!isPublicMode && cardsEnabled && onOpenCardsBinder && (
             <button
               type="button"
@@ -1709,7 +1695,7 @@ export function DailyArcadeTab({
                 color: "#ffffff",
                 borderColor: "rgba(99, 102, 241, 0.55)",
               }}
-              title="Open My Collection (Beta) — 2027 AFL Player Cards, Packs & Best 22"
+              title="Open My Collection (Beta) — 2027 AFL Player Cards, Packs & Play"
               onClick={() => {
                 hapticTap(6);
                 onOpenCardsBinder();
@@ -1750,7 +1736,7 @@ export function DailyArcadeTab({
               className="nyt-metric nyt-metric-btn arc-gauntlet-hub-btn"
               title={
                 gauntlet.bestSec
-                  ? `Play all ${liveGames.length} puzzles back-to-back on a live stopwatch · Fastest Sweep PB: ${formatGauntletClock(gauntlet.bestSec)}`
+                  ? `Play all ${liveGames.length} puzzles back-to-back · Fastest Sweep PB: ${formatGauntletClock(gauntlet.bestSec)}`
                   : `Play all ${liveGames.length} puzzles back-to-back on a live stopwatch`
               }
               onClick={startGauntlet}
@@ -1758,7 +1744,7 @@ export function DailyArcadeTab({
               ⚡ <strong>Gauntlet</strong>
               {gauntlet.bestSec > 0 && (
                 <small style={{ opacity: 0.85, fontWeight: 800 }}>
-                  PB {formatGauntletClock(gauntlet.bestSec)}
+                  {formatGauntletClock(gauntlet.bestSec)}
                 </small>
               )}
             </button>
@@ -1779,25 +1765,12 @@ export function DailyArcadeTab({
                 });
               }}
             >
-              ⚔️ <strong>Challenge Mate</strong>
-            </button>
-          )}
-          {onOpenSync && (
-            <button
-              type="button"
-              className="nyt-metric nyt-metric-btn"
-              title="Sync your account & progress across mobile and desktop"
-              onClick={() => {
-                hapticTap(6);
-                onOpenSync();
-              }}
-            >
-              🔄 <strong>Sync</strong>
+              ⚔️ <strong>Challenge</strong>
             </button>
           )}
           {!isArchiveDay && (
             <span className="nyt-metric nyt-metric-cd">
-              <MidnightCountdown prefix="Next puzzles in" compact />
+              <MidnightCountdown prefix="Next" compact />
             </span>
           )}
         </div>

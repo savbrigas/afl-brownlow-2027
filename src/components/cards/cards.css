@@ -5286,6 +5286,19 @@
   opacity: 0.68;
 }
 
+/* #7 — Sleek My Collection Home Hero CTAs & Ready Badge */
+.mc-home-hero-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cards-hub-tab-badge.is-hot {
+  background: #16a34a !important;
+  color: #ffffff !important;
+}
+
+
 
 
 

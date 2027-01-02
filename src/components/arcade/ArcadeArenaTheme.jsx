@@ -407,7 +407,9 @@ export function ArcadeThemedCard({
               className={`nf-tile-diff is-${crowdDiff.level}`}
               title={`Today's crowd (${crowdDiff.count} players): ${crowdDiff.solvePct}% solved · avg ${crowdDiff.avgScore} pts`}
             >
-              {crowdDiff.icon} {crowdDiff.label} · {crowdDiff.solvePct}%
+              {crowdDiff.icon}
+              <span className="nf-tile-diff-lbl"> {crowdDiff.label} ·</span>{" "}
+              {crowdDiff.solvePct}%
             </span>
           )}
         </div>

@@ -8,7 +8,6 @@ import {
 } from "../../lib/arcadeEngine";
 import {
   ACHIEVEMENT_CATEGORIES,
-  ACHIEVEMENT_TIERS,
   XP_REWARDS,
   calcMonthlyTrophies,
   calcPlayerProgression,
@@ -65,6 +64,7 @@ export function ArcadePlayerCardModal({
   const isMe = Boolean(player?.playerId && player.playerId === currentPlayerId);
   const liveGames = useMemo(() => ARCADE_GAMES.filter((g) => g.live), []);
   const playerId = player?.playerId || "";
+  const hasCardsTab = Boolean(cardsEnabled && isMe && cardsSummary);
 
   const stats = useMemo(() => {
     if (!playerId) {
@@ -139,11 +139,12 @@ export function ArcadePlayerCardModal({
   const [tab, setTab] = useState(() => {
     if (initialTab === "trophies") return "trophies";
     if (initialTab === "alltime") return "alltime";
+    if (initialTab === "cards" && hasCardsTab) return "cards";
     return stats.todayDone > 0 ? "today" : "trophies";
   });
+  const [trophySub, setTrophySub] = useState("closest"); // closest | earned | all | crowns
   const [achCat, setAchCat] = useState("all");
-  const [showRoadmap, setShowRoadmap] = useState(false);
-  const [showXpGuide, setShowXpGuide] = useState(false);
+  const [infoDrawer, setInfoDrawer] = useState(null); // null | "xp" | "ranks"
 
   const roadmap = useMemo(() => getLevelRoadmap(), []);
 
@@ -165,17 +166,27 @@ export function ArcadePlayerCardModal({
     : "";
 
   const tier = prog.careerTier;
-  const filteredAchievements =
-    achCat === "earned"
-      ? [...prog.achievements]
-          .filter((a) => a.unlockedTiers > 0)
-          .sort(
-            (a, b) =>
-              b.unlockedTiers - a.unlockedTiers || b.nextPct - a.nextPct
-          )
-      : achCat === "all"
-        ? prog.achievements
-        : prog.achievements.filter((a) => a.cat === achCat);
+
+  const sortedTodayGames = [...liveGames].sort((a, b) => {
+    const aDone = stats.byGame[a.id]?.todayResult ? 1 : 0;
+    const bDone = stats.byGame[b.id]?.todayResult ? 1 : 0;
+    if (bDone !== aDone) return bDone - aDone;
+    return (
+      (stats.byGame[b.id]?.todayResult?.score || 0) -
+      (stats.byGame[a.id]?.todayResult?.score || 0)
+    );
+  });
+
+  const earnedAchievements = [...prog.achievements]
+    .filter((a) => a.unlockedTiers > 0)
+    .sort((a, b) => b.unlockedTiers - a.unlockedTiers || b.nextPct - a.nextPct);
+
+  const allFilteredAchievements =
+    achCat === "all"
+      ? prog.achievements
+      : prog.achievements.filter((a) => a.cat === achCat);
+
+  const totalTitles = (prog.weeklyTitles || 0) + (prog.dailyCrowns || 0);
 
   return (
     <div
@@ -185,11 +196,12 @@ export function ArcadePlayerCardModal({
       }}
     >
       <div
-        className="mod mod-mob-sheet arc-pcard-mod"
+        className="mod mod-mob-sheet arc-pcard-mod is-sleek"
         role="dialog"
         aria-modal="true"
         aria-label={`${player.nickname} arcade career card`}
       >
+        {/* 1. Clean Identity Header */}
         <div className="arc-pcard-head">
           <div className="arc-pcard-id">
             {player.club ? (
@@ -223,11 +235,8 @@ export function ArcadePlayerCardModal({
               <div className="arc-pcard-meta">
                 {player.club ? clubName(player.club) : "Footy Daily Arcade"}
                 {typeof player.rank === "number" ? ` · #${player.rank}` : ""}
-                {prog.dailyCrowns > 0
-                  ? ` · 👑 ${prog.dailyCrowns} daily #1${prog.dailyCrowns === 1 ? "" : "s"}`
-                  : ""}
                 {prog.leadingOverallToday && canRevealOverallToday
-                  ? " · Leading Today"
+                  ? " · 👑 Leading Today"
                   : ""}
               </div>
             </div>
@@ -246,13 +255,8 @@ export function ArcadePlayerCardModal({
                     club: player.club || "",
                   });
                 }}
-                title={
-                  isRival
-                    ? "Stop tracking this rival on your Hub & Leaderboard"
-                    : "Pin this player as your Rival to compare daily scores on your Hub & Leaderboard"
-                }
               >
-                {isRival ? "⚔️ Tracking Rival" : "⚔️ Track Rival"}
+                {isRival ? "⚔️ Rival" : "⚔️ Track"}
               </button>
             )}
             {isMe && onEditProfile && (
@@ -266,7 +270,7 @@ export function ArcadePlayerCardModal({
                 }}
                 title="Edit nickname or favourite AFL club"
               >
-                ✏️ Edit
+                ✏️
               </button>
             )}
             {isMe && onOpenSync && (
@@ -297,9 +301,9 @@ export function ArcadePlayerCardModal({
           </div>
         </div>
 
-        {/* Progressive Level & Career Rank XP Card */}
-        <div className="arc-tier-card">
-          <div className="arc-tier-top">
+        {/* 2. Slim XP Progress Bar + Single ⓘ Info Drawer */}
+        <div className="arc-tier-slim">
+          <div className="arc-tier-slim-top">
             <div className="arc-lvl-cluster">
               <span className="arc-lvl-pill">LVL {tier.level}</span>
               <span className="arc-tier-title">
@@ -307,28 +311,23 @@ export function ArcadePlayerCardModal({
                 <strong>{tier.current.name}</strong>
               </span>
             </div>
-            <div className="arc-tier-btns">
+            <div className="arc-tier-slim-right">
+              <span className="arc-tier-xp-txt">
+                <strong>{tier.totalXp.toLocaleString()}</strong> XP ·{" "}
+                {tier.xpToNextLevel.toLocaleString()} to Lv {tier.level + 1}
+              </span>
               <button
                 type="button"
-                className={`arc-roadmap-btn ${showXpGuide ? "active" : ""}`}
+                className={`arc-xp-info-ico ${infoDrawer ? "is-open" : ""}`}
                 onClick={() => {
                   hapticTap(5);
-                  setShowXpGuide((v) => !v);
-                  setShowRoadmap(false);
+                  setInfoDrawer((cur) => (cur ? null : "xp"));
                 }}
+                title="How XP & Ranks work"
+                aria-label="How XP and Ranks work"
+                aria-expanded={Boolean(infoDrawer)}
               >
-                {showXpGuide ? "Hide XP Guide ▲" : "How XP Works ▾"}
-              </button>
-              <button
-                type="button"
-                className={`arc-roadmap-btn ${showRoadmap ? "active" : ""}`}
-                onClick={() => {
-                  hapticTap(5);
-                  setShowRoadmap((v) => !v);
-                  setShowXpGuide(false);
-                }}
-              >
-                {showRoadmap ? "Hide Ranks ▲" : "Rank Ladder ▾"}
+                {infoDrawer ? "×" : "i"}
               </button>
             </div>
           </div>
@@ -340,165 +339,94 @@ export function ArcadePlayerCardModal({
             />
           </div>
 
-          <div className="arc-tier-foot">
-            <span>
-              <strong>{tier.totalXp.toLocaleString()} XP</strong>
-              {tier.bonusXp > 0
-                ? ` (${tier.gameXp.toLocaleString()} match + ${tier.bonusXp.toLocaleString()} bonus XP)`
-                : ""}
-            </span>
-            <span>
-              {tier.xpToNextLevel.toLocaleString()} XP to{" "}
-              <strong>Lvl {tier.level + 1}</strong>
-              {tier.nextRank && tier.nextRank.minLevel > tier.level
-                ? ` · ${tier.nextRank.icon} ${tier.nextRank.name} at Lvl ${tier.nextRank.minLevel}`
-                : ""}
-            </span>
-          </div>
-
-          {showXpGuide && (
-            <div className="arc-xp-guide-panel">
-              <div>
-                <div className="arc-xp-sec-lbl">
-                  {isMe ? "Your Lifetime XP Ledger" : `${player.nickname}'s XP Ledger`}
-                </div>
-                <div className="arc-xp-ledger">
-                  <div className="arc-xp-ledger-row">
-                    <span>🏉 Match Score XP</span>
-                    <strong>
-                      +{prog.xpBreakdown.matchScoreXp.toLocaleString()} XP
-                    </strong>
-                  </div>
-                  <div className="arc-xp-ledger-row">
-                    <span>💯 Win &amp; Perfect 100s</span>
-                    <strong>
-                      +{prog.xpBreakdown.winAndPerfectXp.toLocaleString()} XP
-                    </strong>
-                  </div>
-                  <div className="arc-xp-ledger-row">
-                    <span>🧹 12-for-12 Sweeps</span>
-                    <strong>
-                      +{prog.xpBreakdown.cleanSweepXp.toLocaleString()} XP
-                    </strong>
-                  </div>
-                  <div className="arc-xp-ledger-row">
-                    <span>🏅 1st / 2nd / 3rd Podiums</span>
-                    <strong>
-                      +{prog.xpBreakdown.podiumXp.toLocaleString()} XP
-                    </strong>
-                  </div>
-                  <div className="arc-xp-ledger-row" style={{ gridColumn: "1 / -1" }}>
-                    <span>🎖️ Achievement Tier Bonuses</span>
-                    <strong>
-                      +{prog.xpBreakdown.achievementXp.toLocaleString()} XP
-                    </strong>
-                  </div>
-                </div>
+          {infoDrawer && (
+            <div className="arc-info-drawer">
+              <div className="seg" style={{ width: "100%", marginBottom: 8 }}>
+                <button
+                  type="button"
+                  style={{ flex: 1 }}
+                  className={infoDrawer === "xp" ? "active" : ""}
+                  onClick={() => setInfoDrawer("xp")}
+                >
+                  XP Breakdown &amp; Rules
+                </button>
+                <button
+                  type="button"
+                  style={{ flex: 1 }}
+                  className={infoDrawer === "ranks" ? "active" : ""}
+                  onClick={() => setInfoDrawer("ranks")}
+                >
+                  Rank Ladder
+                </button>
               </div>
 
-              <div>
-                <div className="arc-xp-sec-lbl">How You Earn XP</div>
-                <div className="arc-xp-rules-list">
-                  <div className="arc-xp-rule-line">
-                    <span>Daily Game Score</span>
-                    <strong>+1 XP per point (0–100)</strong>
-                  </div>
-                  <div className="arc-xp-rule-line">
-                    <span>Daily Puzzle Win / Perfect 100</span>
-                    <strong>
-                      +{XP_REWARDS.winBonus} XP win · +{XP_REWARDS.perfect100Bonus} XP 100
-                    </strong>
-                  </div>
-                  <div className="arc-xp-rule-line">
-                    <span>12-for-12 Daily Clean Sweep</span>
-                    <strong>+{XP_REWARDS.cleanSweepBonus} XP</strong>
-                  </div>
-                  <div className="arc-xp-rule-line">
-                    <span>Achievement Tiers (I → V)</span>
-                    <strong>+50 / +150 / +400 / +1k / +2.5k XP</strong>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <div className="arc-xp-sec-lbl">
-                  Podium Bonus XP (Completed Days &amp; Weeks)
-                </div>
-                <table className="arc-xp-podium-tbl">
-                  <thead>
-                    <tr>
-                      <th>Competition</th>
-                      <th>🥇 1st</th>
-                      <th>🥈 2nd</th>
-                      <th>🥉 3rd</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>Weekly Overall (Best 5/7)</td>
-                      <td>+{XP_REWARDS.weeklyOverallPodium[0]}</td>
-                      <td>+{XP_REWARDS.weeklyOverallPodium[1]}</td>
-                      <td>+{XP_REWARDS.weeklyOverallPodium[2]}</td>
-                    </tr>
-                    <tr>
-                      <td>Daily Overall</td>
-                      <td>+{XP_REWARDS.dailyOverallPodium[0]}</td>
-                      <td>+{XP_REWARDS.dailyOverallPodium[1]}</td>
-                      <td>+{XP_REWARDS.dailyOverallPodium[2]}</td>
-                    </tr>
-                    <tr>
-                      <td>Per-Game Weekly</td>
-                      <td>+{XP_REWARDS.weeklyGamePodium[0]}</td>
-                      <td>+{XP_REWARDS.weeklyGamePodium[1]}</td>
-                      <td>+{XP_REWARDS.weeklyGamePodium[2]}</td>
-                    </tr>
-                    <tr>
-                      <td>Per-Game Daily</td>
-                      <td>+{XP_REWARDS.dailyGamePodium[0]}</td>
-                      <td>+{XP_REWARDS.dailyGamePodium[1]}</td>
-                      <td>+{XP_REWARDS.dailyGamePodium[2]}</td>
-                    </tr>
-                  </tbody>
-                </table>
-                <div className="sub" style={{ fontSize: 11, marginTop: 6 }}>
-                  Podium XP &amp; crowns are awarded retrospectively after each
-                  day (midnight AEST/AEDT) or week (Sunday midnight) finishes —
-                  never on the spot.
-                </div>
-              </div>
-            </div>
-          )}
-
-          {showRoadmap && (
-            <div className="arc-roadmap-panel">
-              <div className="arc-roadmap-grid">
-                {roadmap.map((r) => {
-                  const reached = tier.level >= r.minLevel;
-                  const isCurrent = tier.current.id === r.id;
-                  return (
-                    <div
-                      key={r.id}
-                      className={`arc-roadmap-item ${
-                        reached ? "is-reached" : ""
-                      } ${isCurrent ? "is-current" : ""}`}
-                    >
-                      <span>
-                        {r.icon} <strong>{r.name}</strong>
-                      </span>
-                      <small>
-                        Lvl {r.minLevel} · {r.xpRequired.toLocaleString()} XP
-                      </small>
+              {infoDrawer === "xp" ? (
+                <div className="arc-xp-compact-grid">
+                  <div className="arc-xp-ledger">
+                    <div className="arc-xp-ledger-row">
+                      <span>🏉 Match Score</span>
+                      <strong>+{prog.xpBreakdown.matchScoreXp.toLocaleString()}</strong>
                     </div>
-                  );
-                })}
-              </div>
+                    <div className="arc-xp-ledger-row">
+                      <span>💯 Wins &amp; 100s</span>
+                      <strong>+{prog.xpBreakdown.winAndPerfectXp.toLocaleString()}</strong>
+                    </div>
+                    <div className="arc-xp-ledger-row">
+                      <span>🧹 12/12 Sweeps</span>
+                      <strong>+{prog.xpBreakdown.cleanSweepXp.toLocaleString()}</strong>
+                    </div>
+                    <div className="arc-xp-ledger-row">
+                      <span>🏅 Podiums &amp; Badges</span>
+                      <strong>
+                        +{(
+                          prog.xpBreakdown.podiumXp + prog.xpBreakdown.achievementXp
+                        ).toLocaleString()}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="arc-xp-mini-rules">
+                    <span>
+                      <strong>+1 XP/pt</strong> per game ·{" "}
+                      <strong>+{XP_REWARDS.winBonus}</strong> win ·{" "}
+                      <strong>+{XP_REWARDS.perfect100Bonus}</strong> for 100 ·{" "}
+                      <strong>+{XP_REWARDS.cleanSweepBonus}</strong> for 12/12 sweep.
+                    </span>
+                    <span>
+                      Podium XP (Daily &amp; Weekly Top 3) is awarded retrospectively after each
+                      day/week closes.
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="arc-roadmap-grid">
+                  {roadmap.map((r) => {
+                    const reached = tier.level >= r.minLevel;
+                    const isCurrent = tier.current.id === r.id;
+                    return (
+                      <div
+                        key={r.id}
+                        className={`arc-roadmap-item ${reached ? "is-reached" : ""} ${
+                          isCurrent ? "is-current" : ""
+                        }`}
+                      >
+                        <span>
+                          {r.icon} <strong>{r.name}</strong>
+                        </span>
+                        <small>
+                          Lv {r.minLevel} · {r.xpRequired.toLocaleString()} XP
+                        </small>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {/* Summary KPI Strip */}
-        <div className="arc-pcard-kpis">
-          <div className="arc-pcard-kpi">
+        {/* 3. Sleek 4-Column Hairline Stat Strip */}
+        <div className="arc-pcard-hairline">
+          <div className="arc-pcard-hl-cell">
             <strong>
               {stats.todayDone === 0
                 ? "—"
@@ -506,60 +434,29 @@ export function ArcadePlayerCardModal({
                   ? stats.todayPts.toLocaleString()
                   : "🔒"}
             </strong>
-            <span>
-              Today ({stats.todayDone}/{liveGames.length})
-            </span>
+            <span>Today ({stats.todayDone}/{liveGames.length})</span>
           </div>
           <div
-            className="arc-pcard-kpi"
-            title={
-              stats.bestDailyPts > 0
-                ? `${stats.bestDailyPts.toLocaleString()} pts across ${stats.bestDailyGames} game${stats.bestDailyGames === 1 ? "" : "s"} (${bestDayDateLabel})`
-                : "No daily score yet"
-            }
+            className="arc-pcard-hl-cell"
+            title={bestDayDateLabel ? `Best day set ${bestDayDateLabel}` : undefined}
           >
-            <strong>
-              {stats.bestDailyPts > 0
-                ? stats.bestDailyPts.toLocaleString()
-                : "—"}
-            </strong>
-            <span>
-              Best Day{bestDayDateLabel ? ` · ${bestDayDateLabel}` : ""}
-            </span>
+            <strong>{stats.bestDailyPts > 0 ? stats.bestDailyPts.toLocaleString() : "—"}</strong>
+            <span>Best Day</span>
           </div>
-          <div
-            className="arc-pcard-kpi"
-            title={`Average daily points across ${prog.activeDays} active day${prog.activeDays === 1 ? "" : "s"}`}
-          >
-            <strong>
-              {prog.avgPtsPerDay > 0
-                ? prog.avgPtsPerDay.toLocaleString()
-                : "—"}
-            </strong>
-            <span>Avg / Day ({prog.activeDays}d)</span>
-          </div>
-          <div className="arc-pcard-kpi">
+          <div className="arc-pcard-hl-cell">
             <strong>{stats.totalPts.toLocaleString()}</strong>
-            <span>All-Time Pts</span>
+            <span>All-Time</span>
+          </div>
+          <div
+            className="arc-pcard-hl-cell"
+            title={`Best daily streak: ${prog.bestPlayStreak}d · ${prog.cleanSweeps} sweeps`}
+          >
+            <strong>🔥 {prog.playStreak}d</strong>
+            <span>Streak</span>
           </div>
         </div>
 
-        {/* 3-Way Tab Toggle */}
-        {cardsEnabled && isMe && cardsSummary && (
-          <Suspense fallback={null}>
-            <ProfileShowcaseSection
-              playerId={currentPlayerId}
-              summary={cardsSummary}
-              canEdit={isMe}
-              onOpenBinder={() => {
-                onClose?.();
-                onOpenCardsBinder?.();
-              }}
-              onShowcaseSaved={onCardsSummaryChanged}
-            />
-          </Suspense>
-        )}
-
+        {/* 4. Clean 4-Way Tab Bar (Immediately Above the Fold) */}
         <div className="arc-pcard-tabs">
           <div className="seg" style={{ width: "100%" }}>
             <button
@@ -582,7 +479,7 @@ export function ArcadePlayerCardModal({
                 setTab("trophies");
               }}
             >
-              🏆 Trophies ({prog.unlockedTierCount}/{prog.totalTierCount})
+              🏆 Trophies
             </button>
             <button
               type="button"
@@ -595,109 +492,130 @@ export function ArcadePlayerCardModal({
             >
               All-Time
             </button>
+            {hasCardsTab && (
+              <button
+                type="button"
+                className={tab === "cards" ? "active" : ""}
+                style={{ flex: 1 }}
+                onClick={() => {
+                  hapticTap(5);
+                  setTab("cards");
+                }}
+              >
+                🃏 Cards
+              </button>
+            )}
           </div>
         </div>
 
         {tab === "today" && anyLockedToday && (
           <div className="arc-pcard-lock-note">
-            🔒 Individual scores unlock automatically once you finish that game
-            today.
+            🔒 Finish a game today to reveal {player.nickname}&apos;s score for it.
           </div>
         )}
 
         <div className="arc-pcard-body">
-          {tab === "trophies" ? (
+          {/* CARDS TAB (Moved here so header stays sleek!) */}
+          {tab === "cards" && hasCardsTab ? (
+            <Suspense fallback={<div className="sub">Loading collection...</div>}>
+              <ProfileShowcaseSection
+                playerId={currentPlayerId}
+                summary={cardsSummary}
+                canEdit={isMe}
+                onOpenBinder={() => {
+                  onClose?.();
+                  onOpenCardsBinder?.();
+                }}
+                onShowcaseSaved={onCardsSummaryChanged}
+              />
+            </Suspense>
+          ) : tab === "today" ? (
+            /* TODAY TAB — Compact 2/3-Column Score Grid */
+            <div className="arc-today-compact-grid">
+              {sortedTodayGames.map((g) => {
+                const st = stats.byGame[g.id];
+                const res = st?.todayResult || null;
+                const gc = prog.gameCrownsByGame[g.id];
+                const unlocked =
+                  isMe || Boolean(myStatsByGame?.[g.id]?.todayResult);
+                return (
+                  <div
+                    key={g.id}
+                    className={`arc-today-tile ${
+                      !res ? "is-unplayed" : res.won ? "is-won" : "is-lost"
+                    }`}
+                  >
+                    <div className="arc-today-tile-left">
+                      <span className="arc-today-tile-ico" aria-hidden="true">
+                        {g.icon}
+                      </span>
+                      <div className="arc-today-tile-copy">
+                        <strong>{g.short || g.name}</strong>
+                        {res && unlocked && res.summary && (
+                          <small>{res.summary}</small>
+                        )}
+                      </div>
+                    </div>
+                    <div className="arc-today-tile-right">
+                      {!res ? (
+                        <span className="sub">—</span>
+                      ) : !unlocked ? (
+                        <span className="arc-lb-pill is-locked">🔒</span>
+                      ) : (
+                        <span
+                          className={`arc-lb-pill ${res.won ? "is-won" : "is-lost"}`}
+                        >
+                          {gc?.leadingToday ? "👑 " : ""}
+                          {res.score}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : tab === "trophies" ? (
+            /* TROPHIES TAB — 1 Unified Hardware Bar + Monthly Row + Segmented Sub-View */
             <div className="arc-trophy-pane">
-              {/* Top-Score Crowns & Streaks Summary */}
-              <div className="arc-crown-grid">
-                <div className="arc-crown-box">
-                  <div className="arc-crown-val">👑 {prog.dailyCrowns}</div>
-                  <div className="arc-crown-lbl">Daily #1 Overall</div>
-                  <div className="arc-crown-sub">
-                    {prog.bestCrownStreak > 0
-                      ? `Best #1 streak: ${prog.bestCrownStreak}d${prog.curCrownStreak > 0 ? ` (Now ${prog.curCrownStreak}d)` : ""}`
-                      : prog.leadingOverallToday && canRevealOverallToday
-                        ? "Leading today!"
-                        : "Ties for #1 count"}
-                  </div>
+              <div className="arc-hw-strip">
+                <div
+                  className="arc-hw-pill is-gold"
+                  title={`1st Place: ${prog.medals.dailyOverall[0]} daily · ${prog.medals.weeklyOverall[0]} weekly · ${prog.medals.arena[0]} games`}
+                >
+                  <strong>🥇 {prog.medals.gold}</strong>
+                  <span>1st Place</span>
                 </div>
-                <div className="arc-crown-box">
-                  <div className="arc-crown-val">🥇 {prog.totalGameCrowns}</div>
-                  <div className="arc-crown-lbl">Game #1 Medals</div>
-                  <div className="arc-crown-sub">
-                    {prog.bestSingleGameStreak > 0
-                      ? `Best streak: ${prog.bestSingleGameStreak}d (${prog.bestSingleGameStreakName})`
-                      : "Ties for top score count!"}
-                  </div>
+                <div className="arc-hw-pill is-silver">
+                  <strong>🥈 {prog.medals.silver}</strong>
+                  <span>2nd Place</span>
                 </div>
-                <div className="arc-crown-box">
-                  <div className="arc-crown-val">🏆 {prog.weeklyTitles}</div>
-                  <div className="arc-crown-lbl">Weekly Titles</div>
-                  <div className="arc-crown-sub">
-                    This wk: {prog.curWeekBest5Pts.toLocaleString()} pts (
-                    {prog.curWeekActiveDays}d)
-                  </div>
+                <div className="arc-hw-pill is-bronze">
+                  <strong>🥉 {prog.medals.bronze}</strong>
+                  <span>3rd Place</span>
                 </div>
-                <div className="arc-crown-box">
-                  <div className="arc-crown-val">🔥 {prog.playStreak}</div>
-                  <div className="arc-crown-lbl">Daily Streak</div>
-                  <div className="arc-crown-sub">
-                    Best: {prog.bestPlayStreak}d · {prog.cleanSweeps} sweeps
-                  </div>
+                <div
+                  className="arc-hw-pill"
+                  title={`${prog.weeklyTitles} Weekly Titles · ${prog.dailyCrowns} Daily #1s · ${prog.cleanSweeps} Clean Sweeps`}
+                >
+                  <strong>🏆 {totalTitles}</strong>
+                  <span>Crowns</span>
                 </div>
               </div>
 
-              {/* 1st / 2nd / 3rd Podium Medal Tally */}
-              <div className="arc-medal-tally-strip">
-                <div
-                  className="arc-medal-box is-gold"
-                  title={`1st Place Finishes — Weekly Overall: ${prog.medals.weeklyOverall[0]} · Daily Overall: ${prog.medals.dailyOverall[0]} · Individual Games: ${prog.medals.arena[0]}`}
-                >
-                  <div className="arc-medal-cnt">🥇 {prog.medals.gold}</div>
-                  <div className="arc-medal-lbl">1st Place</div>
-                  <div className="arc-medal-sub">
-                    {prog.medals.dailyOverall[0]}d · {prog.medals.weeklyOverall[0]}wk ·{" "}
-                    {prog.medals.arena[0]}g
-                  </div>
-                </div>
-                <div
-                  className="arc-medal-box is-silver"
-                  title={`2nd Place Finishes — Weekly Overall: ${prog.medals.weeklyOverall[1]} · Daily Overall: ${prog.medals.dailyOverall[1]} · Individual Games: ${prog.medals.arena[1]}`}
-                >
-                  <div className="arc-medal-cnt">🥈 {prog.medals.silver}</div>
-                  <div className="arc-medal-lbl">2nd Place</div>
-                  <div className="arc-medal-sub">
-                    {prog.medals.dailyOverall[1]}d · {prog.medals.weeklyOverall[1]}wk ·{" "}
-                    {prog.medals.arena[1]}g
-                  </div>
-                </div>
-                <div
-                  className="arc-medal-box is-bronze"
-                  title={`3rd Place Finishes — Weekly Overall: ${prog.medals.weeklyOverall[2]} · Daily Overall: ${prog.medals.dailyOverall[2]} · Individual Games: ${prog.medals.arena[2]}`}
-                >
-                  <div className="arc-medal-cnt">🥉 {prog.medals.bronze}</div>
-                  <div className="arc-medal-lbl">3rd Place</div>
-                  <div className="arc-medal-sub">
-                    {prog.medals.dailyOverall[2]}d · {prog.medals.weeklyOverall[2]}wk ·{" "}
-                    {prog.medals.arena[2]}g
-                  </div>
-                </div>
-              </div>
-
-              {/* #7 — Monthly Coleman / Brownlow Trophy Cabinet */}
-              <div className="arc-pcard-group">
-                <div className="arc-pcard-group-title">
-                  🏆 Monthly Trophy Cabinet
+              {/* Compact Monthly Silverware */}
+              <div className="arc-month-slim-row">
+                <div className="arc-month-slim-head">
+                  <span>🏆 Monthly Silverware</span>
                   {monthlyCabinet.currentMonth?.label && (
                     <span className="arc-month-live-pill">
                       📅 {monthlyCabinet.currentMonth.label}:{" "}
                       {monthlyCabinet.currentMonth.rank
                         ? `#${monthlyCabinet.currentMonth.rank} · ${monthlyCabinet.currentMonth.totalPts.toLocaleString()} pts`
-                        : "Unranked yet"}
+                        : "Unranked"}
                     </span>
                   )}
                 </div>
-                {monthlyCabinet.trophies.length > 0 ? (
+                {monthlyCabinet.trophies.length > 0 && (
                   <div className="arc-month-trophies-grid">
                     {monthlyCabinet.trophies.map((t) => (
                       <div
@@ -712,54 +630,88 @@ export function ArcadePlayerCardModal({
                       </div>
                     ))}
                   </div>
-                ) : (
-                  <div className="arc-month-trophy-empty">
-                    Finish Top 3 on the Monthly Season leaderboard to earn permanent Monthly
-                    Premier, Runner-Up &amp; 3rd Place silverware here.
-                  </div>
                 )}
               </div>
 
-              {/* Up Next — Closest Milestones Spotlight */}
-              {prog.upNextMilestones.length > 0 && (
-                <div className="arc-pcard-group">
-                  <div className="arc-pcard-group-title">
-                    ⚡ Up Next — Closest Milestones
-                  </div>
-                  <div className="arc-upnext-grid">
-                    {prog.upNextMilestones.map((m) => (
+              {/* Clean 4-Way Trophy Sub-Toggle */}
+              <div className="arc-ach-cat-pills" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={trophySub === "closest"}
+                  className={`arc-lb-filter-pill ${trophySub === "closest" ? "active" : ""}`}
+                  onClick={() => {
+                    hapticTap(5);
+                    setTrophySub("closest");
+                  }}
+                >
+                  ⚡ Up Next ({prog.upNextMilestones.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={trophySub === "earned"}
+                  className={`arc-lb-filter-pill ${trophySub === "earned" ? "active" : ""}`}
+                  onClick={() => {
+                    hapticTap(5);
+                    setTrophySub("earned");
+                  }}
+                >
+                  ✓ Earned ({prog.unlockedCount})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={trophySub === "all"}
+                  className={`arc-lb-filter-pill ${trophySub === "all" ? "active" : ""}`}
+                  onClick={() => {
+                    hapticTap(5);
+                    setTrophySub("all");
+                  }}
+                >
+                  🎖️ All ({prog.achievements.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={trophySub === "crowns"}
+                  className={`arc-lb-filter-pill ${trophySub === "crowns" ? "active" : ""}`}
+                  onClick={() => {
+                    hapticTap(5);
+                    setTrophySub("crowns");
+                  }}
+                >
+                  🥇 Crowns ({prog.distinctGamesCrowned}/{liveGames.length})
+                </button>
+              </div>
+
+              {trophySub === "closest" ? (
+                <div className="arc-upnext-grid">
+                  {prog.upNextMilestones.length === 0 ? (
+                    <div className="sub" style={{ fontSize: 12 }}>
+                      All milestones maxed — true Hall of Famer!
+                    </div>
+                  ) : (
+                    prog.upNextMilestones.map((m) => (
                       <div key={m.id} className="arc-upnext-card">
                         <div className="arc-upnext-top">
                           <span>
                             {m.icon} <strong>{m.name}</strong>
                           </span>
-                          <span className="arc-xp-reward-tag">
-                            +{m.nextTierXp} XP
-                          </span>
+                          <span className="arc-xp-reward-tag">+{m.nextTierXp} XP</span>
                         </div>
                         <div className="arc-upnext-sub">
-                          {m.value.toLocaleString()} /{" "}
-                          {m.nextTarget.toLocaleString()} {m.unit} &rarr;{" "}
-                          <strong>{m.nextTierLabel}</strong>
+                          {m.value.toLocaleString()} / {m.nextTarget.toLocaleString()} {m.unit}{" "}
+                          &rarr; <strong>{m.nextTierLabel}</strong>
                         </div>
                         <div className="arc-mini-track" aria-hidden="true">
-                          <div
-                            className="arc-mini-fill"
-                            style={{ width: `${m.nextPct}%` }}
-                          />
+                          <div className="arc-mini-fill" style={{ width: `${m.nextPct}%` }} />
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    ))
+                  )}
                 </div>
-              )}
-
-              {/* Collect All 12 Game Crowns Strip */}
-              <div className="arc-pcard-group">
-                <div className="arc-pcard-group-title">
-                  🥇 Game High-Score Collection ({prog.distinctGamesCrowned}/
-                  {liveGames.length} Games Crowned)
-                </div>
+              ) : trophySub === "crowns" ? (
                 <div className="arc-game-crown-chips">
                   {liveGames.map((g) => {
                     const gc = prog.gameCrownsByGame[g.id] || {
@@ -774,166 +726,90 @@ export function ArcadePlayerCardModal({
                     return (
                       <div
                         key={g.id}
-                        className={`arc-gcrown-chip ${
-                          hasCrown ? "is-crowned" : ""
-                        } ${showLead ? "is-leading" : ""}`}
-                        title={`${g.name}: ${gc.crowns}× Daily #1 High Score${
-                          gc.bestStreak > 1
-                            ? ` · Best #1 streak: ${gc.bestStreak} days`
-                            : ""
-                        }${showLead ? " · Leading Today!" : ""}`}
+                        className={`arc-gcrown-chip ${hasCrown ? "is-crowned" : ""} ${
+                          showLead ? "is-leading" : ""
+                        }`}
                       >
                         <span className="arc-gcrown-ico">{g.icon}</span>
                         <span className="arc-gcrown-name">{g.short}</span>
                         <span className="arc-gcrown-cnt">
-                          {hasCrown
-                            ? `🥇×${gc.crowns}`
-                            : showLead
-                              ? "Lead"
-                              : "—"}
+                          {hasCrown ? `🥇×${gc.crowns}` : showLead ? "Lead" : "—"}
                         </span>
                       </div>
                     );
                   })}
                 </div>
-              </div>
-
-              {/* 18 Five-Tier Achievements with Category Filter Pills */}
-              <div className="arc-pcard-group">
-                <div className="arc-ach-head-row">
-                  <div className="arc-pcard-group-title" style={{ margin: 0 }}>
-                    🎖️ Milestones ({prog.unlockedCount}/
-                    {prog.achievements.length} Badges · {prog.unlockedTierCount}/
-                    {prog.totalTierCount} Tiers)
-                  </div>
-                  {prog.achievementBonusXp > 0 && (
-                    <span className="arc-xp-reward-tag">
-                      +{prog.achievementBonusXp.toLocaleString()} Bonus XP
-                    </span>
-                  )}
-                </div>
-
-                <div
-                  className="arc-ach-cat-pills"
-                  role="tablist"
-                  aria-label="Achievement categories"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={achCat === "earned"}
-                    className={`arc-lb-filter-pill ${
-                      achCat === "earned" ? "active" : ""
-                    }`}
-                    onClick={() => {
-                      hapticTap(5);
-                      setAchCat("earned");
-                    }}
-                  >
-                    ✓ Earned ({prog.unlockedCount})
-                  </button>
-                  {ACHIEVEMENT_CATEGORIES.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={achCat === c.id}
-                      className={`arc-lb-filter-pill ${
-                        achCat === c.id ? "active" : ""
-                      }`}
-                      onClick={() => {
-                        hapticTap(5);
-                        setAchCat(c.id);
-                      }}
-                    >
-                      {c.icon} {c.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="arc-ach-list">
-                  {filteredAchievements.length === 0 && (
-                    <div className="sub" style={{ fontSize: 12, padding: "8px 2px" }}>
-                      No achievements unlocked yet — finish a daily puzzle to earn your first badge!
+              ) : (
+                <>
+                  {trophySub === "all" && (
+                    <div className="arc-ach-cat-pills" style={{ marginTop: -2 }}>
+                      {ACHIEVEMENT_CATEGORIES.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`arc-lb-filter-pill ${achCat === c.id ? "active" : ""}`}
+                          onClick={() => {
+                            hapticTap(5);
+                            setAchCat(c.id);
+                          }}
+                        >
+                          {c.icon} {c.label}
+                        </button>
+                      ))}
                     </div>
                   )}
-                  {filteredAchievements.map((a) => (
-                    <div
-                      key={a.id}
-                      className={`arc-ach-card tier-${a.tier}`}
-                    >
-                      <span className="arc-ach-ico" aria-hidden="true">
-                        {a.icon}
-                      </span>
-                      <div className="arc-ach-main">
-                        <div className="arc-ach-top">
-                          <strong>{a.name}</strong>
-                          <div className="arc-ach-badges-right">
-                            {a.nextTierXp > 0 && (
-                              <span className="arc-xp-reward-tag">
-                                Next +{a.nextTierXp} XP
-                              </span>
-                            )}
+                  <div className="arc-ach-list">
+                    {(trophySub === "earned"
+                      ? earnedAchievements
+                      : allFilteredAchievements
+                    ).length === 0 && (
+                      <div className="sub" style={{ fontSize: 12, padding: "8px 2px" }}>
+                        No badges unlocked yet — finish a daily puzzle to earn your first!
+                      </div>
+                    )}
+                    {(trophySub === "earned"
+                      ? earnedAchievements
+                      : allFilteredAchievements
+                    ).map((a) => (
+                      <div key={a.id} className={`arc-ach-card tier-${a.tier}`}>
+                        <span className="arc-ach-ico" aria-hidden="true">
+                          {a.icon}
+                        </span>
+                        <div className="arc-ach-main">
+                          <div className="arc-ach-top">
+                            <strong>{a.name}</strong>
                             <span className={`arc-ach-badge tier-${a.tier}`}>
                               {TIER_LABEL[a.tier]}
                             </span>
                           </div>
-                        </div>
-
-                        <div className="arc-ach-desc">{a.desc}</div>
-
-                        {/* 5-Tier Milestone Pips (Bronze -> Immortal) */}
-                        <div
-                          className="arc-tier-pips"
-                          title={`Milestones: ${a.thresholds
-                            .map(
-                              (t, idx) =>
-                                `${ACHIEVEMENT_TIERS[idx].label}: ${t.toLocaleString()}`
-                            )
-                            .join(" · ")}`}
-                        >
-                          {a.thresholds.map((thresh, idx) => {
-                            const tMeta = ACHIEVEMENT_TIERS[idx];
-                            const hit = idx < a.unlockedTiers;
-                            const isTarget = idx === a.unlockedTiers;
-                            return (
-                              <span
-                                key={tMeta.key}
-                                className={`arc-tier-pip ${
-                                  hit ? `is-hit tier-${tMeta.key}` : ""
-                                } ${isTarget ? "is-target" : ""}`}
-                              >
-                                {thresh.toLocaleString()}
-                              </span>
-                            );
-                          })}
-                        </div>
-
-                        <div className="arc-ach-prog-row">
-                          <span className="arc-ach-prog">
-                            {a.nextTarget !== null
-                              ? `${a.value.toLocaleString()} / ${a.nextTarget.toLocaleString()} ${a.unit}`
-                              : `${a.value.toLocaleString()} ${a.unit} · Immortal Maxed!`}
-                          </span>
-                          {a.nextTarget !== null && (
-                            <span className="arc-ach-pct">{a.nextPct}%</span>
-                          )}
-                        </div>
-                        <div className="arc-mini-track" aria-hidden="true">
-                          <div
-                            className="arc-mini-fill"
-                            style={{
-                              width: `${a.nextTarget !== null ? a.nextPct : 100}%`,
-                            }}
-                          />
+                          <div className="arc-ach-desc">{a.desc}</div>
+                          <div className="arc-ach-prog-row">
+                            <span className="arc-ach-prog">
+                              {a.nextTarget !== null
+                                ? `${a.value.toLocaleString()} / ${a.nextTarget.toLocaleString()} ${a.unit}`
+                                : `${a.value.toLocaleString()} ${a.unit} · Maxed!`}
+                            </span>
+                            {a.nextTarget !== null && (
+                              <span className="arc-ach-pct">{a.nextPct}%</span>
+                            )}
+                          </div>
+                          <div className="arc-mini-track" aria-hidden="true">
+                            <div
+                              className="arc-mini-fill"
+                              style={{
+                                width: `${a.nextTarget !== null ? a.nextPct : 100}%`,
+                              }}
+                            />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           ) : (
+            /* ALL-TIME TAB — Clean Compact Per-Game Breakdown */
             ARCADE_CATEGORIES.map((cat) => {
               const catGames = liveGames.filter((g) => g.subCat === cat.id);
               return (
@@ -945,55 +821,6 @@ export function ArcadePlayerCardModal({
                     {catGames.map((g) => {
                       const st = stats.byGame[g.id];
                       const gc = prog.gameCrownsByGame[g.id];
-                      if (tab === "today") {
-                        const res = st?.todayResult || null;
-                        const unlocked =
-                          isMe || Boolean(myStatsByGame?.[g.id]?.todayResult);
-                        return (
-                          <div key={g.id} className="arc-pcard-row">
-                            <div className="arc-pcard-game">
-                              <span aria-hidden="true">{g.icon}</span>
-                              <span className="arc-pcard-gname">{g.name}</span>
-                              {unlocked && gc?.leadingToday && (
-                                <span
-                                  className="arc-lead-tag"
-                                  title="Tied or outright #1 high score today"
-                                >
-                                  👑 #1
-                                </span>
-                              )}
-                            </div>
-                            <div className="arc-pcard-val">
-                              {!res ? (
-                                <span className="sub">—</span>
-                              ) : !unlocked ? (
-                                <span
-                                  className="arc-lb-pill is-locked"
-                                  title={`Finish today's ${g.name} to reveal`}
-                                >
-                                  🔒
-                                </span>
-                              ) : (
-                                <>
-                                  {res.summary && (
-                                    <span className="arc-pcard-summary">
-                                      {res.summary}
-                                    </span>
-                                  )}
-                                  <span
-                                    className={`arc-lb-pill ${
-                                      res.won ? "is-won" : "is-lost"
-                                    }`}
-                                  >
-                                    {res.score}
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      }
-
                       const played = st?.played || 0;
                       return (
                         <div key={g.id} className="arc-pcard-row">
@@ -1001,12 +828,7 @@ export function ArcadePlayerCardModal({
                             <span aria-hidden="true">{g.icon}</span>
                             <span className="arc-pcard-gname">{g.name}</span>
                             {gc?.crowns > 0 && (
-                              <span
-                                className="arc-lead-tag"
-                                title={`${gc.crowns}× Daily #1 High Score${gc.bestStreak > 1 ? ` · Best #1 streak: ${gc.bestStreak}d` : ""}`}
-                              >
-                                🥇×{gc.crowns}
-                              </span>
+                              <span className="arc-lead-tag">🥇×{gc.crowns}</span>
                             )}
                           </div>
                           <div className="arc-pcard-val">
@@ -1016,11 +838,6 @@ export function ArcadePlayerCardModal({
                               <>
                                 <span className="arc-pcard-summary">
                                   {played}p · avg {st.avgScore}
-                                  {gc?.bestStreak > 1
-                                    ? ` · ⚡${gc.bestStreak}d #1`
-                                    : st.curStreak > 1
-                                      ? ` · 🔥${st.curStreak}`
-                                      : ""}
                                 </span>
                                 <strong className="arc-pcard-pts">
                                   {st.totalScore.toLocaleString()}
