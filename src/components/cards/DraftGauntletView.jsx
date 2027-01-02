@@ -32,6 +32,8 @@ export function DraftGauntletView({
 }) {
   const [board, setBoard] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [retrySeq, setRetrySeq] = useState(0);
   const [picks, setPicks] = useState([null, null, null, null, null]);
   const [activeRound, setActiveRound] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -39,8 +41,12 @@ export function DraftGauntletView({
 
   useEffect(() => {
     let active = true;
-    if (!playerId) return undefined;
+    if (!playerId) {
+      setLoading(false);
+      return undefined;
+    }
     setLoading(true);
+    setLoadError("");
     fetchDraftGauntletBoard(playerId)
       .then((res) => {
         if (!active) return;
@@ -48,7 +54,8 @@ export function DraftGauntletView({
         if (res?.lastResult) setResult(res.lastResult);
       })
       .catch((err) => {
-        if (active) onToast?.(err?.message || "Could not load Draft Gauntlet.", "err");
+        if (!active) return;
+        setLoadError(err?.message || "Could not load Draft Gauntlet.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -56,7 +63,7 @@ export function DraftGauntletView({
     return () => {
       active = false;
     };
-  }, [playerId, onToast]);
+  }, [playerId, retrySeq]);
 
   const draftStats = useMemo(() => {
     const chosen = picks.filter(Boolean);
@@ -133,6 +140,26 @@ export function DraftGauntletView({
     return (
       <div className="clash-empty-card">
         <div className="sub">Loading this week&apos;s Draft Gauntlet...</div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="clash-empty-card">
+        <div style={{ fontWeight: 800, marginBottom: 6 }}>
+          Could not load Weekly Draft Gauntlet
+        </div>
+        <div className="sub" style={{ fontSize: 12, marginBottom: 10 }}>
+          {loadError}
+        </div>
+        <button
+          type="button"
+          className="btn btn-sm btn-p"
+          onClick={() => setRetrySeq((n) => n + 1)}
+        >
+          Retry
+        </button>
       </div>
     );
   }

@@ -978,6 +978,7 @@ export function playBest22SimOnProfile(
   inputProfile,
   {
     squadIds = [],
+    chemistry = 0,
     weekKey = getMelbourneWeekKey(),
     nowIso = new Date().toISOString(),
     rosterIndex,
@@ -1042,9 +1043,11 @@ export function playBest22SimOnProfile(
     };
   });
 
+  const safeChem = Math.max(0, Math.min(100, Math.round(Number(chemistry) || 0)));
+  const chemBonus = Math.round(((safeChem / 100) * 3.5) * 10) / 10;
   const userAvgPower =
     Math.round(
-      (squadCards.reduce((s, c) => s + c.effPower, 0) / squadCards.length) * 10
+      (squadCards.reduce((s, c) => s + c.effPower, 0) / squadCards.length + chemBonus) * 10
     ) / 10;
 
   // Simulate 4 quarters of AFL footy

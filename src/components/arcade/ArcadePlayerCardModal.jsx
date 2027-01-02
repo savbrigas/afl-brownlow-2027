@@ -136,6 +136,46 @@ export function ArcadePlayerCardModal({
     [arcadeRows, playerId, todayKey, effectiveScope]
   );
 
+  // #10 — Playtime Flavour Badge (Melbourne local hour of solves)
+  const playtimeBadge = useMemo(() => {
+    if (!playerId || !Array.isArray(arcadeRows)) return null;
+    const buckets = { dawn: 0, smoko: 0, arvo: 0, prime: 0, night: 0 };
+    let total = 0;
+    const fmt = new Intl.DateTimeFormat("en-AU", {
+      timeZone: "Australia/Melbourne",
+      hour: "numeric",
+      hour12: false,
+    });
+    for (const r of arcadeRows) {
+      if (r?.player_id !== playerId) continue;
+      const ts = r.updated_at || r.created_at;
+      if (!ts) continue;
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) continue;
+      const h = Number(fmt.format(d)) % 24;
+      total += 1;
+      if (h >= 5 && h < 9) buckets.dawn += 1;
+      else if (h >= 9 && h < 14) buckets.smoko += 1;
+      else if (h >= 14 && h < 19) buckets.arvo += 1;
+      else if (h >= 19 && h < 23) buckets.prime += 1;
+      else buckets.night += 1;
+    }
+    if (total < 3) return null;
+    const META = {
+      dawn: { icon: "🌅", label: "Dawn Patrol", desc: "Usually plays 5am–9am AEST" },
+      smoko: { icon: "☕", label: "Smoko Solver", desc: "Usually plays 9am–2pm AEST" },
+      arvo: { icon: "🌇", label: "Arvo Siren", desc: "Usually plays 2pm–7pm AEST" },
+      prime: { icon: "🌙", label: "Prime Time", desc: "Usually plays 7pm–11pm AEST" },
+      night: { icon: "🦉", label: "Midnight Siren", desc: "Usually plays late night (11pm–5am)" },
+    };
+    const topKey = Object.entries(buckets).sort((a, b) => b[1] - a[1])[0][0];
+    return {
+      ...META[topKey],
+      pct: Math.round((buckets[topKey] / total) * 100),
+      total,
+    };
+  }, [arcadeRows, playerId]);
+
   const [tab, setTab] = useState(() => {
     if (initialTab === "trophies") return "trophies";
     if (initialTab === "alltime") return "alltime";
@@ -238,6 +278,15 @@ export function ArcadePlayerCardModal({
                 {prog.leadingOverallToday && canRevealOverallToday
                   ? " · 👑 Leading Today"
                   : ""}
+                {playtimeBadge && (
+                  <span
+                    className="arc-playtime-tag"
+                    title={`${playtimeBadge.desc} (${playtimeBadge.pct}% of ${playtimeBadge.total} solves)`}
+                  >
+                    {" · "}
+                    {playtimeBadge.icon} {playtimeBadge.label}
+                  </span>
+                )}
               </div>
             </div>
           </div>

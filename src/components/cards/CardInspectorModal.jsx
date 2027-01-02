@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import rosterData from "../../data/afl_roster_2027.json";
+import { PLAYER_CAREER_BL } from "../../data/playerCareerBL";
 import {
   RARITY_META,
   formatCommunityOwnership,
@@ -10,6 +12,16 @@ import { hapticTap } from "../../lib/haptics";
 import { GuernseyPattern } from "../ClubBadge";
 import { PlayerCardTile } from "./PlayerCardTile";
 import "./cards.css";
+
+function lookupCareerBL(name) {
+  if (!name) return null;
+  if (PLAYER_CAREER_BL[name]) return PLAYER_CAREER_BL[name];
+  const norm = String(name).toLowerCase().replace(/[^a-z0-9]/g, "");
+  const key = Object.keys(PLAYER_CAREER_BL).find(
+    (k) => k.toLowerCase().replace(/[^a-z0-9]/g, "") === norm
+  );
+  return key ? PLAYER_CAREER_BL[key] : null;
+}
 
 function formatPulledDate(iso) {
   if (!iso) return "Unknown";
@@ -66,11 +78,45 @@ export function CardInspectorModal({
   onClose,
 }) {
   const [flipped, setFlipped] = useState(false);
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareQuery, setCompareQuery] = useState("");
+  const [compareId, setCompareId] = useState("");
   const [savingPin, setSavingPin] = useState(false);
   const [error, setError] = useState("");
   const tiltRef = useRef(null);
   const touchStartXRef = useRef(null);
   const canNavigate = totalCount > 1 && Boolean(onPrev || onNext);
+
+  const allRoster = useMemo(
+    () => (Array.isArray(rosterData?.players) ? rosterData.players : []),
+    []
+  );
+
+  const compareCard = useMemo(() => {
+    if (!card) return null;
+    if (compareId) {
+      const found = allRoster.find((p) => p.id === compareId);
+      if (found) return found;
+    }
+    // Default to highest-OVR peer of the same position
+    const peers = allRoster
+      .filter((p) => p.id !== card.id && p.pos === card.pos)
+      .sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
+    return peers[0] || allRoster.find((p) => p.id !== card.id) || null;
+  }, [allRoster, card, compareId]);
+
+  const compareSuggestions = useMemo(() => {
+    const q = compareQuery.trim().toLowerCase();
+    if (!q) return [];
+    return allRoster
+      .filter(
+        (p) =>
+          p.id !== card?.id &&
+          (`${p.name} ${p.club} ${p.pos}`).toLowerCase().includes(q)
+      )
+      .sort((a, b) => (b.ovr || 0) - (a.ovr || 0))
+      .slice(0, 6);
+  }, [allRoster, card?.id, compareQuery]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -154,6 +200,13 @@ export function CardInspectorModal({
     }
   };
 
+  const myCareer = lookupCareerBL(card.name);
+  const peerCareer = compareCard ? lookupCareerBL(compareCard.name) : null;
+  const peerSw = compareCard ? getClubSwatch(compareCard.club) : null;
+  const peerOwnership = compareCard
+    ? formatCommunityOwnership(communityOwnership, compareCard.id, true)
+    : null;
+
   return createPortal(
     <div
       className="bd bd-mob-sheet"
@@ -164,7 +217,7 @@ export function CardInspectorModal({
     >
       <div
         className="mod mod-mob-sheet"
-        style={{ width: "min(480px, 95vw)" }}
+        style={{ width: compareMode ? "min(620px, 96vw)" : "min(480px, 95vw)" }}
         role="dialog"
         aria-modal="true"
         aria-label={`${card.name} card details`}
@@ -178,21 +231,37 @@ export function CardInspectorModal({
                 : ""}
             </div>
             <h2 style={{ margin: "2px 0 0", fontSize: 18, fontWeight: 900 }}>
-              {card.name}
+              {compareMode && compareCard
+                ? `${card.name} vs ${compareCard.name}`
+                : card.name}
             </h2>
           </div>
           <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
             <button
               type="button"
-              className="btn btn-sm"
+              className={`btn btn-sm ${compareMode ? "btn-p" : ""}`}
               onClick={() => {
                 hapticTap(5);
-                setFlipped((v) => !v);
+                setCompareMode((v) => !v);
               }}
-              aria-pressed={flipped}
+              aria-pressed={compareMode}
+              title="Compare side-by-side with any 2027 AFL player"
             >
-              🔄 {flipped ? "Front" : "Flip Back"}
+              ⚖️ {compareMode ? "Card" : "Compare"}
             </button>
+            {!compareMode && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  hapticTap(5);
+                  setFlipped((v) => !v);
+                }}
+                aria-pressed={flipped}
+              >
+                🔄 {flipped ? "Front" : "Flip"}
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-sm"
@@ -205,6 +274,140 @@ export function CardInspectorModal({
           </div>
         </div>
 
+        {/* #16 — Side-by-Side Card Compare Bench */}
+        {compareMode && compareCard ? (
+          <div className="compare-bench-wrap">
+            <div className="compare-search-row">
+              <input
+                type="search"
+                className="inp"
+                placeholder="Search any 2027 AFL player to compare..."
+                value={compareQuery}
+                onChange={(e) => setCompareQuery(e.target.value)}
+                style={{ width: "100%", fontSize: 13 }}
+              />
+              {compareSuggestions.length > 0 && (
+                <div className="compare-suggest-list">
+                  {compareSuggestions.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className="compare-suggest-item"
+                      onClick={() => {
+                        hapticTap(5);
+                        setCompareId(p.id);
+                        setCompareQuery("");
+                      }}
+                    >
+                      <strong>{p.name}</strong>
+                      <span>
+                        {p.club} · {p.pos} · {p.ovr} OVR
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="compare-heads">
+              <div className="compare-col-head">
+                <span
+                  className="compare-col-bar"
+                  style={{
+                    background: `linear-gradient(90deg, ${sw.primary}, ${sw.accent})`,
+                  }}
+                />
+                <strong>{card.name}</strong>
+                <small>
+                  {card.club} · {card.pos} · {rarity.label}
+                </small>
+              </div>
+              <span className="compare-vs-pill">VS</span>
+              <div className="compare-col-head">
+                <span
+                  className="compare-col-bar"
+                  style={{
+                    background: `linear-gradient(90deg, ${peerSw.primary}, ${peerSw.accent})`,
+                  }}
+                />
+                <strong>{compareCard.name}</strong>
+                <small>
+                  {compareCard.club} · {compareCard.pos} ·{" "}
+                  {(RARITY_META[compareCard.rarity] || RARITY_META.common).label}
+                </small>
+              </div>
+            </div>
+
+            <div className="compare-rows">
+              {[
+                {
+                  label: "2027 OVR",
+                  a: card.ovr || 0,
+                  b: compareCard.ovr || 0,
+                  fmt: (v) => String(v),
+                },
+                {
+                  label: "Career Games",
+                  a: myCareer?.[0] ?? null,
+                  b: peerCareer?.[0] ?? null,
+                  fmt: (v) => (v == null ? "—" : String(v)),
+                },
+                {
+                  label: "Avg Rating",
+                  a: myCareer?.[1] ?? null,
+                  b: peerCareer?.[1] ?? null,
+                  fmt: (v) => (v == null ? "—" : Number(v).toFixed(1)),
+                },
+                {
+                  label: "Peak Rating",
+                  a: myCareer?.[2] ?? null,
+                  b: peerCareer?.[2] ?? null,
+                  fmt: (v) => (v == null ? "—" : String(v)),
+                },
+                {
+                  label: "Big Games",
+                  a: myCareer?.[4] ?? null,
+                  b: peerCareer?.[4] ?? null,
+                  fmt: (v) => (v == null ? "—" : String(v)),
+                },
+                ...(ownership?.text && peerOwnership?.text
+                  ? [
+                      {
+                        label: "Owned By",
+                        a: ownership.pct ?? null,
+                        b: peerOwnership.pct ?? null,
+                        fmt: (v) => (v == null ? "—" : `${v}%`),
+                        lowerIsRarer: true,
+                      },
+                    ]
+                  : []),
+              ].map((row) => {
+                const aNum = typeof row.a === "number" ? row.a : null;
+                const bNum = typeof row.b === "number" ? row.b : null;
+                const aWins =
+                  aNum != null &&
+                  bNum != null &&
+                  (row.lowerIsRarer ? aNum < bNum : aNum > bNum);
+                const bWins =
+                  aNum != null &&
+                  bNum != null &&
+                  (row.lowerIsRarer ? bNum < aNum : bNum > aNum);
+                return (
+                  <div key={row.label} className="compare-stat-row">
+                    <strong className={aWins ? "is-win" : ""}>
+                      {row.fmt(row.a)}
+                    </strong>
+                    <span>{row.label}</span>
+                    <strong className={bWins ? "is-win" : ""}>
+                      {row.fmt(row.b)}
+                    </strong>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+        <>
         {/* #3 Interactive 180° Flip Card Stage + #14 Prev/Next Navigation */}
         <div
           className="inspector-card-stage"
@@ -391,6 +594,8 @@ export function CardInspectorModal({
             />
           </div>
         </div>
+        </>
+        )}
 
         {error && (
           <div className="err" style={{ margin: "10px 0" }}>

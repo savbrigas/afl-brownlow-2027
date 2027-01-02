@@ -5298,6 +5298,146 @@
   color: #ffffff !important;
 }
 
+/* #14 — Best 22 Team Chemistry Pill */
+.b22-chem-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #059669;
+}
+[data-theme="dark"] .b22-chem-pill {
+  color: #34d399;
+}
+
+/* #16 — Side-by-Side Card Compare Bench */
+.compare-bench-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 0 4px;
+}
+.compare-search-row {
+  position: relative;
+}
+.compare-suggest-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.35));
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+}
+[data-theme="dark"] .compare-suggest-list {
+  background: #0f172a;
+}
+.compare-suggest-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.18));
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+.compare-suggest-item:hover {
+  background: rgba(37, 99, 235, 0.12);
+}
+.compare-suggest-item span {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.compare-heads {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.compare-col-head {
+  position: relative;
+  padding: 12px 10px 9px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.1));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.26));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  overflow: hidden;
+}
+.compare-col-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+.compare-col-head strong {
+  font-size: 14px;
+  font-weight: 900;
+}
+.compare-col-head small {
+  font-size: 11px;
+  opacity: 0.76;
+}
+.compare-vs-pill {
+  font-size: 11px;
+  font-weight: 900;
+  opacity: 0.6;
+}
+.compare-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.compare-stat-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.08));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.2));
+  font-size: 13px;
+}
+.compare-stat-row strong:first-child {
+  text-align: left;
+  font-weight: 900;
+}
+.compare-stat-row strong:last-child {
+  text-align: right;
+  font-weight: 900;
+}
+.compare-stat-row span {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.72;
+  text-align: center;
+}
+.compare-stat-row strong.is-win {
+  color: #16a34a;
+}
+[data-theme="dark"] .compare-stat-row strong.is-win {
+  color: #4ade80;
+}
+
+
 
 
 

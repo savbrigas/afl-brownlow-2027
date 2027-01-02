@@ -354,11 +354,11 @@ export function fetchBest22SimPreview(playerId) {
   );
 }
 
-export function playBest22Sim(playerId, squadIds = []) {
+export function playBest22Sim(playerId, squadIds = [], chemistry = 0) {
   return postCardsAction(
     playerId,
     "best22-sim",
-    { squadIds },
+    { squadIds, chemistry },
     "Could not simulate Best 22 Matchday."
   );
 }

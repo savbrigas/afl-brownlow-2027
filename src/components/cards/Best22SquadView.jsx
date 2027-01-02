@@ -230,6 +230,39 @@ export default function Best22SquadView({
         x.player.variant === "silver_foil" || x.player.variant === "gold_holo"
     ).length;
 
+    // #14 — Team Chemistry (0-100): Position fit (up to 70) + Same-club links (up to 30)
+    let posPts = 0;
+    let inPosCount = 0;
+    const clubCounts = {};
+    for (const x of filledEntries) {
+      if (x.slot.pos === "ANY") {
+        posPts += 2.5;
+      } else if (x.player.posNorm === x.slot.pos) {
+        posPts += 60 / 18;
+        inPosCount += 1;
+      } else {
+        posPts += 1.2;
+      }
+      if (x.player.club) {
+        clubCounts[x.player.club] = (clubCounts[x.player.club] || 0) + 1;
+      }
+    }
+    let clubPts = 0;
+    let linkedClubs = 0;
+    for (const cnt of Object.values(clubCounts)) {
+      if (cnt >= 5) {
+        clubPts += 15;
+        linkedClubs += 1;
+      } else if (cnt >= 3) {
+        clubPts += 10;
+        linkedClubs += 1;
+      } else if (cnt === 2) {
+        clubPts += 5;
+        linkedClubs += 1;
+      }
+    }
+    const chemistry = Math.min(100, Math.round(posPts + Math.min(30, clubPts)));
+
     return {
       filledCount,
       avgOvr,
@@ -237,6 +270,9 @@ export default function Best22SquadView({
       midAvg: lineAvg((s) => s.pos === "MID" || s.pos === "RUC"),
       fwdAvg: lineAvg((s) => s.pos === "FWD"),
       foilCount,
+      chemistry,
+      inPosCount,
+      linkedClubs,
     };
   }, [cleanSquad, ownedById]);
 
@@ -452,7 +488,7 @@ export default function Best22SquadView({
     hapticTap(10);
     try {
       const squadIds = ALL_SLOTS.map((s) => cleanSquad[s.id]).filter(Boolean);
-      const res = await playBest22Sim(playerId, squadIds);
+      const res = await playBest22Sim(playerId, squadIds, stats.chemistry);
       setSimResult(res.result);
       setSimExpanded(true);
       setSimPreview((prev) => ({
@@ -502,6 +538,12 @@ export default function Best22SquadView({
             <div className="b22-title-row">
               <strong>My 2027 Best 22</strong>
               <span className="b22-filled-pill">{stats.filledCount}/22</span>
+              <span
+                className="b22-chem-pill"
+                title={`Team Chemistry ${stats.chemistry}/100 (${stats.inPosCount}/18 natural position fit · ${stats.linkedClubs} same-club link${stats.linkedClubs === 1 ? "" : "s"}). Boosts Weekly Matchday Sim by up to +3.5 OVR!`}
+              >
+                🧪 {stats.chemistry} CHEM
+              </span>
             </div>
             <div className="b22-line-pills">
               <span>DEF <strong>{stats.defAvg}</strong></span>

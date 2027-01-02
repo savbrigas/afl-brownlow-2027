@@ -1009,13 +1009,17 @@ async function handleBest22Sim(req, res, body) {
     });
   }
   await ensureTestNicknameAllowlistHydrated(supabase);
-  const access = requireCardsFeatureAccess(req, res, body);
-  if (!access.ok) return;
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
 
   try {
     const { profile, rawUpdatedAt } = await loadCardProfile(
       supabase,
-      access.playerId,
+      gate.playerId,
       CURRENT_CARDS_SEASON
     );
     if (req.method === "GET" || body?.mode === "preview") {
@@ -1024,6 +1028,7 @@ async function handleBest22Sim(req, res, body) {
     }
     const outcome = playBest22SimOnProfile(profile, {
       squadIds: Array.isArray(body?.squadIds) ? body.squadIds : [],
+      chemistry: Number(body?.chemistry) || 0,
     });
     const saved = await saveCardProfileAtomic(
       supabase,
@@ -1063,13 +1068,17 @@ async function handleDraftGauntlet(req, res, body) {
     });
   }
   await ensureTestNicknameAllowlistHydrated(supabase);
-  const access = requireCardsFeatureAccess(req, res, body);
-  if (!access.ok) return;
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
 
   try {
     const { profile, rawUpdatedAt } = await loadCardProfile(
       supabase,
-      access.playerId,
+      gate.playerId,
       CURRENT_CARDS_SEASON
     );
     if (req.method === "GET" || body?.mode === "preview") {
