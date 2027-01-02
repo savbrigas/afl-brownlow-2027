@@ -14,6 +14,7 @@ import {
   evaluateBest22Ratings,
   evaluateDraft5Ratings,
 } from "./_cardsChemistry.js";
+import { pickDailyHistoricalBest22 } from "./_cardsHistoricalTeams.js";
 
 export const CLUB_MASTER_BONUS_TOKENS = 100;
 export const LUCKY_DIP_TOKEN_COST = 150;
@@ -921,58 +922,34 @@ export function getMelbourneWeekKey(dateKey = getMelbourneDateKey()) {
 }
 
 // ============================================================================
-// #11 — "Best 22" Weekly Simulated Matchday (1/week, modest rewards)
+// #11 — "Best 22" Daily Historical Matchday Sim (1/day vs 2000–2025 AFL Clubs)
 // ============================================================================
 export const BEST22_SIM_MIN_SQUAD = 18;
 export const BEST22_SIM_WIN_TOKENS = 15;
 export const BEST22_SIM_DRAW_TOKENS = 15;
 export const BEST22_SIM_LOSS_TOKENS = 10;
 
-function pickWeeklyOpponentClub(weekKey, roster) {
-  const clubs = Object.keys(roster.byClub).sort();
-  const rng = makeSeededRng(`best22-sim-club|${weekKey}`);
-  const clubCode = clubs[Math.floor(rng() * clubs.length)] || "COL";
-  const clubCards = [...(roster.byClub[clubCode] || [])]
-    .sort((a, b) => (b.ovr || 0) - (a.ovr || 0))
-    .slice(0, 22);
-  const avgOvr =
-    clubCards.length > 0
-      ? Math.round(
-          (clubCards.reduce((s, c) => s + (c.ovr || 70), 0) / clubCards.length) *
-            10
-        ) / 10
-      : 74;
-  return {
-    club: clubCode,
-    avgOvr,
-    topStars: clubCards.slice(0, 6).map((c) => ({
-      id: c.id,
-      name: c.name,
-      club: c.club,
-      ovr: c.ovr,
-      effectiveOvr: c.ovr,
-      pos: c.pos,
-    })),
-  };
-}
-
 export function getBest22SimPreview(
   inputProfile,
-  { weekKey = getMelbourneWeekKey(), rosterIndex } = {}
+  { dateKey = "", weekKey = "", rosterIndex } = {}
 ) {
-  const roster = rosterIndex || loadRosterIndex();
+  // Keep rosterIndex param for call-site compatibility
+  void rosterIndex;
+  const dayKey = String(dateKey || weekKey || getMelbourneDateKey()).trim();
   const profile = normalizeCardProfile(inputProfile);
-  const opponent = pickWeeklyOpponentClub(weekKey, roster);
-  const ledgerEntry = profile.grantLedger?.best22Sim?.[weekKey] || null;
+  const opponent = pickDailyHistoricalBest22(dayKey);
+  const ledgerEntry = profile.grantLedger?.best22Sim?.[dayKey] || null;
   const ownedCount = Object.values(profile.collection).filter(
     (c) => (c?.totalPulled || 0) >= 1
   ).length;
 
   return {
-    weekKey,
+    dateKey: dayKey,
+    weekKey: dayKey,
     opponent,
     ownedCount,
     minSquad: BEST22_SIM_MIN_SQUAD,
+    playedToday: Boolean(ledgerEntry),
     playedThisWeek: Boolean(ledgerEntry),
     lastResult: ledgerEntry,
   };
@@ -1109,17 +1086,19 @@ export function playBest22SimOnProfile(
     slotMap = null,
     captainId = "",
     viceCaptainId = "",
-    weekKey = getMelbourneWeekKey(),
+    dateKey = "",
+    weekKey = "",
     nowIso = new Date().toISOString(),
     rosterIndex,
   } = {}
 ) {
   const roster = rosterIndex || loadRosterIndex();
   const profile = normalizeCardProfile(inputProfile);
+  const dayKey = String(dateKey || weekKey || getMelbourneDateKey()).trim();
 
-  if (profile.grantLedger?.best22Sim?.[weekKey]) {
+  if (profile.grantLedger?.best22Sim?.[dayKey]) {
     throw makeError(
-      "You have already played this week's Best 22 Matchday Sim! Come back Monday for a new opponent.",
+      "You have already played today's Best 22 Historical Matchday Sim! Come back tomorrow for a new club from 2000–2025.",
       "BEST22_SIM_ALREADY_PLAYED",
       409
     );
@@ -1159,11 +1138,11 @@ export function playBest22SimOnProfile(
     totalDelta: r.totalDelta,
   }));
 
-  const opponent = pickWeeklyOpponentClub(weekKey, roster);
+  const opponent = pickDailyHistoricalBest22(dayKey);
   const userAvgPower = evalRes.effectiveAvgOvr;
 
   const rng = makeSeededRng(
-    `best22-sim-match|${weekKey}|${profile.playerId}|${usedIds.join(",")}`
+    `best22-sim-daily|${dayKey}|${profile.playerId}|${usedIds.join(",")}`
   );
   const topUserStars = [...squadCards]
     .sort((a, b) => b.effectiveOvr - a.effectiveOvr)
@@ -1176,7 +1155,7 @@ export function playBest22SimOnProfile(
     userStars: topUserStars,
     oppStars: opponent.topStars,
     userLabel: "Your Best 22",
-    oppLabel: `${opponent.club} AI`,
+    oppLabel: opponent.title,
   });
 
   const outcome =
@@ -1229,7 +1208,7 @@ export function playBest22SimOnProfile(
       tier: "standard",
       size: "small",
       grantedAt: nowIso,
-      source: `best22_sim_${weekKey}`,
+      source: `best22_sim_${dayKey}`,
     };
     nextPacks.push(bonusPack);
   }
@@ -1238,7 +1217,12 @@ export function playBest22SimOnProfile(
   for (const [k, v] of Object.entries(validSlotMap)) slotIdMap[k] = v.id;
 
   const summaryRecord = {
-    weekKey,
+    dateKey: dayKey,
+    weekKey: dayKey,
+    opponentId: opponent.id,
+    opponentYear: opponent.year,
+    opponentTitle: opponent.title,
+    opponentBlurb: opponent.blurb,
     opponentClub: opponent.club,
     opponentAvgOvr: opponent.avgOvr,
     opponentTopStars: opponent.topStars,
@@ -1281,7 +1265,7 @@ export function playBest22SimOnProfile(
       ...profile.grantLedger,
       best22Sim: {
         ...(profile.grantLedger?.best22Sim || {}),
-        [weekKey]: summaryRecord,
+        [dayKey]: summaryRecord,
       },
     },
   });

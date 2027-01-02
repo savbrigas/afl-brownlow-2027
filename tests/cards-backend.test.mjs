@@ -915,7 +915,7 @@ describe("Stage 7 — Daily Clash (#4), Club Master (#8), Set Challenges (#9), L
     assert.equal(picked.nextProfile.collection[chosenId].totalPulled, 1);
   });
 
-  it("simulates Best 22 Weekly Matchday with 4 quarters, modest rewards, and 1/week cap", async () => {
+  it("simulates Best 22 Daily Historical Matchday (2000-2025 clubs) with 4 quarters, rewards, and 1/day cap", async () => {
     const { getBest22SimPreview, playBest22SimOnProfile } = await import(
       "../api/_cardsModes.js"
     );
@@ -931,34 +931,47 @@ describe("Stage 7 — Daily Clash (#4), Club Master (#8), Set Challenges (#9), L
     }
 
     const preview = getBest22SimPreview(profile, {
-      weekKey: "2027-01-04",
+      dateKey: "2027-01-04",
       rosterIndex: roster,
     });
-    assert.equal(preview.playedThisWeek, false);
+    assert.equal(preview.playedToday, false);
     assert.ok(preview.opponent.club);
+    assert.ok(preview.opponent.year >= 2000 && preview.opponent.year <= 2026);
+    assert.ok(preview.opponent.title);
+    assert.equal(preview.opponent.topStars.length, 6);
 
     const sim = playBest22SimOnProfile(profile, {
       squadIds: top22.map((c) => c.id),
-      weekKey: "2027-01-04",
+      dateKey: "2027-01-04",
       rosterIndex: roster,
     });
     assert.equal(sim.result.quarters.length, 4);
     assert.equal(sim.result.bog.length, 3);
+    assert.equal(sim.result.opponentTitle, preview.opponent.title);
     assert.ok(sim.result.tokensEarned >= 10 && sim.result.tokensEarned <= 15);
     if (sim.result.outcome === "win") {
       assert.equal(sim.bonusPack?.tier, "standard");
       assert.equal(sim.bonusPack?.size, "small");
     }
 
+    // Cannot replay on the same day
     assert.throws(
       () =>
         playBest22SimOnProfile(sim.nextProfile, {
           squadIds: top22.map((c) => c.id),
-          weekKey: "2027-01-04",
+          dateKey: "2027-01-04",
           rosterIndex: roster,
         }),
       /already played/
     );
+
+    // Next day unlocks a fresh daily historical opponent
+    const nextDayPreview = getBest22SimPreview(sim.nextProfile, {
+      dateKey: "2027-01-05",
+      rosterIndex: roster,
+    });
+    assert.equal(nextDayPreview.playedToday, false);
+    assert.ok(nextDayPreview.opponent.year >= 2000);
   });
 
   it("runs Weekly Tournament Draft v2 (5 rounds vs 7 rival clubs, DEF/MID/RUC/FWD/UTL, 10x rewards, Fun Replay)", async () => {

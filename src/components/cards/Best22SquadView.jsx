@@ -507,6 +507,7 @@ export default function Best22SquadView({
       setSimExpanded(true);
       setSimPreview((prev) => ({
         ...(prev || {}),
+        playedToday: true,
         playedThisWeek: true,
         lastResult: res.result,
       }));
@@ -542,20 +543,23 @@ export default function Best22SquadView({
   const oppSwatch = simPreview?.opponent?.club
     ? getClubSwatch(simPreview.opponent.club)
     : null;
+  const playedToday = Boolean(simPreview?.playedToday || simPreview?.playedThisWeek);
   const canSim =
     Boolean(playerId) &&
-    !simPreview?.playedThisWeek &&
+    !playedToday &&
     ownedPlayers.length >= (simPreview?.minSquad || 18);
 
   const simMatchPayload = useMemo(() => {
     if (!simResult) return [];
+    const oppTitle =
+      simResult.opponentTitle || `${simResult.opponentClub || "AFL"} Historical Best 22`;
     return [
       {
         stage: 1,
-        name: `Weekly Matchday · vs ${simResult.opponentClub} AI`,
+        name: `Daily Historical Matchday · vs ${oppTitle}`,
         userLabel: "Your Best 22",
         oppClub: simResult.opponentClub,
-        oppName: `${simResult.opponentClub} AI Best 22`,
+        oppName: oppTitle,
         userAvgOvr: simResult.userAvgPower,
         oppAvgOvr: simResult.opponentAvgOvr,
         userLineup: simResult.userTopStars || [],
@@ -710,13 +714,13 @@ export default function Best22SquadView({
         </div>
       )}
 
-      {/* #11 — Weekly Best 22 Simulated Matchday Bar */}
+      {/* #11 — Daily Historical Best 22 Matchday Sim Bar (2000–2025 AFL Clubs) */}
       {simPreview && (
         <div className="b22-sim-card">
           <div className="b22-sim-top">
             <div className="b22-sim-info">
               <div className="b22-sim-kicker">
-                🏟️ WEEKLY MATCHDAY SIM · QUARTER-BY-QUARTER · 1 PER WEEK
+                🏟️ DAILY HISTORICAL MATCHDAY SIM · 2000–2025 BEST 22 · 1 PER DAY
               </div>
               <div className="b22-sim-matchup">
                 <span>Your Best 22</span>
@@ -730,16 +734,33 @@ export default function Best22SquadView({
                   />
                 )}
                 <strong>
-                  {simPreview.opponent?.club || "AFL"} AI Best 22
+                  {simPreview.opponent?.title ||
+                    `${simPreview.opponent?.club || "AFL"} Historical Best 22`}
                 </strong>
+                {simPreview.opponent?.blurb && (
+                  <span className="b22-hist-era-pill">
+                    {simPreview.opponent.blurb}
+                  </span>
+                )}
                 <small>(Avg {simPreview.opponent?.avgOvr} OVR)</small>
               </div>
+              {Array.isArray(simPreview.opponent?.topStars) &&
+                simPreview.opponent.topStars.length > 0 && (
+                  <div className="b22-hist-stars-row">
+                    <span>⭐ Legends:</span>
+                    {simPreview.opponent.topStars.slice(0, 6).map((s) => (
+                      <span key={s.id || s.name} className="b22-hist-star-chip">
+                        {s.name} <strong>({s.ovr})</strong>
+                      </span>
+                    ))}
+                  </div>
+                )}
               <div className="b22-sim-sub">
                 {simResult && !simJustPlayed
-                  ? `Final: You ${simResult.userDisplay} vs ${simResult.opponentClub} ${simResult.oppDisplay} · +${simResult.tokensEarned} 🪙${simResult.bonusPackGranted ? " + 1 Small Pack" : ""}`
+                  ? `Final: You ${simResult.userDisplay} vs ${simResult.opponentTitle || simResult.opponentClub} ${simResult.oppDisplay} · +${simResult.tokensEarned} 🪙${simResult.bonusPackGranted ? " + 1 Small Pack" : ""}`
                   : ownedPlayers.length < (simPreview.minSquad || 18)
                     ? `Collect ${simPreview.minSquad || 18} cards to play (${ownedPlayers.length}/${simPreview.minSquad || 18})`
-                    : "Win: +15 🪙 + Small Standard Pack · Draw: +15 🪙 · Loss: +10 🪙"}
+                    : "Win: +15 🪙 + Small Standard Pack · Draw: +15 🪙 · Loss: +10 🪙 · New club tomorrow!"}
               </div>
             </div>
 
@@ -770,7 +791,7 @@ export default function Best22SquadView({
                   disabled={!canSim || simBusy}
                   onClick={handleRunWeeklySim}
                 >
-                  {simBusy ? "Loading Match..." : "🏉 Enter Matchday Sim"}
+                  {simBusy ? "Loading Match..." : "🏉 Enter Daily Match Sim"}
                 </button>
               )}
             </div>

@@ -6661,4 +6661,39 @@
   vertical-align: middle;
 }
 
+/* Best 22 Daily Historical Opponent (2000–2025) */
+.b22-hist-era-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #b45309;
+}
+[data-theme="dark"] .b22-hist-era-pill {
+  color: #fbbf24;
+}
+.b22-hist-stars-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 11px;
+}
+.b22-hist-stars-row > span:first-child {
+  font-weight: 800;
+  opacity: 0.8;
+}
+.b22-hist-star-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  font-size: 10.5px;
+}
+
+
 
