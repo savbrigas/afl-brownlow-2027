@@ -8,6 +8,12 @@ import {
   loadRosterIndex,
 } from "./_packEngine.js";
 import { getMelbourneDateKey } from "./_cardsProgression.js";
+import {
+  BEST22_ALL_SLOTS,
+  DRAFT5_SLOTS,
+  evaluateBest22Ratings,
+  evaluateDraft5Ratings,
+} from "./_cardsChemistry.js";
 
 export const CLUB_MASTER_BONUS_TOKENS = 100;
 export const LUCKY_DIP_TOKEN_COST = 150;
@@ -939,10 +945,12 @@ function pickWeeklyOpponentClub(weekKey, roster) {
   return {
     club: clubCode,
     avgOvr,
-    topStars: clubCards.slice(0, 3).map((c) => ({
+    topStars: clubCards.slice(0, 6).map((c) => ({
       id: c.id,
       name: c.name,
+      club: c.club,
       ovr: c.ovr,
+      effectiveOvr: c.ovr,
       pos: c.pos,
     })),
   };
@@ -974,11 +982,133 @@ function formatAflScore(goals, behinds) {
   return `${goals}.${behinds} (${goals * 6 + behinds})`;
 }
 
+function simulateQuarterByQuarterMatch({
+  rng,
+  userAvg,
+  oppAvg,
+  userStars = [],
+  oppStars = [],
+  userLabel = "Your Side",
+  oppLabel = "Opponent",
+}) {
+  const diff = userAvg - oppAvg;
+  const quarters = [];
+  let uGoals = 0;
+  let uBehinds = 0;
+  let oGoals = 0;
+  let oBehinds = 0;
+
+  for (let q = 1; q <= 4; q += 1) {
+    const uEdge = Math.max(-1.8, Math.min(2.4, diff * 0.16));
+    const qUG = Math.max(0, Math.round(2.5 + uEdge + (rng() * 3.2 - 1.1)));
+    const qUB = Math.max(0, Math.round(1.8 + rng() * 3.2));
+    const qOG = Math.max(0, Math.round(2.4 - uEdge * 0.65 + (rng() * 3.2 - 1.1)));
+    const qOB = Math.max(0, Math.round(1.8 + rng() * 3.2));
+
+    uGoals += qUG;
+    uBehinds += qUB;
+    oGoals += qOG;
+    oBehinds += qOB;
+
+    const uQScore = qUG * 6 + qUB;
+    const oQScore = qOG * 6 + qOB;
+    const uStar = userStars[Math.floor(rng() * Math.max(1, userStars.length))];
+    const oStar = oppStars[Math.floor(rng() * Math.max(1, oppStars.length))];
+    let highlight = "";
+    if (uQScore > oQScore + 6) {
+      highlight = `${uStar?.name || userLabel} dominates Q${q} with a surging ${qUG}.${qUB} term.`;
+    } else if (oQScore > uQScore + 6) {
+      highlight = `${oppLabel} answer back in Q${q} led by ${oStar?.name || "their midfield"} (${qOG}.${qOB}).`;
+    } else {
+      highlight = `Arm-wrestle in Q${q} — ${uStar?.name || userLabel} and ${oStar?.name || oppLabel} trade blows.`;
+    }
+
+    quarters.push({
+      quarter: q,
+      label: q === 4 ? "FT" : `Q${q}`,
+      qUserDisplay: `${qUG}.${qUB}`,
+      qOppDisplay: `${qOG}.${qOB}`,
+      userScore: uGoals * 6 + uBehinds,
+      userDisplay: formatAflScore(uGoals, uBehinds),
+      oppScore: oGoals * 6 + oBehinds,
+      oppDisplay: formatAflScore(oGoals, oBehinds),
+      margin: uGoals * 6 + uBehinds - (oGoals * 6 + oBehinds),
+      highlight,
+    });
+  }
+
+  return {
+    userTotal: uGoals * 6 + uBehinds,
+    userDisplay: formatAflScore(uGoals, uBehinds),
+    oppTotal: oGoals * 6 + oBehinds,
+    oppDisplay: formatAflScore(oGoals, oBehinds),
+    margin: uGoals * 6 + uBehinds - (oGoals * 6 + oBehinds),
+    quarters,
+  };
+}
+
+function buildValidatedBest22SlotMap(profile, roster, { slotMap = null, squadIds = [] } = {}) {
+  const validSlotMap = {};
+  const used = new Set();
+
+  if (slotMap && typeof slotMap === "object") {
+    for (const slot of BEST22_ALL_SLOTS) {
+      const id = String(slotMap[slot.id] || "").trim();
+      if (!id || used.has(id)) continue;
+      const entry = profile.collection[id];
+      const card = roster.byId[id];
+      if (!entry || entry.totalPulled < 1 || !card) continue;
+      used.add(id);
+      validSlotMap[slot.id] = { ...card, variant: entry.variant || "base" };
+    }
+  }
+
+  if (Object.keys(validSlotMap).length < BEST22_SIM_MIN_SQUAD && Array.isArray(squadIds)) {
+    let slotIdx = 0;
+    for (const rawId of squadIds) {
+      const id = String(rawId || "").trim();
+      if (!id || used.has(id)) continue;
+      const entry = profile.collection[id];
+      const card = roster.byId[id];
+      if (!entry || entry.totalPulled < 1 || !card) continue;
+      while (slotIdx < BEST22_ALL_SLOTS.length && validSlotMap[BEST22_ALL_SLOTS[slotIdx].id]) {
+        slotIdx += 1;
+      }
+      if (slotIdx >= BEST22_ALL_SLOTS.length) break;
+      used.add(id);
+      validSlotMap[BEST22_ALL_SLOTS[slotIdx].id] = { ...card, variant: entry.variant || "base" };
+      slotIdx += 1;
+    }
+  }
+
+  // Fallback fill from top owned cards if still under 18
+  if (Object.keys(validSlotMap).length < BEST22_SIM_MIN_SQUAD) {
+    const ownedSorted = Object.entries(profile.collection)
+      .filter(([id, c]) => (c?.totalPulled || 0) >= 1 && roster.byId[id] && !used.has(id))
+      .map(([id, c]) => ({ ...roster.byId[id], variant: c.variant || "base" }))
+      .sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
+    let slotIdx = 0;
+    for (const card of ownedSorted) {
+      while (slotIdx < BEST22_ALL_SLOTS.length && validSlotMap[BEST22_ALL_SLOTS[slotIdx].id]) {
+        slotIdx += 1;
+      }
+      if (slotIdx >= BEST22_ALL_SLOTS.length) break;
+      used.add(card.id);
+      validSlotMap[BEST22_ALL_SLOTS[slotIdx].id] = card;
+      slotIdx += 1;
+    }
+  }
+
+  return { validSlotMap, usedIds: Array.from(used) };
+}
+
 export function playBest22SimOnProfile(
   inputProfile,
   {
     squadIds = [],
-    chemistry = 0,
+    slotMap = null,
+    captainId = "",
+    viceCaptainId = "",
     weekKey = getMelbourneWeekKey(),
     nowIso = new Date().toISOString(),
     rosterIndex,
@@ -995,101 +1125,67 @@ export function playBest22SimOnProfile(
     );
   }
 
-  // Build validated squad from passed squadIds, falling back to top 22 owned cards
-  const uniqueIds = [];
-  const seen = new Set();
-  if (Array.isArray(squadIds)) {
-    for (const rawId of squadIds) {
-      const id = String(rawId || "").trim();
-      if (!id || seen.has(id)) continue;
-      if (!profile.collection[id] || profile.collection[id].totalPulled < 1) continue;
-      if (!roster.byId[id]) continue;
-      seen.add(id);
-      uniqueIds.push(id);
-      if (uniqueIds.length >= 22) break;
-    }
-  }
+  const { validSlotMap, usedIds } = buildValidatedBest22SlotMap(profile, roster, {
+    slotMap,
+    squadIds,
+  });
 
-  if (uniqueIds.length < BEST22_SIM_MIN_SQUAD) {
-    const ownedSorted = Object.entries(profile.collection)
-      .filter(([id, c]) => (c?.totalPulled || 0) >= 1 && roster.byId[id] && !seen.has(id))
-      .map(([id]) => roster.byId[id])
-      .sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
-    for (const c of ownedSorted) {
-      uniqueIds.push(c.id);
-      seen.add(c.id);
-      if (uniqueIds.length >= 22) break;
-    }
-  }
-
-  if (uniqueIds.length < BEST22_SIM_MIN_SQUAD) {
+  if (usedIds.length < BEST22_SIM_MIN_SQUAD) {
     throw makeError(
-      `Own at least ${BEST22_SIM_MIN_SQUAD} cards to field a Best 22 Matchday team (${uniqueIds.length}/${BEST22_SIM_MIN_SQUAD}).`,
+      `Own at least ${BEST22_SIM_MIN_SQUAD} cards to field a Best 22 Matchday team (${usedIds.length}/${BEST22_SIM_MIN_SQUAD}).`,
       "INSUFFICIENT_SQUAD",
       400
     );
   }
 
+  const cleanCap = usedIds.includes(String(captainId || "").trim())
+    ? String(captainId).trim()
+    : "";
+  const cleanVc =
+    usedIds.includes(String(viceCaptainId || "").trim()) &&
+    String(viceCaptainId).trim() !== cleanCap
+      ? String(viceCaptainId).trim()
+      : "";
+
+  const evalRes = evaluateBest22Ratings(validSlotMap, {
+    captainId: cleanCap,
+    viceCaptainId: cleanVc,
+  });
+  const squadCards = Object.values(evalRes.bySlot).map((r) => ({
+    ...r.player,
+    slotCode: r.slot.code,
+    effPower: r.effectiveOvr,
+    effectiveOvr: r.effectiveOvr,
+    totalDelta: r.totalDelta,
+  }));
+
   const opponent = pickWeeklyOpponentClub(weekKey, roster);
-  const squadCards = uniqueIds.map((id) => {
-    const card = roster.byId[id];
-    const owned = profile.collection[id];
-    const foilBonus =
-      owned?.variant === "gold_holo" ? 4 : owned?.variant === "silver_foil" ? 2 : 0;
-    return {
-      ...card,
-      variant: owned?.variant || "base",
-      effPower: (card.ovr || 70) + foilBonus,
-    };
+  const userAvgPower = evalRes.effectiveAvgOvr;
+
+  const rng = makeSeededRng(
+    `best22-sim-match|${weekKey}|${profile.playerId}|${usedIds.join(",")}`
+  );
+  const topUserStars = [...squadCards]
+    .sort((a, b) => b.effectiveOvr - a.effectiveOvr)
+    .slice(0, 6);
+
+  const sim = simulateQuarterByQuarterMatch({
+    rng,
+    userAvg: userAvgPower,
+    oppAvg: opponent.avgOvr,
+    userStars: topUserStars,
+    oppStars: opponent.topStars,
+    userLabel: "Your Best 22",
+    oppLabel: `${opponent.club} AI`,
   });
 
-  const safeChem = Math.max(0, Math.min(100, Math.round(Number(chemistry) || 0)));
-  const chemBonus = Math.round(((safeChem / 100) * 3.5) * 10) / 10;
-  const userAvgPower =
-    Math.round(
-      (squadCards.reduce((s, c) => s + c.effPower, 0) / squadCards.length + chemBonus) * 10
-    ) / 10;
-
-  // Simulate 4 quarters of AFL footy
-  const rng = makeSeededRng(
-    `best22-sim-match|${weekKey}|${profile.playerId}|${uniqueIds.join(",")}`
-  );
-  const diff = userAvgPower - opponent.avgOvr;
-  const quarters = [];
-  let uGoals = 0;
-  let uBehinds = 0;
-  let oGoals = 0;
-  let oBehinds = 0;
-
-  for (let q = 1; q <= 4; q += 1) {
-    const uEdge = Math.max(-1.6, Math.min(2.2, diff * 0.14));
-    const qUG = Math.max(0, Math.round(2.4 + uEdge + (rng() * 3.2 - 1.1)));
-    const qUB = Math.max(0, Math.round(1.8 + rng() * 3.2));
-    const qOG = Math.max(0, Math.round(2.3 - uEdge * 0.65 + (rng() * 3.2 - 1.1)));
-    const qOB = Math.max(0, Math.round(1.8 + rng() * 3.2));
-
-    uGoals += qUG;
-    uBehinds += qUB;
-    oGoals += qOG;
-    oBehinds += qOB;
-
-    quarters.push({
-      quarter: q,
-      label: q === 4 ? "FT" : `Q${q}`,
-      userScore: uGoals * 6 + uBehinds,
-      userDisplay: formatAflScore(uGoals, uBehinds),
-      oppScore: oGoals * 6 + oBehinds,
-      oppDisplay: formatAflScore(oGoals, oBehinds),
-      margin: uGoals * 6 + uBehinds - (oGoals * 6 + oBehinds),
-    });
-  }
-
-  const userTotal = uGoals * 6 + uBehinds;
-  const oppTotal = oGoals * 6 + oBehinds;
   const outcome =
-    userTotal > oppTotal ? "win" : userTotal < oppTotal ? "loss" : "draw";
+    sim.userTotal > sim.oppTotal
+      ? "win"
+      : sim.userTotal < sim.oppTotal
+        ? "loss"
+        : "draw";
 
-  // Pick Top 3 Best-on-Ground from user's squad
   const bog = [...squadCards]
     .map((c) => ({
       id: c.id,
@@ -1097,9 +1193,10 @@ export function playBest22SimOnProfile(
       club: c.club,
       pos: c.pos,
       ovr: c.ovr,
+      effectiveOvr: c.effectiveOvr,
       variant: c.variant,
-      rating: c.effPower + rng() * 14,
-      disposals: Math.max(12, Math.round(16 + (c.effPower - 65) * 0.42 + rng() * 10)),
+      rating: c.effectiveOvr + rng() * 14,
+      disposals: Math.max(12, Math.round(16 + (c.effectiveOvr - 65) * 0.42 + rng() * 10)),
       goals: normPos(c.pos) === "FWD" ? Math.floor(rng() * 4) + 1 : Math.floor(rng() * 2),
     }))
     .sort((a, b) => b.rating - a.rating)
@@ -1111,12 +1208,12 @@ export function playBest22SimOnProfile(
       club: p.club,
       pos: p.pos,
       ovr: p.ovr,
+      effectiveOvr: p.effectiveOvr,
       variant: p.variant,
       statLine:
         p.goals > 0 ? `${p.disposals}D · ${p.goals}G` : `${p.disposals} Disposals`,
     }));
 
-  // Modest weekly rewards (super low to protect card economy)
   const tokensEarned =
     outcome === "win"
       ? BEST22_SIM_WIN_TOKENS
@@ -1137,18 +1234,31 @@ export function playBest22SimOnProfile(
     nextPacks.push(bonusPack);
   }
 
+  const slotIdMap = {};
+  for (const [k, v] of Object.entries(validSlotMap)) slotIdMap[k] = v.id;
+
   const summaryRecord = {
     weekKey,
     opponentClub: opponent.club,
     opponentAvgOvr: opponent.avgOvr,
+    opponentTopStars: opponent.topStars,
+    userTopStars: topUserStars.map((c) => ({
+      id: c.id,
+      name: c.name,
+      club: c.club,
+      pos: c.slotCode || c.pos,
+      ovr: c.ovr,
+      effectiveOvr: c.effectiveOvr,
+      totalDelta: c.totalDelta,
+    })),
     userAvgPower,
-    userScore: userTotal,
-    userDisplay: formatAflScore(uGoals, uBehinds),
-    oppScore: oppTotal,
-    oppDisplay: formatAflScore(oGoals, oBehinds),
-    margin: userTotal - oppTotal,
+    userScore: sim.userTotal,
+    userDisplay: sim.userDisplay,
+    oppScore: sim.oppTotal,
+    oppDisplay: sim.oppDisplay,
+    margin: sim.margin,
     outcome,
-    quarters,
+    quarters: sim.quarters,
     bog,
     tokensEarned,
     bonusPackGranted: Boolean(bonusPack),
@@ -1160,8 +1270,11 @@ export function playBest22SimOnProfile(
     draftTokens: profile.draftTokens + tokensEarned,
     unopenedPacks: nextPacks,
     best22: {
-      squadIds: uniqueIds,
-      chemistry: safeChem,
+      squadIds: usedIds,
+      slotMap: slotIdMap,
+      effectiveAvgOvr: userAvgPower,
+      ...(cleanCap ? { captainId: cleanCap } : {}),
+      ...(cleanVc ? { viceCaptainId: cleanVc } : {}),
       updatedAt: nowIso,
     },
     grantLedger: {
@@ -1186,7 +1299,7 @@ export function saveBest22SquadOnProfile(
   inputProfile,
   {
     squadIds = [],
-    chemistry = 0,
+    slotMap = null,
     captainId = "",
     viceCaptainId = "",
     nowIso = new Date().toISOString(),
@@ -1195,40 +1308,40 @@ export function saveBest22SquadOnProfile(
 ) {
   const roster = rosterIndex || loadRosterIndex();
   const profile = normalizeCardProfile(inputProfile);
-  const validIds = [];
-  const seen = new Set();
-  if (Array.isArray(squadIds)) {
-    for (const rawId of squadIds) {
-      const id = String(rawId || "").trim();
-      if (!id || seen.has(id)) continue;
-      if (!profile.collection[id] || profile.collection[id].totalPulled < 1) continue;
-      if (!roster.byId[id]) continue;
-      seen.add(id);
-      validIds.push(id);
-      if (validIds.length >= 22) break;
-    }
-  }
-  if (validIds.length < BEST22_SIM_MIN_SQUAD) {
+  const { validSlotMap, usedIds } = buildValidatedBest22SlotMap(profile, roster, {
+    slotMap,
+    squadIds,
+  });
+
+  if (usedIds.length < BEST22_SIM_MIN_SQUAD) {
     throw makeError(
       `Fill at least ${BEST22_SIM_MIN_SQUAD} slots in your Best 22 to publish to the Community Ladder.`,
       "INSUFFICIENT_SQUAD",
       400
     );
   }
-  const safeChem = Math.max(0, Math.min(100, Math.round(Number(chemistry) || 0)));
-  const cleanCap = seen.has(String(captainId || "").trim())
+  const cleanCap = usedIds.includes(String(captainId || "").trim())
     ? String(captainId).trim()
     : "";
   const cleanVc =
-    seen.has(String(viceCaptainId || "").trim()) &&
+    usedIds.includes(String(viceCaptainId || "").trim()) &&
     String(viceCaptainId).trim() !== cleanCap
       ? String(viceCaptainId).trim()
       : "";
+
+  const evalRes = evaluateBest22Ratings(validSlotMap, {
+    captainId: cleanCap,
+    viceCaptainId: cleanVc,
+  });
+  const slotIdMap = {};
+  for (const [k, v] of Object.entries(validSlotMap)) slotIdMap[k] = v.id;
+
   const nextProfile = normalizeCardProfile({
     ...profile,
     best22: {
-      squadIds: validIds,
-      chemistry: safeChem,
+      squadIds: usedIds,
+      slotMap: slotIdMap,
+      effectiveAvgOvr: evalRes.effectiveAvgOvr,
       ...(cleanCap ? { captainId: cleanCap } : {}),
       ...(cleanVc ? { viceCaptainId: cleanVc } : {}),
       updatedAt: nowIso,
@@ -1241,63 +1354,159 @@ export function saveBest22SquadOnProfile(
 }
 
 // ============================================================================
-// #12 — Weekly "Draft Gauntlet" Mini-Mode (5 Rounds Pick 1-of-3 → 3-Match KO)
-// Super low rewards: 3–0 = Small Standard Pack + 10 🪙 | 2–1 = 15 🪙 | 1–2 = 10 🪙 | 0–3 = 5 🪙
+// #12 — Revamped Weekly "Tournament Draft" (5 Rounds vs 7 Rival AFL Clubs)
+// Set positions: DEF, MID, RUC, FWD, UTL (+1 right pos, 0 UTL, -2 wrong pos,
+// +1..+3 same club, +1 same state). Quarter-by-quarter 8-team knockout sim!
+// Versioned ledger key ("v2") resets all users cleanly for the new format.
+// Official 10x rewards: 3-0 = Small Standard Pack + 150 🪙 | 2-1 = 150 🪙 | 1-2 = 100 🪙 | 0-3 = 50 🪙
+// Unlimited "Replay for Fun" (practice: true) awards 0 tokens & 0 packs.
 // ============================================================================
-const DRAFT_ROUND_SLOTS = [
-  { round: 1, label: "Round 1 · Marquee Captain", minOvr: 84, maxOvr: 94 },
-  { round: 2, label: "Round 2 · Engine Room", minOvr: 78, maxOvr: 88 },
-  { round: 3, label: "Round 3 · Key Position", minOvr: 74, maxOvr: 84 },
-  { round: 4, label: "Round 4 · Role Player", minOvr: 68, maxOvr: 79 },
-  { round: 5, label: "Round 5 · Wildcard Smokey", minOvr: 60, maxOvr: 86 },
+export const DRAFT_GAUNTLET_LEDGER_VERSION = "v2";
+
+const DRAFT_ROUND_TIERS = [
+  { round: 1, label: "Round 1 · Marquee Star", minOvr: 85, maxOvr: 94 },
+  { round: 2, label: "Round 2 · Prime Playmaker", minOvr: 80, maxOvr: 88 },
+  { round: 3, label: "Round 3 · Spine Pillar", minOvr: 75, maxOvr: 84 },
+  { round: 4, label: "Round 4 · Key Role", minOvr: 70, maxOvr: 80 },
+  { round: 5, label: "Round 5 · Finals X-Factor", minOvr: 64, maxOvr: 86 },
 ];
 
-export function getDraftGauntletBoard(
-  inputProfile,
-  { weekKey = getMelbourneWeekKey(), rosterIndex } = {}
-) {
-  const roster = rosterIndex || loadRosterIndex();
-  const profile = normalizeCardProfile(inputProfile);
-  const rng = makeSeededRng(`draft-gauntlet-v1|${weekKey}|${profile.playerId}`);
-  const usedIds = new Set();
+function draftLedgerKeyFor(weekKey) {
+  return `${weekKey}:${DRAFT_GAUNTLET_LEDGER_VERSION}`;
+}
 
-  const rounds = DRAFT_ROUND_SLOTS.map((slot) => {
-    const pool = roster.players.filter(
+function buildTournamentDraftData(roster, profile, seedStr) {
+  const rng = makeSeededRng(seedStr);
+  const allClubs = Object.keys(roster.byClub).sort();
+  const shuffledClubs = [...allClubs];
+  for (let i = shuffledClubs.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffledClubs[i], shuffledClubs[j]] = [shuffledClubs[j], shuffledClubs[i]];
+  }
+  const rivalClubs = shuffledClubs.slice(0, 7);
+
+  const usedIds = new Set();
+  const pickFromPool = (pool, posPref = null) => {
+    let candidates = pool.filter((p) => !usedIds.has(p.id));
+    if (posPref) {
+      const byPos = candidates.filter((p) => normPos(p.pos) === posPref);
+      if (byPos.length > 0) candidates = byPos;
+    }
+    if (!candidates.length) {
+      candidates = roster.players.filter((p) => !usedIds.has(p.id));
+    }
+    if (!candidates.length) return null;
+    const picked = candidates[Math.floor(rng() * candidates.length)];
+    usedIds.add(picked.id);
+    return picked;
+  };
+
+  // Pre-build 7 rival club squads (5 rounds) + user's 6 options per round (covering DEF/MID/RUC/FWD)
+  const rivalSquads = rivalClubs.map((clubCode) => ({
+    club: clubCode,
+    picks: [],
+  }));
+
+  const rounds = DRAFT_ROUND_TIERS.map((tier, rIdx) => {
+    const tierPool = roster.players.filter(
       (p) =>
         !usedIds.has(p.id) &&
-        (p.ovr || 70) >= slot.minOvr &&
-        (p.ovr || 70) <= slot.maxOvr
+        (p.ovr || 70) >= tier.minOvr &&
+        (p.ovr || 70) <= tier.maxOvr
     );
-    const source = pool.length >= 3 ? pool : roster.players.filter((p) => !usedIds.has(p.id));
-    const options = [];
-    for (let i = 0; i < 3 && source.length > 0; i += 1) {
-      const idx = Math.floor(rng() * source.length);
-      const picked = source.splice(idx, 1)[0];
-      if (picked) {
-        usedIds.add(picked.id);
-        options.push({
-          id: picked.id,
-          name: picked.name,
-          club: picked.club,
-          pos: picked.pos,
-          guernsey: picked.guernsey,
-          ovr: picked.ovr,
-          rarity: picked.rarity,
-          owned: Boolean(profile.collection[picked.id]?.totalPulled >= 1),
+
+    // Guarantee user sees a balanced 6-player board each round (1 DEF, 1 MID, 1 RUC, 1 FWD + 2 flex)
+    const userOptions = [];
+    const desiredPositions = ["DEF", "MID", "RUC", "FWD", null, null];
+    for (const posPref of desiredPositions) {
+      const chosen = pickFromPool(tierPool, posPref);
+      if (chosen) {
+        userOptions.push({
+          id: chosen.id,
+          name: chosen.name,
+          club: chosen.club,
+          pos: chosen.pos,
+          guernsey: chosen.guernsey,
+          ovr: chosen.ovr,
+          rarity: chosen.rarity,
+          owned: Boolean(profile.collection[chosen.id]?.totalPulled >= 1),
         });
       }
     }
+
+    // 7 rival clubs make their picks off the board in this round!
+    const slotOrder = ["DEF", "MID", "RUC", "FWD", "UTL"];
+    const rivalPicksThisRound = rivalSquads.map((rv, rvIdx) => {
+      const targetSlot = slotOrder[(rIdx + rvIdx) % 5];
+      const posPref = targetSlot === "UTL" ? null : targetSlot;
+      const chosen = pickFromPool(tierPool, posPref);
+      const entry = chosen
+        ? {
+            clubPickedBy: rv.club,
+            slot: targetSlot,
+            id: chosen.id,
+            name: chosen.name,
+            club: chosen.club,
+            pos: chosen.pos,
+            guernsey: chosen.guernsey,
+            ovr: chosen.ovr,
+            rarity: chosen.rarity,
+          }
+        : null;
+      if (entry) rv.picks.push(entry);
+      return entry;
+    }).filter(Boolean);
+
     return {
-      round: slot.round,
-      label: slot.label,
-      options,
+      round: tier.round,
+      label: tier.label,
+      options: userOptions,
+      rivalPicks: rivalPicksThisRound,
     };
   });
 
-  const ledgerEntry = profile.grantLedger?.draftGauntlet?.[weekKey] || null;
+  // Rate each rival club's 5-man squad with the exact same Draft 5 chemistry rules
+  const ratedRivals = rivalSquads.map((rv) => {
+    const rated = evaluateDraft5Ratings(
+      rv.picks.map((p) => ({ slot: p.slot, player: p }))
+    );
+    return {
+      club: rv.club,
+      players: rated.players,
+      avgEffectiveOvr: rated.avgEffectiveOvr,
+      totalEffective: rated.totalEffective,
+    };
+  });
+
+  return { rounds, rivals: ratedRivals };
+}
+
+export function getDraftGauntletBoard(
+  inputProfile,
+  {
+    weekKey = getMelbourneWeekKey(),
+    practice = false,
+    practiceSeed = "",
+    rosterIndex,
+  } = {}
+) {
+  const roster = rosterIndex || loadRosterIndex();
+  const profile = normalizeCardProfile(inputProfile);
+  const seedKey = practice
+    ? `draft-v2-practice|${practiceSeed || crypto.randomUUID()}`
+    : `draft-v2-official|${weekKey}|${profile.playerId}`;
+  const { rounds, rivals } = buildTournamentDraftData(roster, profile, seedKey);
+
+  const ledgerEntry =
+    profile.grantLedger?.draftGauntlet?.[draftLedgerKeyFor(weekKey)] || null;
+
   return {
     weekKey,
+    practice: Boolean(practice),
+    practiceSeed: practice ? seedKey : "",
+    slots: DRAFT5_SLOTS,
     rounds,
+    rivals,
     playedThisWeek: Boolean(ledgerEntry),
     lastResult: ledgerEntry,
   };
@@ -1306,93 +1515,165 @@ export function getDraftGauntletBoard(
 export function playDraftGauntletOnProfile(
   inputProfile,
   {
+    assignments = null,
     pickIds = [],
     weekKey = getMelbourneWeekKey(),
+    practice = false,
+    practiceSeed = "",
     nowIso = new Date().toISOString(),
     rosterIndex,
   } = {}
 ) {
   const roster = rosterIndex || loadRosterIndex();
   const profile = normalizeCardProfile(inputProfile);
+  const ledgerKey = draftLedgerKeyFor(weekKey);
 
-  if (profile.grantLedger?.draftGauntlet?.[weekKey]) {
+  if (!practice && profile.grantLedger?.draftGauntlet?.[ledgerKey]) {
     throw makeError(
-      "You have already completed this week's Draft Gauntlet! Come back Monday for a fresh draft.",
+      "You have already completed this week's official Weekly Draft! Use Replay for Fun (No Rewards) to play again.",
       "DRAFT_GAUNTLET_ALREADY_PLAYED",
       409
     );
   }
 
-  const board = getDraftGauntletBoard(profile, { weekKey, rosterIndex: roster });
-  if (!Array.isArray(pickIds) || pickIds.length !== 5) {
+  const seedKey = practice
+    ? practiceSeed || `draft-v2-practice|${crypto.randomUUID()}`
+    : `draft-v2-official|${weekKey}|${profile.playerId}`;
+  const { rounds, rivals } = buildTournamentDraftData(roster, profile, seedKey);
+
+  // Support both new `assignments: [{ slot, cardId }]` (5 rounds) and legacy `pickIds: [id1..id5]`
+  const slotIds = ["DEF", "MID", "RUC", "FWD", "UTL"];
+  const normalizedAssignments = [];
+  if (Array.isArray(assignments) && assignments.length === 5) {
+    const usedSlots = new Set();
+    for (let i = 0; i < 5; i += 1) {
+      const a = assignments[i] || {};
+      const slot = String(a.slot || "").toUpperCase();
+      const cid = String(a.cardId || a.id || "").trim();
+      if (!slotIds.includes(slot) || usedSlots.has(slot)) {
+        throw makeError(
+          "Assign 1 drafted player to each of DEF, MID, RUC, FWD, and UTL.",
+          "INVALID_DRAFT_SLOTS",
+          400
+        );
+      }
+      const roundIdx = Number.isInteger(a.roundIndex) ? a.roundIndex : i;
+      const opt =
+        rounds[roundIdx]?.options?.find((o) => o.id === cid) ||
+        rounds.flatMap((r) => r.options).find((o) => o.id === cid);
+      if (!opt) {
+        throw makeError(
+          `Invalid selection for Round ${i + 1}.`,
+          "INVALID_DRAFT_PICK_OPTION",
+          400
+        );
+      }
+      usedSlots.add(slot);
+      normalizedAssignments.push({ slot, player: opt });
+    }
+  } else if (Array.isArray(pickIds) && pickIds.length === 5) {
+    for (let i = 0; i < 5; i += 1) {
+      const cid = String(pickIds[i] || "").trim();
+      const opt = rounds[i]?.options?.find((o) => o.id === cid);
+      if (!opt) {
+        throw makeError(
+          `Invalid selection for Round ${i + 1}.`,
+          "INVALID_DRAFT_PICK_OPTION",
+          400
+        );
+      }
+      normalizedAssignments.push({ slot: slotIds[i], player: opt });
+    }
+  } else {
     throw makeError(
-      "Select 1 player from each of the 5 Draft rounds.",
+      "Draft 1 player in each of the 5 rounds and fill DEF, MID, RUC, FWD & UTL.",
       "INVALID_DRAFT_PICKS",
       400
     );
   }
 
-  const drafted = [];
-  for (let i = 0; i < 5; i += 1) {
-    const pid = String(pickIds[i] || "").trim();
-    const opt = board.rounds[i].options.find((o) => o.id === pid);
-    if (!opt) {
-      throw makeError(
-        `Invalid selection for Round ${i + 1}.`,
-        "INVALID_DRAFT_PICK_OPTION",
-        400
-      );
-    }
-    drafted.push(opt);
+  // Ensure all 5 players come from distinct rounds (1 per round)
+  const usedCardIds = new Set(normalizedAssignments.map((a) => a.player.id));
+  if (usedCardIds.size !== 5) {
+    throw makeError("Cannot draft the same player twice.", "DUPLICATE_DRAFT_PICK", 400);
   }
 
-  // Club synergy & position diversity bonuses for smart drafting
-  const clubCounts = {};
-  const posSet = new Set();
-  for (const c of drafted) {
-    clubCounts[c.club] = (clubCounts[c.club] || 0) + 1;
-    posSet.add(normPos(c.pos));
-  }
-  const maxSameClub = Math.max(...Object.values(clubCounts));
-  const synergyBonus = maxSameClub >= 3 ? 12 : maxSameClub === 2 ? 6 : 0;
-  const balanceBonus = posSet.size >= 4 ? 8 : posSet.size === 3 ? 4 : 0;
-  const baseTeamPower = drafted.reduce((s, c) => s + (c.ovr || 70), 0);
-  const totalUserPower = baseTeamPower + synergyBonus + balanceBonus;
+  const userRated = evaluateDraft5Ratings(normalizedAssignments);
 
-  // 3-Match Knockout Gauntlet (QF, SF, GF) with escalating target strength
-  const rng = makeSeededRng(
-    `draft-gauntlet-ko|${weekKey}|${profile.playerId}|${pickIds.join(",")}`
-  );
-  const stages = [
-    { stage: 1, name: "Quarter-Final", oppName: "Wildcard V", targetAvg: 75.5 },
-    { stage: 2, name: "Semi-Final", oppName: "Finals Contenders V", targetAvg: 78.5 },
-    { stage: 3, name: "Grand Final", oppName: "All-Australian V", targetAvg: 81.5 },
+  // Sort 7 rival squads from weakest to strongest for QF -> SF -> GF progression
+  const sortedRivals = [...rivals].sort((a, b) => a.avgEffectiveOvr - b.avgEffectiveOvr);
+  const bracketOpponents = [
+    { stage: 1, name: "Quarter-Final", rival: sortedRivals[1] || sortedRivals[0] },
+    { stage: 2, name: "Semi-Final", rival: sortedRivals[4] || sortedRivals[1] },
+    { stage: 3, name: "Grand Final", rival: sortedRivals[6] || sortedRivals[sortedRivals.length - 1] },
   ];
+
+  const rng = makeSeededRng(
+    `draft-v2-ko|${seedKey}|${normalizedAssignments.map((a) => `${a.slot}:${a.player.id}`).join(",")}`
+  );
 
   const matches = [];
   let wins = 0;
-  for (const st of stages) {
-    const oppPower = Math.round(st.targetAvg * 5 + (rng() * 18 - 9));
-    const userRoll = Math.round(totalUserPower + (rng() * 16 - 8));
-    const won = userRoll >= oppPower;
+  for (const b of bracketOpponents) {
+    const opp = b.rival;
+    const sim = simulateQuarterByQuarterMatch({
+      rng,
+      userAvg: userRated.avgEffectiveOvr,
+      oppAvg: opp.avgEffectiveOvr,
+      userStars: userRated.players,
+      oppStars: opp.players,
+      userLabel: "Your Draft V",
+      oppLabel: `${opp.club} Draft V`,
+    });
+    // Tie-breaker in finals: extra point to higher effective OVR
+    let userFinal = sim.userTotal;
+    let oppFinal = sim.oppTotal;
+    let won = userFinal > oppFinal;
+    if (userFinal === oppFinal) {
+      if (userRated.avgEffectiveOvr >= opp.avgEffectiveOvr) {
+        userFinal += 1;
+        won = true;
+      } else {
+        oppFinal += 1;
+        won = false;
+      }
+    }
     if (won) wins += 1;
+
     matches.push({
-      stage: st.stage,
-      name: st.name,
-      oppName: st.oppName,
-      userScore: userRoll,
-      oppScore: oppPower,
-      margin: userRoll - oppPower,
+      stage: b.stage,
+      name: b.name,
+      oppClub: opp.club,
+      oppName: `${opp.club} Tournament V`,
+      oppAvgOvr: opp.avgEffectiveOvr,
+      oppLineup: opp.players,
+      userAvgOvr: userRated.avgEffectiveOvr,
+      userLineup: userRated.players,
+      userScore: userFinal,
+      userDisplay: sim.userDisplay,
+      oppScore: oppFinal,
+      oppDisplay: sim.oppDisplay,
+      margin: userFinal - oppFinal,
+      quarters: sim.quarters,
       won,
     });
   }
 
-  // Super low economy-safe rewards
   const isChampion = wins === 3;
-  const tokensEarned = isChampion ? 10 : wins === 2 ? 15 : wins === 1 ? 10 : 5;
+  // 10x Official Weekly Rewards; Fun Replay awards 0 tokens & 0 packs
+  const tokensEarned = practice
+    ? 0
+    : isChampion
+      ? 150
+      : wins === 2
+        ? 150
+        : wins === 1
+          ? 100
+          : 50;
+
   let bonusPack = null;
   const nextPacks = [...profile.unopenedPacks];
-  if (isChampion) {
+  if (!practice && isChampion) {
     bonusPack = {
       packId: crypto.randomUUID(),
       tier: "standard",
@@ -1405,11 +1686,11 @@ export function playDraftGauntletOnProfile(
 
   const summaryRecord = {
     weekKey,
-    drafted,
-    baseTeamPower,
-    synergyBonus,
-    balanceBonus,
-    totalUserPower,
+    practice: Boolean(practice),
+    drafted: userRated.players,
+    baseTeamPower: userRated.totalBase,
+    totalUserPower: userRated.totalEffective,
+    avgEffectiveOvr: userRated.avgEffectiveOvr,
     matches,
     wins,
     losses: 3 - wins,
@@ -1419,6 +1700,16 @@ export function playDraftGauntletOnProfile(
     playedAt: nowIso,
   };
 
+  if (practice) {
+    return {
+      nextProfile: profile,
+      result: summaryRecord,
+      bonusPack: null,
+      draftTokens: profile.draftTokens,
+      unopenedPacks: profile.unopenedPacks,
+    };
+  }
+
   const nextProfile = normalizeCardProfile({
     ...profile,
     draftTokens: profile.draftTokens + tokensEarned,
@@ -1427,7 +1718,7 @@ export function playDraftGauntletOnProfile(
       ...profile.grantLedger,
       draftGauntlet: {
         ...(profile.grantLedger?.draftGauntlet || {}),
-        [weekKey]: summaryRecord,
+        [ledgerKey]: summaryRecord,
       },
     },
   });

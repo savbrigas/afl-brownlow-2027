@@ -285,6 +285,14 @@ export function normalizeCardProfile(
 
   const rawB22 =
     raw.best22 && typeof raw.best22 === "object" ? raw.best22 : null;
+  const cleanSlotMap = {};
+  if (rawB22?.slotMap && typeof rawB22.slotMap === "object") {
+    for (const [slotId, pid] of Object.entries(rawB22.slotMap)) {
+      const k = String(slotId || "").trim();
+      const v = String(pid || "").trim();
+      if (k && v) cleanSlotMap[k] = v;
+    }
+  }
   const best22 =
     rawB22 && Array.isArray(rawB22.squadIds) && rawB22.squadIds.length > 0
       ? {
@@ -295,10 +303,14 @@ export function normalizeCardProfile(
                 .filter(Boolean)
             )
           ).slice(0, 22),
-          chemistry: Math.max(
-            0,
-            Math.min(100, Math.round(Number(rawB22.chemistry) || 0))
-          ),
+          ...(Object.keys(cleanSlotMap).length > 0 ? { slotMap: cleanSlotMap } : {}),
+          ...(Number.isFinite(Number(rawB22.effectiveAvgOvr)) &&
+          Number(rawB22.effectiveAvgOvr) > 0
+            ? {
+                effectiveAvgOvr:
+                  Math.round(Number(rawB22.effectiveAvgOvr) * 10) / 10,
+              }
+            : {}),
           ...(rawB22.captainId
             ? { captainId: String(rawB22.captainId).trim() }
             : {}),

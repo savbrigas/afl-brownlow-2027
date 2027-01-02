@@ -4,6 +4,10 @@ import {
   createDefaultCardProfile,
   rowToCardProfile,
 } from "./_cardsSchema.js";
+import {
+  BEST22_ALL_SLOTS,
+  evaluateBest22Ratings,
+} from "./_cardsChemistry.js";
 
 const TABLE = "arcade_card_collections";
 const FALLBACK_SETTINGS_TABLE = "app_settings";
@@ -723,6 +727,88 @@ export function buildCollectorLeaderboardFromTheme(
  * (zero extra DB queries). Uses each player's saved Best 22 if present, or auto-ranks
  * their top 22 owned cards if they own at least 18 cards.
  */
+function buildAutoBest22SlotMapFromOwned(ownedCards = []) {
+  const byPos = { DEF: [], MID: [], RUC: [], FWD: [] };
+  const sorted = [...ownedCards].sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
+  for (const c of sorted) {
+    const p = String(c.pos || "MID").toUpperCase();
+    if (p.includes("RUC")) byPos.RUC.push(c);
+    else if (p.includes("DEF")) byPos.DEF.push(c);
+    else if (p.includes("FWD")) byPos.FWD.push(c);
+    else byPos.MID.push(c);
+  }
+  const used = new Set();
+  const slotMap = {};
+  // Fill natural positions first
+  for (const slot of BEST22_ALL_SLOTS) {
+    if (slot.pos === "ANY") continue;
+    const pool = byPos[slot.pos] || [];
+    const pick = pool.find((c) => !used.has(c.id));
+    if (pick) {
+      used.add(pick.id);
+      slotMap[slot.id] = pick;
+    }
+  }
+  // Fill remaining slots (bench or unfilled) with highest OVR remaining
+  for (const slot of BEST22_ALL_SLOTS) {
+    if (slotMap[slot.id]) continue;
+    const pick = sorted.find((c) => !used.has(c.id));
+    if (!pick) break;
+    used.add(pick.id);
+    slotMap[slot.id] = pick;
+  }
+  return slotMap;
+}
+
+function resolveBest22SlotMapForProfile(col, savedB22, rosterIndex) {
+  const slotMap = {};
+  const used = new Set();
+  let isCustomSquad = false;
+
+  if (savedB22?.slotMap && typeof savedB22.slotMap === "object") {
+    for (const slot of BEST22_ALL_SLOTS) {
+      const id = String(savedB22.slotMap[slot.id] || "").trim();
+      if (!id || used.has(id)) continue;
+      const entry = col[id];
+      const card = rosterIndex.byId[id];
+      if (!entry || Number(entry.totalPulled) < 1 || !card) continue;
+      used.add(id);
+      slotMap[slot.id] = { ...card, variant: entry.variant || "base" };
+    }
+    if (Object.keys(slotMap).length >= 18) {
+      isCustomSquad = true;
+      return { slotMap, isCustomSquad };
+    }
+  }
+
+  const validSaved = Array.isArray(savedB22?.squadIds)
+    ? savedB22.squadIds.filter(
+        (id) => col[id]?.totalPulled >= 1 && Boolean(rosterIndex.byId[id])
+      )
+    : [];
+
+  if (validSaved.length >= 18) {
+    isCustomSquad = true;
+    const cards = validSaved.slice(0, 22).map((id) => ({
+      ...rosterIndex.byId[id],
+      variant: col[id]?.variant || "base",
+    }));
+    return { slotMap: buildAutoBest22SlotMapFromOwned(cards), isCustomSquad };
+  }
+
+  const owned = [];
+  for (const [cardId, entry] of Object.entries(col)) {
+    if (!entry || Number(entry.totalPulled) < 1) continue;
+    const card = rosterIndex.byId[cardId];
+    if (!card) continue;
+    owned.push({ ...card, variant: entry.variant || "base" });
+  }
+  if (owned.length < 18) {
+    return { slotMap: {}, isCustomSquad: false };
+  }
+  return { slotMap: buildAutoBest22SlotMapFromOwned(owned), isCustomSquad: false };
+}
+
 export function buildBest22LeaderboardFromTheme(
   theme,
   season = CURRENT_CARDS_SEASON,
@@ -770,77 +856,38 @@ export function buildBest22LeaderboardFromTheme(
     if (!pid) continue;
     const col = raw.collection && typeof raw.collection === "object" ? raw.collection : {};
 
-    // Resolve saved Best 22 or auto-pick top 22 owned cards
     const savedB22 = raw.progression_meta?.best22;
-    const validSaved = Array.isArray(savedB22?.squadIds)
-      ? savedB22.squadIds.filter(
-          (id) => col[id]?.totalPulled >= 1 && Boolean(rosterIndex.byId[id])
-        )
-      : [];
+    const { slotMap, isCustomSquad } = resolveBest22SlotMapForProfile(
+      col,
+      savedB22,
+      rosterIndex
+    );
+    const squadCards = Object.values(slotMap);
+    if (squadCards.length < 18) continue;
 
-    let squadCards = [];
-    let isCustomSquad = false;
-    if (validSaved.length >= 18) {
-      isCustomSquad = true;
-      squadCards = validSaved.slice(0, 22).map((id) => ({
-        ...rosterIndex.byId[id],
-        variant: col[id]?.variant || "base",
-      }));
-    } else {
-      const owned = [];
-      for (const [cardId, entry] of Object.entries(col)) {
-        if (!entry || Number(entry.totalPulled) < 1) continue;
-        const card = rosterIndex.byId[cardId];
-        if (!card) continue;
-        owned.push({ ...card, variant: entry.variant || "base" });
-      }
-      if (owned.length < 18) continue;
-      owned.sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
-      squadCards = owned.slice(0, 22);
-    }
-
-    const squadSize = squadCards.length;
-    const avgOvr =
-      Math.round(
-        (squadCards.reduce((s, c) => s + (c.ovr || 70), 0) / squadSize) * 10
-      ) / 10;
+    const evalRes = evaluateBest22Ratings(slotMap, {
+      captainId: savedB22?.captainId || "",
+      viceCaptainId: savedB22?.viceCaptainId || "",
+    });
+    const squadSize = evalRes.filledCount;
+    const baseAvgOvr = evalRes.baseAvgOvr;
+    const effectiveAvgOvr = evalRes.effectiveAvgOvr;
+    const powerRating = effectiveAvgOvr;
 
     let foilCount = 0;
-    const clubCounts = {};
-    let topStar = squadCards[0] || null;
-    for (const c of squadCards) {
+    let topStar = null;
+    for (const r of Object.values(evalRes.bySlot)) {
+      const c = r.player;
       if (c.variant === "silver_foil" || c.variant === "gold_holo") foilCount += 1;
-      if (c.club) clubCounts[c.club] = (clubCounts[c.club] || 0) + 1;
-      if (topStar && (c.ovr || 0) > (topStar.ovr || 0)) topStar = c;
-    }
-
-    // Use saved chemistry if custom squad, else estimate from club links + squad fullness
-    let chemistry = 0;
-    if (isCustomSquad && Number.isFinite(Number(savedB22?.chemistry))) {
-      chemistry = Math.max(0, Math.min(100, Math.round(Number(savedB22.chemistry))));
-    } else {
-      let clubPts = 0;
-      for (const cnt of Object.values(clubCounts)) {
-        if (cnt >= 5) clubPts += 15;
-        else if (cnt >= 3) clubPts += 10;
-        else if (cnt === 2) clubPts += 5;
+      if (!topStar || r.effectiveOvr > topStar.effectiveOvr) {
+        topStar = {
+          name: c.name,
+          ovr: c.ovr,
+          effectiveOvr: r.effectiveOvr,
+          club: c.club,
+        };
       }
-      const basePosEst = Math.round((squadSize / 22) * 58);
-      chemistry = Math.min(100, basePosEst + Math.min(30, clubPts));
     }
-
-    const foilEdge =
-      Math.round(
-        (squadCards.reduce(
-          (s, c) =>
-            s + (c.variant === "gold_holo" ? 4 : c.variant === "silver_foil" ? 2 : 0),
-          0
-        ) /
-          squadSize) *
-          10
-      ) / 10;
-    const chemEdge = Math.round(((chemistry / 100) * 3.5) * 10) / 10;
-    const powerRating = Math.round((avgOvr + foilEdge + chemEdge) * 10) / 10;
 
     // Weekly Matchday Sim W-D-L record
     const simLedger = raw.progression_meta?.grantLedger?.best22Sim || {};
@@ -863,8 +910,9 @@ export function buildBest22LeaderboardFromTheme(
       playerId: pid,
       nickname,
       club: meta.club || "",
-      avgOvr,
-      chemistry,
+      baseAvgOvr,
+      avgOvr: effectiveAvgOvr,
+      effectiveAvgOvr,
       powerRating,
       foilCount,
       squadSize,
@@ -872,17 +920,14 @@ export function buildBest22LeaderboardFromTheme(
       simDraws,
       simLosses,
       isCustomSquad,
-      topStar: topStar
-        ? { name: topStar.name, ovr: topStar.ovr, club: topStar.club }
-        : null,
+      topStar,
     });
   }
 
   rows.sort(
     (a, b) =>
-      b.powerRating - a.powerRating ||
-      b.avgOvr - a.avgOvr ||
-      b.chemistry - a.chemistry ||
+      b.effectiveAvgOvr - a.effectiveAvgOvr ||
+      b.baseAvgOvr - a.baseAvgOvr ||
       b.simWins - a.simWins ||
       a.nickname.localeCompare(b.nickname)
   );
@@ -1031,23 +1076,19 @@ export function buildPublicCollectorInspectFromTheme(
     )
     .slice(0, 8);
 
-  // Best 22 snapshot
+  // Best 22 snapshot with per-player Effective OVR
   const savedB22 = targetRaw.progression_meta?.best22;
-  const validSaved = Array.isArray(savedB22?.squadIds)
-    ? savedB22.squadIds.filter((id) => col[id]?.totalPulled >= 1 && Boolean(rosterIndex.byId[id]))
-    : [];
-  const b22Cards =
-    validSaved.length >= 18
-      ? validSaved.slice(0, 22).map((id) => ({
-          ...rosterIndex.byId[id],
-          variant: col[id]?.variant || "base",
-        }))
-      : [...ownedCards].sort((a, b) => (b.ovr || 0) - (a.ovr || 0)).slice(0, 22);
-
-  const b22AvgOvr =
-    b22Cards.length > 0
-      ? Math.round((b22Cards.reduce((s, c) => s + (c.ovr || 70), 0) / b22Cards.length) * 10) / 10
-      : 0;
+  const { slotMap } = resolveBest22SlotMapForProfile(col, savedB22, rosterIndex);
+  const b22Eval = evaluateBest22Ratings(slotMap, {
+    captainId: savedB22?.captainId || "",
+    viceCaptainId: savedB22?.viceCaptainId || "",
+  });
+  const b22Cards = Object.values(b22Eval.bySlot).map((r) => ({
+    ...r.player,
+    slotCode: r.slot.code,
+    effectiveOvr: r.effectiveOvr,
+    totalDelta: r.totalDelta,
+  }));
 
   const badges = Array.isArray(targetRaw.progression_meta?.badges)
     ? targetRaw.progression_meta.badges
@@ -1074,8 +1115,9 @@ export function buildPublicCollectorInspectFromTheme(
     byClub,
     best22: {
       squadSize: b22Cards.length,
-      avgOvr: b22AvgOvr,
-      chemistry: Number(savedB22?.chemistry) || 0,
+      baseAvgOvr: b22Eval.baseAvgOvr,
+      avgOvr: b22Eval.effectiveAvgOvr,
+      effectiveAvgOvr: b22Eval.effectiveAvgOvr,
       captainId: savedB22?.captainId || "",
       viceCaptainId: savedB22?.viceCaptainId || "",
       cards: b22Cards,

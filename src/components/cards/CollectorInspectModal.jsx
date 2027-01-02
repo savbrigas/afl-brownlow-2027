@@ -244,11 +244,11 @@ export function CollectorInspectModal({
               <div className="collector-inspect-sec">
                 <div className="collector-b22-summary">
                   <span>
-                    Team Avg OVR: <strong>{data.best22?.avgOvr || "—"}</strong>
+                    Effective Team OVR: <strong>{data.best22?.effectiveAvgOvr || data.best22?.avgOvr || "—"}</strong>
                   </span>
-                  {data.best22?.chemistry > 0 && (
-                    <span className="b22-chem-pill">
-                      🧪 {data.best22.chemistry} CHEM
+                  {data.best22?.baseAvgOvr > 0 && (
+                    <span className="sub" style={{ fontSize: 12 }}>
+                      (Base {data.best22.baseAvgOvr})
                     </span>
                   )}
                 </div>
@@ -257,6 +257,7 @@ export function CollectorInspectModal({
                     const cSw = getClubSwatch(c.club);
                     const isCap = c.id === data.best22?.captainId;
                     const isVc = c.id === data.best22?.viceCaptainId;
+                    const d = Number(c.totalDelta) || 0;
                     return (
                       <div key={c.id} className="collector-mini-card">
                         <span
@@ -266,9 +267,22 @@ export function CollectorInspectModal({
                           }}
                         />
                         <div className="collector-mini-top">
-                          <strong>{c.ovr}</strong>
+                          <strong>
+                            {c.effectiveOvr ?? c.ovr}
+                            {d !== 0 && (
+                              <small
+                                style={{
+                                  marginLeft: 3,
+                                  fontSize: 10,
+                                  color: d > 0 ? "#16a34a" : "#dc2626",
+                                }}
+                              >
+                                {d > 0 ? `+${d}` : d}
+                              </small>
+                            )}
+                          </strong>
                           <span>
-                            {isCap ? "👑 C" : isVc ? "⭐ VC" : c.pos}
+                            {isCap ? "👑 C" : isVc ? "⭐ VC" : c.slotCode || c.pos}
                           </span>
                         </div>
                         <div className="collector-mini-name">{c.name}</div>

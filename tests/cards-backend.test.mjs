@@ -961,42 +961,138 @@ describe("Stage 7 — Daily Clash (#4), Club Master (#8), Set Challenges (#9), L
     );
   });
 
-  it("runs Weekly Draft Gauntlet (5 rounds 1-of-3 -> 3-match KO) with low rewards and 1/week cap", async () => {
+  it("runs Weekly Tournament Draft v2 (5 rounds vs 7 rival clubs, DEF/MID/RUC/FWD/UTL, 10x rewards, Fun Replay)", async () => {
     const { getDraftGauntletBoard, playDraftGauntletOnProfile } = await import(
       "../api/_cardsModes.js"
     );
     const profile = createDefaultCardProfile("crew:Gunners");
+    // Simulate legacy v1 ledger entry to confirm v2 resets progress cleanly
+    profile.grantLedger.draftGauntlet = { "2027-01-04": { wins: 2 } };
 
     const board = getDraftGauntletBoard(profile, {
       weekKey: "2027-01-04",
       rosterIndex: roster,
     });
+    assert.equal(board.playedThisWeek, false);
     assert.equal(board.rounds.length, 5);
-    assert.equal(board.rounds[0].options.length, 3);
+    assert.equal(board.rounds[0].options.length, 6);
+    assert.equal(board.rivals.length, 7);
+    assert.equal(board.rounds[0].rivalPicks.length, 7);
 
-    const pickIds = board.rounds.map((r) => r.options[0].id);
+    const slots = ["DEF", "MID", "RUC", "FWD", "UTL"];
+    const assignments = board.rounds.map((r, idx) => ({
+      slot: slots[idx],
+      cardId: r.options[0].id,
+      roundIndex: idx,
+    }));
+
     const run = playDraftGauntletOnProfile(profile, {
-      pickIds,
+      assignments,
       weekKey: "2027-01-04",
       rosterIndex: roster,
     });
     assert.equal(run.result.matches.length, 3);
     assert.equal(run.result.drafted.length, 5);
-    assert.ok(run.result.tokensEarned >= 5 && run.result.tokensEarned <= 15);
+    assert.equal(run.result.matches[0].quarters.length, 4);
+    assert.equal(run.result.matches[0].oppLineup.length, 5);
+    assert.equal(run.result.matches[0].userLineup.length, 5);
+    assert.ok([50, 100, 150].includes(run.result.tokensEarned));
     if (run.result.isChampion) {
+      assert.equal(run.result.tokensEarned, 150);
       assert.equal(run.bonusPack?.tier, "standard");
       assert.equal(run.bonusPack?.size, "small");
     }
 
+    // Official weekly run cannot be played twice
     assert.throws(
       () =>
         playDraftGauntletOnProfile(run.nextProfile, {
-          pickIds,
+          assignments,
           weekKey: "2027-01-04",
           rosterIndex: roster,
         }),
       /already completed/
     );
+
+    // Fun Replay (practice: true) works unlimited times and grants 0 tokens & 0 packs
+    const pBoard = getDraftGauntletBoard(run.nextProfile, {
+      weekKey: "2027-01-04",
+      practice: true,
+      practiceSeed: "fun-test-seed-1",
+      rosterIndex: roster,
+    });
+    const pAssignments = pBoard.rounds.map((r, idx) => ({
+      slot: slots[idx],
+      cardId: r.options[0].id,
+      roundIndex: idx,
+    }));
+    const funRun = playDraftGauntletOnProfile(run.nextProfile, {
+      assignments: pAssignments,
+      weekKey: "2027-01-04",
+      practice: true,
+      practiceSeed: pBoard.practiceSeed,
+      rosterIndex: roster,
+    });
+    assert.equal(funRun.result.practice, true);
+    assert.equal(funRun.result.tokensEarned, 0);
+    assert.equal(funRun.bonusPack, null);
+    assert.equal(funRun.draftTokens, run.nextProfile.draftTokens);
+  });
+
+  it("applies per-player OVR chemistry (Best 22 graduated penalties max -20, club +3, state +1; Draft 5 +1/0/-2)", async () => {
+    const {
+      BEST22_ALL_SLOTS,
+      calcBest22PosDelta,
+      evaluateBest22Ratings,
+      evaluateDraft5Ratings,
+    } = await import("../api/_cardsChemistry.js");
+
+    const fbSlot = BEST22_ALL_SLOTS.find((s) => s.id === "fb");
+    const bpSlot = BEST22_ALL_SLOTS.find((s) => s.id === "bp1");
+    const cSlot = BEST22_ALL_SLOTS.find((s) => s.id === "c");
+    const ffSlot = BEST22_ALL_SLOTS.find((s) => s.id === "ff");
+    const rucSlot = BEST22_ALL_SLOTS.find((s) => s.id === "ruc");
+    const intSlot = BEST22_ALL_SLOTS.find((s) => s.id === "int1");
+
+    const keyDef = { id: "d1", name: "Key Def", club: "CAR", pos: "DEF", ovr: 85, variant: "base" };
+    assert.equal(calcBest22PosDelta(keyDef, fbSlot, "K"), 0);
+    assert.equal(calcBest22PosDelta(keyDef, bpSlot, "K"), -3);
+    assert.equal(calcBest22PosDelta(keyDef, cSlot, "K"), -10);
+    assert.equal(calcBest22PosDelta(keyDef, ffSlot, "K"), -20);
+    assert.equal(calcBest22PosDelta(keyDef, intSlot, "K"), 0);
+
+    const smallMid = { id: "m1", name: "Small Mid", club: "CAR", pos: "MID", ovr: 88, variant: "base" };
+    assert.equal(calcBest22PosDelta(smallMid, rucSlot, "M"), -20);
+
+    // Same-club line boost capped at +3 and same-state boost capped at +1
+    const res = evaluateBest22Ratings(
+      {
+        bp1: { id: "d1", name: "A", club: "CAR", pos: "DEF", ovr: 80, variant: "base" },
+        fb: { id: "d2", name: "B", club: "CAR", pos: "DEF", ovr: 82, variant: "base" },
+        bp2: { id: "d3", name: "C", club: "CAR", pos: "DEF", ovr: 81, variant: "base" },
+        chb: { id: "d4", name: "D", club: "CAR", pos: "DEF", ovr: 84, variant: "silver_foil" },
+      },
+      { captainId: "d4", viceCaptainId: "d2" }
+    );
+    assert.equal(res.bySlot.fb.clubDelta, 3); // 3 on same line (+2) + adjacent line (+1) = max +3
+    assert.equal(res.bySlot.fb.stateDelta, 1); // same state (VIC) max +1
+    assert.equal(res.bySlot.fb.leaderDelta, 1); // VC +1
+    assert.equal(res.bySlot.chb.leaderDelta, 2); // C +2
+    assert.equal(res.bySlot.chb.foilDelta, 2); // Silver Foil +2
+
+    // Draft 5 chemistry (+1 right pos, 0 UTL, -2 wrong pos, +1..+3 club, +1 state)
+    const d5 = evaluateDraft5Ratings([
+      { slot: "DEF", player: { id: "p1", name: "P1", club: "CAR", pos: "DEF", ovr: 80 } },
+      { slot: "MID", player: { id: "p2", name: "P2", club: "CAR", pos: "FWD", ovr: 80 } },
+      { slot: "UTL", player: { id: "p3", name: "P3", club: "ADE", pos: "RUCK", ovr: 80 } },
+    ]);
+    assert.equal(d5.players[0].posDelta, 1);
+    assert.equal(d5.players[0].clubDelta, 1);
+    assert.equal(d5.players[0].stateDelta, 1);
+    assert.equal(d5.players[0].effectiveOvr, 83);
+    assert.equal(d5.players[1].posDelta, -2);
+    assert.equal(d5.players[2].posDelta, 0);
   });
 });
+
 

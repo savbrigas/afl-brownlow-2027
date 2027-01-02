@@ -1035,7 +1035,9 @@ async function handleBest22Sim(req, res, body) {
     }
     const outcome = playBest22SimOnProfile(profile, {
       squadIds: Array.isArray(body?.squadIds) ? body.squadIds : [],
-      chemistry: Number(body?.chemistry) || 0,
+      slotMap: body?.slotMap && typeof body.slotMap === "object" ? body.slotMap : null,
+      captainId: String(body?.captainId || "").trim(),
+      viceCaptainId: String(body?.viceCaptainId || "").trim(),
     });
     const saved = await saveCardProfileAtomic(
       supabase,
@@ -1088,24 +1090,35 @@ async function handleDraftGauntlet(req, res, body) {
       gate.playerId,
       CURRENT_CARDS_SEASON
     );
+    const isPractice = Boolean(body?.practice || req?.query?.practice === "true");
+    const practiceSeed = String(body?.practiceSeed || req?.query?.practiceSeed || "").trim();
+
     if (req.method === "GET" || body?.mode === "preview") {
-      const board = getDraftGauntletBoard(profile);
+      const board = getDraftGauntletBoard(profile, {
+        practice: isPractice,
+        practiceSeed,
+      });
       return res.status(200).json({ ok: true, ...board });
     }
     const outcome = playDraftGauntletOnProfile(profile, {
+      assignments: Array.isArray(body?.assignments) ? body.assignments : null,
       pickIds: Array.isArray(body?.pickIds) ? body.pickIds : [],
+      practice: isPractice,
+      practiceSeed,
     });
-    const saved = await saveCardProfileAtomic(
-      supabase,
-      outcome.nextProfile,
-      rawUpdatedAt
-    );
-    if (saved.conflict) {
-      return res.status(409).json({
-        ok: false,
-        code: "COLLECTION_CONFLICT",
-        error: "Collection updated concurrently. Please retry.",
-      });
+    if (!isPractice) {
+      const saved = await saveCardProfileAtomic(
+        supabase,
+        outcome.nextProfile,
+        rawUpdatedAt
+      );
+      if (saved.conflict) {
+        return res.status(409).json({
+          ok: false,
+          code: "COLLECTION_CONFLICT",
+          error: "Collection updated concurrently. Please retry.",
+        });
+      }
     }
     return res.status(200).json({
       ok: true,
@@ -1118,7 +1131,7 @@ async function handleDraftGauntlet(req, res, body) {
     return res.status(Number(err?.status) || 500).json({
       ok: false,
       code: err?.code || "DRAFT_GAUNTLET_ERROR",
-      error: err?.message || "Failed to run Weekly Draft Gauntlet.",
+      error: err?.message || "Failed to run Weekly Draft Tournament.",
     });
   }
 }
@@ -1148,7 +1161,7 @@ async function handleBest22Save(req, res, body) {
     );
     const outcome = saveBest22SquadOnProfile(profile, {
       squadIds: Array.isArray(body?.squadIds) ? body.squadIds : [],
-      chemistry: Number(body?.chemistry) || 0,
+      slotMap: body?.slotMap && typeof body.slotMap === "object" ? body.slotMap : null,
       captainId: String(body?.captainId || "").trim(),
       viceCaptainId: String(body?.viceCaptainId || "").trim(),
     });

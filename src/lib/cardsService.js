@@ -354,26 +354,26 @@ export function fetchBest22SimPreview(playerId) {
   );
 }
 
-export function playBest22Sim(playerId, squadIds = [], chemistry = 0) {
+export function playBest22Sim(
+  playerId,
+  { squadIds = [], slotMap = null, captainId = "", viceCaptainId = "" } = {}
+) {
   return postCardsAction(
     playerId,
     "best22-sim",
-    { squadIds, chemistry },
+    { squadIds, slotMap, captainId, viceCaptainId },
     "Could not simulate Best 22 Matchday."
   );
 }
 
 export function saveBest22Squad(
   playerId,
-  squadIds = [],
-  chemistry = 0,
-  captainId = "",
-  viceCaptainId = ""
+  { squadIds = [], slotMap = null, captainId = "", viceCaptainId = "" } = {}
 ) {
   return postCardsAction(
     playerId,
     "best22-save",
-    { squadIds, chemistry, captainId, viceCaptainId },
+    { squadIds, slotMap, captainId, viceCaptainId },
     "Could not sync Best 22 to Community Ladder."
   );
 }
@@ -387,21 +387,32 @@ export function inspectCollector(playerId, targetPlayerId) {
   );
 }
 
-export function fetchDraftGauntletBoard(playerId) {
+export function fetchDraftGauntletBoard(
+  playerId,
+  { practice = false, practiceSeed = "" } = {}
+) {
   return postCardsAction(
     playerId,
     "draft-gauntlet",
-    { mode: "preview" },
-    "Could not load Weekly Draft Gauntlet."
+    { mode: "preview", practice: Boolean(practice), ...(practiceSeed ? { practiceSeed } : {}) },
+    "Could not load Weekly Draft Tournament."
   );
 }
 
-export function playDraftGauntlet(playerId, pickIds = []) {
+export function playDraftGauntlet(
+  playerId,
+  { assignments = null, pickIds = [], practice = false, practiceSeed = "" } = {}
+) {
   return postCardsAction(
     playerId,
     "draft-gauntlet",
-    { pickIds },
-    "Could not run Weekly Draft Gauntlet."
+    {
+      ...(Array.isArray(assignments) ? { assignments } : {}),
+      ...(Array.isArray(pickIds) && pickIds.length ? { pickIds } : {}),
+      practice: Boolean(practice),
+      ...(practiceSeed ? { practiceSeed } : {}),
+    },
+    "Could not run Weekly Draft Tournament."
   );
 }
 

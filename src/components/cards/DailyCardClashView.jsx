@@ -121,6 +121,7 @@ export function DailyCardClashView({
   const [error, setError] = useState("");
   const [battleResult, setBattleResult] = useState(null);
   const [revealedRounds, setRevealedRounds] = useState(0);
+  const [showGuide, setShowGuide] = useState(false);
   const timersRef = useRef([]);
 
   useEffect(
@@ -277,27 +278,77 @@ export function DailyCardClashView({
             <strong>Bonus Pack for a 5–0 Clean Sweep</strong>!
           </div>
         </div>
-        {!showCompletedBanner && !battleResult && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${showGuide ? "btn-p" : ""}`}
+            onClick={() => {
+              hapticTap(5);
+              setShowGuide((v) => !v);
+            }}
+          >
+            ⓘ Rules &amp; Boosts
+          </button>
+          {!showCompletedBanner && !battleResult && (
+            <>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={handleAutoPick}
+                disabled={ownedPlayers.length < 5}
+              >
+                ⚡ Auto-Pick Best 5
+              </button>
+              <button
+                type="button"
+                className="btn btn-p btn-sm"
+                onClick={handleClash}
+                disabled={!lineupReady || submitting}
+              >
+                {submitting ? "Clashing…" : "⚔️ Clash Now!"}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {showGuide && (
+        <div className="chem-guide-box">
+          <div className="chem-guide-head">
+            <strong>ⓘ Daily 5-Card Clash · Power &amp; Chemistry Guide</strong>
             <button
               type="button"
               className="btn btn-sm"
-              onClick={handleAutoPick}
-              disabled={ownedPlayers.length < 5}
+              onClick={() => setShowGuide(false)}
             >
-              ⚡ Auto-Pick Best 5
-            </button>
-            <button
-              type="button"
-              className="btn btn-p btn-sm"
-              onClick={handleClash}
-              disabled={!lineupReady || submitting}
-            >
-              {submitting ? "Clashing…" : "⚔️ Clash Now!"}
+              Hide
             </button>
           </div>
-        )}
-      </div>
+          <p className="chem-guide-intro">
+            Each card duels 1-on-1 in its positional slot (DEF, MID, MID, FWD, RUC). Higher Power wins the round!
+          </p>
+          <div className="chem-guide-grid">
+            <div className="chem-guide-item">
+              <strong className="is-pos">Per-Card Power Modifiers</strong>
+              <ul>
+                <li>Position Match: <strong>+2 PWR</strong> (or <strong>+5</strong> during Tactical Lock twist)</li>
+                <li>Daily Club Boost: <strong>+6 PWR</strong> for featured club players</li>
+                <li>Club Synergy: <strong>+2 PWR</strong> each (2 same club) · <strong>+4 PWR</strong> each (3+ same club)</li>
+                <li>Foil &amp; Holo: <strong>+2</strong> Silver Foil / <strong>+4</strong> Gold Holo (boosted in Foil Frenzy)</li>
+                <li>Collector Mastery: <strong>+1 PWR</strong> to all 5 cards per 50 owned (max <strong>+5</strong>)</li>
+              </ul>
+            </div>
+            <div className="chem-guide-item">
+              <strong>Rewards (1/Day)</strong>
+              <ul>
+                <li><strong>+15 🪙</strong> per round won (min <strong>10 🪙</strong>)</li>
+                <li>Match Victory (3+ wins): <strong>+25 🪙</strong> bonus</li>
+                <li>5–0 Clean Sweep: extra <strong>+25 🪙</strong> + <strong>1 Small Standard Pack</strong></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Daily Modifiers & Collector Depth Strip */}
       {modifiers && (

@@ -1,0 +1,836 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  DRAFT5_SLOTS,
+  evaluateDraft5Ratings,
+  normBasePos,
+} from "../../lib/cardsChemistry";
+import { getClubSwatch } from "../../lib/cardsService";
+import {
+  playClashRound,
+  playClashVictory,
+  playSquadSlot,
+  playUiClick,
+} from "../../lib/cardsSoundEngine";
+import { fireConfetti } from "../../lib/confetti";
+import { hapticTap } from "../../lib/haptics";
+
+const PB_STORAGE_KEY = "fda_chase23_pb_v1";
+
+function loadPb() {
+  if (typeof window === "undefined") {
+    return { bestWins: 0, flags: 0, undefeated: 0, runs: 0 };
+  }
+  try {
+    const raw = window.localStorage.getItem(PB_STORAGE_KEY);
+    const p = raw ? JSON.parse(raw) : {};
+    return {
+      bestWins: Number(p.bestWins) || 0,
+      flags: Number(p.flags) || 0,
+      undefeated: Number(p.undefeated) || 0,
+      runs: Number(p.runs) || 0,
+    };
+  } catch {
+    return { bestWins: 0, flags: 0, undefeated: 0, runs: 0 };
+  }
+}
+
+function savePb(pb) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(PB_STORAGE_KEY, JSON.stringify(pb));
+  } catch {
+    // ignore
+  }
+}
+
+function simSingleAflGame(userAvgOvr, oppAvgOvr) {
+  const diff = userAvgOvr - oppAvgOvr;
+  // Balanced AFL scoring tuned so an 88+ Eff OVR squad can genuinely chase 20+ wins and rare 23-0
+  const uEdge = Math.max(-2.6, Math.min(3.4, diff * 0.24));
+  const uGoals = Math.max(4, Math.round(12.2 + uEdge + (Math.random() * 8 - 3.6)));
+  const uBehinds = Math.max(3, Math.round(8.5 + Math.random() * 7));
+  const oGoals = Math.max(4, Math.round(11.6 - uEdge * 0.72 + (Math.random() * 8 - 3.6)));
+  const oBehinds = Math.max(3, Math.round(8.5 + Math.random() * 7));
+
+  let userPts = uGoals * 6 + uBehinds;
+  let oppPts = oGoals * 6 + oBehinds;
+  let uB = uBehinds;
+  let oB = oBehinds;
+  if (userPts === oppPts) {
+    if (diff >= 0) {
+      userPts += 1;
+      uB += 1;
+    } else {
+      oppPts += 1;
+      oB += 1;
+    }
+  }
+  return {
+    won: userPts > oppPts,
+    userPts,
+    oppPts,
+    userDisplay: `${uGoals}.${uB} (${userPts})`,
+    oppDisplay: `${oGoals}.${oB} (${oppPts})`,
+    margin: userPts - oppPts,
+  };
+}
+
+/**
+ * 🏆 Chase 23–0 — Full-Season Draft Mode (Inspired by 23-0.com).
+ * Purely for fun (0 tokens, 0 packs, unlimited replays!).
+ * Spin random AFL clubs across 5 rounds -> fill DEF, MID, RUC, FWD, UTL ->
+ * simulate a full 23-round Home & Away season + Finals chasing 23–0!
+ */
+export function Chase23GameView({
+  rosterPlayers = [],
+  collection = {},
+  onToast,
+}) {
+  const [poolMode, setPoolMode] = useState("all"); // "all" | "owned"
+  const [pb, setPb] = useState(loadPb);
+  const [showGuide, setShowGuide] = useState(false);
+
+  // Build club index & realistic club strength ratings from 2027 roster
+  const { allClubs, clubPlayersAll, clubPlayersOwned, clubStrength } = useMemo(() => {
+    const byAll = {};
+    const byOwned = {};
+    for (const p of rosterPlayers) {
+      if (!p.club) continue;
+      const c = String(p.club).toUpperCase();
+      if (!byAll[c]) byAll[c] = [];
+      byAll[c].push(p);
+      if (collection?.[p.id]?.totalPulled >= 1) {
+        if (!byOwned[c]) byOwned[c] = [];
+        byOwned[c].push(p);
+      }
+    }
+    const strength = {};
+    for (const [code, list] of Object.entries(byAll)) {
+      list.sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
+      const top5 = list.slice(0, 5);
+      const avg =
+        top5.length > 0
+          ? top5.reduce((s, p) => s + (p.ovr || 75), 0) / top5.length
+          : 78;
+      // Scale opponent club power slightly below top-5 peak (around 78–86 range)
+      strength[code] = Math.round((avg - 2.5) * 10) / 10;
+    }
+    for (const list of Object.values(byOwned)) {
+      list.sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
+    }
+    return {
+      allClubs: Object.keys(byAll).sort(),
+      clubPlayersAll: byAll,
+      clubPlayersOwned: byOwned,
+      clubStrength: strength,
+    };
+  }, [rosterPlayers, collection]);
+
+  const activeClubPool = poolMode === "owned" ? clubPlayersOwned : clubPlayersAll;
+  const eligibleClubs = useMemo(
+    () => allClubs.filter((c) => (activeClubPool[c]?.length || 0) > 0),
+    [allClubs, activeClubPool]
+  );
+
+  // Draft phase state
+  const [slotMap, setSlotMap] = useState({});
+  const [rolledClub, setRolledClub] = useState("");
+  const [rerollsLeft, setRerollsLeft] = useState(2);
+  const [search, setSearch] = useState("");
+  const [swapFromSlot, setSwapFromSlot] = useState("");
+
+  // Season phase state
+  const [phase, setPhase] = useState("draft"); // "draft" | "season" | "finals" | "complete"
+  const [fixture, setFixture] = useState([]); // 23 rounds
+  const [playedRounds, setPlayedRounds] = useState([]);
+  const [finalsGames, setFinalsGames] = useState([]);
+  const [wonFlag, setWonFlag] = useState(false);
+  const [autoSim, setAutoSim] = useState(false);
+
+  const pickRandomClub = (excludeClub = "") => {
+    const pool = eligibleClubs.filter((c) => c !== excludeClub);
+    const src = pool.length > 0 ? pool : eligibleClubs;
+    if (!src.length) return "";
+    return src[Math.floor(Math.random() * src.length)];
+  };
+
+  // Auto-roll a club when starting draft
+  useEffect(() => {
+    if (phase === "draft" && !rolledClub && eligibleClubs.length > 0 && Object.keys(slotMap).length < 5) {
+      setRolledClub(pickRandomClub());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, rolledClub, eligibleClubs.length, poolMode]);
+
+  const ratedSquad = useMemo(() => {
+    const entries = DRAFT5_SLOTS.map((s) =>
+      slotMap[s.id] ? { slot: s.id, player: slotMap[s.id] } : null
+    ).filter(Boolean);
+    const evalRes = evaluateDraft5Ratings(entries);
+    const bySlot = {};
+    for (const p of evalRes.players) bySlot[p.slot] = p;
+    return {
+      ...evalRes,
+      bySlot,
+      filledCount: entries.length,
+    };
+  }, [slotMap]);
+
+  const pickedIds = useMemo(
+    () => new Set(Object.values(slotMap).map((p) => p?.id).filter(Boolean)),
+    [slotMap]
+  );
+
+  const clubCandidates = useMemo(() => {
+    if (!rolledClub) return [];
+    const list = (activeClubPool[rolledClub] || []).filter(
+      (p) => !pickedIds.has(p.id)
+    );
+    const q = search.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((p) =>
+      `${p.name} ${p.pos} ${p.guernsey}`.toLowerCase().includes(q)
+    );
+  }, [rolledClub, activeClubPool, pickedIds, search]);
+
+  const handleRerollClub = () => {
+    if (rerollsLeft <= 0 || ratedSquad.filledCount >= 5) return;
+    hapticTap(7);
+    playUiClick();
+    setRerollsLeft((n) => n - 1);
+    setRolledClub(pickRandomClub(rolledClub));
+    setSearch("");
+  };
+
+  const handleDraftPlayer = (player) => {
+    if (ratedSquad.filledCount >= 5) return;
+    hapticTap(8);
+    playSquadSlot();
+    setSwapFromSlot("");
+
+    const natPos = normBasePos(player.pos);
+    let targetSlot = "";
+    if (!slotMap[natPos] && ["DEF", "MID", "RUC", "FWD"].includes(natPos)) {
+      targetSlot = natPos;
+    } else if (!slotMap.UTL) {
+      targetSlot = "UTL";
+    } else {
+      targetSlot = DRAFT5_SLOTS.find((s) => !slotMap[s.id])?.id || "UTL";
+    }
+
+    const nextMap = { ...slotMap, [targetSlot]: player };
+    setSlotMap(nextMap);
+    setSearch("");
+
+    if (Object.keys(nextMap).length < 5) {
+      setRolledClub(pickRandomClub());
+    } else {
+      setRolledClub("");
+    }
+  };
+
+  const handleSlotTap = (slotId) => {
+    if (phase !== "draft") return;
+    hapticTap(5);
+    playUiClick();
+    if (!swapFromSlot) {
+      if (slotMap[slotId]) setSwapFromSlot(slotId);
+      return;
+    }
+    if (swapFromSlot === slotId) {
+      setSwapFromSlot("");
+      return;
+    }
+    playSquadSlot();
+    setSlotMap((prev) => {
+      const next = { ...prev };
+      const a = next[swapFromSlot];
+      const b = next[slotId];
+      if (b) next[swapFromSlot] = b;
+      else delete next[swapFromSlot];
+      if (a) next[slotId] = a;
+      else delete next[slotId];
+      return next;
+    });
+    setSwapFromSlot("");
+  };
+
+  const startSeason = () => {
+    if (ratedSquad.filledCount < 5) return;
+    hapticTap(10);
+    playUiClick();
+    // Build 23-round AFL fixture across all 18 clubs
+    const shuffled = [...allClubs].sort(() => Math.random() - 0.5);
+    const extras = [...allClubs].sort(() => Math.random() - 0.5).slice(0, 5);
+    const oppList = [...shuffled, ...extras].slice(0, 23);
+    setFixture(
+      oppList.map((club, idx) => ({
+        round: idx + 1,
+        club,
+        oppOvr: clubStrength[club] || 80,
+      }))
+    );
+    setPlayedRounds([]);
+    setFinalsGames([]);
+    setWonFlag(false);
+    setAutoSim(false);
+    setPhase("season");
+  };
+
+  const recordRunToPb = (wins, flagWon) => {
+    setPb((prev) => {
+      const next = {
+        bestWins: Math.max(prev.bestWins, wins),
+        flags: prev.flags + (flagWon ? 1 : 0),
+        undefeated: prev.undefeated + (wins === 23 ? 1 : 0),
+        runs: prev.runs + 1,
+      };
+      savePb(next);
+      return next;
+    });
+  };
+
+  const playNextRound = () => {
+    if (phase !== "season") return;
+    const nextIdx = playedRounds.length;
+    if (nextIdx >= fixture.length) return;
+    const fx = fixture[nextIdx];
+    const res = simSingleAflGame(ratedSquad.avgEffectiveOvr, fx.oppOvr);
+    const entry = { ...fx, ...res };
+    const nextPlayed = [...playedRounds, entry];
+    setPlayedRounds(nextPlayed);
+
+    if (!autoSim) {
+      playClashRound(res.won ? "win" : "loss");
+    }
+
+    if (nextPlayed.length === 23) {
+      const totalWins = nextPlayed.filter((g) => g.won).length;
+      if (totalWins === 23) {
+        fireConfetti();
+      }
+      if (totalWins >= 12) {
+        // Qualified for AFL Finals!
+        setPhase("finals");
+      } else {
+        setAutoSim(false);
+        setPhase("complete");
+        playClashVictory(false);
+        recordRunToPb(totalWins, false);
+      }
+    }
+  };
+
+  const playNextFinal = () => {
+    if (phase !== "finals") return;
+    const stages = [
+      { label: "Qualifying Final", boost: 2.2 },
+      { label: "Preliminary Final", boost: 3.4 },
+      { label: "AFL Grand Final", boost: 4.5 },
+    ];
+    const idx = finalsGames.length;
+    const st = stages[idx];
+    if (!st) return;
+    const topClubs = [...allClubs]
+      .sort((a, b) => (clubStrength[b] || 80) - (clubStrength[a] || 80))
+      .slice(0, 6);
+    const oppClub = topClubs[Math.floor(Math.random() * topClubs.length)] || "COL";
+    const oppOvr = (clubStrength[oppClub] || 82) + st.boost;
+    const res = simSingleAflGame(ratedSquad.avgEffectiveOvr, oppOvr);
+    const nextFinals = [...finalsGames, { label: st.label, club: oppClub, ...res }];
+    setFinalsGames(nextFinals);
+
+    const regWins = playedRounds.filter((g) => g.won).length;
+    if (!res.won) {
+      setAutoSim(false);
+      setPhase("complete");
+      playClashVictory(false);
+      recordRunToPb(regWins, false);
+    } else if (nextFinals.length === stages.length) {
+      setAutoSim(false);
+      setWonFlag(true);
+      setPhase("complete");
+      playClashVictory(true);
+      fireConfetti();
+      recordRunToPb(regWins, true);
+    } else if (!autoSim) {
+      playClashRound("win");
+    }
+  };
+
+  // Auto-sim loop for 23-round season + Finals
+  useEffect(() => {
+    if (!autoSim) return undefined;
+    if (phase === "season") {
+      const tid = window.setTimeout(playNextRound, 140);
+      return () => window.clearTimeout(tid);
+    }
+    if (phase === "finals") {
+      const tid = window.setTimeout(playNextFinal, 420);
+      return () => window.clearTimeout(tid);
+    }
+    return undefined;
+  });
+
+  const handleResetRun = (nextPool = poolMode) => {
+    hapticTap(7);
+    playUiClick();
+    setPoolMode(nextPool);
+    setSlotMap({});
+    setRerollsLeft(2);
+    setSearch("");
+    setSwapFromSlot("");
+    setPhase("draft");
+    setFixture([]);
+    setPlayedRounds([]);
+    setFinalsGames([]);
+    setWonFlag(false);
+    setAutoSim(false);
+    setRolledClub("");
+  };
+
+  const wins = playedRounds.filter((g) => g.won).length;
+  const losses = playedRounds.length - wins;
+  const ptsFor = playedRounds.reduce((s, g) => s + g.userPts, 0);
+  const ptsAgainst = playedRounds.reduce((s, g) => s + g.oppPts, 0);
+  const pct = ptsAgainst > 0 ? ((ptsFor / ptsAgainst) * 100).toFixed(1) : "100.0";
+
+  const handleShareResult = async () => {
+    hapticTap(6);
+    const grid = playedRounds.map((g) => (g.won ? "🟩" : "🟥")).join("");
+    const lineups = ratedSquad.players
+      .map((p) => `${p.slot}: ${p.name} (${p.club}, ${p.effectiveOvr})`)
+      .join("\n");
+    const finalsTxt = wonFlag
+      ? "🏆 PREMIERS!"
+      : finalsGames.length > 0
+        ? `Eliminated in ${finalsGames[finalsGames.length - 1].label}`
+        : "Missed Finals";
+
+    const text = [
+      `🏆 Footy Daily Arcade · Chase 23–0`,
+      `Record: ${wins}–${losses} (${pct}%) · ${finalsTxt}`,
+      `Eff OVR: ${ratedSquad.avgEffectiveOvr} (${poolMode === "owned" ? "My Collection" : "All 2027"})`,
+      grid,
+      "",
+      lineups,
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast?.("Chase 23–0 result copied to clipboard!", "ok");
+    } catch {
+      onToast?.("Could not copy automatically.", "err");
+    }
+  };
+
+  const rolledSwatch = rolledClub ? getClubSwatch(rolledClub) : null;
+
+  return (
+    <div className="clash-wrap">
+      <div className="clash-header-card">
+        <div>
+          <div className="arc-kicker">
+            🏆 JUST FOR FUN · NO REWARDS · UNLIMITED REPLAYS
+          </div>
+          <div style={{ fontWeight: 900, fontSize: 17, marginTop: 2 }}>
+            🏆 Chase 23–0 · Full-Season Draft
+          </div>
+          <div className="sub" style={{ fontSize: 12, marginTop: 2 }}>
+            Spin random AFL clubs across 5 rounds, slot players into{" "}
+            <strong>DEF · MID · RUC · FWD · UTL</strong>, and sim a 23-round season + Finals!
+          </div>
+          <div className="sub" style={{ fontSize: 11.5, marginTop: 4 }}>
+            Personal Best: <strong>{pb.bestWins}–{23 - pb.bestWins}</strong> · Flags:{" "}
+            <strong>🏆 {pb.flags}</strong>
+            {pb.undefeated > 0 && <> · Perfect 23–0s: <strong>🔥 {pb.undefeated}</strong></>}
+          </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${showGuide ? "btn-p" : ""}`}
+            onClick={() => {
+              hapticTap(5);
+              setShowGuide((v) => !v);
+            }}
+          >
+            ⓘ Rules
+          </button>
+          <div className="seg" style={{ height: 30 }}>
+            <button
+              type="button"
+              className={poolMode === "all" ? "active" : ""}
+              onClick={() => handleResetRun("all")}
+              style={{ fontSize: 11.5, padding: "0 8px" }}
+            >
+              All 2027
+            </button>
+            <button
+              type="button"
+              className={poolMode === "owned" ? "active" : ""}
+              onClick={() => handleResetRun("owned")}
+              style={{ fontSize: 11.5, padding: "0 8px" }}
+              disabled={Object.keys(clubPlayersOwned).length < 1}
+              title="Draft using only players you own in your Binder"
+            >
+              My Cards
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => handleResetRun(poolMode)}
+          >
+            🔁 New Run
+          </button>
+        </div>
+      </div>
+
+      {showGuide && (
+        <div className="chem-guide-box">
+          <div className="chem-guide-head">
+            <strong>ⓘ Chase 23–0 · How to Play</strong>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setShowGuide(false)}
+            >
+              Hide
+            </button>
+          </div>
+          <p className="chem-guide-intro">
+            Inspired by 23-0.com! Purely for fun (0 tokens, 0 packs, unlimited plays).
+          </p>
+          <div className="chem-guide-grid">
+            <div className="chem-guide-item">
+              <strong className="is-pos">Draft &amp; Chemistry</strong>
+              <ul>
+                <li>Each round rolls a random AFL club — pick any player from that club (2 Re-Rolls per run)</li>
+                <li>Natural Position (DEF / MID / RUC / FWD): <strong>+1 OVR</strong> · UTL: <strong>0</strong> · Wrong pos: <strong>−2 OVR</strong></li>
+                <li>Same Club: <strong>+1 / +2 / +3 max</strong> · Same State: <strong>+1 max</strong></li>
+              </ul>
+            </div>
+            <div className="chem-guide-item">
+              <strong>23-Round Season &amp; Finals</strong>
+              <ul>
+                <li>Play all 23 rounds (step round-by-round or Auto-Sim)</li>
+                <li>Win 12+ games to reach Finals and chase the Premiership Flag!</li>
+                <li>Can you build a squad strong enough to go an undefeated <strong>23–0</strong>?</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 5 Positional Slots (always visible so you see your core V during season too) */}
+      <div className="clash-mods-strip">
+        <span className="clash-mod-pill is-mastery">
+          ⭐ Core V Eff OVR: <strong>{ratedSquad.avgEffectiveOvr || "—"}</strong>
+        </span>
+        {phase === "draft" ? (
+          <span className="clash-mod-pill is-hint">
+            {swapFromSlot
+              ? `🔄 Tap any slot to swap with ${swapFromSlot}`
+              : "💡 Tap any 2 slots to swap positions before starting season"}
+          </span>
+        ) : (
+          <span className="clash-mod-pill is-club">
+            📊 Season: <strong>{wins}–{losses}</strong> ({pct}%)
+          </span>
+        )}
+      </div>
+
+      <div className="clash-lineup-grid">
+        {DRAFT5_SLOTS.map((slot) => {
+          const p = slotMap[slot.id] || null;
+          const rated = ratedSquad.bySlot[slot.id] || null;
+          const sw = p ? getClubSwatch(p.club) : null;
+          const delta = rated?.totalDelta || 0;
+          const deltaTxt = delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : "";
+
+          return (
+            <button
+              key={slot.id}
+              type="button"
+              className={`clash-slot-card ${p ? "is-filled" : ""} ${
+                swapFromSlot === slot.id ? "is-boosted" : ""
+              }`}
+              onClick={() => handleSlotTap(slot.id)}
+              disabled={phase !== "draft"}
+            >
+              <span className="clash-slot-pos">{slot.id}</span>
+              {p && rated ? (
+                <>
+                  <span
+                    className="clash-slot-bar"
+                    style={{
+                      background: `linear-gradient(90deg, ${sw.primary}, ${sw.accent})`,
+                    }}
+                  />
+                  <span className="clash-slot-pwr">
+                    {rated.effectiveOvr}
+                    {deltaTxt && (
+                      <small
+                        className={`b22-slot-delta ${delta > 0 ? "is-pos" : "is-neg"}`}
+                        style={{ marginLeft: 4 }}
+                      >
+                        {deltaTxt}
+                      </small>
+                    )}
+                  </span>
+                  <span className="clash-slot-name">{p.name}</span>
+                  <span className="clash-slot-meta">
+                    {p.club} · {normBasePos(p.pos)}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="clash-slot-plus">+</span>
+                  <span className="clash-slot-hint">{slot.label}</span>
+                </>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* DRAFT PHASE */}
+      {phase === "draft" && (
+        ratedSquad.filledCount < 5 ? (
+          <div className="draft-round-box">
+            <div className="chase23-club-banner">
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                {rolledSwatch && (
+                  <span
+                    className="chase23-club-pill"
+                    style={{
+                      background: `linear-gradient(135deg, ${rolledSwatch.primary}, ${rolledSwatch.accent})`,
+                    }}
+                  >
+                    {rolledClub}
+                  </span>
+                )}
+                <div>
+                  <div className="arc-kicker">
+                    PICK {ratedSquad.filledCount + 1} OF 5
+                  </div>
+                  <strong style={{ fontSize: 16 }}>
+                    {rolledSwatch?.name || rolledClub || "Loading club..."}
+                  </strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={rerollsLeft <= 0}
+                onClick={handleRerollClub}
+              >
+                🎲 Re-Roll Club ({rerollsLeft} left)
+              </button>
+            </div>
+
+            <input
+              type="search"
+              className="binder-search"
+              placeholder={`Search ${rolledSwatch?.name || rolledClub} players...`}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ marginBottom: 10, width: "100%" }}
+            />
+
+            <div className="chase23-picker-grid">
+              {clubCandidates.slice(0, 18).map((p) => {
+                const pos = normBasePos(p.pos);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="chase23-pick-row"
+                    onClick={() => handleDraftPlayer(p)}
+                  >
+                    <span className="chase23-pick-ovr">{p.ovr}</span>
+                    <span className="chase23-pick-info">
+                      <strong>{p.name}</strong>
+                      <small>#{p.guernsey} · {pos}</small>
+                    </span>
+                    <span className="chase23-pick-cta">Draft</span>
+                  </button>
+                );
+              })}
+              {clubCandidates.length === 0 && (
+                <div className="sub" style={{ padding: 12 }}>
+                  No available players from this club — try Re-Rolling or switching to All 2027!
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="chase23-ready-box">
+            <strong>✅ Core V Draft Complete · Eff OVR {ratedSquad.avgEffectiveOvr}</strong>
+            <div className="sub" style={{ fontSize: 12.5, marginTop: 4 }}>
+              Swap any slots above to maximise positional bonuses, then kick off your 23-round season!
+            </div>
+            <button
+              type="button"
+              className="btn btn-p"
+              style={{ marginTop: 10 }}
+              onClick={startSeason}
+            >
+              🏉 Start 23-Round Season
+            </button>
+          </div>
+        )
+      )}
+
+      {/* SEASON / FINALS / COMPLETE PHASE */}
+      {phase !== "draft" && (
+        <div className="chase23-season-box">
+          <div className="chase23-season-head">
+            <div>
+              <strong style={{ fontSize: 16 }}>
+                {phase === "complete"
+                  ? wonFlag
+                    ? `🏆 PREMIERS! (${wins}–${losses} H&A)`
+                    : wins === 23
+                      ? "🔥 UNDEFEATED 23–0 H&A SEASON!"
+                      : `Season Complete: ${wins}–${losses} (${pct}%)`
+                  : phase === "finals"
+                    ? `🏟️ AFL FINALS SERIES (${wins}–${losses} H&A)`
+                    : `Round ${playedRounds.length} / 23 · ${wins}–${losses} (${pct}%)`}
+              </strong>
+              <div className="sub" style={{ fontSize: 12 }}>
+                For: {ptsFor} · Against: {ptsAgainst}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {phase === "season" && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-p"
+                    onClick={() => {
+                      setAutoSim(false);
+                      playNextRound();
+                    }}
+                  >
+                    ▶ Play Round {playedRounds.length + 1}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${autoSim ? "btn-p" : ""}`}
+                    onClick={() => setAutoSim((v) => !v)}
+                  >
+                    {autoSim ? "⏸ Pause" : "⚡ Auto-Sim Season"}
+                  </button>
+                </>
+              )}
+              {phase === "finals" && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-p"
+                    onClick={() => {
+                      setAutoSim(false);
+                      playNextFinal();
+                    }}
+                  >
+                    ▶ Play{" "}
+                    {finalsGames.length === 0
+                      ? "Qualifying Final"
+                      : finalsGames.length === 1
+                        ? "Preliminary Final"
+                        : "AFL Grand Final"}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${autoSim ? "btn-p" : ""}`}
+                    onClick={() => setAutoSim((v) => !v)}
+                  >
+                    {autoSim ? "⏸ Pause" : "⚡ Auto-Sim Finals"}
+                  </button>
+                </>
+              )}
+              {phase === "complete" && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-p"
+                    onClick={handleShareResult}
+                  >
+                    📤 Share Result
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => handleResetRun(poolMode)}
+                  >
+                    🔁 Play Again
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* 23-Round Result Grid */}
+          <div className="chase23-rounds-grid">
+            {fixture.map((fx, idx) => {
+              const g = playedRounds[idx];
+              const sw = getClubSwatch(fx.club);
+              return (
+                <div
+                  key={fx.round}
+                  className={`chase23-r-cell ${
+                    g ? (g.won ? "is-win" : "is-loss") : "is-pending"
+                  }`}
+                  title={
+                    g
+                      ? `R${fx.round} vs ${sw.name}: ${g.userDisplay} – ${g.oppDisplay}`
+                      : `Round ${fx.round} vs ${sw.name}`
+                  }
+                >
+                  <span className="chase23-r-num">R{fx.round}</span>
+                  <span className="chase23-r-club">
+                    <span
+                      className="binder-club-dot"
+                      style={{ background: sw.primary, width: 7, height: 7 }}
+                    />
+                    {fx.club}
+                  </span>
+                  <span className="chase23-r-score">
+                    {g ? `${g.won ? "W" : "L"} ${g.userPts}–${g.oppPts}` : "—"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Finals Games */}
+          {finalsGames.length > 0 && (
+            <div className="chase23-finals-strip">
+              {finalsGames.map((fg) => {
+                const sw = getClubSwatch(fg.club);
+                return (
+                  <div
+                    key={fg.label}
+                    className={`chase23-final-card ${fg.won ? "is-win" : "is-loss"}`}
+                  >
+                    <div className="chase23-final-lbl">{fg.label}</div>
+                    <div>
+                      <strong>{fg.won ? "WIN" : "LOSS"}</strong> vs {sw.name}
+                    </div>
+                    <small>
+                      {fg.userDisplay} — {fg.oppDisplay}
+                    </small>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

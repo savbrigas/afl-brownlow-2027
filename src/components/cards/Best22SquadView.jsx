@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  BEST22_ALL_SLOTS as ALL_SLOTS,
+  BEST22_FIELD_LINES as FIELD_LINES,
+  BEST22_INTERCHANGE_SLOTS as INTERCHANGE_SLOTS,
+  calcBest22PosDelta,
+  evaluateBest22Ratings,
+  getPlayerCareerRole,
+  normBasePos as normalisePos,
+} from "../../lib/cardsChemistry.js";
+import {
   fetchBest22SimPreview,
   getClubSwatch,
   playBest22Sim,
@@ -9,97 +18,7 @@ import {
   playClashVictory,
   playSquadSlot,
 } from "../../lib/cardsSoundEngine.js";
-
-// Authentic AFL Best 22 formation: 6 on-field lines (18) + 4 Interchange (22 total)
-const FIELD_LINES = [
-  {
-    id: "backs",
-    label: "Full Backs",
-    slots: [
-      { id: "bp1", code: "BP", pos: "DEF" },
-      { id: "fb", code: "FB", pos: "DEF" },
-      { id: "bp2", code: "BP", pos: "DEF" },
-    ],
-  },
-  {
-    id: "halfbacks",
-    label: "Half Backs",
-    slots: [
-      { id: "hbf1", code: "HBF", pos: "DEF" },
-      { id: "chb", code: "CHB", pos: "DEF" },
-      { id: "hbf2", code: "HBF", pos: "DEF" },
-    ],
-  },
-  {
-    id: "centre",
-    label: "Centre",
-    slots: [
-      { id: "w1", code: "W", pos: "MID" },
-      { id: "c", code: "C", pos: "MID" },
-      { id: "w2", code: "W", pos: "MID" },
-    ],
-  },
-  {
-    id: "followers",
-    label: "Followers",
-    slots: [
-      { id: "ruc", code: "RUC", pos: "RUC" },
-      { id: "rr", code: "RR", pos: "MID" },
-      { id: "rov", code: "ROV", pos: "MID" },
-    ],
-  },
-  {
-    id: "halfforwards",
-    label: "Half Forwards",
-    slots: [
-      { id: "hff1", code: "HFF", pos: "FWD" },
-      { id: "chf", code: "CHF", pos: "FWD" },
-      { id: "hff2", code: "HFF", pos: "FWD" },
-    ],
-  },
-  {
-    id: "forwards",
-    label: "Full Forwards",
-    slots: [
-      { id: "fp1", code: "FP", pos: "FWD" },
-      { id: "ff", code: "FF", pos: "FWD" },
-      { id: "fp2", code: "FP", pos: "FWD" },
-    ],
-  },
-];
-
-const INTERCHANGE_SLOTS = [
-  { id: "int1", code: "INT", pos: "ANY" },
-  { id: "int2", code: "INT", pos: "ANY" },
-  { id: "int3", code: "INT", pos: "ANY" },
-  { id: "int4", code: "INT", pos: "ANY" },
-];
-
-const ALL_SLOTS = [
-  ...FIELD_LINES.flatMap((line) => line.slots),
-  ...INTERCHANGE_SLOTS,
-];
-
-const CLUB_STATE = {
-  CAR: "VIC",
-  COL: "VIC",
-  ESS: "VIC",
-  GEE: "VIC",
-  HAW: "VIC",
-  MEL: "VIC",
-  NTH: "VIC",
-  RIC: "VIC",
-  STK: "VIC",
-  WBD: "VIC",
-  ADE: "SA",
-  PTA: "SA",
-  FRE: "WA",
-  WCE: "WA",
-  GWS: "NSW",
-  SYD: "NSW",
-  BRL: "QLD",
-  GCS: "QLD",
-};
+import { QuarterMatchSimulator } from "./QuarterMatchSimulator.jsx";
 
 function getStorageKey(playerId) {
   return `fda_cards_best22_v1_${playerId || "guest"}`;
@@ -113,15 +32,6 @@ function shortSurname(fullName) {
   const parts = String(fullName || "").trim().split(/\s+/);
   if (parts.length <= 1) return parts[0] || "";
   return parts[parts.length - 1];
-}
-
-function normalisePos(pos) {
-  const p = String(pos || "").toUpperCase();
-  if (p.includes("RUC")) return "RUC";
-  if (p.includes("DEF")) return "DEF";
-  if (p.includes("FWD")) return "FWD";
-  if (p.includes("MID")) return "MID";
-  return "MID";
 }
 
 function hapticTap(pattern = 8) {
@@ -148,7 +58,9 @@ export default function Best22SquadView({
   const [simBusy, setSimBusy] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
   const [simResult, setSimResult] = useState(null);
+  const [simJustPlayed, setSimJustPlayed] = useState(false);
   const [simExpanded, setSimExpanded] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -157,7 +69,10 @@ export default function Best22SquadView({
       .then((res) => {
         if (!active) return;
         setSimPreview(res);
-        if (res?.lastResult) setSimResult(res.lastResult);
+        if (res?.lastResult) {
+          setSimResult(res.lastResult);
+          setSimJustPlayed(false);
+        }
       })
       .catch(() => {});
     return () => {
@@ -264,127 +179,51 @@ export default function Best22SquadView({
   const [pickerSearch, setPickerSearch] = useState("");
   const [showAllPositions, setShowAllPositions] = useState(false);
 
-  // Live Team OVR, Line Ratings & Expanded Chemistry (#2 State Links + #3 C/VC)
+  // Per-Player Live Effective OVR Ratings (replaces standalone Team Chemistry marker)
+  const ratings = useMemo(() => {
+    const slotPlayers = {};
+    for (const slot of ALL_SLOTS) {
+      const pid = cleanSquad[slot.id];
+      if (pid && ownedById.has(pid)) {
+        slotPlayers[slot.id] = ownedById.get(pid);
+      }
+    }
+    return evaluateBest22Ratings(slotPlayers, {
+      captainId: effectiveCaptainId,
+      viceCaptainId: effectiveViceCaptainId,
+    });
+  }, [cleanSquad, ownedById, effectiveCaptainId, effectiveViceCaptainId]);
+
   const stats = useMemo(() => {
-    const filledEntries = ALL_SLOTS.map((s) => ({
-      slot: s,
-      player: cleanSquad[s.id] ? ownedById.get(cleanSquad[s.id]) : null,
-    })).filter((x) => x.player);
-
-    const filledCount = filledEntries.length;
-    const avgOvr =
-      filledCount > 0
-        ? Math.round(
-            filledEntries.reduce((sum, x) => sum + (x.player.ovr || 0), 0) /
-              filledCount
-          )
-        : 0;
-
+    const entries = Object.values(ratings.bySlot);
     const lineAvg = (posFilter) => {
-      const group = filledEntries.filter((x) => posFilter(x.slot));
+      const group = entries.filter((x) => posFilter(x.slot));
       if (!group.length) return "—";
       return Math.round(
-        group.reduce((sum, x) => sum + (x.player.ovr || 0), 0) / group.length
+        group.reduce((sum, x) => sum + x.effectiveOvr, 0) / group.length
       );
     };
-
-    const foilCount = filledEntries.filter(
+    const foilCount = entries.filter(
       (x) =>
         x.player.variant === "silver_foil" || x.player.variant === "gold_holo"
     ).length;
-
-    // Expanded Team Chemistry (0-100):
-    // 1) Position Fit (up to 58)
-    // 2) Same-Club Links (up to 18)
-    // 3) State-of-Origin Soft Links (up to 12)
-    // 4) Captain (C) & Vice-Captain (VC) Leadership (up to 12)
-    let posPts = 0;
-    let inPosCount = 0;
-    const clubCounts = {};
-    const stateCounts = {};
-    for (const x of filledEntries) {
-      if (x.slot.pos === "ANY") {
-        posPts += 2;
-      } else if (x.player.posNorm === x.slot.pos) {
-        posPts += 50 / 18;
-        inPosCount += 1;
-      } else {
-        posPts += 1;
-      }
-      const cCode = String(x.player.club || "").toUpperCase();
-      if (cCode) {
-        clubCounts[cCode] = (clubCounts[cCode] || 0) + 1;
-        const st = CLUB_STATE[cCode];
-        if (st) stateCounts[st] = (stateCounts[st] || 0) + 1;
-      }
-    }
-
-    let clubPts = 0;
-    let linkedClubs = 0;
-    for (const cnt of Object.values(clubCounts)) {
-      if (cnt >= 5) {
-        clubPts += 10;
-        linkedClubs += 1;
-      } else if (cnt >= 3) {
-        clubPts += 6;
-        linkedClubs += 1;
-      } else if (cnt === 2) {
-        clubPts += 3;
-        linkedClubs += 1;
-      }
-    }
-    clubPts = Math.min(18, clubPts);
-
-    let statePts = 0;
-    const activeStates = [];
-    for (const [st, cnt] of Object.entries(stateCounts)) {
-      if (cnt >= 6) {
-        statePts += 4;
-        activeStates.push(`${st}×${cnt}`);
-      } else if (cnt >= 3) {
-        statePts += 2;
-        activeStates.push(`${st}×${cnt}`);
-      }
-    }
-    statePts = Math.min(12, statePts);
-
-    let leaderPts = 0;
-    const isStar = (p) =>
-      p &&
-      (p.rarity === "legendary" ||
-        p.rarity === "epic" ||
-        p.variant === "silver_foil" ||
-        p.variant === "gold_holo");
-    if (effectiveCaptainId) {
-      const cap = ownedById.get(effectiveCaptainId);
-      leaderPts += isStar(cap) ? 7 : 5;
-    }
-    if (effectiveViceCaptainId) {
-      const vc = ownedById.get(effectiveViceCaptainId);
-      leaderPts += isStar(vc) ? 5 : 3;
-    }
-    leaderPts = Math.min(12, leaderPts);
-
-    const chemistry = Math.min(
-      100,
-      Math.round(posPts + clubPts + statePts + leaderPts)
-    );
-
+    const netDelta =
+      ratings.filledCount > 0
+        ? Math.round((ratings.effectiveAvgOvr - ratings.baseAvgOvr) * 10) / 10
+        : 0;
+    const outOfPosCount = entries.filter((x) => x.posDelta < 0).length;
     return {
-      filledCount,
-      avgOvr,
+      filledCount: ratings.filledCount,
+      baseAvgOvr: ratings.baseAvgOvr,
+      avgOvr: ratings.effectiveAvgOvr,
+      netDelta,
+      outOfPosCount,
       defAvg: lineAvg((s) => s.pos === "DEF"),
       midAvg: lineAvg((s) => s.pos === "MID" || s.pos === "RUC"),
       fwdAvg: lineAvg((s) => s.pos === "FWD"),
       foilCount,
-      chemistry,
-      inPosCount,
-      linkedClubs,
-      statePts,
-      activeStates,
-      leaderPts,
     };
-  }, [cleanSquad, ownedById, effectiveCaptainId, effectiveViceCaptainId]);
+  }, [ratings]);
 
   const handleAutoFill = () => {
     if (!ownedPlayers.length) {
@@ -395,18 +234,32 @@ export default function Best22SquadView({
     playSquadSlot();
     const used = new Set();
     const next = {};
+    const fieldSlots = FIELD_LINES.flatMap((l) => l.slots);
 
-    // Pass 1: Match exact preferred position for all 18 on-field slots
-    for (const slot of FIELD_LINES.flatMap((l) => l.slots)) {
-      const bestMatch = ownedPlayers.find(
-        (p) => !used.has(p.id) && p.posNorm === slot.pos
+    // Pass 1: Match exact sub-role (0 penalty)
+    for (const slot of fieldSlots) {
+      const exactMatch = ownedPlayers.find(
+        (p) =>
+          !used.has(p.id) &&
+          calcBest22PosDelta(p, slot, getPlayerCareerRole(p.name)) === 0
       );
-      if (bestMatch) {
-        next[slot.id] = bestMatch.id;
-        used.add(bestMatch.id);
+      if (exactMatch) {
+        next[slot.id] = exactMatch.id;
+        used.add(exactMatch.id);
       }
     }
-    // Pass 2: Fill any remaining on-field + interchange slots with highest OVR remaining
+    // Pass 2: Match primary position (-3 max)
+    for (const slot of fieldSlots) {
+      if (next[slot.id]) continue;
+      const posMatch = ownedPlayers.find(
+        (p) => !used.has(p.id) && p.posNorm === slot.pos
+      );
+      if (posMatch) {
+        next[slot.id] = posMatch.id;
+        used.add(posMatch.id);
+      }
+    }
+    // Pass 3: Fill remaining slots (bench + leftover) with highest OVR remaining
     for (const slot of ALL_SLOTS) {
       if (next[slot.id]) continue;
       const bestAny = ownedPlayers.find((p) => !used.has(p.id));
@@ -417,7 +270,7 @@ export default function Best22SquadView({
     }
     setSquad(next);
     onToast?.(
-      `Auto-filled your top ${Object.keys(next).length} owned cards!`,
+      `Auto-filled your top ${Object.keys(next).length} owned cards for optimal OVR!`,
       "ok"
     );
   };
@@ -433,7 +286,6 @@ export default function Best22SquadView({
     playSquadSlot();
     setSquad((prev) => {
       const next = { ...prev };
-      // If player is already in another slot, swap cleanly
       const existingSlot = Object.keys(next).find(
         (k) => next[k] === targetPlayerId
       );
@@ -469,16 +321,16 @@ export default function Best22SquadView({
     }
     hapticTap(8);
     const fmtPlayer = (slot) => {
-      const pid = cleanSquad[slot.id];
-      const p = pid ? ownedById.get(pid) : null;
-      if (!p) return "—";
+      const rated = ratings.bySlot[slot.id];
+      if (!rated) return "—";
+      const p = rated.player;
       const badge =
         p.variant === "gold_holo"
           ? "✨"
           : p.variant === "silver_foil"
             ? "✦"
             : "";
-      return `${shortSurname(p.name)} (${p.ovr}${badge})`;
+      return `${shortSurname(p.name)} (${rated.effectiveOvr}${badge})`;
     };
 
     const linesText = FIELD_LINES.map(
@@ -488,7 +340,7 @@ export default function Best22SquadView({
 
     const text = [
       `🏟️ My 2027 Footy Daily Arcade Best 22`,
-      `⭐ Team OVR: ${stats.avgOvr} (${stats.filledCount}/22 filled · DEF ${stats.defAvg} / MID ${stats.midAvg} / FWD ${stats.fwdAvg})`,
+      `⭐ Effective Team OVR: ${stats.avgOvr} (${stats.filledCount}/22 · DEF ${stats.defAvg} / MID ${stats.midAvg} / FWD ${stats.fwdAvg})`,
       "",
       ...linesText,
       benchText,
@@ -516,25 +368,39 @@ export default function Best22SquadView({
   const pickerCandidates = useMemo(() => {
     if (!pickingSlot) return [];
     const q = pickerSearch.trim().toLowerCase();
-    return ownedPlayers.filter((p) => {
-      if (
-        !showAllPositions &&
-        pickingSlot.pos !== "ANY" &&
-        p.posNorm !== pickingSlot.pos
-      ) {
-        return false;
-      }
-      if (q) {
-        const hay = `${p.name} ${p.club} ${p.pos} ${p.guernsey}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+    return ownedPlayers
+      .filter((p) => {
+        if (
+          !showAllPositions &&
+          pickingSlot.pos !== "ANY" &&
+          p.posNorm !== pickingSlot.pos
+        ) {
+          return false;
+        }
+        if (q) {
+          const hay = `${p.name} ${p.club} ${p.pos} ${p.guernsey}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .map((p) => {
+        const previewPosDelta = calcBest22PosDelta(
+          p,
+          pickingSlot,
+          getPlayerCareerRole(p.name)
+        );
+        return { ...p, previewPosDelta };
+      })
+      .sort(
+        (a, b) =>
+          b.ovr + b.previewPosDelta - (a.ovr + a.previewPosDelta) ||
+          b.ovr - a.ovr
+      );
   }, [pickingSlot, ownedPlayers, pickerSearch, showAllPositions]);
 
   const renderSlotTile = (slot, isBench = false) => {
-    const pid = cleanSquad[slot.id];
-    const p = pid ? ownedById.get(pid) : null;
+    const rated = ratings.bySlot[slot.id] || null;
+    const p = rated?.player || null;
     const swatch = p ? getClubSwatch(p.club) : null;
     const variantCls =
       p?.variant === "gold_holo"
@@ -542,10 +408,24 @@ export default function Best22SquadView({
         : p?.variant === "silver_foil"
           ? "is-silver-foil"
           : "";
-    const outOfPos =
-      p && slot.pos !== "ANY" && p.posNorm !== slot.pos;
     const isCaptain = Boolean(p && p.id === effectiveCaptainId);
     const isViceCaptain = Boolean(p && p.id === effectiveViceCaptainId);
+
+    const delta = rated?.totalDelta || 0;
+    const deltaLabel = delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : "";
+
+    const breakdownParts = [];
+    if (rated) {
+      breakdownParts.push(`Base ${rated.baseOvr}`);
+      if (rated.posDelta !== 0) breakdownParts.push(`Pos ${rated.posDelta}`);
+      if (rated.clubDelta > 0) breakdownParts.push(`Club +${rated.clubDelta}`);
+      if (rated.stateDelta > 0) breakdownParts.push(`State +${rated.stateDelta}`);
+      if (rated.leaderDelta > 0)
+        breakdownParts.push(
+          `${isCaptain ? "C" : "VC"} +${rated.leaderDelta}`
+        );
+      if (rated.foilDelta > 0) breakdownParts.push(`Foil +${rated.foilDelta}`);
+    }
 
     return (
       <button
@@ -553,7 +433,7 @@ export default function Best22SquadView({
         type="button"
         className={`b22-slot ${p ? "is-filled" : "is-empty"} ${
           isBench ? "is-bench" : ""
-        } ${variantCls}`}
+        } ${variantCls} ${rated && rated.posDelta <= -10 ? "is-oop-severe" : ""}`}
         onClick={() => {
           hapticTap(5);
           setShowAllPositions(slot.pos === "ANY");
@@ -562,21 +442,18 @@ export default function Best22SquadView({
         }}
         title={
           p
-            ? `${p.name} (${p.club}, ${p.ovr} OVR ${p.posNorm})${isCaptain ? " · CAPTAIN" : isViceCaptain ? " · VICE-CAPTAIN" : ""} — tap to swap or set C/VC`
+            ? `${p.name} (${p.club} ${p.posNorm}) · Eff OVR ${rated.effectiveOvr} (${breakdownParts.join(" · ")}) — tap to swap or set C/VC`
             : `Tap to assign ${slot.code} (${slot.pos})`
         }
       >
-        <span className="b22-slot-pos">
-          {slot.code}
-          {outOfPos ? "*" : ""}
-        </span>
+        <span className="b22-slot-pos">{slot.code}</span>
         {isCaptain && (
-          <span className="b22-leader-badge is-cap" title="Team Captain">
+          <span className="b22-leader-badge is-cap" title="Team Captain (+2 OVR)">
             C
           </span>
         )}
         {isViceCaptain && (
-          <span className="b22-leader-badge is-vc" title="Vice-Captain">
+          <span className="b22-leader-badge is-vc" title="Vice-Captain (+1 OVR)">
             VC
           </span>
         )}
@@ -588,7 +465,16 @@ export default function Best22SquadView({
                 background: `linear-gradient(90deg, ${swatch.primary}, ${swatch.accent})`,
               }}
             />
-            <span className="b22-slot-ovr">{p.ovr}</span>
+            <span className="b22-slot-ovr-row">
+              <span className="b22-slot-ovr">{rated.effectiveOvr}</span>
+              {deltaLabel && (
+                <span
+                  className={`b22-slot-delta ${delta > 0 ? "is-pos" : "is-neg"}`}
+                >
+                  {deltaLabel}
+                </span>
+              )}
+            </span>
             <span className="b22-slot-name">{shortSurname(p.name)}</span>
             <span className="b22-slot-meta">
               #{p.guernsey} · {p.club.slice(0, 3).toUpperCase()}
@@ -610,27 +496,20 @@ export default function Best22SquadView({
     hapticTap(10);
     try {
       const squadIds = ALL_SLOTS.map((s) => cleanSquad[s.id]).filter(Boolean);
-      const res = await playBest22Sim(playerId, squadIds, stats.chemistry);
+      const res = await playBest22Sim(playerId, {
+        squadIds,
+        slotMap: cleanSquad,
+        captainId: effectiveCaptainId,
+        viceCaptainId: effectiveViceCaptainId,
+      });
       setSimResult(res.result);
+      setSimJustPlayed(true);
       setSimExpanded(true);
       setSimPreview((prev) => ({
         ...(prev || {}),
         playedThisWeek: true,
         lastResult: res.result,
       }));
-      if (res.result?.outcome === "win") {
-        playClashVictory();
-        onToast?.(
-          `🏆 Best 22 Victory! +${res.result.tokensEarned} 🪙 & 1 Small Standard Pack!`,
-          "ok"
-        );
-      } else {
-        playClashVictory(false);
-        onToast?.(
-          `🏟️ Matchday complete! +${res.result?.tokensEarned || 10} 🪙 earned.`,
-          "info"
-        );
-      }
       await onSimComplete?.();
     } catch (err) {
       onToast?.(err?.message || "Could not simulate matchday.", "err");
@@ -645,13 +524,12 @@ export default function Best22SquadView({
     hapticTap(8);
     try {
       const squadIds = ALL_SLOTS.map((s) => cleanSquad[s.id]).filter(Boolean);
-      await saveBest22Squad(
-        playerId,
+      await saveBest22Squad(playerId, {
         squadIds,
-        stats.chemistry,
-        effectiveCaptainId,
-        effectiveViceCaptainId
-      );
+        slotMap: cleanSquad,
+        captainId: effectiveCaptainId,
+        viceCaptainId: effectiveViceCaptainId,
+      });
       await onSimComplete?.();
       onToast?.("🏟️ Best 22 published to the Live Community Ladder!", "ok");
     } catch (err) {
@@ -669,6 +547,31 @@ export default function Best22SquadView({
     !simPreview?.playedThisWeek &&
     ownedPlayers.length >= (simPreview?.minSquad || 18);
 
+  const simMatchPayload = useMemo(() => {
+    if (!simResult) return [];
+    return [
+      {
+        stage: 1,
+        name: `Weekly Matchday · vs ${simResult.opponentClub} AI`,
+        userLabel: "Your Best 22",
+        oppClub: simResult.opponentClub,
+        oppName: `${simResult.opponentClub} AI Best 22`,
+        userAvgOvr: simResult.userAvgPower,
+        oppAvgOvr: simResult.opponentAvgOvr,
+        userLineup: simResult.userTopStars || [],
+        oppLineup: simResult.opponentTopStars || [],
+        quarters: simResult.quarters || [],
+        userDisplay: simResult.userDisplay,
+        oppDisplay: simResult.oppDisplay,
+        userScore: simResult.userScore,
+        oppScore: simResult.oppScore,
+        margin: simResult.margin,
+        outcome: simResult.outcome,
+        bog: simResult.bog || [],
+      },
+    ];
+  }, [simResult]);
+
   return (
     <div className="b22-wrap">
       {/* Top Team OVR & Actions Bar */}
@@ -676,18 +579,20 @@ export default function Best22SquadView({
         <div className="b22-ovr-block">
           <div className="b22-ovr-circle">
             <span className="b22-ovr-num">{stats.avgOvr || "—"}</span>
-            <span className="b22-ovr-lbl">TEAM OVR</span>
+            <span className="b22-ovr-lbl">EFF OVR</span>
           </div>
           <div className="b22-line-stats">
             <div className="b22-title-row">
               <strong>My 2027 Best 22</strong>
               <span className="b22-filled-pill">{stats.filledCount}/22</span>
-              <span
-                className="b22-chem-pill"
-                title={`Team Chemistry ${stats.chemistry}/100 · Pos Fit ${stats.inPosCount}/18 · ${stats.linkedClubs} Club Links · State Soft Links +${stats.statePts} (${stats.activeStates.join(", ") || "none"}) · C/VC Leadership +${stats.leaderPts}/12. Boosts Weekly Matchday Sim by up to +3.5 OVR!`}
-              >
-                🧪 {stats.chemistry} CHEM
-              </span>
+              {stats.filledCount > 0 && stats.netDelta !== 0 && (
+                <span
+                  className={`b22-delta-pill ${stats.netDelta > 0 ? "is-pos" : "is-neg"}`}
+                  title={`Base Avg OVR: ${stats.baseAvgOvr} → Effective OVR: ${stats.avgOvr}`}
+                >
+                  {stats.netDelta > 0 ? `+${stats.netDelta}` : stats.netDelta} OVR
+                </span>
+              )}
             </div>
             <div className="b22-line-pills">
               <span>DEF <strong>{stats.defAvg}</strong></span>
@@ -709,13 +614,24 @@ export default function Best22SquadView({
           >
             ⚡ Auto-Fill
           </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${showGuide ? "btn-p" : ""}`}
+            onClick={() => {
+              hapticTap(5);
+              setShowGuide((v) => !v);
+            }}
+            title="How Best 22 Per-Player OVR Chemistry works"
+          >
+            ⓘ Chemistry Guide
+          </button>
           {stats.filledCount >= 18 && (
             <button
               type="button"
               className="btn btn-sm"
               onClick={handlePublishSquad}
               disabled={syncBusy}
-              title="Publish your current Best 22 & Chemistry to the live Community Ladder"
+              title="Publish your Best 22 Effective OVR to the live Community Ladder"
             >
               {syncBusy ? "Saving..." : "☁️ Publish"}
             </button>
@@ -754,13 +670,53 @@ export default function Best22SquadView({
         </div>
       </div>
 
+      {/* Expandable Best 22 Chemistry & OVR Guide */}
+      {showGuide && (
+        <div className="chem-guide-box">
+          <div className="chem-guide-head">
+            <strong>ⓘ Best 22 Chemistry &amp; Effective OVR Guide</strong>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setShowGuide(false)}
+            >
+              Hide
+            </button>
+          </div>
+          <p className="chem-guide-intro">
+            Chemistry modifies <strong>each player&apos;s individual Effective OVR</strong> directly on
+            the field — and your Team OVR &amp; Community Ladder rank roll up from all 22 effective ratings.
+          </p>
+          <div className="chem-guide-grid">
+            <div className="chem-guide-item">
+              <strong className="is-neg">Position Penalties (Max −20)</strong>
+              <ul>
+                <li>Natural slot or Interchange: <strong>0</strong></li>
+                <li>Same line, adjacent role (e.g. FB in BP, FF in FP, Mid on Wing): <strong>−3 OVR</strong></li>
+                <li>Adjacent line (DEF ↔ MID, MID ↔ FWD): <strong>−10 OVR</strong></li>
+                <li>Opposite end (DEF ↔ FWD, non-ruck in RUC): <strong>−20 OVR</strong></li>
+              </ul>
+            </div>
+            <div className="chem-guide-item">
+              <strong className="is-pos">Line &amp; Leader Boosts</strong>
+              <ul>
+                <li>Same Club on same line: <strong>+1</strong> (2), <strong>+2</strong> (3), plus <strong>+1</strong> adjacent-line link (<strong>max +3</strong>)</li>
+                <li>Same Home State on same line (VIC/SA/WA/NSW/QLD): <strong>+1 OVR max</strong></li>
+                <li>Captain (C): <strong>+2 OVR</strong> · Vice-Captain (VC): <strong>+1 OVR</strong></li>
+                <li>Silver Foil: <strong>+2 OVR</strong> · Gold Holo: <strong>+4 OVR</strong></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* #11 — Weekly Best 22 Simulated Matchday Bar */}
       {simPreview && (
         <div className="b22-sim-card">
           <div className="b22-sim-top">
             <div className="b22-sim-info">
               <div className="b22-sim-kicker">
-                🏟️ WEEKLY MATCHDAY SIM · 1 PER WEEK
+                🏟️ WEEKLY MATCHDAY SIM · QUARTER-BY-QUARTER · 1 PER WEEK
               </div>
               <div className="b22-sim-matchup">
                 <span>Your Best 22</span>
@@ -779,7 +735,7 @@ export default function Best22SquadView({
                 <small>(Avg {simPreview.opponent?.avgOvr} OVR)</small>
               </div>
               <div className="b22-sim-sub">
-                {simResult
+                {simResult && !simJustPlayed
                   ? `Final: You ${simResult.userDisplay} vs ${simResult.opponentClub} ${simResult.oppDisplay} · +${simResult.tokensEarned} 🪙${simResult.bonusPackGranted ? " + 1 Small Pack" : ""}`
                   : ownedPlayers.length < (simPreview.minSquad || 18)
                     ? `Collect ${simPreview.minSquad || 18} cards to play (${ownedPlayers.length}/${simPreview.minSquad || 18})`
@@ -795,7 +751,7 @@ export default function Best22SquadView({
                     className="btn btn-sm"
                     onClick={() => setSimExpanded((v) => !v)}
                   >
-                    {simExpanded ? "Hide Scoreboard" : "View Scoreboard"}
+                    {simExpanded ? "Hide Match Sim" : "Open Match Sim"}
                   </button>
                   {simResult.bonusPackGranted && onOpenPacks && (
                     <button
@@ -814,36 +770,35 @@ export default function Best22SquadView({
                   disabled={!canSim || simBusy}
                   onClick={handleRunWeeklySim}
                 >
-                  {simBusy ? "Simulating..." : "🏉 Bounce the Ball"}
+                  {simBusy ? "Loading Match..." : "🏉 Enter Matchday Sim"}
                 </button>
               )}
             </div>
           </div>
 
           {simResult && simExpanded && (
-            <div className="b22-sim-board">
-              <div className="b22-sim-quarters">
-                {(simResult.quarters || []).map((q) => (
-                  <div
-                    key={q.quarter}
-                    className={`b22-sim-q ${q.label === "FT" ? "is-ft" : ""}`}
-                  >
-                    <span className="b22-sim-qlbl">{q.label}</span>
-                    <strong>{q.userDisplay}</strong>
-                    <small>{q.oppDisplay}</small>
-                  </div>
-                ))}
-              </div>
-              {Array.isArray(simResult.bog) && simResult.bog.length > 0 && (
-                <div className="b22-sim-bog">
-                  <span className="b22-sim-bog-lbl">🏅 Best on Ground:</span>
-                  {simResult.bog.map((b) => (
-                    <span key={b.id} className="b22-sim-bog-chip">
-                      <strong>{b.votes}v</strong> {b.name} ({b.statLine})
-                    </span>
-                  ))}
-                </div>
-              )}
+            <div style={{ marginTop: 10 }}>
+              <QuarterMatchSimulator
+                matches={simMatchPayload}
+                startCompleted={!simJustPlayed}
+                onAllFinished={() => {
+                  if (!simJustPlayed) return;
+                  setSimJustPlayed(false);
+                  if (simResult.outcome === "win") {
+                    playClashVictory();
+                    onToast?.(
+                      `🏆 Best 22 Victory! +${simResult.tokensEarned} 🪙 & 1 Small Standard Pack!`,
+                      "ok"
+                    );
+                  } else {
+                    playClashVictory(false);
+                    onToast?.(
+                      `🏟️ Matchday complete! +${simResult.tokensEarned || 10} 🪙 earned.`,
+                      "info"
+                    );
+                  }
+                }}
+              />
             </div>
           )}
         </div>
@@ -875,7 +830,7 @@ export default function Best22SquadView({
       <div className="b22-bench-card">
         <div className="b22-bench-head">
           <strong>Interchange Bench (4)</strong>
-          <span className="sub">Any position · tap any slot to assign or swap</span>
+          <span className="sub">Any position (0 pos penalty) · tap any slot to assign or swap</span>
         </div>
         <div className="b22-bench-slots">
           {INTERCHANGE_SLOTS.map((slot) => renderSlotTile(slot, true))}
@@ -904,7 +859,7 @@ export default function Best22SquadView({
                   {pickingSlot.pos !== "ANY" ? `(${pickingSlot.pos})` : "(Bench)"}
                 </h3>
                 <div className="sub" style={{ fontSize: 12 }}>
-                  Choose from your {ownedPlayers.length} owned cards
+                  Choose from your {ownedPlayers.length} owned cards · shows positional OVR impact
                 </div>
               </div>
               <button
@@ -941,12 +896,12 @@ export default function Best22SquadView({
                         onToast?.(
                           isCap
                             ? `Removed Captaincy from ${curPlayer.name}`
-                            : `👑 ${curPlayer.name} named Best 22 Captain!`,
+                            : `👑 ${curPlayer.name} named Captain (+2 OVR)!`,
                           "ok"
                         );
                       }}
                     >
-                      {isCap ? "✓ Captain (C)" : "👑 Set Captain (C)"}
+                      {isCap ? "✓ Captain (+2)" : "👑 Set Captain (+2)"}
                     </button>
                     <button
                       type="button"
@@ -960,12 +915,12 @@ export default function Best22SquadView({
                         onToast?.(
                           isVc
                             ? `Removed Vice-Captaincy from ${curPlayer.name}`
-                            : `⭐ ${curPlayer.name} named Vice-Captain!`,
+                            : `⭐ ${curPlayer.name} named Vice-Captain (+1 OVR)!`,
                           "ok"
                         );
                       }}
                     >
-                      {isVc ? "✓ Vice-Captain (VC)" : "⭐ Set VC"}
+                      {isVc ? "✓ Vice-Captain (+1)" : "⭐ Set VC (+1)"}
                     </button>
                   </div>
                 </div>
@@ -1043,7 +998,14 @@ export default function Best22SquadView({
                           background: `linear-gradient(135deg, ${swatch.primary}, ${swatch.accent})`,
                         }}
                       />
-                      <span className="b22-picker-ovr">{p.ovr}</span>
+                      <span className="b22-picker-ovr">
+                        {p.ovr}
+                        {p.previewPosDelta < 0 && (
+                          <small className="b22-picker-pen">
+                            {p.previewPosDelta}
+                          </small>
+                        )}
+                      </span>
                       <span className="b22-picker-info">
                         <strong>
                           {p.name}
@@ -1075,3 +1037,4 @@ export default function Best22SquadView({
     </div>
   );
 }
+

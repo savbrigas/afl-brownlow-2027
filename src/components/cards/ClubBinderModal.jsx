@@ -27,6 +27,7 @@ import { hapticTap } from "../../lib/haptics";
 import { GuernseyPattern } from "../ClubBadge";
 import Best22SquadView from "./Best22SquadView";
 import { CardInspectorModal } from "./CardInspectorModal";
+import { Chase23GameView } from "./Chase23GameView";
 import { CollectorInspectModal } from "./CollectorInspectModal";
 import { CraftPlayerModal } from "./CraftPlayerModal";
 import { DailyCardClashView } from "./DailyCardClashView";
@@ -1090,7 +1091,7 @@ export function ClubBinderModal({
           {!summary?.dailyClashToday ? (
             <span className="cards-hub-tab-badge is-hot">Live</span>
           ) : (
-            <span className="cards-hub-tab-badge">3 Modes</span>
+            <span className="cards-hub-tab-badge">4 Modes</span>
           )}
         </button>
         {fullPage && (
@@ -1592,6 +1593,16 @@ export function ClubBinderModal({
               >
                 📋 Weekly Draft
               </button>
+              <button
+                type="button"
+                className={`collection-subtab-pill ${squadSubTab === "chase23" ? "is-active" : ""}`}
+                onClick={() => {
+                  if (squadSubTab !== "chase23") playTabSwitch();
+                  setSquadSubTab("chase23");
+                }}
+              >
+                🏆 Chase 23–0
+              </button>
             </div>
 
             {squadSubTab === "clash" ? (
@@ -1611,6 +1622,12 @@ export function ClubBinderModal({
                   await onSummaryChanged?.();
                 }}
                 onOpenPacks={() => setActiveTab("packs")}
+                onToast={onToast}
+              />
+            ) : squadSubTab === "chase23" ? (
+              <Chase23GameView
+                rosterPlayers={rosterPlayers}
+                collection={collection}
                 onToast={onToast}
               />
             ) : (
@@ -1886,15 +1903,19 @@ export function ClubBinderModal({
                               </div>
                             </span>
                             <span className="collector-lb-stats">
-                              <strong title="Squad Power Rating (OVR + Foil + Chemistry)">
-                                {row.powerRating} PWR
+                              <strong title="Effective Team OVR (includes position fit, line links, C/VC & foil)">
+                                {row.effectiveAvgOvr ?? row.powerRating} OVR
                               </strong>
-                              <span className="collector-lb-foils" title="Team Average OVR">
-                                {row.avgOvr} OVR
-                              </span>
-                              <span className="collector-lb-legs" title="Team Chemistry (0–100)">
-                                🧪{row.chemistry}
-                              </span>
+                              {Number(row.baseAvgOvr) > 0 && (
+                                <span className="collector-lb-foils" title="Base Avg OVR before chemistry">
+                                  Base {row.baseAvgOvr}
+                                </span>
+                              )}
+                              {row.foilCount > 0 && (
+                                <span className="collector-lb-legs" title="Silver Foil & Gold Holo cards in Best 22">
+                                  ✨{row.foilCount}
+                                </span>
+                              )}
                             </span>
                           </button>
                         );
