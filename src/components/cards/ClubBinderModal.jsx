@@ -945,7 +945,7 @@ export function ClubBinderModal({
             {activeTab === "binder"
               ? "My Collection · 18-Club Binder"
               : activeTab === "squad"
-                ? "My Collection · Best 22"
+                ? "My Collection · Mini Games"
                 : activeTab === "packs"
                   ? "My Collection · Packs"
                   : activeTab === "shop"
@@ -1405,8 +1405,8 @@ export function ClubBinderModal({
               >
                 <span className="mc-home-link-ico" aria-hidden="true">🎮</span>
                 <div className="mc-home-link-body">
-                  <strong>Play Modes</strong>
-                  <span>Best 22 Oval · Daily Clash · Weekly Draft</span>
+                  <strong>Mini Games</strong>
+                  <span>Best 22 · Daily Clash · Weekly Draft · Chase 23–0</span>
                 </div>
                 <span className="mc-home-link-arrow">→</span>
               </button>

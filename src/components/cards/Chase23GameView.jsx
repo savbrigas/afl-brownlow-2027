@@ -115,69 +115,10 @@ function simSingleAflGame(userAvgOvr, oppAvgOvr) {
 }
 
 /**
- * Generates realistic round-by-round Brownlow votes, goals & disposals for the drafted Core V.
- */
-function simulateRoundAwardsForSquad(players = [], gameRes) {
-  const perf = players.map((p) => {
-    const pos = normBasePos(p.pos);
-    const isMid = p.slot === "MID" || pos === "MID";
-    const isFwd = p.slot === "FWD" || pos === "FWD";
-    const isRuc = p.slot === "RUC" || pos === "RUC";
-    const ovrBoost = (p.effectiveOvr - 75) * 0.45;
-
-    const disp = Math.max(
-      10,
-      Math.round(
-        (isMid ? 24 : isRuc ? 16 : isFwd ? 14 : 19) +
-          ovrBoost +
-          (Math.random() * 12 - 5)
-      )
-    );
-    const goalBase = isFwd ? 2.55 : p.slot === "UTL" ? 1.15 : isMid ? 0.85 : 0.35;
-    const goalScale = Math.max(0.55, (gameRes.uGoals || 12) / 12);
-    const goals = Math.max(
-      0,
-      Math.round((goalBase * goalScale + (p.effectiveOvr - 80) * 0.04) + (Math.random() * 2.4 - 0.9))
-    );
-    // Brownlow polling bias favours midfielders/stars slightly like real AFL
-    const voteRating =
-      p.effectiveOvr +
-      (isMid ? 4.5 : isRuc ? 2.5 : isFwd ? 1.8 : 0.5) +
-      goals * 2.4 +
-      disp * 0.35 +
-      Math.random() * 14;
-
-    return { id: p.id, disp, goals, voteRating };
-  });
-
-  perf.sort((a, b) => b.voteRating - a.voteRating);
-  const votesById = {};
-  if (gameRes.won) {
-    // Winning side typically polls 3 & 2 votes, plus 1 vote on decisive wins
-    if (perf[0]) votesById[perf[0].id] = 3;
-    if (perf[1] && (gameRes.margin >= 12 || Math.random() < 0.7)) {
-      votesById[perf[1].id] = 2;
-    }
-    if (perf[2] && gameRes.margin >= 28 && Math.random() < 0.65) {
-      votesById[perf[2].id] = 1;
-    }
-  } else if (Math.abs(gameRes.margin) <= 18 && perf[0] && Math.random() < 0.55) {
-    votesById[perf[0].id] = Math.random() < 0.35 ? 2 : 1;
-  }
-
-  return perf.map((x) => ({
-    id: x.id,
-    votes: votesById[x.id] || 0,
-    goals: x.goals,
-    disp: x.disp,
-  }));
-}
-
-/**
  * 🏆 Chase 23–0 — Full-Season Draft Mode (Inspired by 23-0.com).
  * Zero rewards, unlimited replays! Includes:
  * - All 2027 AFL Players OR My Collection Only
- * - Live Season Brownlow Medal (3-2-1) & Coleman Medal (Goals) Tally
+ * - 23-Round Home & Away Season + 3-Week Finals Series
  * - Live Community Mini-Leaderboard
  */
 export function Chase23GameView({
@@ -256,7 +197,6 @@ export function Chase23GameView({
   const [phase, setPhase] = useState("draft"); // "draft" | "season" | "finals" | "complete"
   const [fixture, setFixture] = useState([]);
   const [playedRounds, setPlayedRounds] = useState([]);
-  const [playerStats, setPlayerStats] = useState({}); // id -> { votes, goals, dispTotal, games }
   const [finalsGames, setFinalsGames] = useState([]);
   const [wonFlag, setWonFlag] = useState(false);
   const [autoSim, setAutoSim] = useState(false);
@@ -388,41 +328,13 @@ export function Chase23GameView({
       }))
     );
     setPlayedRounds([]);
-    setPlayerStats({});
     setFinalsGames([]);
     setWonFlag(false);
     setAutoSim(false);
     setPhase("season");
   };
 
-  const computeAwardsSummary = (statsMap) => {
-    const rows = ratedSquad.players.map((p) => {
-      const st = statsMap[p.id] || { votes: 0, goals: 0, dispTotal: 0, games: 0 };
-      return {
-        ...p,
-        votes: st.votes,
-        goals: st.goals,
-        avgDisp: st.games > 0 ? Math.round((st.dispTotal / st.games) * 10) / 10 : 0,
-      };
-    });
-    const brownlowLeader = [...rows].sort((a, b) => b.votes - a.votes || b.effectiveOvr - a.effectiveOvr)[0] || null;
-    const colemanLeader = [...rows].sort((a, b) => b.goals - a.goals || b.effectiveOvr - a.effectiveOvr)[0] || null;
-    return {
-      rows,
-      brownlowLeader,
-      colemanLeader,
-      wonBrownlow: Boolean(brownlowLeader && brownlowLeader.votes >= 26),
-      wonColeman: Boolean(colemanLeader && colemanLeader.goals >= 65),
-    };
-  };
-
-  const awards = useMemo(
-    () => computeAwardsSummary(playerStats),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [playerStats, ratedSquad.players]
-  );
-
-  const recordRunToPbAndCloud = (totalWins, totalPct, flagWon, finalStatsMap) => {
+  const recordRunToPbAndCloud = (totalWins, totalPct, flagWon) => {
     setPb((prev) => {
       const mKey = poolMode === "owned" ? "owned" : "all";
       const prevMode = prev.byMode?.[mKey] || emptyModePb();
@@ -446,21 +358,12 @@ export function Chase23GameView({
     });
 
     if (playerId) {
-      const aw = computeAwardsSummary(finalStatsMap);
-      const brownlowSummary = aw.brownlowLeader
-        ? `${aw.brownlowLeader.name} (${aw.brownlowLeader.votes}v${aw.wonBrownlow ? " 🏅" : ""})`
-        : "";
-      const colemanSummary = aw.colemanLeader
-        ? `${aw.colemanLeader.name} (${aw.colemanLeader.goals}G${aw.wonColeman ? " 🎯" : ""})`
-        : "";
       submitChase23Run(playerId, {
         wins: totalWins,
         pct: Number(totalPct) || 100,
         wonFlag: flagWon,
         effOvr: ratedSquad.avgEffectiveOvr,
         poolMode,
-        brownlowSummary,
-        colemanSummary,
       })
         .then(() => {
           onRunRecorded?.();
@@ -478,21 +381,7 @@ export function Chase23GameView({
     const entry = { ...fx, ...res };
     const nextPlayed = [...playedRounds, entry];
 
-    // Accumulate Brownlow votes, goals & disposals
-    const roundStats = simulateRoundAwardsForSquad(ratedSquad.players, res);
-    const nextStats = { ...playerStats };
-    for (const rs of roundStats) {
-      const prev = nextStats[rs.id] || { votes: 0, goals: 0, dispTotal: 0, games: 0 };
-      nextStats[rs.id] = {
-        votes: prev.votes + rs.votes,
-        goals: prev.goals + rs.goals,
-        dispTotal: prev.dispTotal + rs.disp,
-        games: prev.games + 1,
-      };
-    }
-
     setPlayedRounds(nextPlayed);
-    setPlayerStats(nextStats);
 
     if (!autoSim) {
       playClashRound(res.won ? "win" : "loss");
@@ -512,7 +401,7 @@ export function Chase23GameView({
         setAutoSim(false);
         setPhase("complete");
         playClashVictory(false);
-        recordRunToPbAndCloud(totalWins, finalPct, false, nextStats);
+        recordRunToPbAndCloud(totalWins, finalPct, false);
       }
     }
   };
@@ -545,14 +434,14 @@ export function Chase23GameView({
       setAutoSim(false);
       setPhase("complete");
       playClashVictory(false);
-      recordRunToPbAndCloud(regWins, finalPct, false, playerStats);
+      recordRunToPbAndCloud(regWins, finalPct, false);
     } else if (nextFinals.length === stages.length) {
       setAutoSim(false);
       setWonFlag(true);
       setPhase("complete");
       playClashVictory(true);
       fireConfetti();
-      recordRunToPbAndCloud(regWins, finalPct, true, playerStats);
+      recordRunToPbAndCloud(regWins, finalPct, true);
     } else if (!autoSim) {
       playClashRound("win");
     }
@@ -583,7 +472,6 @@ export function Chase23GameView({
     setPhase("draft");
     setFixture([]);
     setPlayedRounds([]);
-    setPlayerStats({});
     setFinalsGames([]);
     setWonFlag(false);
     setAutoSim(false);
@@ -607,24 +495,12 @@ export function Chase23GameView({
       : finalsGames.length > 0
         ? `Eliminated in ${finalsGames[finalsGames.length - 1].label}`
         : "Missed Finals";
-    const awardsLines = [];
-    if (awards.brownlowLeader) {
-      awardsLines.push(
-        `🏅 Brownlow: ${awards.brownlowLeader.name} (${awards.brownlowLeader.votes}v${awards.wonBrownlow ? " — WINNER!" : ""})`
-      );
-    }
-    if (awards.colemanLeader) {
-      awardsLines.push(
-        `🎯 Coleman: ${awards.colemanLeader.name} (${awards.colemanLeader.goals}G${awards.wonColeman ? " — WINNER!" : ""})`
-      );
-    }
 
     const text = [
       `🏆 Footy Daily Arcade · Chase 23–0`,
       `Record: ${wins}–${losses} (${pct}%) · ${finalsTxt}`,
       `Eff OVR: ${ratedSquad.avgEffectiveOvr} (${poolMode === "owned" ? "My Collection" : "All 2027"})`,
       grid,
-      ...awardsLines,
       "",
       lineups,
     ].join("\n");
@@ -651,7 +527,7 @@ export function Chase23GameView({
           </div>
           <div className="sub" style={{ fontSize: 12, marginTop: 2 }}>
             Spin random AFL clubs across 5 rounds, slot into{" "}
-            <strong>DEF · MID · RUC · FWD · UTL</strong>, and chase 23–0, the Flag, Brownlow &amp; Coleman!
+            <strong>DEF · MID · RUC · FWD · UTL</strong>, and chase an undefeated 23–0 season &amp; the Flag!
           </div>
           <div className="sub" style={{ fontSize: 11.5, marginTop: 4 }}>
             Personal Best: <strong>{pb.bestWins}–{23 - pb.bestWins}</strong> · Flags:{" "}
@@ -788,7 +664,7 @@ export function Chase23GameView({
       {showGuide && (
         <div className="chem-guide-box">
           <div className="chem-guide-head">
-            <strong>ⓘ Chase 23–0 · Rules, Brownlow &amp; Coleman Guide</strong>
+            <strong>ⓘ Chase 23–0 · Rules &amp; Chemistry Guide</strong>
             <button
               type="button"
               className="btn btn-sm"
@@ -812,11 +688,11 @@ export function Chase23GameView({
               </ul>
             </div>
             <div className="chem-guide-item">
-              <strong>Season, Finals &amp; Awards</strong>
+              <strong>Season &amp; Finals</strong>
               <ul>
-                <li>Play 23 rounds + Finals (12+ wins qualifies for Finals)</li>
-                <li><strong>🏅 Brownlow Medal</strong>: 3–2–1 votes polled each H&amp;A round (26+ votes wins!)</li>
-                <li><strong>🎯 Coleman Medal</strong>: Season goals tally across all 23 rounds (65+ goals wins!)</li>
+                <li>Play 23 Home &amp; Away rounds against all 18 AFL clubs — chase an undefeated <strong>23–0</strong>!</li>
+                <li>Win 12+ games to qualify for Finals, then win 3 straight knockout games for the Premiership Flag</li>
+                <li>Separate Personal Bests &amp; Community Leaderboard filters for <strong>All 2027</strong> and <strong>My Cards</strong></li>
               </ul>
             </div>
           </div>
@@ -915,7 +791,6 @@ export function Chase23GameView({
                             {row.bestPct ? `${row.bestPct}%` : ""}
                             {row.bestEffOvr ? ` · Peak Eff ${row.bestEffOvr}` : ""}
                             {row.runs ? ` · ${row.runs} run${row.runs === 1 ? "" : "s"}` : ""}
-                            {row.brownlowSummary ? ` · 🏅 ${row.brownlowSummary}` : ""}
                           </div>
                         </div>
                       </span>
@@ -1195,56 +1070,6 @@ export function Chase23GameView({
                   )}
                 </div>
               </div>
-
-              {/* Live Brownlow & Coleman Medal Tally Card */}
-              {playedRounds.length > 0 && (
-                <div className="chase23-awards-box">
-                  <div className="chase23-awards-top">
-                    {awards.brownlowLeader && (
-                      <div
-                        className={`chase23-award-pill ${
-                          playedRounds.length === 23 && awards.wonBrownlow ? "is-winner" : ""
-                        }`}
-                      >
-                        <span>🏅 Brownlow Leader</span>
-                        <strong>
-                          {awards.brownlowLeader.name} · {awards.brownlowLeader.votes} votes
-                        </strong>
-                        {playedRounds.length === 23 && awards.wonBrownlow && (
-                          <small>🏆 AFL BROWNLOW MEDALLIST!</small>
-                        )}
-                      </div>
-                    )}
-                    {awards.colemanLeader && (
-                      <div
-                        className={`chase23-award-pill ${
-                          playedRounds.length === 23 && awards.wonColeman ? "is-winner" : ""
-                        }`}
-                      >
-                        <span>🎯 Coleman Leader</span>
-                        <strong>
-                          {awards.colemanLeader.name} · {awards.colemanLeader.goals} goals
-                        </strong>
-                        {playedRounds.length === 23 && awards.wonColeman && (
-                          <small>🏆 AFL COLEMAN MEDALLIST!</small>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="chase23-stats-table">
-                    {awards.rows.map((r) => (
-                      <div key={r.id} className="chase23-stat-row">
-                        <span className="qsim-slot-tag">{r.slot}</span>
-                        <span className="chase23-stat-name">{r.name}</span>
-                        <span className="chase23-stat-val">🏅 {r.votes}v</span>
-                        <span className="chase23-stat-val">🎯 {r.goals}G</span>
-                        <span className="chase23-stat-val">{r.avgDisp}D</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               {/* 23-Round Result Grid */}
               <div className="chase23-rounds-grid">
