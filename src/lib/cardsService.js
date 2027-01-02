@@ -336,11 +336,15 @@ export function claimSetChallengeReward(playerId, setId) {
   );
 }
 
-export function playDailyCardClash(playerId, cardIds, dateKey = "") {
+export function playDailyCardClash(playerId, cardIds, dateKey = "", captainIndex = -1) {
   return postCardsAction(
     playerId,
     "daily-clash",
-    { cardIds, ...(dateKey ? { dateKey } : {}) },
+    {
+      cardIds,
+      ...(dateKey ? { dateKey } : {}),
+      ...(Number.isInteger(captainIndex) && captainIndex >= 0 ? { captainIndex } : {}),
+    },
     "Could not play Daily 5-Card Clash."
   );
 }
@@ -401,7 +405,7 @@ export function fetchDraftGauntletBoard(
 
 export function playDraftGauntlet(
   playerId,
-  { assignments = null, pickIds = [], practice = false, practiceSeed = "" } = {}
+  { assignments = null, pickIds = [], practice = false, practiceSeed = "", gameplan = "" } = {}
 ) {
   return postCardsAction(
     playerId,
@@ -409,6 +413,7 @@ export function playDraftGauntlet(
     {
       ...(Array.isArray(assignments) ? { assignments } : {}),
       ...(Array.isArray(pickIds) && pickIds.length ? { pickIds } : {}),
+      ...(gameplan ? { gameplan } : {}),
       practice: Boolean(practice),
       ...(practiceSeed ? { practiceSeed } : {}),
     },

@@ -506,7 +506,13 @@ export function getDailyClashOpponent(dateKey = getMelbourneDateKey(), rosterInd
 
 export function playDailyClashOnProfile(
   inputProfile,
-  { cardIds, dateKey = getMelbourneDateKey(), nowIso = new Date().toISOString(), rosterIndex } = {}
+  {
+    cardIds,
+    captainIndex = -1,
+    dateKey = getMelbourneDateKey(),
+    nowIso = new Date().toISOString(),
+    rosterIndex,
+  } = {}
 ) {
   const roster = rosterIndex || loadRosterIndex();
   const profile = normalizeCardProfile(inputProfile);
@@ -536,6 +542,12 @@ export function playDailyClashOnProfile(
       400
     );
   }
+
+  const parsedCap = Number(captainIndex);
+  const capIdx =
+    Number.isInteger(parsedCap) && parsedCap >= 0 && parsedCap < 5
+      ? parsedCap
+      : -1;
 
   const opponent = getDailyClashOpponent(key, roster);
   const { clubBoost, twist } = opponent.modifiers;
@@ -582,6 +594,7 @@ export function playDailyClashOnProfile(
     const twistBonus = twistCardBonus(card, twist.id);
     const sameClubCnt = clubCounts[card.club] || 1;
     const synergyBonus = sameClubCnt >= 3 ? 4 : sameClubCnt >= 2 ? 2 : 0;
+    const captainBonus = i === capIdx ? 4 : 0;
 
     const userPower =
       card.ovr +
@@ -590,7 +603,8 @@ export function playDailyClashOnProfile(
       clubBoostBonus +
       twistBonus +
       synergyBonus +
-      collectorBonus;
+      collectorBonus +
+      captainBonus;
 
     let outcome = "draw";
     if (userPower > opp.power) {
@@ -622,6 +636,8 @@ export function playDailyClashOnProfile(
         twistBonus,
         synergyBonus,
         collectorBonus,
+        captainBonus,
+        isCaptain: i === capIdx,
         power: userPower,
       },
       opponentCard: opp,
@@ -959,6 +975,36 @@ function formatAflScore(goals, behinds) {
   return `${goals}.${behinds} (${goals * 6 + behinds})`;
 }
 
+export const DRAFT_GAMEPLANS = Object.freeze({
+  corridor: {
+    id: "corridor",
+    icon: "⚡",
+    label: "Fast Corridor",
+    goalMod: 0.75,
+    oppGoalMod: 0.35,
+    varianceMod: 1.25,
+    q1Note: "⚡ Fast Corridor gameplan opens the game right up!",
+  },
+  lockdown: {
+    id: "lockdown",
+    icon: "🛡️",
+    label: "Lockdown Defence",
+    goalMod: -0.2,
+    oppGoalMod: -0.55,
+    varianceMod: 0.8,
+    q1Note: "🛡️ Lockdown Defence chokes opposition scoring early!",
+  },
+  contested: {
+    id: "contested",
+    icon: "💥",
+    label: "Contested Bull",
+    goalMod: 0.4,
+    oppGoalMod: -0.05,
+    varianceMod: 0.95,
+    q1Note: "💥 Contested Bull wins the clearance battle from the first bounce!",
+  },
+});
+
 function simulateQuarterByQuarterMatch({
   rng,
   userAvg,
@@ -967,7 +1013,9 @@ function simulateQuarterByQuarterMatch({
   oppStars = [],
   userLabel = "Your Side",
   oppLabel = "Opponent",
+  gameplan = "",
 }) {
+  const gp = DRAFT_GAMEPLANS[String(gameplan || "").toLowerCase()] || null;
   const diff = userAvg - oppAvg;
   const quarters = [];
   let uGoals = 0;
@@ -977,9 +1025,19 @@ function simulateQuarterByQuarterMatch({
 
   for (let q = 1; q <= 4; q += 1) {
     const uEdge = Math.max(-1.8, Math.min(2.4, diff * 0.16));
-    const qUG = Math.max(0, Math.round(2.5 + uEdge + (rng() * 3.2 - 1.1)));
+    const vScale = gp ? gp.varianceMod : 1;
+    const uGp = gp ? gp.goalMod : 0;
+    const oGp = gp ? gp.oppGoalMod : 0;
+
+    const qUG = Math.max(
+      0,
+      Math.round(2.5 + uEdge + uGp + (rng() * 3.2 - 1.1) * vScale)
+    );
     const qUB = Math.max(0, Math.round(1.8 + rng() * 3.2));
-    const qOG = Math.max(0, Math.round(2.4 - uEdge * 0.65 + (rng() * 3.2 - 1.1)));
+    const qOG = Math.max(
+      0,
+      Math.round(2.4 - uEdge * 0.65 + oGp + (rng() * 3.2 - 1.1) * vScale)
+    );
     const qOB = Math.max(0, Math.round(1.8 + rng() * 3.2));
 
     uGoals += qUG;
@@ -998,6 +1056,9 @@ function simulateQuarterByQuarterMatch({
       highlight = `${oppLabel} answer back in Q${q} led by ${oStar?.name || "their midfield"} (${qOG}.${qOB}).`;
     } else {
       highlight = `Arm-wrestle in Q${q} — ${uStar?.name || userLabel} and ${oStar?.name || oppLabel} trade blows.`;
+    }
+    if (q === 1 && gp?.q1Note) {
+      highlight = `${gp.q1Note} ${highlight}`;
     }
 
     quarters.push({
@@ -1501,6 +1562,7 @@ export function playDraftGauntletOnProfile(
   {
     assignments = null,
     pickIds = [],
+    gameplan = "",
     weekKey = getMelbourneWeekKey(),
     practice = false,
     practiceSeed = "",
@@ -1511,6 +1573,9 @@ export function playDraftGauntletOnProfile(
   const roster = rosterIndex || loadRosterIndex();
   const profile = normalizeCardProfile(inputProfile);
   const ledgerKey = draftLedgerKeyFor(weekKey);
+  const validGameplan = DRAFT_GAMEPLANS[String(gameplan || "").toLowerCase()]
+    ? String(gameplan).toLowerCase()
+    : "";
 
   if (!practice && profile.grantLedger?.draftGauntlet?.[ledgerKey]) {
     throw makeError(
@@ -1586,14 +1651,20 @@ export function playDraftGauntletOnProfile(
 
   // Sort 7 rival squads from weakest to strongest for QF -> SF -> GF progression
   const sortedRivals = [...rivals].sort((a, b) => a.avgEffectiveOvr - b.avgEffectiveOvr);
+  const qfOpp = sortedRivals[1] || sortedRivals[0];
+  const sfOpp = sortedRivals[4] || sortedRivals[1] || sortedRivals[0];
+  const gfOpp = sortedRivals[6] || sortedRivals[sortedRivals.length - 1];
+  const otherRivals = sortedRivals.filter(
+    (r) => r.club !== qfOpp?.club && r.club !== sfOpp?.club && r.club !== gfOpp?.club
+  );
   const bracketOpponents = [
-    { stage: 1, name: "Quarter-Final", rival: sortedRivals[1] || sortedRivals[0] },
-    { stage: 2, name: "Semi-Final", rival: sortedRivals[4] || sortedRivals[1] },
-    { stage: 3, name: "Grand Final", rival: sortedRivals[6] || sortedRivals[sortedRivals.length - 1] },
+    { stage: 1, name: "Quarter-Final", rival: qfOpp },
+    { stage: 2, name: "Semi-Final", rival: sfOpp },
+    { stage: 3, name: "Grand Final", rival: gfOpp },
   ];
 
   const rng = makeSeededRng(
-    `draft-v2-ko|${seedKey}|${normalizedAssignments.map((a) => `${a.slot}:${a.player.id}`).join(",")}`
+    `draft-v2-ko|${seedKey}|${validGameplan}|${normalizedAssignments.map((a) => `${a.slot}:${a.player.id}`).join(",")}`
   );
 
   const matches = [];
@@ -1608,6 +1679,7 @@ export function playDraftGauntletOnProfile(
       oppStars: opp.players,
       userLabel: "Your Draft V",
       oppLabel: `${opp.club} Draft V`,
+      gameplan: validGameplan,
     });
     // Tie-breaker in finals: extra point to higher effective OVR
     let userFinal = sim.userTotal;
@@ -1627,6 +1699,7 @@ export function playDraftGauntletOnProfile(
     matches.push({
       stage: b.stage,
       name: b.name,
+      gameplan: validGameplan,
       oppClub: opp.club,
       oppName: `${opp.club} Tournament V`,
       oppAvgOvr: opp.avgEffectiveOvr,
@@ -1642,6 +1715,64 @@ export function playDraftGauntletOnProfile(
       won,
     });
   }
+
+  // Visual 8-Club Knockout Bracket structure (QF -> SF -> GF)
+  const rA = otherRivals[0] || sortedRivals[0];
+  const rB = otherRivals[1] || sortedRivals[2] || sortedRivals[0];
+  const rC = otherRivals[2] || sortedRivals[3] || sortedRivals[0];
+  const rD = otherRivals[3] || sortedRivals[5] || sortedRivals[0];
+  const qf4Winner = (rC?.avgEffectiveOvr || 0) >= (rD?.avgEffectiveOvr || 0) ? rC : rD;
+  const bracket = {
+    qf: [
+      {
+        id: "qf1",
+        home: { club: "YOU", name: "Your Draft V", ovr: userRated.avgEffectiveOvr, isUser: true },
+        away: { club: qfOpp.club, name: qfOpp.club, ovr: qfOpp.avgEffectiveOvr },
+        winnerClub: matches[0]?.won ? "YOU" : qfOpp.club,
+        score: matches[0] ? `${matches[0].userScore}–${matches[0].oppScore}` : "",
+      },
+      {
+        id: "qf2",
+        home: { club: sfOpp.club, name: sfOpp.club, ovr: sfOpp.avgEffectiveOvr },
+        away: { club: rA.club, name: rA.club, ovr: rA.avgEffectiveOvr },
+        winnerClub: sfOpp.club,
+      },
+      {
+        id: "qf3",
+        home: { club: gfOpp.club, name: gfOpp.club, ovr: gfOpp.avgEffectiveOvr },
+        away: { club: rB.club, name: rB.club, ovr: rB.avgEffectiveOvr },
+        winnerClub: gfOpp.club,
+      },
+      {
+        id: "qf4",
+        home: { club: rC.club, name: rC.club, ovr: rC.avgEffectiveOvr },
+        away: { club: rD.club, name: rD.club, ovr: rD.avgEffectiveOvr },
+        winnerClub: qf4Winner.club,
+      },
+    ],
+    sf: [
+      {
+        id: "sf1",
+        home: { club: "YOU", name: "Your Draft V", ovr: userRated.avgEffectiveOvr, isUser: true },
+        away: { club: sfOpp.club, name: sfOpp.club, ovr: sfOpp.avgEffectiveOvr },
+        winnerClub: matches[1]?.won ? "YOU" : sfOpp.club,
+        score: matches[1] ? `${matches[1].userScore}–${matches[1].oppScore}` : "",
+      },
+      {
+        id: "sf2",
+        home: { club: gfOpp.club, name: gfOpp.club, ovr: gfOpp.avgEffectiveOvr },
+        away: { club: qf4Winner.club, name: qf4Winner.club, ovr: qf4Winner.avgEffectiveOvr },
+        winnerClub: gfOpp.club,
+      },
+    ],
+    gf: {
+      id: "gf",
+      home: { club: "YOU", name: "Your Draft V", ovr: userRated.avgEffectiveOvr, isUser: true },
+      away: { club: gfOpp.club, name: gfOpp.club, ovr: gfOpp.avgEffectiveOvr },
+      winnerClub: matches[2]?.won ? "YOU" : gfOpp.club,
+      score: matches[2] ? `${matches[2].userScore}–${matches[2].oppScore}` : "",
+    },
+  };
 
   const isChampion = wins === 3;
   // 10x Official Weekly Rewards; Fun Replay awards 0 tokens & 0 packs
@@ -1671,11 +1802,13 @@ export function playDraftGauntletOnProfile(
   const summaryRecord = {
     weekKey,
     practice: Boolean(practice),
+    gameplan: validGameplan,
     drafted: userRated.players,
     baseTeamPower: userRated.totalBase,
     totalUserPower: userRated.totalEffective,
     avgEffectiveOvr: userRated.avgEffectiveOvr,
     matches,
+    bracket,
     wins,
     losses: 3 - wins,
     isChampion,

@@ -249,12 +249,19 @@ function MatchScoreworm({ shownQuarters = [] }) {
   );
 }
 
+const GAMEPLAN_META = {
+  corridor: { icon: "⚡", label: "Fast Corridor" },
+  lockdown: { icon: "🛡️", label: "Lockdown Defence" },
+  contested: { icon: "💥", label: "Contested Bull" },
+};
+
 /**
- * Interactive Quarter-by-Quarter AFL Match Simulator.
+ * Interactive Quarter-by-Quarter AFL Broadcast Match Simulator.
  * Features:
- * - Live AFL Scoreboard + Inline SVG Scoreworm
+ * - #4 Broadcast TV Scorebug (dark glass, club colour sashes, animated quarter pips, gameplan tag)
+ * - Live Inline SVG Scoreworm + Quarter Breakdown
  * - Half-Time Coach's Move (All-Out Attack / Flood Backline / Tag Their Star)
- * - Side-by-side Your Lineup vs Opponent Lineup with Effective OVRs
+ * - Collapsible Side-by-Side Lineups with Effective OVRs (keeps mobile compact)
  * - Pauses every quarter & between games + Auto-Progress toggle
  */
 export function QuarterMatchSimulator({
@@ -272,6 +279,7 @@ export function QuarterMatchSimulator({
   // 0 = pre-bounce, 1 = after Q1, 2 = after Q2 (HT), 3 = after Q3 (3QT), 4 = FT
   const [quarterStep, setQuarterStep] = useState(startCompleted ? 4 : 0);
   const [autoProgress, setAutoProgress] = useState(false);
+  const [showLineups, setShowLineups] = useState(false);
   // Map matchIdx -> selected halftime move id
   const [htMoves, setHtMoves] = useState({});
   const finishedNotifiedRef = useRef(startCompleted);
@@ -356,6 +364,7 @@ export function QuarterMatchSimulator({
   if (!currentMatch) return null;
 
   const oppSwatch = currentMatch.oppClub ? getClubSwatch(currentMatch.oppClub) : null;
+  const gpMeta = currentMatch.gameplan ? GAMEPLAN_META[currentMatch.gameplan] : null;
   const shownQuarters = quarters.slice(0, quarterStep);
   const latestQuarter = quarterStep > 0 ? quarters[quarterStep - 1] : null;
   const liveUserDisplay = latestQuarter
@@ -373,9 +382,9 @@ export function QuarterMatchSimulator({
     quarterStep === 0
       ? "PRE-GAME"
       : quarterStep === 1
-        ? "Q1 COMPLETE"
+        ? "Q1"
         : quarterStep === 2
-          ? "HALF-TIME"
+          ? "HT"
           : quarterStep === 3
             ? "3QT"
             : "FULL-TIME";
@@ -387,6 +396,9 @@ export function QuarterMatchSimulator({
   const isDraw = currentMatch.outcome === "draw";
   const nextMatchName = hasNextMatch ? adjustedMatches[matchIdx + 1]?.name : "";
   const selectedHtMove = htMoves[matchIdx] || "";
+  const hasLineups = Boolean(
+    currentMatch.userLineup?.length > 0 || currentMatch.oppLineup?.length > 0
+  );
 
   const formatDelta = (d) => {
     const n = Number(d) || 0;
@@ -396,7 +408,7 @@ export function QuarterMatchSimulator({
   };
 
   return (
-    <div className="qsim-card">
+    <div className="qsim-card is-broadcast">
       {/* Multi-Match Stage Selector */}
       {totalMatches > 1 && (
         <div className="qsim-stage-strip">
@@ -427,27 +439,52 @@ export function QuarterMatchSimulator({
         </div>
       )}
 
-      {/* Match Header, Live AFL Scoreboard & Scoreworm */}
-      <div className="qsim-board">
-        <div className="qsim-board-meta">
-          <span className="qsim-stage-name">
-            {currentMatch.name || "Matchday Sim"}
-          </span>
-          <span className={`qsim-clock-pill ${isAtFullTime ? "is-ft" : ""}`}>
-            {stageLabel}
-          </span>
+      {/* #4 — AFL Broadcast TV Scorebug */}
+      <div className="qsim-board is-scorebug">
+        <div className="qsim-bug-topbar">
+          <div className="qsim-bug-left">
+            <span className={`qsim-live-dot ${isAtFullTime ? "is-ft" : ""}`} />
+            <span className="qsim-stage-name">
+              {currentMatch.name || "Matchday Broadcast"}
+            </span>
+            {gpMeta && (
+              <span className="qsim-gp-chip">
+                {gpMeta.icon} {gpMeta.label}
+              </span>
+            )}
+          </div>
+          <div className="qsim-bug-right">
+            <div className="qsim-q-pips" aria-label="Quarter progress">
+              {[1, 2, 3, 4].map((q) => (
+                <span
+                  key={q}
+                  className={`qsim-q-pip ${
+                    quarterStep >= q ? "is-done" : ""
+                  } ${quarterStep === q && !isAtFullTime ? "is-now" : ""}`}
+                >
+                  {q === 4 ? "FT" : `Q${q}`}
+                </span>
+              ))}
+            </div>
+            <span className={`qsim-clock-pill ${isAtFullTime ? "is-ft" : ""}`}>
+              {stageLabel}
+            </span>
+          </div>
         </div>
 
-        <div className="qsim-scoreboard-row">
-          <div className="qsim-team-col">
-            <div className="qsim-team-name">
-              {currentMatch.userLabel || "Your Squad"}
-            </div>
-            {Number.isFinite(Number(currentMatch.userAvgOvr)) && (
-              <div className="qsim-team-ovr">
-                Eff OVR {currentMatch.userAvgOvr}
+        <div className="qsim-scoreboard-row is-bug">
+          <div className="qsim-team-col is-user">
+            <span className="qsim-team-sash is-user-sash" aria-hidden="true" />
+            <div className="qsim-team-meta">
+              <div className="qsim-team-name">
+                {currentMatch.userLabel || "Your Squad"}
               </div>
-            )}
+              {Number.isFinite(Number(currentMatch.userAvgOvr)) && (
+                <div className="qsim-team-ovr">
+                  Eff {currentMatch.userAvgOvr}
+                </div>
+              )}
+            </div>
             <div className="qsim-score-big">{liveUserDisplay}</div>
           </div>
 
@@ -466,22 +503,27 @@ export function QuarterMatchSimulator({
           </div>
 
           <div className="qsim-team-col is-opp">
-            <div className="qsim-team-name">
-              {oppSwatch && (
-                <span
-                  className="b22-sim-opp-dot"
-                  style={{
-                    background: `linear-gradient(135deg, ${oppSwatch.primary}, ${oppSwatch.accent})`,
-                  }}
-                />
-              )}
-              {currentMatch.oppName || `${currentMatch.oppClub || "AFL"} AI`}
-            </div>
-            {Number.isFinite(Number(currentMatch.oppAvgOvr)) && (
-              <div className="qsim-team-ovr">
-                Eff OVR {currentMatch.oppAvgOvr}
+            <span
+              className="qsim-team-sash"
+              aria-hidden="true"
+              style={
+                oppSwatch
+                  ? {
+                      background: `linear-gradient(180deg, ${oppSwatch.primary}, ${oppSwatch.accent || oppSwatch.primary})`,
+                    }
+                  : undefined
+              }
+            />
+            <div className="qsim-team-meta">
+              <div className="qsim-team-name">
+                {currentMatch.oppName || `${currentMatch.oppClub || "AFL"} AI`}
               </div>
-            )}
+              {Number.isFinite(Number(currentMatch.oppAvgOvr)) && (
+                <div className="qsim-team-ovr">
+                  Eff {currentMatch.oppAvgOvr}
+                </div>
+              )}
+            </div>
             <div className="qsim-score-big">{liveOppDisplay}</div>
           </div>
         </div>
@@ -507,7 +549,7 @@ export function QuarterMatchSimulator({
                     <strong>{q.userDisplay}</strong>
                     <small>{q.oppDisplay}</small>
                     <span className="qsim-q-term">
-                      Term: {q.qUserDisplay} – {q.qOppDisplay}
+                      {q.qUserDisplay} – {q.qOppDisplay}
                     </span>
                   </>
                 ) : (
@@ -591,10 +633,10 @@ export function QuarterMatchSimulator({
                 }}
               >
                 {quarterStep === 0
-                  ? "🏉 Bounce Ball (Play Q1)"
+                  ? "🏉 Bounce Ball (Q1)"
                   : quarterStep === 3
-                    ? "▶ Play Final Quarter (Q4)"
-                    : `▶ Play Next Quarter (Q${quarterStep + 1})`}
+                    ? "▶ Final Quarter (Q4)"
+                    : `▶ Next Quarter (Q${quarterStep + 1})`}
               </button>
             ) : hasNextMatch ? (
               <button
@@ -605,7 +647,7 @@ export function QuarterMatchSimulator({
                   advanceOneStep();
                 }}
               >
-                ▶ Play Next Game ({nextMatchName})
+                ▶ Next Game ({nextMatchName})
               </button>
             ) : null}
 
@@ -617,7 +659,7 @@ export function QuarterMatchSimulator({
                 setAutoProgress((v) => !v);
               }}
             >
-              {autoProgress ? "⏸ Pause Auto-Progress" : "⚡ Auto-Progress"}
+              {autoProgress ? "⏸ Pause" : "⚡ Auto-Progress"}
             </button>
           </>
         ) : (
@@ -632,13 +674,27 @@ export function QuarterMatchSimulator({
               setHtMoves({});
             }}
           >
-            🔁 Watch Replay Quarter-by-Quarter
+            🔁 Replay Quarter-by-Quarter
+          </button>
+        )}
+
+        {hasLineups && (
+          <button
+            type="button"
+            className={`btn btn-sm ${showLineups ? "btn-p" : ""}`}
+            onClick={() => {
+              hapticTap(5);
+              playUiClick();
+              setShowLineups((v) => !v);
+            }}
+          >
+            {showLineups ? "▲ Hide Lineups" : "📋 Match Lineups"}
           </button>
         )}
       </div>
 
-      {/* Side-by-Side Lineups */}
-      {(currentMatch.userLineup?.length > 0 || currentMatch.oppLineup?.length > 0) && (
+      {/* Collapsible Side-by-Side Lineups */}
+      {hasLineups && showLineups && (
         <div className="qsim-lineups-grid">
           {currentMatch.userLineup?.length > 0 && (
             <div className="qsim-lineup-col">

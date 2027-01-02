@@ -4,6 +4,7 @@ import {
   BEST22_FIELD_LINES as FIELD_LINES,
   BEST22_INTERCHANGE_SLOTS as INTERCHANGE_SLOTS,
   calcBest22PosDelta,
+  CLUB_STATE,
   evaluateBest22Ratings,
   getPlayerCareerRole,
   normBasePos as normalisePos,
@@ -18,6 +19,7 @@ import {
   playClashVictory,
   playSquadSlot,
 } from "../../lib/cardsSoundEngine.js";
+import { MiniGuernseyIcon } from "./MiniGuernseyCard.jsx";
 import { QuarterMatchSimulator } from "./QuarterMatchSimulator.jsx";
 
 function getStorageKey(playerId) {
@@ -178,6 +180,8 @@ export default function Best22SquadView({
   const [pickingSlot, setPickingSlot] = useState(null);
   const [pickerSearch, setPickerSearch] = useState("");
   const [showAllPositions, setShowAllPositions] = useState(false);
+  const [hoveredSlotId, setHoveredSlotId] = useState("");
+  const [scoutExpanded, setScoutExpanded] = useState(false);
 
   // Per-Player Live Effective OVR Ratings (replaces standalone Team Chemistry marker)
   const ratings = useMemo(() => {
@@ -365,9 +369,58 @@ export default function Best22SquadView({
     }
   };
 
+  // #6 — Live Chemistry Link Map when hovering/focusing a filled slot on the oval
+  const linkedSlotMap = useMemo(() => {
+    const map = {};
+    if (!hoveredSlotId || !ratings.bySlot[hoveredSlotId]) return map;
+    const focus = ratings.bySlot[hoveredSlotId];
+    const focusClub = String(focus.player?.club || "").toUpperCase();
+    const focusState = CLUB_STATE[focusClub] || "";
+    const focusLine = focus.slot?.lineIdx;
+    for (const [sid, entry] of Object.entries(ratings.bySlot)) {
+      if (sid === hoveredSlotId) continue;
+      const c = String(entry.player?.club || "").toUpperCase();
+      const s = CLUB_STATE[c] || "";
+      const sameLine = focusLine != null && entry.slot?.lineIdx === focusLine;
+      const adjLine =
+        focusLine != null &&
+        entry.slot?.lineIdx != null &&
+        Math.abs(entry.slot.lineIdx - focusLine) === 1;
+      if (focusClub && c === focusClub && (sameLine || adjLine)) {
+        map[sid] = "club";
+      } else if (focusState && s === focusState && sameLine) {
+        map[sid] = "state";
+      }
+    }
+    return map;
+  }, [hoveredSlotId, ratings.bySlot]);
+
   const pickerCandidates = useMemo(() => {
     if (!pickingSlot) return [];
     const q = pickerSearch.trim().toLowerCase();
+    const targetLineIdx = pickingSlot.lineIdx;
+
+    // Collect clubs & states currently on the same or adjacent line (excluding pickingSlot)
+    const sameLineClubs = new Set();
+    const adjLineClubs = new Set();
+    const sameLineStates = new Set();
+    if (targetLineIdx != null) {
+      for (const [sid, entry] of Object.entries(ratings.bySlot)) {
+        if (sid === pickingSlot.id) continue;
+        const c = String(entry.player?.club || "").toUpperCase();
+        const st = CLUB_STATE[c] || "";
+        if (entry.slot?.lineIdx === targetLineIdx) {
+          if (c) sameLineClubs.add(c);
+          if (st) sameLineStates.add(st);
+        } else if (
+          entry.slot?.lineIdx != null &&
+          Math.abs(entry.slot.lineIdx - targetLineIdx) === 1
+        ) {
+          if (c) adjLineClubs.add(c);
+        }
+      }
+    }
+
     return ownedPlayers
       .filter((p) => {
         if (
@@ -389,14 +442,30 @@ export default function Best22SquadView({
           pickingSlot,
           getPlayerCareerRole(p.name)
         );
-        return { ...p, previewPosDelta };
+        const c = String(p.club || "").toUpperCase();
+        const st = CLUB_STATE[c] || "";
+        const previewClubDelta =
+          sameLineClubs.has(c) ? 1 : adjLineClubs.has(c) ? 1 : 0;
+        const previewStateDelta = sameLineStates.has(st) ? 1 : 0;
+        const previewFoilDelta =
+          p.variant === "gold_holo" ? 4 : p.variant === "silver_foil" ? 2 : 0;
+        const previewNetDelta =
+          previewPosDelta + previewClubDelta + previewStateDelta + previewFoilDelta;
+        return {
+          ...p,
+          previewPosDelta,
+          previewClubDelta,
+          previewStateDelta,
+          previewNetDelta,
+          previewEffOvr: Math.max(40, p.ovr + previewNetDelta),
+        };
       })
       .sort(
         (a, b) =>
-          b.ovr + b.previewPosDelta - (a.ovr + a.previewPosDelta) ||
+          b.previewEffOvr - a.previewEffOvr ||
           b.ovr - a.ovr
       );
-  }, [pickingSlot, ownedPlayers, pickerSearch, showAllPositions]);
+  }, [pickingSlot, ownedPlayers, pickerSearch, showAllPositions, ratings.bySlot]);
 
   const renderSlotTile = (slot, isBench = false) => {
     const rated = ratings.bySlot[slot.id] || null;
@@ -413,6 +482,8 @@ export default function Best22SquadView({
 
     const delta = rated?.totalDelta || 0;
     const deltaLabel = delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : "";
+    const isChemFocus = hoveredSlotId === slot.id;
+    const chemLinkType = linkedSlotMap[slot.id] || "";
 
     const breakdownParts = [];
     if (rated) {
@@ -433,7 +504,21 @@ export default function Best22SquadView({
         type="button"
         className={`b22-slot ${p ? "is-filled" : "is-empty"} ${
           isBench ? "is-bench" : ""
-        } ${variantCls} ${rated && rated.posDelta <= -10 ? "is-oop-severe" : ""}`}
+        } ${variantCls} ${rated && rated.posDelta <= -10 ? "is-oop-severe" : ""} ${
+          isChemFocus ? "is-chem-focus" : ""
+        } ${chemLinkType ? `is-chem-linked is-link-${chemLinkType}` : ""}`}
+        onMouseEnter={() => {
+          if (p) setHoveredSlotId(slot.id);
+        }}
+        onMouseLeave={() => {
+          if (hoveredSlotId === slot.id) setHoveredSlotId("");
+        }}
+        onFocus={() => {
+          if (p) setHoveredSlotId(slot.id);
+        }}
+        onBlur={() => {
+          if (hoveredSlotId === slot.id) setHoveredSlotId("");
+        }}
         onClick={() => {
           hapticTap(5);
           setShowAllPositions(slot.pos === "ANY");
@@ -447,6 +532,14 @@ export default function Best22SquadView({
         }
       >
         <span className="b22-slot-pos">{slot.code}</span>
+        {chemLinkType && (
+          <span
+            className={`b22-chem-link-dot is-${chemLinkType}`}
+            title={chemLinkType === "club" ? "Same Club Link" : "Same State Link"}
+          >
+            🔗
+          </span>
+        )}
         {isCaptain && (
           <span className="b22-leader-badge is-cap" title="Team Captain (+2 OVR)">
             C
@@ -714,17 +807,13 @@ export default function Best22SquadView({
         </div>
       )}
 
-      {/* #11 — Daily Historical Best 22 Matchday Sim Bar (2000–2025 AFL Clubs) */}
+      {/* #5 — Compact Daily Historical Matchday Strip + Collapsible Scouting */}
       {simPreview && (
-        <div className="b22-sim-card">
+        <div className="b22-sim-card is-compact">
           <div className="b22-sim-top">
             <div className="b22-sim-info">
-              <div className="b22-sim-kicker">
-                🏟️ DAILY HISTORICAL MATCHDAY SIM · 2000–2025 BEST 22 · 1 PER DAY
-              </div>
               <div className="b22-sim-matchup">
-                <span>Your Best 22</span>
-                <span className="b22-sim-vs">vs</span>
+                <span className="b22-sim-tag">DAILY SIM</span>
                 {oppSwatch && (
                   <span
                     className="b22-sim-opp-dot"
@@ -734,45 +823,53 @@ export default function Best22SquadView({
                   />
                 )}
                 <strong>
+                  vs{" "}
                   {simPreview.opponent?.title ||
                     `${simPreview.opponent?.club || "AFL"} Historical Best 22`}
                 </strong>
-                {simPreview.opponent?.blurb && (
-                  <span className="b22-hist-era-pill">
-                    {simPreview.opponent.blurb}
+                <small className="b22-sim-ovr-pill">
+                  Avg {simPreview.opponent?.avgOvr} OVR
+                </small>
+                {simResult && !simJustPlayed && (
+                  <span
+                    className={`b22-sim-res-pill is-${simResult.outcome || "loss"}`}
+                  >
+                    {simResult.outcome === "win"
+                      ? "W"
+                      : simResult.outcome === "draw"
+                        ? "D"
+                        : "L"}{" "}
+                    {simResult.userDisplay} – {simResult.oppDisplay}
                   </span>
                 )}
-                <small>(Avg {simPreview.opponent?.avgOvr} OVR)</small>
               </div>
-              {Array.isArray(simPreview.opponent?.topStars) &&
-                simPreview.opponent.topStars.length > 0 && (
-                  <div className="b22-hist-stars-row">
-                    <span>⭐ Legends:</span>
-                    {simPreview.opponent.topStars.slice(0, 6).map((s) => (
-                      <span key={s.id || s.name} className="b22-hist-star-chip">
-                        {s.name} <strong>({s.ovr})</strong>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              <div className="b22-sim-sub">
-                {simResult && !simJustPlayed
-                  ? `Final: You ${simResult.userDisplay} vs ${simResult.opponentTitle || simResult.opponentClub} ${simResult.oppDisplay} · +${simResult.tokensEarned} 🪙${simResult.bonusPackGranted ? " + 1 Small Pack" : ""}`
-                  : ownedPlayers.length < (simPreview.minSquad || 18)
-                    ? `Collect ${simPreview.minSquad || 18} cards to play (${ownedPlayers.length}/${simPreview.minSquad || 18})`
-                    : "Win: +15 🪙 + Small Standard Pack · Draw: +15 🪙 · Loss: +10 🪙 · New club tomorrow!"}
-              </div>
+              {ownedPlayers.length < (simPreview.minSquad || 18) && !simResult && (
+                <div className="b22-sim-sub">
+                  Collect {simPreview.minSquad || 18} cards to enter ({ownedPlayers.length}/
+                  {simPreview.minSquad || 18})
+                </div>
+              )}
             </div>
 
             <div className="b22-sim-ctas">
+              <button
+                type="button"
+                className={`btn btn-sm ${scoutExpanded ? "btn-p" : ""}`}
+                onClick={() => {
+                  hapticTap(5);
+                  setScoutExpanded((v) => !v);
+                }}
+              >
+                {scoutExpanded ? "▲ Scout" : "👀 Scout 22"}
+              </button>
               {simResult ? (
                 <>
                   <button
                     type="button"
-                    className="btn btn-sm"
+                    className="btn btn-sm btn-p"
                     onClick={() => setSimExpanded((v) => !v)}
                   >
-                    {simExpanded ? "Hide Match Sim" : "Open Match Sim"}
+                    {simExpanded ? "Hide Sim" : "📺 Broadcast"}
                   </button>
                   {simResult.bonusPackGranted && onOpenPacks && (
                     <button
@@ -780,7 +877,7 @@ export default function Best22SquadView({
                       className="btn btn-sm btn-p"
                       onClick={onOpenPacks}
                     >
-                      🃏 Open Pack
+                      🃏 Pack
                     </button>
                   )}
                 </>
@@ -791,11 +888,37 @@ export default function Best22SquadView({
                   disabled={!canSim || simBusy}
                   onClick={handleRunWeeklySim}
                 >
-                  {simBusy ? "Loading Match..." : "🏉 Enter Daily Match Sim"}
+                  {simBusy ? "Loading…" : "🏉 Kick Off Sim"}
                 </button>
               )}
             </div>
           </div>
+
+          {scoutExpanded && (
+            <div className="b22-scout-drawer">
+              <div className="b22-scout-meta">
+                {simPreview.opponent?.blurb && (
+                  <span className="b22-hist-era-pill">
+                    {simPreview.opponent.blurb}
+                  </span>
+                )}
+                <span className="sub" style={{ fontSize: 11.5 }}>
+                  Win: +15 🪙 + Small Pack · Draw: +15 🪙 · Loss: +10 🪙 · New club tomorrow
+                </span>
+              </div>
+              {Array.isArray(simPreview.opponent?.topStars) &&
+                simPreview.opponent.topStars.length > 0 && (
+                  <div className="b22-hist-stars-row">
+                    <span>⭐ Key Legends:</span>
+                    {simPreview.opponent.topStars.slice(0, 6).map((s) => (
+                      <span key={s.id || s.name} className="b22-hist-star-chip">
+                        {s.name} <strong>({s.ovr})</strong>
+                      </span>
+                    ))}
+                  </div>
+                )}
+            </div>
+          )}
 
           {simResult && simExpanded && (
             <div style={{ marginTop: 10 }}>
@@ -998,12 +1121,15 @@ export default function Best22SquadView({
                 </div>
               ) : (
                 pickerCandidates.slice(0, 120).map((p) => {
-                  const swatch = getClubSwatch(p.club);
                   const assignedSlotId = slotByPlayerId.get(p.id);
                   const isHere = assignedSlotId === pickingSlot.id;
                   const assignedSlotCode = assignedSlotId
                     ? ALL_SLOTS.find((s) => s.id === assignedSlotId)?.code
                     : null;
+                  const fitTags = [];
+                  if (p.previewClubDelta > 0) fitTags.push(`+${p.previewClubDelta} Club`);
+                  if (p.previewStateDelta > 0) fitTags.push(`+${p.previewStateDelta} State`);
+                  if (p.previewPosDelta < 0) fitTags.push(`${p.previewPosDelta} Pos`);
                   return (
                     <button
                       key={p.id}
@@ -1013,17 +1139,18 @@ export default function Best22SquadView({
                       }`}
                       onClick={() => handleAssignPlayer(pickingSlot.id, p.id)}
                     >
-                      <span
-                        className="b22-picker-swatch"
-                        style={{
-                          background: `linear-gradient(135deg, ${swatch.primary}, ${swatch.accent})`,
-                        }}
-                      />
+                      <MiniGuernseyIcon club={p.club} guernsey={p.guernsey} size={30} />
                       <span className="b22-picker-ovr">
-                        {p.ovr}
-                        {p.previewPosDelta < 0 && (
-                          <small className="b22-picker-pen">
-                            {p.previewPosDelta}
+                        {p.previewEffOvr}
+                        {p.previewNetDelta !== 0 && (
+                          <small
+                            className={`b22-picker-delta ${
+                              p.previewNetDelta > 0 ? "is-pos" : "is-neg"
+                            }`}
+                          >
+                            {p.previewNetDelta > 0
+                              ? `+${p.previewNetDelta}`
+                              : p.previewNetDelta}
                           </small>
                         )}
                       </span>
@@ -1037,7 +1164,12 @@ export default function Best22SquadView({
                               : ""}
                         </strong>
                         <span className="sub">
-                          {p.club} · #{p.guernsey} · {p.posNorm}
+                          {p.club} · {p.posNorm} · Base {p.ovr}
+                          {fitTags.length > 0 && (
+                            <span className="b22-picker-fit-tags">
+                              {" "}· {fitTags.join(" · ")}
+                            </span>
+                          )}
                         </span>
                       </span>
                       <span className="b22-picker-action">

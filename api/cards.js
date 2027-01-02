@@ -32,12 +32,14 @@ import {
   getMelbourneDateKey,
 } from "./_cardsProgression.js";
 import {
+  DRAFT_GAUNTLET_LEDGER_VERSION,
   claimClubMasterOnProfile,
   claimSetChallengeOnProfile,
   evaluateSetChallenges,
   getBest22SimPreview,
   getDailyClashOpponent,
   getDraftGauntletBoard,
+  getMelbourneWeekKey,
   openLuckyDipOnProfile,
   pickLuckyDipOnProfile,
   playBest22SimOnProfile,
@@ -697,9 +699,15 @@ async function handleSummary(req, res, body) {
 
     const rosterIndex = loadRosterIndex();
     const todayKey = getMelbourneDateKey();
+    const weekKey = getMelbourneWeekKey(todayKey);
     const setChallenges = evaluateSetChallenges(profile, rosterIndex);
     const clubMasters = profile.grantLedger?.clubMasters || {};
     const dailyClashToday = profile.grantLedger?.dailyClash?.[todayKey] || null;
+    const best22SimToday = profile.grantLedger?.best22Sim?.[todayKey] || null;
+    const draftGauntletThisWeek =
+      profile.grantLedger?.draftGauntlet?.[
+        `${weekKey}:${DRAFT_GAUNTLET_LEDGER_VERSION}`
+      ] || null;
     const dailyClashOpponent = getDailyClashOpponent(todayKey, rosterIndex);
     const pendingLuckyDip = profile.pendingLuckyDip
       ? {
@@ -730,6 +738,8 @@ async function handleSummary(req, res, body) {
       setChallenges,
       clubMasters,
       dailyClashToday,
+      best22SimToday,
+      draftGauntletThisWeek,
       dailyClashOpponent,
       pendingLuckyDip,
       collectorLeaderboard,
@@ -864,6 +874,7 @@ async function handleDailyClash(req, res, body) {
     );
     const outcome = playDailyClashOnProfile(profile, {
       cardIds: body?.cardIds,
+      captainIndex: body?.captainIndex,
       dateKey,
     });
     const saved = await saveCardProfileAtomic(
@@ -1109,6 +1120,7 @@ async function handleDraftGauntlet(req, res, body) {
     const outcome = playDraftGauntletOnProfile(profile, {
       assignments: Array.isArray(body?.assignments) ? body.assignments : null,
       pickIds: Array.isArray(body?.pickIds) ? body.pickIds : [],
+      gameplan: body?.gameplan ? String(body.gameplan) : "",
       practice: isPractice,
       practiceSeed,
     });

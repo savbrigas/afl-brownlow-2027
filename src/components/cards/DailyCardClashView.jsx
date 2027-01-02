@@ -11,6 +11,7 @@ import {
 } from "../../lib/cardsSoundEngine";
 import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
+import { MiniGuernseyCard, MiniGuernseyIcon } from "./MiniGuernseyCard";
 import "./cards.css";
 
 const ROSTER_PLAYERS = Array.isArray(roster2027?.players)
@@ -24,6 +25,8 @@ const CLASH_SLOTS = [
   { idx: 3, pos: "FWD", label: "Forward" },
   { idx: 4, pos: "RUC", label: "Ruck" },
 ];
+
+const CAPTAIN_BONUS = 4;
 
 function normPos(pos) {
   const p = String(pos || "MID").trim().toUpperCase();
@@ -115,6 +118,9 @@ export function DailyCardClashView({
   }, [ownedPlayers]);
 
   const [lineup, setLineup] = useState([null, null, null, null, null]);
+  // #7 — Tactical Captain (+4 PWR) + 1-tap Slot Swap
+  const [captainIdx, setCaptainIdx] = useState(0);
+  const [swapFromIdx, setSwapFromIdx] = useState(null);
   const [pickingSlotIdx, setPickingSlotIdx] = useState(null);
   const [search, setSearch] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -134,7 +140,6 @@ export function DailyCardClashView({
 
   const usedSet = useMemo(() => new Set(lineup.filter(Boolean)), [lineup]);
 
-  // Live club synergy counts for the currently selected 5-card lineup
   const clubCounts = useMemo(() => {
     const counts = {};
     for (const cid of lineup) {
@@ -168,7 +173,6 @@ export function DailyCardClashView({
     const picked = [null, null, null, null, null];
     const used = new Set();
 
-    // Score each candidate for each slot using today's Club Boost + Twist + Foil + Position Match
     for (const slot of CLASH_SLOTS) {
       let best = null;
       let bestScore = -1;
@@ -186,7 +190,33 @@ export function DailyCardClashView({
         used.add(best.id);
       }
     }
+
+    // Smart Captain default: place +4 PWR on the tightest losing/drawn matchup that it flips into a win!
+    let bestCapIdx = 0;
+    if (Array.isArray(opponent?.lineup) && opponent.lineup.length === 5) {
+      const cCounts = {};
+      picked.forEach((cid) => {
+        const card = cid ? ownedById.get(cid) : null;
+        if (card?.club) cCounts[card.club] = (cCounts[card.club] || 0) + 1;
+      });
+      let bestSwingGap = -999;
+      CLASH_SLOTS.forEach((slot) => {
+        const card = picked[slot.idx] ? ownedById.get(picked[slot.idx]) : null;
+        const opp = opponent.lineup[slot.idx];
+        if (!card || !opp) return;
+        const posPts = card.posNorm === slot.pos ? posMatchPts : 0;
+        const syn = (cCounts[card.club] || 1) >= 3 ? 4 : (cCounts[card.club] || 1) >= 2 ? 2 : 0;
+        const rawGap = card.basePower + posPts + syn + collectorBonus - opp.power;
+        if (rawGap <= 0 && rawGap + CAPTAIN_BONUS > 0 && rawGap > bestSwingGap) {
+          bestSwingGap = rawGap;
+          bestCapIdx = slot.idx;
+        }
+      });
+    }
+
     setLineup(picked);
+    setCaptainIdx(bestCapIdx);
+    setSwapFromIdx(null);
   };
 
   const handleSelectCard = (slotIdx, cardId) => {
@@ -202,16 +232,46 @@ export function DailyCardClashView({
       return next;
     });
     setPickingSlotIdx(null);
+    setSwapFromIdx(null);
     setSearch("");
+  };
+
+  const handleSwapClick = (slotIdx, e) => {
+    e?.stopPropagation?.();
+    hapticTap(6);
+    playUiClick();
+    if (swapFromIdx == null) {
+      setSwapFromIdx(slotIdx);
+      return;
+    }
+    if (swapFromIdx === slotIdx) {
+      setSwapFromIdx(null);
+      return;
+    }
+    playSquadSlot();
+    setLineup((prev) => {
+      const next = [...prev];
+      const tmp = next[swapFromIdx];
+      next[swapFromIdx] = next[slotIdx];
+      next[slotIdx] = tmp;
+      return next;
+    });
+    setSwapFromIdx(null);
   };
 
   const handleClash = async () => {
     if (submitting || lineup.some((id) => !id)) return;
     setSubmitting(true);
     setError("");
+    setSwapFromIdx(null);
     hapticTap([10, 18, 12]);
     try {
-      const res = await playDailyCardClash(playerId, lineup, opponent?.dateKey || "");
+      const res = await playDailyCardClash(
+        playerId,
+        lineup,
+        opponent?.dateKey || "",
+        captainIdx
+      );
       setBattleResult(res);
       setRevealedRounds(0);
       for (const t of timersRef.current) window.clearTimeout(t);
@@ -222,7 +282,7 @@ export function DailyCardClashView({
           setRevealedRounds(idx + 1);
           playClashRound(rd.outcome);
           hapticTap(rd.outcome === "win" ? 10 : 5);
-        }, (idx + 1) * 340);
+        }, (idx + 1) * 320);
         timersRef.current.push(tid);
       });
 
@@ -235,7 +295,7 @@ export function DailyCardClashView({
           if (res.wonMatch) fireConfetti();
         }
         onClashComplete?.(res);
-      }, 5 * 340 + 220);
+      }, 5 * 320 + 220);
       timersRef.current.push(finalTid);
     } catch (err) {
       playErrorBuzz();
@@ -267,18 +327,18 @@ export function DailyCardClashView({
 
   return (
     <div className="clash-wrap">
-      <div className="clash-header-card">
-        <div>
-          <div className="arc-kicker">DAILY MINI-GAME · 1 PER DAY</div>
-          <h3 style={{ margin: "2px 0 4px", fontSize: 18, fontWeight: 900 }}>
-            ⚔️ 5-Card Clash vs {opponent?.rivalName || "AFL Rivals"}
-          </h3>
-          <div className="sub" style={{ fontSize: 12.5 }}>
-            Earn up to <strong>125 🪙 Draft Tokens</strong> + a{" "}
-            <strong>Bonus Pack for a 5–0 Clean Sweep</strong>!
-          </div>
+      {/* #2 — Sleek Single-Bar Header */}
+      <div className="mg-slim-header">
+        <div className="mg-slim-title-block">
+          <strong className="mg-slim-title">
+            ⚔️ 5-Card Clash{" "}
+            <span className="mg-slim-vs">vs {opponent?.rivalName || "AFL Rivals"}</span>
+          </strong>
+          <span className="mg-slim-meta">
+            1/Day · Up to 125 🪙 + Sweep Pack · Pick 1 Captain (+{CAPTAIN_BONUS} PWR)
+          </span>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <div className="mg-slim-actions">
           <button
             type="button"
             className={`btn btn-sm ${showGuide ? "btn-p" : ""}`}
@@ -286,8 +346,9 @@ export function DailyCardClashView({
               hapticTap(5);
               setShowGuide((v) => !v);
             }}
+            title="Rules, Boosts & Rewards"
           >
-            ⓘ Rules &amp; Boosts
+            ? Rules
           </button>
           {!showCompletedBanner && !battleResult && (
             <>
@@ -297,7 +358,7 @@ export function DailyCardClashView({
                 onClick={handleAutoPick}
                 disabled={ownedPlayers.length < 5}
               >
-                ⚡ Auto-Pick Best 5
+                ⚡ Auto-Pick
               </button>
               <button
                 type="button"
@@ -315,7 +376,7 @@ export function DailyCardClashView({
       {showGuide && (
         <div className="chem-guide-box">
           <div className="chem-guide-head">
-            <strong>ⓘ Daily 5-Card Clash · Power &amp; Chemistry Guide</strong>
+            <strong>ⓘ Daily 5-Card Clash · Rules &amp; Boosts</strong>
             <button
               type="button"
               className="btn btn-sm"
@@ -325,17 +386,17 @@ export function DailyCardClashView({
             </button>
           </div>
           <p className="chem-guide-intro">
-            Each card duels 1-on-1 in its positional slot (DEF, MID, MID, FWD, RUC). Higher Power wins the round!
+            Each card duels 1-on-1 in its slot (DEF, MID, MID, FWD, RUC). Assign your{" "}
+            <strong>👑 Captain (+{CAPTAIN_BONUS} PWR)</strong> and swap slots to flip tight matchups!
           </p>
           <div className="chem-guide-grid">
             <div className="chem-guide-item">
               <strong className="is-pos">Per-Card Power Modifiers</strong>
               <ul>
-                <li>Position Match: <strong>+2 PWR</strong> (or <strong>+5</strong> during Tactical Lock twist)</li>
-                <li>Daily Club Boost: <strong>+6 PWR</strong> for featured club players</li>
-                <li>Club Synergy: <strong>+2 PWR</strong> each (2 same club) · <strong>+4 PWR</strong> each (3+ same club)</li>
-                <li>Foil &amp; Holo: <strong>+2</strong> Silver Foil / <strong>+4</strong> Gold Holo (boosted in Foil Frenzy)</li>
-                <li>Collector Mastery: <strong>+1 PWR</strong> to all 5 cards per 50 owned (max <strong>+5</strong>)</li>
+                <li><strong>👑 Tactical Captain</strong>: <strong>+{CAPTAIN_BONUS} PWR</strong> to 1 chosen card</li>
+                <li>Position Match: <strong>+2 PWR</strong> (<strong>+5</strong> in Tactical Lock)</li>
+                <li>Daily Club Boost: <strong>+6 PWR</strong> · Same-Club Synergy: <strong>+2 / +4</strong></li>
+                <li>Foil &amp; Holo: <strong>+2 / +4</strong> · Collector Mastery: <strong>+1 per 50 cards (max +5)</strong></li>
               </ul>
             </div>
             <div className="chem-guide-item">
@@ -350,46 +411,40 @@ export function DailyCardClashView({
         </div>
       )}
 
-      {/* Daily Modifiers & Collector Depth Strip */}
+      {/* Compact Today's Conditions Ribbon */}
       {modifiers && (
-        <div className="clash-mods-strip">
+        <div className="mg-cond-ribbon">
           {boostedSwatch && (
             <span
-              className="clash-mod-pill is-club"
+              className="mg-cond-chip"
               style={{
                 borderColor: boostedSwatch.primary,
-                background: `color-mix(in srgb, ${boostedSwatch.primary} 16%, transparent)`,
+                background: `color-mix(in srgb, ${boostedSwatch.primary} 14%, transparent)`,
               }}
             >
               <span
                 className="binder-club-dot"
                 style={{ background: boostedSwatch.primary }}
               />
-              <strong>Today&apos;s Club Boost:</strong> {boostedSwatch.name} +{boostedClubBonus} PWR
+              <strong>{boostedSwatch.name}</strong> +{boostedClubBonus}
             </span>
           )}
           {twist && (
-            <span className="clash-mod-pill is-twist">
+            <span className="mg-cond-chip is-twist">
               {twist.icon} <strong>{twist.title}:</strong> {twist.desc}
             </span>
           )}
           <span
-            className="clash-mod-pill is-mastery"
+            className="mg-cond-chip"
             title="Every 50 unique 2027 cards owned grants +1 PWR to your entire squad (up to +5 PWR)"
           >
-            📚 <strong>Collector Mastery:</strong> +{collectorBonus} PWR ({ownedPlayers.length} cards)
+            📚 Mastery <strong>+{collectorBonus}</strong>
           </span>
-          {activeSynergies.length > 0 ? (
-            activeSynergies.map((syn) => (
-              <span key={syn.club} className="clash-mod-pill is-synergy">
-                🔗 <strong>{syn.name} Synergy ({syn.cnt}):</strong> +{syn.bonus} PWR each
-              </span>
-            ))
-          ) : (
-            <span className="clash-mod-pill is-hint">
-              🔗 Tip: Stack 2+ same-club cards for +2/+4 Synergy PWR
+          {activeSynergies.map((syn) => (
+            <span key={syn.club} className="mg-cond-chip is-syn">
+              🔗 {syn.name} ({syn.cnt}) <strong>+{syn.bonus}</strong>
             </span>
-          )}
+          ))}
         </div>
       )}
 
@@ -432,30 +487,36 @@ export function DailyCardClashView({
           </div>
         </div>
       ) : battleResult ? (
+        /* #8 — Broadcast Head-to-Head Duel Arena with Mini-Guernsey Cards & Tug-of-War Power Bar */
         <div className="clash-results-wrap">
-          <div className="clash-rounds-grid">
+          <div className="clash-arena-grid">
             {(battleResult.rounds || []).map((rd, idx) => {
               const isRevealed = idx < revealedRounds;
-              const uSwatch = getClubSwatch(rd.userCard.club);
-              const oSwatch = getClubSwatch(rd.opponentCard.club);
+              const uPwr = Number(rd.userCard.power) || 0;
+              const oPwr = Number(rd.opponentCard.power) || 0;
+              const diff = uPwr - oPwr;
+              // Tug-of-war percentage (clamped 16%..84% so both sides remain legible)
+              const userPct = isRevealed
+                ? Math.max(16, Math.min(84, 50 + diff * 2.6))
+                : 50;
+
               const bonusTags = [];
+              if (rd.userCard.captainBonus > 0) bonusTags.push(`👑+${rd.userCard.captainBonus}`);
               if (rd.userCard.clubBoostBonus > 0) bonusTags.push(`+${rd.userCard.clubBoostBonus}Club`);
               if (rd.userCard.twistBonus > 0) bonusTags.push(`+${rd.userCard.twistBonus}Twist`);
               if (rd.userCard.synergyBonus > 0) bonusTags.push(`+${rd.userCard.synergyBonus}Syn`);
               if (rd.userCard.foilBonus > 0) bonusTags.push(`+${rd.userCard.foilBonus}✨`);
-              if (rd.userCard.posBonus > 0) bonusTags.push(`+${rd.userCard.posBonus}Pos`);
-              if (rd.userCard.collectorBonus > 0) bonusTags.push(`+${rd.userCard.collectorBonus}Col`);
 
               return (
                 <div
                   key={rd.round}
-                  className={`clash-round-card ${
+                  className={`clash-arena-card ${
                     isRevealed ? `is-revealed is-${rd.outcome}` : "is-pending"
                   }`}
                 >
                   <div className="clash-round-head">
                     <span>R{rd.round} · {rd.slotPos}</span>
-                    {isRevealed && (
+                    {isRevealed ? (
                       <span className={`clash-outcome-pill is-${rd.outcome}`}>
                         {rd.outcome === "win"
                           ? "WIN +15🪙"
@@ -463,44 +524,49 @@ export function DailyCardClashView({
                             ? "DRAW"
                             : "LOSS"}
                       </span>
+                    ) : (
+                      <span className="sub" style={{ fontSize: 10.5 }}>Clashing…</span>
                     )}
                   </div>
 
-                  <div className="clash-duel-row">
-                    <div className="clash-duel-side">
-                      <span
-                        className="clash-duel-bar"
-                        style={{ background: uSwatch.primary }}
-                      />
-                      <div className="clash-duel-name">
-                        {shortSurname(rd.userCard.name)}
-                      </div>
-                      <div className="clash-duel-power">
-                        {rd.userCard.power} PWR
-                      </div>
-                      <div className="clash-duel-sub">
-                        {rd.userCard.ovr}
-                        {bonusTags.length > 0 ? ` ${bonusTags.slice(0, 3).join(" ")}` : ""}
-                      </div>
+                  <div className="clash-arena-faceoff">
+                    <MiniGuernseyCard
+                      card={rd.userCard}
+                      ovrValue={uPwr}
+                      ovrSuffix="PWR"
+                      isCaptain={Boolean(rd.userCard.isCaptain)}
+                      subText={bonusTags.length > 0 ? bonusTags.slice(0, 2).join(" ") : `${rd.userCard.club} · ${rd.userCard.ovr}`}
+                      size="duel"
+                      dimmed={isRevealed && rd.outcome === "loss"}
+                    />
+                    <div className="clash-arena-vs">
+                      <span>VS</span>
+                      {isRevealed && (
+                        <small className={`clash-arena-diff is-${rd.outcome}`}>
+                          {diff > 0 ? `+${diff}` : diff < 0 ? `${diff}` : "0"}
+                        </small>
+                      )}
                     </div>
+                    <MiniGuernseyCard
+                      card={rd.opponentCard}
+                      ovrValue={oPwr}
+                      ovrSuffix="PWR"
+                      subText={`${rd.opponentCard.club} · ${rd.opponentCard.ovr}`}
+                      size="duel"
+                      hidden={!isRevealed}
+                      dimmed={isRevealed && rd.outcome === "win"}
+                    />
+                  </div>
 
-                    <div className="clash-vs-tag">VS</div>
-
-                    <div className="clash-duel-side is-opp">
-                      <span
-                        className="clash-duel-bar"
-                        style={{ background: oSwatch.primary }}
-                      />
-                      <div className="clash-duel-name">
-                        {isRevealed ? shortSurname(rd.opponentCard.name) : "???"}
-                      </div>
-                      <div className="clash-duel-power">
-                        {isRevealed ? `${rd.opponentCard.power} PWR` : "—"}
-                      </div>
-                      <div className="clash-duel-sub">
-                        {isRevealed ? `${rd.opponentCard.club} · ${rd.opponentCard.ovr}` : "Rival"}
-                      </div>
-                    </div>
+                  {/* Animated Tug-of-War Power Bar */}
+                  <div className="clash-tug-track" aria-hidden="true">
+                    <div
+                      className={`clash-tug-fill ${
+                        isRevealed ? `is-${rd.outcome}` : ""
+                      }`}
+                      style={{ width: `${userPct}%` }}
+                    />
+                    <span className="clash-tug-mid" />
                   </div>
                 </div>
               );
@@ -546,7 +612,7 @@ export function DailyCardClashView({
         </div>
       ) : (
         <>
-          {/* Pre-Match Matchup Preview / Projected Score Bar */}
+          {/* Pre-Match Scout & Projected Score Bar */}
           {Array.isArray(opponent?.lineup) && opponent.lineup.length === 5 && (() => {
             let projW = 0;
             let projL = 0;
@@ -561,8 +627,9 @@ export function DailyCardClashView({
               const posMatch = card.posNorm === slot.pos;
               const sameClub = clubCounts[card.club] || 1;
               const synBonus = sameClub >= 3 ? 4 : sameClub >= 2 ? 2 : 0;
+              const capBonus = captainIdx === slot.idx ? CAPTAIN_BONUS : 0;
               const totalPower =
-                card.basePower + (posMatch ? posMatchPts : 0) + synBonus + collectorBonus;
+                card.basePower + (posMatch ? posMatchPts : 0) + synBonus + collectorBonus + capBonus;
               if (totalPower > opp.power) projW += 1;
               else if (totalPower < opp.power) projL += 1;
               else projD += 1;
@@ -570,10 +637,16 @@ export function DailyCardClashView({
             return (
               <div className="clash-scout-bar">
                 <span>
-                  🔎 <strong>Pre-Match Scout vs {opponent.rivalName}:</strong>{" "}
-                  {pickedCount === 0
-                    ? "Each slot shows your exact 1v1 opponent & target Power."
-                    : `Projected ${projW}W – ${projL}L${projD ? ` – ${projD}D` : ""} (${pickedCount}/5 slotted)`}
+                  {swapFromIdx != null ? (
+                    <>🔄 <strong>Swap Mode:</strong> Tap another slot&apos;s Swap button to trade matchups</>
+                  ) : (
+                    <>
+                      🔎 <strong>Scout vs {opponent.rivalName}:</strong>{" "}
+                      {pickedCount === 0
+                        ? "Tap any slot to pick cards, then place your 👑 Captain (+4 PWR)."
+                        : `Projected ${projW}W – ${projL}L${projD ? ` – ${projD}D` : ""} (${pickedCount}/5)`}
+                    </>
+                  )}
                 </span>
                 {pickedCount === 5 && (
                   <span
@@ -600,61 +673,99 @@ export function DailyCardClashView({
             );
           })()}
 
-          <div className="clash-lineup-grid">
+          {/* #3 + #7 — 5-Card Mini-Guernsey Lineup Grid with Captain (+4) & Swap Controls */}
+          <div className="clash-lineup-grid is-mg-grid">
             {CLASH_SLOTS.map((slot) => {
               const cid = lineup[slot.idx];
               const card = cid ? ownedById.get(cid) : null;
-              const swatch = card ? getClubSwatch(card.club) : null;
               const posMatch = card && card.posNorm === slot.pos;
               const sameClub = card ? clubCounts[card.club] || 1 : 0;
               const synBonus = sameClub >= 3 ? 4 : sameClub >= 2 ? 2 : 0;
+              const isCap = captainIdx === slot.idx;
+              const capBonus = isCap && card ? CAPTAIN_BONUS : 0;
               const totalPower = card
-                ? card.basePower + (posMatch ? posMatchPts : 0) + synBonus + collectorBonus
+                ? card.basePower + (posMatch ? posMatchPts : 0) + synBonus + collectorBonus + capBonus
                 : 0;
               const isBoosted = Boolean(card && (card.clubBoostBonus > 0 || card.twistBonus > 0));
               const opp = opponent?.lineup?.[slot.idx] || null;
               const edge = card && opp ? totalPower - opp.power : null;
 
               return (
-                <button
-                  key={slot.idx}
-                  type="button"
-                  className={`clash-slot-card ${card ? "is-filled" : "is-empty"} ${
-                    isBoosted ? "is-boosted" : ""
-                  }`}
-                  onClick={() => {
-                    playUiClick();
-                    setPickingSlotIdx(slot.idx);
-                    setSearch("");
-                  }}
-                >
-                  <div className="clash-slot-pos">{slot.pos}</div>
-                  {isBoosted && <span className="clash-slot-boost-badge">🔥 BOOST</span>}
+                <div key={slot.idx} className="clash-slot-col">
                   {card ? (
-                    <>
-                      <div
-                        className="clash-slot-bar"
-                        style={{
-                          background: `linear-gradient(90deg, ${swatch.primary}, ${swatch.accent})`,
-                        }}
-                      />
-                      <div className="clash-slot-pwr">{totalPower} PWR</div>
-                      <div className="clash-slot-name">{card.name}</div>
-                      <div className="clash-slot-meta">
-                        {card.club} · {card.ovr} OVR
-                        {card.clubBoostBonus > 0 ? ` · +${card.clubBoostBonus} Club` : ""}
-                        {card.twistBonus > 0 ? ` · +${card.twistBonus} Twist` : ""}
-                        {synBonus > 0 ? ` · +${synBonus} Syn` : ""}
-                        {card.foilBonus > 0 ? ` · +${card.foilBonus}✨` : ""}
-                        {posMatch ? ` · +${posMatchPts} Pos` : ""}
-                      </div>
-                    </>
+                    <MiniGuernseyCard
+                      card={card}
+                      slotLabel={slot.pos}
+                      ovrValue={totalPower}
+                      ovrSuffix="PWR"
+                      isCaptain={isCap}
+                      badgeText={isBoosted ? "🔥 BOOST" : ""}
+                      subText={`${card.club} · ${card.ovr}${
+                        capBonus ? ` +${capBonus}C` : ""
+                      }${card.clubBoostBonus ? ` +${card.clubBoostBonus}Club` : ""}${
+                        synBonus ? ` +${synBonus}Syn` : ""
+                      }`}
+                      selected={swapFromIdx === slot.idx}
+                      onClick={() => {
+                        if (swapFromIdx != null) {
+                          handleSwapClick(slot.idx);
+                          return;
+                        }
+                        playUiClick();
+                        setPickingSlotIdx(slot.idx);
+                        setSearch("");
+                      }}
+                    />
                   ) : (
-                    <>
+                    <button
+                      type="button"
+                      className={`clash-slot-card is-empty ${
+                        swapFromIdx === slot.idx ? "is-boosted" : ""
+                      }`}
+                      onClick={() => {
+                        if (swapFromIdx != null) {
+                          handleSwapClick(slot.idx);
+                          return;
+                        }
+                        playUiClick();
+                        setPickingSlotIdx(slot.idx);
+                        setSearch("");
+                      }}
+                    >
+                      <div className="clash-slot-pos">{slot.pos}</div>
                       <div className="clash-slot-plus">+</div>
                       <div className="clash-slot-hint">Pick {slot.label}</div>
-                    </>
+                    </button>
                   )}
+
+                  {/* Quick Captain & Swap micro-actions */}
+                  {card && (
+                    <div className="clash-slot-tools">
+                      <button
+                        type="button"
+                        className={`clash-tool-btn ${isCap ? "is-cap-on" : ""}`}
+                        onClick={() => {
+                          hapticTap(7);
+                          playUiClick();
+                          setCaptainIdx(slot.idx);
+                        }}
+                        title={`Assign Captain (+${CAPTAIN_BONUS} PWR)`}
+                      >
+                        {isCap ? `👑 C (+${CAPTAIN_BONUS})` : "Set C"}
+                      </button>
+                      <button
+                        type="button"
+                        className={`clash-tool-btn ${
+                          swapFromIdx === slot.idx ? "is-swap-on" : ""
+                        }`}
+                        onClick={(e) => handleSwapClick(slot.idx, e)}
+                        title="Swap with another slot to hunt matchups"
+                      >
+                        {swapFromIdx === slot.idx ? "Cancel" : "⇄ Swap"}
+                      </button>
+                    </div>
+                  )}
+
                   {opp && (
                     <div
                       className={`clash-slot-opp-preview ${
@@ -677,7 +788,7 @@ export function DailyCardClashView({
                       )}
                     </div>
                   )}
-                </button>
+                </div>
               );
             })}
           </div>
@@ -726,7 +837,8 @@ export function DailyCardClashView({
               <div className="b22-picker-list">
                 {pickerCandidates.slice(0, 60).map((p) => {
                   const posMatch = p.posNorm === CLASH_SLOTS[pickingSlotIdx].pos;
-                  const pwr = p.basePower + (posMatch ? posMatchPts : 0) + collectorBonus;
+                  const capAdd = captainIdx === pickingSlotIdx ? CAPTAIN_BONUS : 0;
+                  const pwr = p.basePower + (posMatch ? posMatchPts : 0) + collectorBonus + capAdd;
                   const inUse = usedSet.has(p.id);
                   const diffVsOpp = slotOpp ? pwr - slotOpp.power : null;
                   return (
@@ -736,6 +848,7 @@ export function DailyCardClashView({
                       className={`b22-picker-row ${inUse ? "is-assigned" : ""}`}
                       onClick={() => handleSelectCard(pickingSlotIdx, p.id)}
                     >
+                      <MiniGuernseyIcon club={p.club} guernsey={p.guernsey} size={30} />
                       <span className="b22-picker-ovr">{pwr}</span>
                       <span className="b22-picker-info">
                         <strong>

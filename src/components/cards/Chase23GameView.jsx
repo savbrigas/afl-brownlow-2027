@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DRAFT5_SLOTS,
   evaluateDraft5Ratings,
@@ -16,6 +16,7 @@ import {
 } from "../../lib/cardsSoundEngine";
 import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
+import { MiniGuernseyCard, MiniGuernseyIcon } from "./MiniGuernseyCard";
 
 const PB_STORAGE_KEY = "fda_chase23_pb_v1";
 
@@ -115,11 +116,37 @@ function simSingleAflGame(userAvgOvr, oppAvgOvr) {
 }
 
 /**
+ * Estimates a realistic AFL 18-club ladder finish from wins & percentage.
+ */
+function estimateLadderRank(wins, pctNum) {
+  if (wins >= 20 || (wins >= 18 && pctNum >= 130)) return 1;
+  if (wins >= 17) return pctNum >= 122 ? 2 : 3;
+  if (wins >= 16) return pctNum >= 118 ? 3 : 4;
+  if (wins >= 15) return pctNum >= 112 ? 4 : 5;
+  if (wins >= 14) return pctNum >= 108 ? 5 : 6;
+  if (wins >= 13) return pctNum >= 104 ? 6 : 7;
+  if (wins >= 12) return pctNum >= 100 ? 7 : 8;
+  if (wins >= 11) return 9;
+  if (wins >= 10) return 11;
+  if (wins >= 8) return 13;
+  if (wins >= 6) return 15;
+  return 17;
+}
+
+const FINALS_STAGES = [
+  { key: "QF", label: "Qualifying Final", short: "QF", boost: 2.2 },
+  { key: "PF", label: "Preliminary Final", short: "PF", boost: 3.4 },
+  { key: "GF", label: "AFL Grand Final", short: "GF", boost: 4.5 },
+];
+
+/**
  * 🏆 Chase 23–0 — Full-Season Draft Mode (Inspired by 23-0.com).
- * Zero rewards, unlimited replays! Includes:
- * - All 2027 AFL Players OR My Collection Only
- * - 23-Round Home & Away Season + 3-Week Finals Series
- * - Live Community Mini-Leaderboard
+ * Features:
+ * - #2 Decluttered Header + Prominent 2-Mode Selector (All 2027 vs My Cards)
+ * - #3 Mini-Guernsey Cards + Live Candidate Chemistry Fit Preview
+ * - #12 Snappy ~300ms Club Roulette Spin Animation
+ * - #13 Ladder Position Badge, Visual QF → PF → GF Finals Bracket & Season Milestones
+ * - #14 Optional Round 11 Mid-Season Draft Swap Twist
  */
 export function Chase23GameView({
   playerId = "",
@@ -189,9 +216,17 @@ export function Chase23GameView({
   // Draft phase state
   const [slotMap, setSlotMap] = useState({});
   const [rolledClub, setRolledClub] = useState("");
+  const [isSpinning, setIsSpinning] = useState(false);
   const [rerollsLeft, setRerollsLeft] = useState(2);
   const [search, setSearch] = useState("");
   const [swapFromSlot, setSwapFromSlot] = useState("");
+
+  // #14 — Mid-Season Draft Twist (Round 11)
+  const [midSeasonEnabled, setMidSeasonEnabled] = useState(true);
+  const [midSeasonState, setMidSeasonState] = useState("idle"); // "idle" | "prompt" | "picking" | "choose_slot" | "done"
+  const [midSeasonClub, setMidSeasonClub] = useState("");
+  const [midSeasonPicked, setMidSeasonPicked] = useState(null);
+  const [midSeasonSearch, setMidSeasonSearch] = useState("");
 
   // Season phase state
   const [phase, setPhase] = useState("draft"); // "draft" | "season" | "finals" | "complete"
@@ -201,6 +236,15 @@ export function Chase23GameView({
   const [wonFlag, setWonFlag] = useState(false);
   const [autoSim, setAutoSim] = useState(false);
 
+  const spinTimersRef = useRef([]);
+  useEffect(
+    () => () => {
+      spinTimersRef.current.forEach((t) => window.clearTimeout(t));
+      spinTimersRef.current = [];
+    },
+    []
+  );
+
   const pickRandomClub = (excludeClub = "") => {
     const pool = eligibleClubs.filter((c) => c !== excludeClub);
     const src = pool.length > 0 ? pool : eligibleClubs;
@@ -208,17 +252,52 @@ export function Chase23GameView({
     return src[Math.floor(Math.random() * src.length)];
   };
 
+  // #12 — Snappy ~300ms Club Roulette Spin
+  const spinToNewClub = (excludeClub = "", onLand = null) => {
+    const finalClub = pickRandomClub(excludeClub);
+    if (!finalClub) return;
+    spinTimersRef.current.forEach((t) => window.clearTimeout(t));
+    spinTimersRef.current = [];
+
+    if (eligibleClubs.length <= 1) {
+      if (onLand) onLand(finalClub);
+      else setRolledClub(finalClub);
+      return;
+    }
+
+    setIsSpinning(true);
+    const ticks = 5;
+    const stepMs = 55;
+    for (let i = 0; i < ticks; i += 1) {
+      const tid = window.setTimeout(() => {
+        const flashClub =
+          eligibleClubs[Math.floor(Math.random() * eligibleClubs.length)] || finalClub;
+        if (onLand) onLand(flashClub);
+        else setRolledClub(flashClub);
+      }, i * stepMs);
+      spinTimersRef.current.push(tid);
+    }
+    const doneTid = window.setTimeout(() => {
+      if (onLand) onLand(finalClub);
+      else setRolledClub(finalClub);
+      setIsSpinning(false);
+      hapticTap(5);
+    }, ticks * stepMs);
+    spinTimersRef.current.push(doneTid);
+  };
+
   useEffect(() => {
     if (
       phase === "draft" &&
       !rolledClub &&
+      !isSpinning &&
       eligibleClubs.length > 0 &&
       Object.keys(slotMap).length < 5
     ) {
       setRolledClub(pickRandomClub());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, rolledClub, eligibleClubs.length, poolMode]);
+  }, [phase, rolledClub, isSpinning, eligibleClubs.length, poolMode]);
 
   const ratedSquad = useMemo(() => {
     const entries = DRAFT5_SLOTS.map((s) =>
@@ -239,6 +318,30 @@ export function Chase23GameView({
     [slotMap]
   );
 
+  const previewCandidateFit = (player) => {
+    const natPos = normBasePos(player.pos);
+    let targetSlot = "";
+    if (!slotMap[natPos] && ["DEF", "MID", "RUC", "FWD"].includes(natPos)) {
+      targetSlot = natPos;
+    } else if (!slotMap.UTL) {
+      targetSlot = "UTL";
+    } else {
+      targetSlot = DRAFT5_SLOTS.find((s) => !slotMap[s.id])?.id || "UTL";
+    }
+    const hypo = { ...slotMap, [targetSlot]: player };
+    const entries = DRAFT5_SLOTS.map((s) =>
+      hypo[s.id] ? { slot: s.id, player: hypo[s.id] } : null
+    ).filter(Boolean);
+    const ev = evaluateDraft5Ratings(entries);
+    const rated = ev.players.find((x) => x.slot === targetSlot);
+    return {
+      targetSlot,
+      effectiveOvr: rated?.effectiveOvr ?? player.ovr,
+      totalDelta: rated?.totalDelta ?? 0,
+      clubDelta: rated?.clubDelta ?? 0,
+    };
+  };
+
   const clubCandidates = useMemo(() => {
     if (!rolledClub) return [];
     const list = (activeClubPool[rolledClub] || []).filter(
@@ -251,17 +354,29 @@ export function Chase23GameView({
     );
   }, [rolledClub, activeClubPool, pickedIds, search]);
 
+  const midSeasonCandidates = useMemo(() => {
+    if (!midSeasonClub) return [];
+    const list = (activeClubPool[midSeasonClub] || []).filter(
+      (p) => !pickedIds.has(p.id)
+    );
+    const q = midSeasonSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((p) =>
+      `${p.name} ${p.pos} ${p.guernsey}`.toLowerCase().includes(q)
+    );
+  }, [midSeasonClub, activeClubPool, pickedIds, midSeasonSearch]);
+
   const handleRerollClub = () => {
-    if (rerollsLeft <= 0 || ratedSquad.filledCount >= 5) return;
+    if (rerollsLeft <= 0 || ratedSquad.filledCount >= 5 || isSpinning) return;
     hapticTap(7);
     playUiClick();
     setRerollsLeft((n) => n - 1);
-    setRolledClub(pickRandomClub(rolledClub));
     setSearch("");
+    spinToNewClub(rolledClub);
   };
 
   const handleDraftPlayer = (player) => {
-    if (ratedSquad.filledCount >= 5) return;
+    if (ratedSquad.filledCount >= 5 || isSpinning) return;
     hapticTap(8);
     playSquadSlot();
     setSwapFromSlot("");
@@ -281,13 +396,28 @@ export function Chase23GameView({
     setSearch("");
 
     if (Object.keys(nextMap).length < 5) {
-      setRolledClub(pickRandomClub());
+      spinToNewClub();
     } else {
       setRolledClub("");
     }
   };
 
   const handleSlotTap = (slotId) => {
+    // Allow choosing which slot to replace during #14 Mid-Season Draft Swap
+    if (midSeasonState === "choose_slot" && midSeasonPicked) {
+      hapticTap(9);
+      playSquadSlot();
+      setSlotMap((prev) => ({ ...prev, [slotId]: midSeasonPicked }));
+      onToast?.(
+        `🔄 Mid-Season Swap: ${midSeasonPicked.name} slotted into ${slotId}!`,
+        "ok"
+      );
+      setMidSeasonPicked(null);
+      setMidSeasonClub("");
+      setMidSeasonState("done");
+      return;
+    }
+
     if (phase !== "draft") return;
     hapticTap(5);
     playUiClick();
@@ -331,6 +461,9 @@ export function Chase23GameView({
     setFinalsGames([]);
     setWonFlag(false);
     setAutoSim(false);
+    setMidSeasonState("idle");
+    setMidSeasonClub("");
+    setMidSeasonPicked(null);
     setPhase("season");
   };
 
@@ -374,17 +507,28 @@ export function Chase23GameView({
 
   const playNextRound = () => {
     if (phase !== "season") return;
+    if (midSeasonState === "prompt" || midSeasonState === "picking" || midSeasonState === "choose_slot") {
+      return;
+    }
     const nextIdx = playedRounds.length;
     if (nextIdx >= fixture.length) return;
     const fx = fixture[nextIdx];
     const res = simSingleAflGame(ratedSquad.avgEffectiveOvr, fx.oppOvr);
-    const entry = { ...fx, ...res };
+    const isUpset = res.won && fx.oppOvr > ratedSquad.avgEffectiveOvr + 1.5;
+    const entry = { ...fx, ...res, isUpset };
     const nextPlayed = [...playedRounds, entry];
 
     setPlayedRounds(nextPlayed);
 
     if (!autoSim) {
       playClashRound(res.won ? "win" : "loss");
+    }
+
+    // #14 — Trigger Round 11 Mid-Season Draft Twist!
+    if (nextPlayed.length === 11 && midSeasonEnabled && midSeasonState === "idle") {
+      setAutoSim(false);
+      setMidSeasonState("prompt");
+      return;
     }
 
     if (nextPlayed.length === 23) {
@@ -408,13 +552,8 @@ export function Chase23GameView({
 
   const playNextFinal = () => {
     if (phase !== "finals") return;
-    const stages = [
-      { label: "Qualifying Final", boost: 2.2 },
-      { label: "Preliminary Final", boost: 3.4 },
-      { label: "AFL Grand Final", boost: 4.5 },
-    ];
     const idx = finalsGames.length;
-    const st = stages[idx];
+    const st = FINALS_STAGES[idx];
     if (!st) return;
     const topClubs = [...allClubs]
       .sort((a, b) => (clubStrength[b] || 80) - (clubStrength[a] || 80))
@@ -422,7 +561,7 @@ export function Chase23GameView({
     const oppClub = topClubs[Math.floor(Math.random() * topClubs.length)] || "COL";
     const oppOvr = (clubStrength[oppClub] || 82) + st.boost;
     const res = simSingleAflGame(ratedSquad.avgEffectiveOvr, oppOvr);
-    const nextFinals = [...finalsGames, { label: st.label, club: oppClub, ...res }];
+    const nextFinals = [...finalsGames, { key: st.key, label: st.label, club: oppClub, ...res }];
     setFinalsGames(nextFinals);
 
     const regWins = playedRounds.filter((g) => g.won).length;
@@ -435,7 +574,7 @@ export function Chase23GameView({
       setPhase("complete");
       playClashVictory(false);
       recordRunToPbAndCloud(regWins, finalPct, false);
-    } else if (nextFinals.length === stages.length) {
+    } else if (nextFinals.length === FINALS_STAGES.length) {
       setAutoSim(false);
       setWonFlag(true);
       setPhase("complete");
@@ -450,11 +589,15 @@ export function Chase23GameView({
   useEffect(() => {
     if (!autoSim) return undefined;
     if (phase === "season") {
-      const tid = window.setTimeout(playNextRound, 130);
+      if (midSeasonState === "prompt" || midSeasonState === "picking" || midSeasonState === "choose_slot") {
+        setAutoSim(false);
+        return undefined;
+      }
+      const tid = window.setTimeout(playNextRound, 115);
       return () => window.clearTimeout(tid);
     }
     if (phase === "finals") {
-      const tid = window.setTimeout(playNextFinal, 420);
+      const tid = window.setTimeout(playNextFinal, 360);
       return () => window.clearTimeout(tid);
     }
     return undefined;
@@ -476,13 +619,39 @@ export function Chase23GameView({
     setWonFlag(false);
     setAutoSim(false);
     setRolledClub("");
+    setMidSeasonState("idle");
+    setMidSeasonClub("");
+    setMidSeasonPicked(null);
+    setMidSeasonSearch("");
   };
 
   const wins = playedRounds.filter((g) => g.won).length;
   const losses = playedRounds.length - wins;
   const ptsFor = playedRounds.reduce((s, g) => s + g.userPts, 0);
   const ptsAgainst = playedRounds.reduce((s, g) => s + g.oppPts, 0);
-  const pct = ptsAgainst > 0 ? ((ptsFor / ptsAgainst) * 100).toFixed(1) : "100.0";
+  const pctNum = ptsAgainst > 0 ? (ptsFor / ptsAgainst) * 100 : 100;
+  const pct = pctNum.toFixed(1);
+
+  // #13 — Live Season Milestones (Longest Win Streak, Upsets, Blowouts, Ladder Rank)
+  const milestones = useMemo(() => {
+    let curStreak = 0;
+    let bestStreak = 0;
+    let upsets = 0;
+    let blowouts = 0;
+    for (const g of playedRounds) {
+      if (g.won) {
+        curStreak += 1;
+        if (curStreak > bestStreak) bestStreak = curStreak;
+        if (g.isUpset) upsets += 1;
+        if (g.margin >= 30) blowouts += 1;
+      } else {
+        curStreak = 0;
+      }
+    }
+    const ladderRank =
+      playedRounds.length === 23 ? estimateLadderRank(wins, pctNum) : null;
+    return { curStreak, bestStreak, upsets, blowouts, ladderRank };
+  }, [playedRounds, wins, pctNum]);
 
   const handleShareResult = async () => {
     hapticTap(6);
@@ -498,7 +667,7 @@ export function Chase23GameView({
 
     const text = [
       `🏆 Footy Daily Arcade · Chase 23–0`,
-      `Record: ${wins}–${losses} (${pct}%) · ${finalsTxt}`,
+      `Record: ${wins}–${losses} (${pct}%)${milestones.ladderRank ? ` · Ladder #${milestones.ladderRank}` : ""} · ${finalsTxt}`,
       `Eff OVR: ${ratedSquad.avgEffectiveOvr} (${poolMode === "owned" ? "My Collection" : "All 2027"})`,
       grid,
       "",
@@ -514,30 +683,22 @@ export function Chase23GameView({
   };
 
   const rolledSwatch = rolledClub ? getClubSwatch(rolledClub) : null;
+  const midSwatch = midSeasonClub ? getClubSwatch(midSeasonClub) : null;
 
   return (
     <div className="clash-wrap">
-      <div className="clash-header-card">
-        <div>
-          <div className="arc-kicker">
-            🏆 JUST FOR FUN · NO REWARDS · UNLIMITED REPLAYS
-          </div>
-          <div style={{ fontWeight: 900, fontSize: 17, marginTop: 2 }}>
-            🏆 Chase 23–0 · Full-Season Draft
-          </div>
-          <div className="sub" style={{ fontSize: 12, marginTop: 2 }}>
-            Spin random AFL clubs across 5 rounds, slot into{" "}
-            <strong>DEF · MID · RUC · FWD · UTL</strong>, and chase an undefeated 23–0 season &amp; the Flag!
-          </div>
-          <div className="sub" style={{ fontSize: 11.5, marginTop: 4 }}>
-            Personal Best: <strong>{pb.bestWins}–{23 - pb.bestWins}</strong> · Flags:{" "}
-            <strong>🏆 {pb.flags}</strong>
-            {pb.undefeated > 0 && <> · Perfect 23–0s: <strong>🔥 {pb.undefeated}</strong></>}
-          </div>
+      {/* #2 — Sleek Single-Bar Header */}
+      <div className="mg-slim-header">
+        <div className="mg-slim-title-block">
+          <strong className="mg-slim-title">🏆 Chase 23–0 · Full-Season Draft</strong>
+          <span className="mg-slim-meta">
+            Free Play · PB {pb.bestWins}–{23 - pb.bestWins} · 🏆 {pb.flags} Flag{pb.flags === 1 ? "" : "s"}
+            {pb.undefeated > 0 ? ` · 🔥 ${pb.undefeated} Perfect` : ""}
+          </span>
         </div>
 
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-          <div className="seg" style={{ height: 30 }}>
+        <div className="mg-slim-actions">
+          <div className="seg" style={{ height: 28 }}>
             <button
               type="button"
               className={viewMode === "play" ? "active" : ""}
@@ -558,7 +719,7 @@ export function Chase23GameView({
               }}
               style={{ fontSize: 11.5, padding: "0 9px" }}
             >
-              🏆 Top Runs ({communityLeaderboard.length})
+              🏆 Ladder ({communityLeaderboard.length})
             </button>
           </div>
           <button
@@ -569,7 +730,7 @@ export function Chase23GameView({
               setShowGuide((v) => !v);
             }}
           >
-            ⓘ Rules
+            ? Rules
           </button>
           {viewMode === "play" && (
             <button
@@ -603,7 +764,7 @@ export function Chase23GameView({
             </div>
             <div className="chase23-mode-desc">
               <strong>Open Draft:</strong> Spin &amp; draft from every 2027 AFL player across all 18 clubs
-              ({rosterPlayers.length} players). Pure club-spin &amp; positional strategy!
+              ({rosterPlayers.length} players).
             </div>
             <div className="chase23-mode-meta">
               <span>
@@ -642,7 +803,7 @@ export function Chase23GameView({
             </div>
             <div className="chase23-mode-desc">
               <strong>Binder Draft:</strong> Draft exclusively from cards you own ({ownedCardCount} cards
-              across {ownedClubCount}/18 clubs). Bigger Binder = stronger Core V!
+              across {ownedClubCount}/18 clubs).
             </div>
             <div className="chase23-mode-meta">
               <span>
@@ -673,26 +834,21 @@ export function Chase23GameView({
               Hide
             </button>
           </div>
-          <p className="chem-guide-intro">
-            Inspired by 23-0.com! Purely for fun (0 tokens, 0 packs, unlimited plays) with two
-            distinct ways to play: <strong>All 2027 AFL League</strong> or{" "}
-            <strong>My Cards Challenge</strong>.
-          </p>
           <div className="chem-guide-grid">
             <div className="chem-guide-item">
               <strong className="is-pos">Draft &amp; Chemistry</strong>
               <ul>
-                <li>Each round rolls a random AFL club — pick any player (2 Re-Rolls per run)</li>
-                <li>Natural Position (DEF / MID / RUC / FWD): <strong>+1 OVR</strong> · UTL: <strong>0</strong> · Wrong pos: <strong>−2 OVR</strong></li>
+                <li>Each round spins a random AFL club — pick any player (2 Re-Rolls per run)</li>
+                <li>Natural Position (DEF / MID / RUC / FWD): <strong>+1 OVR</strong> · UTL: <strong>0</strong> · Wrong: <strong>−2 OVR</strong></li>
                 <li>Same Club: <strong>+1 / +2 / +3 max</strong> · Same State: <strong>+1 max</strong></li>
               </ul>
             </div>
             <div className="chem-guide-item">
-              <strong>Season &amp; Finals</strong>
+              <strong>Season, Mid-Season Twist &amp; Finals</strong>
               <ul>
-                <li>Play 23 Home &amp; Away rounds against all 18 AFL clubs — chase an undefeated <strong>23–0</strong>!</li>
-                <li>Win 12+ games to qualify for Finals, then win 3 straight knockout games for the Premiership Flag</li>
-                <li>Separate Personal Bests &amp; Community Leaderboard filters for <strong>All 2027</strong> and <strong>My Cards</strong></li>
+                <li>Play 23 H&amp;A rounds + Finals (12+ wins qualifies for Top 8 &amp; Finals)</li>
+                <li><strong>🔄 Round 11 Mid-Season Swap</strong>: Optional bonus club spin halfway through the season to upgrade your weakest slot!</li>
+                <li>Win 3 straight Finals (QF → PF → GF) for the Premiership Flag</li>
               </ul>
             </div>
           </div>
@@ -811,87 +967,96 @@ export function Chase23GameView({
         );
       })() : (
         <>
-          {/* 5 Positional Slots */}
-          <div className="clash-mods-strip">
-            <span className="clash-mod-pill is-mastery">
+          {/* Compact Status Ribbon + #14 Mid-Season Draft Twist Toggle */}
+          <div className="mg-cond-ribbon">
+            <span className="mg-cond-chip is-syn">
               ⭐ Core V Eff OVR: <strong>{ratedSquad.avgEffectiveOvr || "—"}</strong>
             </span>
-            {phase === "draft" ? (
-              <span className="clash-mod-pill is-hint">
-                {swapFromSlot
-                  ? `🔄 Tap any slot to swap with ${swapFromSlot}`
-                  : "💡 Tap any 2 slots to swap positions before starting season"}
+            {midSeasonState === "choose_slot" && midSeasonPicked ? (
+              <span className="mg-cond-chip is-twist">
+                🔄 Tap any of your 5 cards below to replace with{" "}
+                <strong>{midSeasonPicked.name}</strong>
               </span>
+            ) : phase === "draft" ? (
+              <>
+                <span className="mg-cond-chip">
+                  {swapFromSlot
+                    ? `🔄 Tap any slot to swap with ${swapFromSlot}`
+                    : "💡 Tap any 2 cards to swap slots"}
+                </span>
+                <button
+                  type="button"
+                  className={`mg-cond-chip is-btn ${midSeasonEnabled ? "is-syn" : ""}`}
+                  onClick={() => {
+                    hapticTap(5);
+                    playUiClick();
+                    setMidSeasonEnabled((v) => !v);
+                  }}
+                  title="Optional bonus club spin after Round 11 to upgrade 1 slot"
+                >
+                  🔄 R11 Mid-Season Swap: <strong>{midSeasonEnabled ? "ON" : "OFF"}</strong>
+                </button>
+              </>
             ) : (
-              <span className="clash-mod-pill is-club">
-                📊 Season: <strong>{wins}–{losses}</strong> ({pct}%)
+              <span className="mg-cond-chip">
+                📊 Record: <strong>{wins}–{losses}</strong> ({pct}%)
               </span>
             )}
           </div>
 
-          <div className="clash-lineup-grid">
+          {/* #3 — 5 Mini-Guernsey Core V Slots */}
+          <div className="clash-lineup-grid is-mg-grid">
             {DRAFT5_SLOTS.map((slot) => {
               const p = slotMap[slot.id] || null;
               const rated = ratedSquad.bySlot[slot.id] || null;
-              const sw = p ? getClubSwatch(p.club) : null;
-              const delta = rated?.totalDelta || 0;
-              const deltaTxt = delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : "";
+              const canTap = phase === "draft" || midSeasonState === "choose_slot";
 
-              return (
+              return p && rated ? (
+                <MiniGuernseyCard
+                  key={slot.id}
+                  card={p}
+                  slotLabel={slot.id}
+                  ovrValue={rated.effectiveOvr}
+                  delta={rated.totalDelta}
+                  subText={`${p.club} · ${normBasePos(p.pos)}`}
+                  selected={
+                    swapFromSlot === slot.id || midSeasonState === "choose_slot"
+                  }
+                  onClick={canTap ? () => handleSlotTap(slot.id) : null}
+                  disabled={!canTap}
+                  footerSlot={
+                    midSeasonState === "choose_slot" ? (
+                      <div className="mg-card-cta is-picked">Replace {slot.id}</div>
+                    ) : null
+                  }
+                />
+              ) : (
                 <button
                   key={slot.id}
                   type="button"
-                  className={`clash-slot-card ${p ? "is-filled" : ""} ${
+                  className={`clash-slot-card is-empty ${
                     swapFromSlot === slot.id ? "is-boosted" : ""
                   }`}
                   onClick={() => handleSlotTap(slot.id)}
-                  disabled={phase !== "draft"}
+                  disabled={!canTap}
                 >
                   <span className="clash-slot-pos">{slot.id}</span>
-                  {p && rated ? (
-                    <>
-                      <span
-                        className="clash-slot-bar"
-                        style={{
-                          background: `linear-gradient(90deg, ${sw.primary}, ${sw.accent})`,
-                        }}
-                      />
-                      <span className="clash-slot-pwr">
-                        {rated.effectiveOvr}
-                        {deltaTxt && (
-                          <small
-                            className={`b22-slot-delta ${delta > 0 ? "is-pos" : "is-neg"}`}
-                            style={{ marginLeft: 4 }}
-                          >
-                            {deltaTxt}
-                          </small>
-                        )}
-                      </span>
-                      <span className="clash-slot-name">{p.name}</span>
-                      <span className="clash-slot-meta">
-                        {p.club} · {normBasePos(p.pos)}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="clash-slot-plus">+</span>
-                      <span className="clash-slot-hint">{slot.label}</span>
-                    </>
-                  )}
+                  <span className="clash-slot-plus">+</span>
+                  <span className="clash-slot-hint">{slot.label}</span>
                 </button>
               );
             })}
           </div>
 
-          {/* DRAFT PHASE */}
+          {/* DRAFT PHASE (#12 Club Roulette Spin + #3 Mini-Guernsey Candidates) */}
           {phase === "draft" &&
             (ratedSquad.filledCount < 5 ? (
               <div className="draft-round-box">
-                <div className="chase23-club-banner">
+                <div className={`chase23-club-banner ${isSpinning ? "is-spinning" : ""}`}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     {rolledSwatch && (
                       <span
-                        className="chase23-club-pill"
+                        className={`chase23-club-pill ${isSpinning ? "is-roulette" : ""}`}
                         style={{
                           background: `linear-gradient(135deg, ${rolledSwatch.primary}, ${rolledSwatch.accent})`,
                         }}
@@ -901,7 +1066,9 @@ export function Chase23GameView({
                     )}
                     <div>
                       <div className="arc-kicker">
-                        PICK {ratedSquad.filledCount + 1} OF 5
+                        {isSpinning
+                          ? "🎰 SPINNING CLUB WHEEL..."
+                          : `PICK ${ratedSquad.filledCount + 1} OF 5`}
                       </div>
                       <strong style={{ fontSize: 16 }}>
                         {rolledSwatch?.name || rolledClub || "Loading club..."}
@@ -911,10 +1078,10 @@ export function Chase23GameView({
                   <button
                     type="button"
                     className="btn btn-sm"
-                    disabled={rerollsLeft <= 0}
+                    disabled={rerollsLeft <= 0 || isSpinning}
                     onClick={handleRerollClub}
                   >
-                    🎲 Re-Roll Club ({rerollsLeft} left)
+                    🎲 Re-Roll ({rerollsLeft} left)
                   </button>
                 </div>
 
@@ -925,30 +1092,50 @@ export function Chase23GameView({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   style={{ marginBottom: 10, width: "100%" }}
+                  disabled={isSpinning}
                 />
 
                 <div className="chase23-picker-grid">
-                  {clubCandidates.slice(0, 18).map((p) => {
-                    const pos = normBasePos(p.pos);
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        className="chase23-pick-row"
-                        onClick={() => handleDraftPlayer(p)}
-                      >
-                        <span className="chase23-pick-ovr">{p.ovr}</span>
-                        <span className="chase23-pick-info">
-                          <strong>{p.name}</strong>
-                          <small>
-                            #{p.guernsey} · {pos}
-                          </small>
-                        </span>
-                        <span className="chase23-pick-cta">Draft</span>
-                      </button>
-                    );
-                  })}
-                  {clubCandidates.length === 0 && (
+                  {!isSpinning &&
+                    clubCandidates.slice(0, 18).map((p) => {
+                      const pos = normBasePos(p.pos);
+                      const pv = previewCandidateFit(p);
+                      const dTxt =
+                        pv.totalDelta > 0
+                          ? `+${pv.totalDelta}`
+                          : pv.totalDelta < 0
+                            ? `${pv.totalDelta}`
+                            : "";
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="chase23-pick-row"
+                          onClick={() => handleDraftPlayer(p)}
+                        >
+                          <MiniGuernseyIcon club={p.club} guernsey={p.guernsey} size={28} />
+                          <span className="chase23-pick-ovr">
+                            {pv.effectiveOvr}
+                            {dTxt && (
+                              <small
+                                className={pv.totalDelta > 0 ? "is-pos" : "is-neg"}
+                              >
+                                {dTxt}
+                              </small>
+                            )}
+                          </span>
+                          <span className="chase23-pick-info">
+                            <strong>{p.name}</strong>
+                            <small>
+                              {pos} → {pv.targetSlot}
+                              {pv.clubDelta > 0 ? ` · +${pv.clubDelta} Club` : ""}
+                            </small>
+                          </span>
+                          <span className="chase23-pick-cta">Draft</span>
+                        </button>
+                      );
+                    })}
+                  {!isSpinning && clubCandidates.length === 0 && (
                     <div className="sub" style={{ padding: 12 }}>
                       No available players from this club — try Re-Rolling or switching to All 2027!
                     </div>
@@ -961,7 +1148,7 @@ export function Chase23GameView({
                   ✅ Core V Draft Complete · Eff OVR {ratedSquad.avgEffectiveOvr}
                 </strong>
                 <div className="sub" style={{ fontSize: 12.5, marginTop: 4 }}>
-                  Swap any slots above to maximise positional bonuses, then kick off your 23-round season!
+                  Swap any cards above to maximise positional bonuses, then kick off your 23-round season!
                 </div>
                 <button
                   type="button"
@@ -969,10 +1156,116 @@ export function Chase23GameView({
                   style={{ marginTop: 10 }}
                   onClick={startSeason}
                 >
-                  🏉 Start 23-Round Season
+                  🏉 Kick Off 23-Round Season
                 </button>
               </div>
             ))}
+
+          {/* #14 — Round 11 Mid-Season Draft Twist Card */}
+          {phase === "season" &&
+            (midSeasonState === "prompt" ||
+              midSeasonState === "picking" ||
+              midSeasonState === "choose_slot") && (
+              <div className="chase23-midseason-card">
+                <div className="chase23-midseason-head">
+                  <div>
+                    <div className="arc-kicker">🔄 ROUND 11 MID-SEASON DRAFT TWIST</div>
+                    <strong style={{ fontSize: 15 }}>
+                      {midSeasonState === "prompt"
+                        ? `Halfway Checkpoint (${wins}–${losses}) — Upgrade 1 Slot?`
+                        : midSeasonState === "picking"
+                          ? `Pick 1 ${midSwatch?.name || midSeasonClub} Player to Bring In`
+                          : `Tap Which Slot Above to Replace with ${midSeasonPicked?.name}`}
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      hapticTap(5);
+                      setMidSeasonPicked(null);
+                      setMidSeasonClub("");
+                      setMidSeasonState("done");
+                    }}
+                  >
+                    ✓ Keep Current 5
+                  </button>
+                </div>
+
+                {midSeasonState === "prompt" && (
+                  <div className="chase23-midseason-actions">
+                    <div className="sub" style={{ fontSize: 12 }}>
+                      Spin 1 bonus AFL club and optionally swap one of your 5 players for the
+                      run home to Finals (or pass to preserve chemistry!).
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-p"
+                      onClick={() => {
+                        hapticTap(8);
+                        playUiClick();
+                        setMidSeasonState("picking");
+                        spinToNewClub("", setMidSeasonClub);
+                      }}
+                    >
+                      🎰 Spin Mid-Season Club
+                    </button>
+                  </div>
+                )}
+
+                {midSeasonState === "picking" && (
+                  <div style={{ marginTop: 10 }}>
+                    <div className="chase23-club-banner" style={{ marginBottom: 8 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        {midSwatch && (
+                          <span
+                            className={`chase23-club-pill ${isSpinning ? "is-roulette" : ""}`}
+                            style={{
+                              background: `linear-gradient(135deg, ${midSwatch.primary}, ${midSwatch.accent})`,
+                            }}
+                          >
+                            {midSeasonClub}
+                          </span>
+                        )}
+                        <strong>{midSwatch?.name || midSeasonClub}</strong>
+                      </div>
+                    </div>
+                    <input
+                      type="search"
+                      className="binder-search"
+                      placeholder={`Search ${midSwatch?.name || midSeasonClub} players...`}
+                      value={midSeasonSearch}
+                      onChange={(e) => setMidSeasonSearch(e.target.value)}
+                      style={{ marginBottom: 8, width: "100%" }}
+                    />
+                    <div className="chase23-picker-grid">
+                      {!isSpinning &&
+                        midSeasonCandidates.slice(0, 12).map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            className="chase23-pick-row"
+                            onClick={() => {
+                              hapticTap(7);
+                              playUiClick();
+                              setMidSeasonPicked(p);
+                              setMidSeasonState("choose_slot");
+                            }}
+                          >
+                            <MiniGuernseyIcon club={p.club} guernsey={p.guernsey} size={28} />
+                            <span className="chase23-pick-ovr">{p.ovr}</span>
+                            <span className="chase23-pick-info">
+                              <strong>{p.name}</strong>
+                              <small>{normBasePos(p.pos)}</small>
+                            </span>
+                            <span className="chase23-pick-cta">Select</span>
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
           {/* SEASON / FINALS / COMPLETE PHASE */}
           {phase !== "draft" && (
@@ -996,27 +1289,32 @@ export function Chase23GameView({
                 </div>
 
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {phase === "season" && (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-p"
-                        onClick={() => {
-                          setAutoSim(false);
-                          playNextRound();
-                        }}
-                      >
-                        ▶ Play Round {playedRounds.length + 1}
-                      </button>
-                      <button
-                        type="button"
-                        className={`btn btn-sm ${autoSim ? "btn-p" : ""}`}
-                        onClick={() => setAutoSim((v) => !v)}
-                      >
-                        {autoSim ? "⏸ Pause" : "⚡ Auto-Sim Season"}
-                      </button>
-                    </>
-                  )}
+                  {phase === "season" &&
+                    !(
+                      midSeasonState === "prompt" ||
+                      midSeasonState === "picking" ||
+                      midSeasonState === "choose_slot"
+                    ) && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-p"
+                          onClick={() => {
+                            setAutoSim(false);
+                            playNextRound();
+                          }}
+                        >
+                          ▶ Round {playedRounds.length + 1}
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${autoSim ? "btn-p" : ""}`}
+                          onClick={() => setAutoSim((v) => !v)}
+                        >
+                          {autoSim ? "⏸ Pause" : "⚡ Auto-Sim"}
+                        </button>
+                      </>
+                    )}
                   {phase === "finals" && (
                     <>
                       <button
@@ -1027,7 +1325,7 @@ export function Chase23GameView({
                           playNextFinal();
                         }}
                       >
-                        ▶ Play{" "}
+                        ▶{" "}
                         {finalsGames.length === 0
                           ? "Qualifying Final"
                           : finalsGames.length === 1
@@ -1050,14 +1348,14 @@ export function Chase23GameView({
                         className="btn btn-sm btn-p"
                         onClick={handleShareResult}
                       >
-                        📤 Share Result
+                        📤 Share
                       </button>
                       <button
                         type="button"
                         className="btn btn-sm"
                         onClick={() => setViewMode("leaderboard")}
                       >
-                        🏆 Leaderboard
+                        🏆 Ladder
                       </button>
                       <button
                         type="button"
@@ -1070,6 +1368,87 @@ export function Chase23GameView({
                   )}
                 </div>
               </div>
+
+              {/* #13 — Ladder Position Badge & Live Season Milestone Callouts */}
+              {playedRounds.length > 0 && (
+                <div className="chase23-milestones-row">
+                  {milestones.ladderRank != null && (
+                    <span
+                      className={`chase23-ms-pill ${
+                        milestones.ladderRank === 1
+                          ? "is-minor"
+                          : milestones.ladderRank <= 8
+                            ? "is-finals"
+                            : "is-missed"
+                      }`}
+                    >
+                      {milestones.ladderRank === 1
+                        ? "🥇 Minor Premiers (#1)"
+                        : milestones.ladderRank <= 4
+                          ? `🔥 Top 4 Finish (#${milestones.ladderRank})`
+                          : milestones.ladderRank <= 8
+                            ? `✅ Finals Bound (#${milestones.ladderRank})`
+                            : `❌ Missed Top 8 (#${milestones.ladderRank})`}
+                    </span>
+                  )}
+                  {milestones.bestStreak >= 3 && (
+                    <span className="chase23-ms-pill is-streak">
+                      🔥 {milestones.bestStreak}-Game Win Streak
+                    </span>
+                  )}
+                  {milestones.upsets > 0 && (
+                    <span className="chase23-ms-pill is-upset">
+                      ⚡ Giant Killer ({milestones.upsets} upset{milestones.upsets === 1 ? "" : "s"})
+                    </span>
+                  )}
+                  {milestones.blowouts > 0 && (
+                    <span className="chase23-ms-pill">
+                      🛡️ {milestones.blowouts} Big Win{milestones.blowouts === 1 ? "" : "s"} (30+)
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* #13 — Visual QF -> PF -> GF Finals Bracket Tracker */}
+              {(phase === "finals" || finalsGames.length > 0) && (
+                <div className="chase23-finals-bracket">
+                  {FINALS_STAGES.map((st, idx) => {
+                    const fg = finalsGames[idx] || null;
+                    const sw = fg ? getClubSwatch(fg.club) : null;
+                    const isNext = phase === "finals" && finalsGames.length === idx;
+                    return (
+                      <div
+                        key={st.key}
+                        className={`chase23-fb-node ${
+                          fg ? (fg.won ? "is-win" : "is-loss") : isNext ? "is-next" : "is-locked"
+                        }`}
+                      >
+                        <div className="chase23-fb-stage">
+                          <span>{st.label}</span>
+                          {fg && <strong>{fg.won ? "WIN" : "OUT"}</strong>}
+                          {!fg && isNext && <strong>NEXT</strong>}
+                        </div>
+                        {fg ? (
+                          <div className="chase23-fb-score">
+                            <span
+                              className="binder-club-dot"
+                              style={{ background: sw?.primary }}
+                            />
+                            <span>vs {fg.club}</span>
+                            <strong>
+                              {fg.userPts} – {fg.oppPts}
+                            </strong>
+                          </div>
+                        ) : (
+                          <div className="chase23-fb-wait">
+                            {isNext ? "Ready for bounce" : "Win prior final"}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* 23-Round Result Grid */}
               <div className="chase23-rounds-grid">
@@ -1088,7 +1467,10 @@ export function Chase23GameView({
                           : `Round ${fx.round} vs ${sw.name}`
                       }
                     >
-                      <span className="chase23-r-num">R{fx.round}</span>
+                      <span className="chase23-r-num">
+                        R{fx.round}
+                        {g?.isUpset ? "⚡" : ""}
+                      </span>
                       <span className="chase23-r-club">
                         <span
                           className="binder-club-dot"
@@ -1097,35 +1479,12 @@ export function Chase23GameView({
                         {fx.club}
                       </span>
                       <span className="chase23-r-score">
-                        {g ? `${g.won ? "W" : "L"} ${g.userPts}–${g.oppPts}` : "—"}
+                        {g ? `${g.userPts}–${g.oppPts}` : "—"}
                       </span>
                     </div>
                   );
                 })}
               </div>
-
-              {/* Finals Games */}
-              {finalsGames.length > 0 && (
-                <div className="chase23-finals-strip">
-                  {finalsGames.map((fg) => {
-                    const sw = getClubSwatch(fg.club);
-                    return (
-                      <div
-                        key={fg.label}
-                        className={`chase23-final-card ${fg.won ? "is-win" : "is-loss"}`}
-                      >
-                        <div className="chase23-final-lbl">{fg.label}</div>
-                        <div>
-                          <strong>{fg.won ? "WIN" : "LOSS"}</strong> vs {sw.name}
-                        </div>
-                        <small>
-                          {fg.userDisplay} — {fg.oppDisplay}
-                        </small>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </div>
           )}
         </>

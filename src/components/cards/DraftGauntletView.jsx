@@ -5,7 +5,6 @@ import {
   normBasePos,
 } from "../../lib/cardsChemistry";
 import {
-  RARITY_META,
   fetchDraftGauntletBoard,
   getClubSwatch,
   playDraftGauntlet,
@@ -17,17 +16,199 @@ import {
 } from "../../lib/cardsSoundEngine";
 import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
+import { MiniGuernseyCard } from "./MiniGuernseyCard";
 import { QuarterMatchSimulator } from "./QuarterMatchSimulator";
+
+const GAMEPLANS = [
+  {
+    id: "corridor",
+    icon: "⚡",
+    label: "Fast Corridor",
+    desc: "High-scoring shootout (bigger upset swing)",
+  },
+  {
+    id: "lockdown",
+    icon: "🛡️",
+    label: "Lockdown Defence",
+    desc: "Chokes rival goals (protects an OVR edge)",
+  },
+  {
+    id: "contested",
+    icon: "💥",
+    label: "Contested Bull",
+    desc: "Balanced clearance control & steady scoring",
+  },
+];
+
+function shortInitialName(name = "") {
+  const parts = String(name || "").trim().split(/\s+/);
+  if (parts.length <= 1) return name;
+  return `${parts[0][0]}. ${parts.slice(1).join(" ")}`;
+}
+
+/**
+ * #9 — Visual 8-Club Knockout Bracket (QF -> SF -> GF).
+ * Works both pre-match (previewing the 7 rivals + your seed) and post-kickoff (live advancing results).
+ */
+function VisualKnockoutBracket({
+  bracket,
+  rivals = [],
+  userAvgOvr = 0,
+  onSelectRival,
+  selectedRivalClub = "",
+}) {
+  // Build fallback bracket preview from rivals when pre-tournament
+  const viewBracket = useMemo(() => {
+    if (bracket && Array.isArray(bracket.qf)) return bracket;
+    if (!Array.isArray(rivals) || rivals.length < 7) return null;
+    const sorted = [...rivals].sort((a, b) => a.avgEffectiveOvr - b.avgEffectiveOvr);
+    const qfOpp = sorted[1] || sorted[0];
+    const sfOpp = sorted[4] || sorted[1];
+    const gfOpp = sorted[6] || sorted[sorted.length - 1];
+    const others = sorted.filter(
+      (r) => r.club !== qfOpp.club && r.club !== sfOpp.club && r.club !== gfOpp.club
+    );
+    const [rA, rB, rC, rD] = [
+      others[0] || sorted[0],
+      others[1] || sorted[2],
+      others[2] || sorted[3],
+      others[3] || sorted[5],
+    ];
+    return {
+      isPreview: true,
+      qf: [
+        {
+          id: "qf1",
+          home: { club: "YOU", name: "Your Draft V", ovr: userAvgOvr || "—", isUser: true },
+          away: { club: qfOpp.club, name: qfOpp.club, ovr: qfOpp.avgEffectiveOvr },
+        },
+        {
+          id: "qf2",
+          home: { club: sfOpp.club, name: sfOpp.club, ovr: sfOpp.avgEffectiveOvr },
+          away: { club: rA.club, name: rA.club, ovr: rA.avgEffectiveOvr },
+        },
+        {
+          id: "qf3",
+          home: { club: gfOpp.club, name: gfOpp.club, ovr: gfOpp.avgEffectiveOvr },
+          away: { club: rB.club, name: rB.club, ovr: rB.avgEffectiveOvr },
+        },
+        {
+          id: "qf4",
+          home: { club: rC.club, name: rC.club, ovr: rC.avgEffectiveOvr },
+          away: { club: rD.club, name: rD.club, ovr: rD.avgEffectiveOvr },
+        },
+      ],
+      sf: [
+        {
+          id: "sf1",
+          home: { club: "TBD", name: "QF1 Winner", ovr: "" },
+          away: { club: "TBD", name: "QF2 Winner", ovr: "" },
+        },
+        {
+          id: "sf2",
+          home: { club: "TBD", name: "QF3 Winner", ovr: "" },
+          away: { club: "TBD", name: "QF4 Winner", ovr: "" },
+        },
+      ],
+      gf: {
+        id: "gf",
+        home: { club: "TBD", name: "SF1 Winner", ovr: "" },
+        away: { club: "TBD", name: "SF2 Winner", ovr: "" },
+      },
+    };
+  }, [bracket, rivals, userAvgOvr]);
+
+  if (!viewBracket) return null;
+
+  const renderTeamRow = (team, winnerClub) => {
+    const isTbd = !team || team.club === "TBD";
+    const sw = !isTbd && !team.isUser ? getClubSwatch(team.club) : null;
+    const isWinner = Boolean(winnerClub && team?.club === winnerClub);
+    const isLoser = Boolean(winnerClub && !isTbd && team?.club !== winnerClub);
+    const clickable = Boolean(!isTbd && !team.isUser && onSelectRival);
+    const isPicked = selectedRivalClub && team?.club === selectedRivalClub;
+    const Tag = clickable ? "button" : "div";
+
+    return (
+      <Tag
+        type={clickable ? "button" : undefined}
+        className={`ko-team-row ${team?.isUser ? "is-user" : ""} ${
+          isWinner ? "is-winner" : isLoser ? "is-loser" : ""
+        } ${isPicked ? "is-inspected" : ""}`}
+        onClick={clickable ? () => onSelectRival(team.club) : undefined}
+      >
+        {team?.isUser ? (
+          <span className="ko-dot is-user-dot" />
+        ) : sw ? (
+          <span className="ko-dot" style={{ background: sw.primary }} />
+        ) : (
+          <span className="ko-dot is-tbd" />
+        )}
+        <span className="ko-team-name">{team?.name || "TBD"}</span>
+        {team?.ovr !== "" && team?.ovr != null && (
+          <span className="ko-team-ovr">{team.ovr}</span>
+        )}
+      </Tag>
+    );
+  };
+
+  return (
+    <div className="ko-bracket-card">
+      <div className="ko-bracket-head">
+        <strong>🏆 8-Club Knockout Bracket</strong>
+        <span className="sub" style={{ fontSize: 11 }}>
+          {viewBracket.isPreview
+            ? "Tap any rival club to scout their drafted 5"
+            : "QF → SF → Grand Final progression"}
+        </span>
+      </div>
+
+      <div className="ko-bracket-cols">
+        <div className="ko-col">
+          <div className="ko-col-lbl">QUARTER-FINALS</div>
+          {viewBracket.qf.map((m) => (
+            <div key={m.id} className="ko-match-box">
+              {renderTeamRow(m.home, m.winnerClub)}
+              {renderTeamRow(m.away, m.winnerClub)}
+              {m.score && <div className="ko-match-score">{m.score}</div>}
+            </div>
+          ))}
+        </div>
+
+        <div className="ko-col is-sf">
+          <div className="ko-col-lbl">SEMI-FINALS</div>
+          {viewBracket.sf.map((m) => (
+            <div key={m.id} className="ko-match-box">
+              {renderTeamRow(m.home, m.winnerClub)}
+              {renderTeamRow(m.away, m.winnerClub)}
+              {m.score && <div className="ko-match-score">{m.score}</div>}
+            </div>
+          ))}
+        </div>
+
+        <div className="ko-col is-gf">
+          <div className="ko-col-lbl">🏆 GRAND FINAL</div>
+          <div className="ko-match-box is-gf-box">
+            {renderTeamRow(viewBracket.gf.home, viewBracket.gf.winnerClub)}
+            {renderTeamRow(viewBracket.gf.away, viewBracket.gf.winnerClub)}
+            {viewBracket.gf.score && (
+              <div className="ko-match-score">{viewBracket.gf.score}</div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Revamped Weekly Tournament Draft:
- * - 5 rounds drafting 5 players against 7 AI rival AFL clubs (8-team tournament)
- * - Set positions: DEF, MID, RUC, FWD, UTL (+1 natural pos, 0 UTL, -2 wrong pos,
- *   +1..+3 same club, +1 same state)
- * - Interactive quarter-by-quarter match sim (QF -> SF -> GF) with Play Next Quarter,
- *   Play Next Game & Auto-Progress
- * - 10x Official Weekly Rewards (3-0: 150 🪙 + Small Standard Pack | 2-1: 150 🪙 | 1-2: 100 🪙 | 0-3: 50 🪙)
- * - Unlimited "Replay for Fun (No Rewards)" mode
+ * - #2 Decluttered Header + ? Guide
+ * - #3 Mini-Guernsey Cards for drafted slots & 6 options per round
+ * - #9 Visual 8-Club Knockout Bracket (with tap-to-scout rivals)
+ * - #10 Live Chemistry Preview on Draft Options + Rival Draft Ticker
+ * - #11 Pre-Match Tactical Gameplan (Fast Corridor / Lockdown Defence / Contested Bull)
+ * - "Kick Off Tournament" wording
  */
 export function DraftGauntletView({
   playerId,
@@ -45,8 +226,10 @@ export function DraftGauntletView({
   const [slotMap, setSlotMap] = useState({});
   const [activeRound, setActiveRound] = useState(0);
   const [swapFromSlot, setSwapFromSlot] = useState("");
+  const [gameplan, setGameplan] = useState("contested");
   const [showGuide, setShowGuide] = useState(false);
-  const [showRivals, setShowRivals] = useState(false);
+  const [showBracket, setShowBracket] = useState(false);
+  const [inspectedRivalClub, setInspectedRivalClub] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [simJustPlayed, setSimJustPlayed] = useState(false);
@@ -59,6 +242,7 @@ export function DraftGauntletView({
     setSlotMap({});
     setActiveRound(0);
     setSwapFromSlot("");
+    setInspectedRivalClub("");
     setResult(null);
     setSimJustPlayed(false);
     setSimDoneRevealed(false);
@@ -89,7 +273,6 @@ export function DraftGauntletView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerId, retrySeq]);
 
-  // Reverse lookup: roundIndex -> slotId
   const slotByRound = useMemo(() => {
     const m = {};
     for (const [sId, entry] of Object.entries(slotMap)) {
@@ -98,7 +281,6 @@ export function DraftGauntletView({
     return m;
   }, [slotMap]);
 
-  // Live per-player Draft 5 ratings
   const ratedDraft = useMemo(() => {
     const entries = DRAFT5_SLOTS.map((s) => {
       const entry = slotMap[s.id];
@@ -114,6 +296,45 @@ export function DraftGauntletView({
     };
   }, [slotMap]);
 
+  // Helper: determine which slot a candidate would land in for a given round
+  const resolveTargetSlotForOption = (prevMap, roundIdx, opt) => {
+    const existingSlot = Object.keys(prevMap).find(
+      (k) => prevMap[k]?.roundIndex === roundIdx
+    );
+    if (existingSlot) return existingSlot;
+    const natPos = normBasePos(opt.pos);
+    if (!prevMap[natPos] && ["DEF", "MID", "RUC", "FWD"].includes(natPos)) {
+      return natPos;
+    }
+    if (!prevMap.UTL) return "UTL";
+    return DRAFT5_SLOTS.find((s) => !prevMap[s.id])?.id || "UTL";
+  };
+
+  // #10 — Live Chemistry Preview for each of the 6 options in the active round!
+  const currentRoundObj = board?.rounds?.[activeRound] || null;
+  const optionPreviews = useMemo(() => {
+    if (!currentRoundObj) return {};
+    const out = {};
+    for (const opt of currentRoundObj.options || []) {
+      const targetSlot = resolveTargetSlotForOption(slotMap, activeRound, opt);
+      const hypoMap = { ...slotMap, [targetSlot]: { roundIndex: activeRound, player: opt } };
+      const hypoEntries = DRAFT5_SLOTS.map((s) =>
+        hypoMap[s.id] ? { slot: s.id, player: hypoMap[s.id].player } : null
+      ).filter(Boolean);
+      const evalRes = evaluateDraft5Ratings(hypoEntries);
+      const ratedOpt = evalRes.players.find((p) => p.slot === targetSlot);
+      out[opt.id] = {
+        targetSlot,
+        effectiveOvr: ratedOpt?.effectiveOvr ?? opt.ovr,
+        totalDelta: ratedOpt?.totalDelta ?? 0,
+        posDelta: ratedOpt?.posDelta ?? 0,
+        clubDelta: ratedOpt?.clubDelta ?? 0,
+        stateDelta: ratedOpt?.stateDelta ?? 0,
+      };
+    }
+    return out;
+  }, [currentRoundObj, slotMap, activeRound]);
+
   const handleSelectOption = (roundIdx, opt) => {
     hapticTap(7);
     playSquadSlot();
@@ -121,30 +342,11 @@ export function DraftGauntletView({
 
     setSlotMap((prev) => {
       const next = { ...prev };
-      // If this round already had a player assigned, replace in-place
-      const existingSlot = Object.keys(next).find(
-        (k) => next[k]?.roundIndex === roundIdx
-      );
-      if (existingSlot) {
-        next[existingSlot] = { roundIndex: roundIdx, player: opt };
-        return next;
-      }
-
-      // Auto-pick best open slot: natural position -> UTL -> any open slot
-      const natPos = normBasePos(opt.pos);
-      let targetSlot = "";
-      if (!next[natPos] && ["DEF", "MID", "RUC", "FWD"].includes(natPos)) {
-        targetSlot = natPos;
-      } else if (!next.UTL) {
-        targetSlot = "UTL";
-      } else {
-        targetSlot = DRAFT5_SLOTS.find((s) => !next[s.id])?.id || "UTL";
-      }
+      const targetSlot = resolveTargetSlotForOption(prev, roundIdx, opt);
       next[targetSlot] = { roundIndex: roundIdx, player: opt };
       return next;
     });
 
-    // Advance to next unfilled round
     setActiveRound((prevRound) => {
       const filledRounds = new Set(
         Object.values(slotMap).map((e) => e?.roundIndex)
@@ -162,16 +364,13 @@ export function DraftGauntletView({
     hapticTap(5);
     playUiClick();
     if (!swapFromSlot) {
-      if (slotMap[slotId]) {
-        setSwapFromSlot(slotId);
-      }
+      if (slotMap[slotId]) setSwapFromSlot(slotId);
       return;
     }
     if (swapFromSlot === slotId) {
       setSwapFromSlot("");
       return;
     }
-    // Swap players between swapFromSlot and slotId
     playSquadSlot();
     setSlotMap((prev) => {
       const next = { ...prev };
@@ -198,6 +397,7 @@ export function DraftGauntletView({
       }));
       const res = await playDraftGauntlet(playerId, {
         assignments,
+        gameplan,
         practice: isPractice,
         practiceSeed: board?.practiceSeed || "",
       });
@@ -251,36 +451,26 @@ export function DraftGauntletView({
     );
   }
 
-  const currentRoundObj = board?.rounds?.[activeRound] || null;
   const rivals = board?.rivals || [];
+  const inspectedRival = inspectedRivalClub
+    ? rivals.find((r) => r.club === inspectedRivalClub) || null
+    : null;
 
   return (
     <div className="clash-wrap">
-      <div className="clash-header-card">
-        <div>
-          <div className="arc-kicker">
+      {/* #2 — Sleek Single-Bar Header */}
+      <div className="mg-slim-header">
+        <div className="mg-slim-title-block">
+          <strong className="mg-slim-title">
+            {isPractice ? "🔁 Fun Replay Draft" : "📋 Weekly Tournament Draft"}
+          </strong>
+          <span className="mg-slim-meta">
             {isPractice
-              ? "🎮 FUN REPLAY MODE · NO REWARDS · UNLIMITED PLAYS"
-              : "📋 8-CLUB TOURNAMENT DRAFT · 1 OFFICIAL RUN / WEEK"}
-          </div>
-          <div style={{ fontWeight: 900, fontSize: 17, marginTop: 2 }}>
-            {isPractice
-              ? "🔁 Fun Replay Tournament Draft"
-              : "📋 Weekly Tournament Draft"}
-          </div>
-          <div className="sub" style={{ fontSize: 12, marginTop: 2 }}>
-            Draft 5 players into <strong>DEF · MID · RUC · FWD · UTL</strong> against 7 rival AFL
-            clubs, then coach quarter-by-quarter through the QF, SF &amp; Grand Final!
-          </div>
-          {!isPractice && (
-            <div className="sub" style={{ fontSize: 11.5, marginTop: 4, opacity: 0.9 }}>
-              Official Rewards (10×): <strong>3–0</strong> = 150 🪙 + 1 Small Standard Pack ·{" "}
-              <strong>2–1</strong> = 150 🪙 · <strong>1–2</strong> = 100 🪙 ·{" "}
-              <strong>0–3</strong> = 50 🪙
-            </div>
-          )}
+              ? "Unlimited Fun Replay · 0 Rewards · Full 8-Club Knockout"
+              : "1/Week · 3–0: 150 🪙 + Small Pack · 2–1: 150 🪙 · 1–2: 100 🪙 · 0–3: 50 🪙"}
+          </span>
         </div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        <div className="mg-slim-actions">
           <button
             type="button"
             className={`btn btn-sm ${showGuide ? "btn-p" : ""}`}
@@ -289,32 +479,18 @@ export function DraftGauntletView({
               setShowGuide((v) => !v);
             }}
           >
-            ⓘ Chemistry Guide
+            ? Rules
           </button>
           {!result && rivals.length > 0 && (
             <button
               type="button"
-              className={`btn btn-sm ${showRivals ? "btn-p" : ""}`}
+              className={`btn btn-sm ${showBracket ? "btn-p" : ""}`}
               onClick={() => {
                 hapticTap(5);
-                setShowRivals((v) => !v);
+                setShowBracket((v) => !v);
               }}
             >
-              👀 7 Rival Clubs
-            </button>
-          )}
-          {!result && (
-            <button
-              type="button"
-              className="btn btn-sm btn-p"
-              disabled={ratedDraft.filledCount < 5 || busy}
-              onClick={handleStartTournament}
-            >
-              {busy
-                ? "Starting..."
-                : ratedDraft.filledCount < 5
-                  ? `Draft ${5 - ratedDraft.filledCount} More`
-                  : "🏉 Tip Off Tournament"}
+              {showBracket ? "▲ Bracket" : "🏆 8-Club Bracket"}
             </button>
           )}
           {result && (
@@ -326,17 +502,16 @@ export function DraftGauntletView({
                 loadBoard(true);
               }}
             >
-              🔁 Replay for Fun (No Rewards)
+              🔁 Replay for Fun
             </button>
           )}
         </div>
       </div>
 
-      {/* Expandable Weekly Draft Chemistry & Rules Guide */}
       {showGuide && (
         <div className="chem-guide-box">
           <div className="chem-guide-head">
-            <strong>ⓘ Weekly Draft · Chemistry &amp; Tournament Guide</strong>
+            <strong>ⓘ Weekly Draft · Chemistry, Gameplans &amp; Tournament Guide</strong>
             <button
               type="button"
               className="btn btn-sm"
@@ -345,27 +520,20 @@ export function DraftGauntletView({
               Hide
             </button>
           </div>
-          <p className="chem-guide-intro">
-            You draft 1 player per round alongside 7 AI rival AFL clubs. Each player&apos;s
-            live <strong>Effective OVR</strong> determines your quarter-by-quarter performance!
-          </p>
           <div className="chem-guide-grid">
             <div className="chem-guide-item">
               <strong className="is-pos">Per-Player OVR Modifiers</strong>
               <ul>
-                <li>Natural Position (DEF / MID / RUC / FWD): <strong>+1 OVR</strong></li>
-                <li>Utility Slot (UTL): <strong>0 OVR</strong> (any position fits cleanly)</li>
-                <li>Wrong Position: <strong>−2 OVR</strong> (tap any 2 slots to swap!)</li>
-                <li>Same Club: <strong>+1</strong> (2), <strong>+2</strong> (3), <strong>+3 max</strong> (4+)</li>
-                <li>Same Home State (VIC/SA/WA/NSW/QLD): <strong>+1 OVR max</strong></li>
+                <li>Natural Position (DEF / MID / RUC / FWD): <strong>+1 OVR</strong> · UTL: <strong>0</strong> · Wrong: <strong>−2 OVR</strong></li>
+                <li>Same Club: <strong>+1</strong> (2), <strong>+2</strong> (3), <strong>+3 max</strong> (4+) · Same State: <strong>+1 max</strong></li>
+                <li>Tap any 2 drafted slots to swap positions before Kick Off!</li>
               </ul>
             </div>
             <div className="chem-guide-item">
-              <strong>Tournament &amp; Replays</strong>
+              <strong>Gameplans &amp; Rewards</strong>
               <ul>
-                <li>8-Club Knockout: Quarter-Final → Semi-Final → Grand Final</li>
-                <li>Pauses every quarter &amp; between games (or toggle <strong>Auto-Progress</strong>)</li>
-                <li>Official 1/week rewards: <strong>3–0</strong> = 150 🪙 + Small Pack · <strong>2–1</strong> = 150 🪙 · <strong>1–2</strong> = 100 🪙 · <strong>0–3</strong> = 50 🪙</li>
+                <li>Choose a Pre-Match Gameplan (<strong>Fast Corridor</strong>, <strong>Lockdown</strong>, or <strong>Contested Bull</strong>) to shape Q1–Q4 scoring</li>
+                <li>Official 1/week: <strong>3–0</strong> = 150 🪙 + Pack · <strong>2–1</strong> = 150 🪙 · <strong>1–2</strong> = 100 🪙 · <strong>0–3</strong> = 50 🪙</li>
                 <li>Unlimited <strong>Replay for Fun</strong> drafts anytime (0 rewards)</li>
               </ul>
             </div>
@@ -373,43 +541,33 @@ export function DraftGauntletView({
         </div>
       )}
 
-      {/* Optional Rival Clubs Scout Panel */}
-      {showRivals && !result && rivals.length > 0 && (
-        <div className="draft-rivals-drawer">
-          <div className="draft-rivals-head">
-            <strong>🏟️ 7 Rival AFL Clubs in This Tournament</strong>
-            <span className="sub" style={{ fontSize: 11.5 }}>
-              Rivals draft off the same 2027 pool using identical OVR chemistry
-            </span>
-          </div>
-          <div className="draft-rivals-grid">
-            {rivals.map((rv) => {
-              const sw = getClubSwatch(rv.club);
-              return (
-                <div key={rv.club} className="draft-rival-mini">
-                  <div className="draft-rival-mini-top">
-                    <span
-                      className="binder-club-dot"
-                      style={{ background: sw.primary }}
-                    />
-                    <strong>{sw.name}</strong>
-                    <span className="draft-rival-ovr">
-                      Eff {rv.avgEffectiveOvr}
-                    </span>
-                  </div>
-                  <div className="draft-rival-mini-list">
-                    {rv.players.map((p) => (
-                      <div key={p.id} className="draft-rival-mini-row">
-                        <span>{p.slot}</span>
-                        <strong>{p.name}</strong>
-                        <small>{p.effectiveOvr}</small>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      {/* #9 — Visual 8-Club Bracket Drawer (Pre-Tournament) */}
+      {!result && showBracket && rivals.length > 0 && (
+        <div>
+          <VisualKnockoutBracket
+            rivals={rivals}
+            userAvgOvr={ratedDraft.avgEffectiveOvr}
+            selectedRivalClub={inspectedRivalClub}
+            onSelectRival={(club) => {
+              hapticTap(5);
+              setInspectedRivalClub((prev) => (prev === club ? "" : club));
+            }}
+          />
+          {inspectedRival && (
+            <div className="ko-scout-bar">
+              <strong>
+                👀 {getClubSwatch(inspectedRival.club).name} Draft V (Eff{" "}
+                {inspectedRival.avgEffectiveOvr})
+              </strong>
+              <div className="ko-scout-chips">
+                {inspectedRival.players.map((p) => (
+                  <span key={p.id} className="b22-hist-star-chip">
+                    {p.slot}: {p.name} <strong>({p.effectiveOvr})</strong>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -430,8 +588,7 @@ export function DraftGauntletView({
                     : `📋 Finished ${result.wins}–${result.losses}${result.practice ? " (Fun Replay)" : " this week"}`}
                 </strong>
                 <div className="sub" style={{ fontSize: 12, marginTop: 2 }}>
-                  Effective Avg OVR <strong>{result.avgEffectiveOvr}</strong> (Total{" "}
-                  {result.totalUserPower})
+                  Effective Avg OVR <strong>{result.avgEffectiveOvr}</strong>
                   {result.practice ? (
                     <> · Practice run — no rewards granted</>
                   ) : (
@@ -466,7 +623,16 @@ export function DraftGauntletView({
             </div>
           )}
 
-          {/* Interactive Quarter-by-Quarter Match Simulator (QF -> SF -> GF) */}
+          {/* #9 — Live Visual 8-Club Knockout Bracket */}
+          {result.bracket && (
+            <VisualKnockoutBracket
+              bracket={result.bracket}
+              rivals={rivals}
+              userAvgOvr={result.avgEffectiveOvr}
+            />
+          )}
+
+          {/* Interactive Broadcast Quarter-by-Quarter Match Simulator (QF -> SF -> GF) */}
           <QuarterMatchSimulator
             matches={(result.matches || []).map((m) => ({
               ...m,
@@ -501,85 +667,89 @@ export function DraftGauntletView({
         </div>
       ) : (
         <>
-          {/* Live Effective OVR Strip */}
-          <div className="clash-mods-strip">
-            <span className="clash-mod-pill is-mastery">
-              ⭐ Avg Effective OVR:{" "}
-              <strong>{ratedDraft.avgEffectiveOvr || "—"}</strong>
+          {/* Compact Live Eff OVR & Swap Hint Ribbon */}
+          <div className="mg-cond-ribbon">
+            <span className="mg-cond-chip is-syn">
+              ⭐ Avg Eff OVR: <strong>{ratedDraft.avgEffectiveOvr || "—"}</strong>
             </span>
-            <span className="clash-mod-pill is-club">
-              🧭 Pos Fit: <strong>+1</strong> match · <strong>0</strong> UTL ·{" "}
-              <strong>−2</strong> wrong
-            </span>
-            <span className="clash-mod-pill is-hint">
+            <span className="mg-cond-chip">
               {swapFromSlot
                 ? `🔄 Tap any slot to swap with ${swapFromSlot}`
-                : "💡 Tip: Tap any 2 slots below to swap positions"}
+                : "💡 Tap any 2 drafted cards to swap positions"}
             </span>
           </div>
 
-          {/* 5 Positional Slots (DEF / MID / RUC / FWD / UTL) */}
-          <div className="clash-lineup-grid">
+          {/* #3 — 5 Mini-Guernsey Positional Slots (DEF / MID / RUC / FWD / UTL) */}
+          <div className="clash-lineup-grid is-mg-grid">
             {DRAFT5_SLOTS.map((slot) => {
               const entry = slotMap[slot.id];
               const rated = ratedDraft.bySlot[slot.id] || null;
               const p = entry?.player || null;
-              const sw = p ? getClubSwatch(p.club) : null;
-              const delta = rated?.totalDelta || 0;
-              const deltaTxt = delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : "";
               const isSwapSelected = swapFromSlot === slot.id;
 
-              return (
+              return p && rated ? (
+                <MiniGuernseyCard
+                  key={slot.id}
+                  card={p}
+                  slotLabel={`${slot.id} · R${entry.roundIndex + 1}`}
+                  ovrValue={rated.effectiveOvr}
+                  delta={rated.totalDelta}
+                  subText={`${p.club} · ${normBasePos(p.pos)}`}
+                  selected={isSwapSelected}
+                  onClick={() => handleSlotClick(slot.id)}
+                  title={`${p.name} in ${slot.id} · Base ${rated.ovr} → Eff ${rated.effectiveOvr} — tap to swap slot`}
+                />
+              ) : (
                 <button
                   key={slot.id}
                   type="button"
-                  className={`clash-slot-card ${p ? "is-filled" : ""} ${
+                  className={`clash-slot-card is-empty ${
                     isSwapSelected ? "is-boosted" : ""
                   }`}
                   onClick={() => handleSlotClick(slot.id)}
-                  title={
-                    p
-                      ? `${p.name} in ${slot.id} · Base ${rated.ovr} → Eff ${rated.effectiveOvr} (Pos ${rated.posDelta >= 0 ? "+" : ""}${rated.posDelta}, Club +${rated.clubDelta}, State +${rated.stateDelta}) — tap to swap slot`
-                      : `${slot.label} slot (${slot.id})`
-                  }
                 >
-                  <span className="clash-slot-pos">
-                    {slot.id}
-                    {entry ? ` · R${entry.roundIndex + 1}` : ""}
-                  </span>
-                  {p && rated ? (
-                    <>
-                      <span
-                        className="clash-slot-bar"
-                        style={{
-                          background: `linear-gradient(90deg, ${sw.primary}, ${sw.accent})`,
-                        }}
-                      />
-                      <span className="clash-slot-pwr">
-                        {rated.effectiveOvr}
-                        {deltaTxt && (
-                          <small
-                            className={`b22-slot-delta ${delta > 0 ? "is-pos" : "is-neg"}`}
-                            style={{ marginLeft: 4 }}
-                          >
-                            {deltaTxt}
-                          </small>
-                        )}
-                      </span>
-                      <span className="clash-slot-name">{p.name}</span>
-                      <span className="clash-slot-meta">
-                        {p.club} · {normBasePos(p.pos)}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="clash-slot-plus">+</span>
-                      <span className="clash-slot-hint">{slot.label}</span>
-                    </>
-                  )}
+                  <span className="clash-slot-pos">{slot.id}</span>
+                  <span className="clash-slot-plus">+</span>
+                  <span className="clash-slot-hint">{slot.label}</span>
                 </button>
               );
             })}
+          </div>
+
+          {/* #11 — Pre-Match Tactical Gameplan + Kick Off Bar (appears once 5/5 drafted, or visible compactly) */}
+          <div className="draft-kickoff-bar">
+            <div className="draft-gp-group">
+              <span className="draft-gp-lbl">Tactical Gameplan:</span>
+              <div className="draft-gp-pills">
+                {GAMEPLANS.map((gp) => (
+                  <button
+                    key={gp.id}
+                    type="button"
+                    className={`draft-gp-pill ${gameplan === gp.id ? "is-active" : ""}`}
+                    onClick={() => {
+                      hapticTap(5);
+                      playUiClick();
+                      setGameplan(gp.id);
+                    }}
+                    title={gp.desc}
+                  >
+                    {gp.icon} {gp.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-p"
+              disabled={ratedDraft.filledCount < 5 || busy}
+              onClick={handleStartTournament}
+            >
+              {busy
+                ? "Starting..."
+                : ratedDraft.filledCount < 5
+                  ? `Draft ${5 - ratedDraft.filledCount} More`
+                  : "🏉 Kick Off Tournament"}
+            </button>
           </div>
 
           {/* Round Stepper Tabs (R1–R5) */}
@@ -605,75 +775,74 @@ export function DraftGauntletView({
             })}
           </div>
 
-          {/* Active Round Picker (6 Balanced Choices + Rival Draft Feed) */}
+          {/* Active Round Picker (#3 Mini-Guernsey Cards + #10 Live Chemistry Preview + Rival Ticker) */}
           {currentRoundObj && (
             <div className="draft-round-box">
               <div className="draft-round-head">
                 <strong>{currentRoundObj.label}</strong>
                 <span className="sub">
-                  Pick 1 of {currentRoundObj.options.length} players
+                  Shows live Effective OVR &amp; Chemistry preview before you pick
                 </span>
               </div>
-              <div className="draft-options-grid is-six">
-                {currentRoundObj.options.map((opt) => {
-                  const sw = getClubSwatch(opt.club);
-                  const rar = RARITY_META[opt.rarity] || RARITY_META.common;
-                  const assignedSlotForRound = slotByRound[activeRound];
-                  const isSelected =
-                    assignedSlotForRound &&
-                    slotMap[assignedSlotForRound]?.player?.id === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className={`draft-opt-card ${isSelected ? "is-selected" : ""}`}
-                      onClick={() => handleSelectOption(activeRound, opt)}
-                    >
-                      <span
-                        className="draft-opt-bar"
-                        style={{
-                          background: `linear-gradient(90deg, ${sw.primary}, ${sw.accent})`,
-                        }}
-                      />
-                      <div className="draft-opt-top">
-                        <span className="draft-opt-ovr">{opt.ovr}</span>
-                        <span className="draft-opt-pos">{normBasePos(opt.pos)}</span>
-                      </div>
-                      <div className="draft-opt-name">{opt.name}</div>
-                      <div className="draft-opt-meta">
-                        {opt.club} · #{opt.guernsey} · {rar.label}
-                      </div>
-                      <div className="draft-opt-cta">
-                        {isSelected ? `✓ In ${assignedSlotForRound}` : "Draft Player"}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
 
-              {/* Live Rival Club Picks in this Round */}
+              {/* #10 — 1-Line Live AI Rival Draft Ticker */}
               {Array.isArray(currentRoundObj.rivalPicks) &&
                 currentRoundObj.rivalPicks.length > 0 && (
-                  <div className="draft-rivals-feed">
-                    <div className="draft-rivals-feed-title">
-                      📣 Round {currentRoundObj.round} Rival Club Picks
-                    </div>
-                    <div className="draft-rivals-feed-chips">
+                  <div className="draft-ticker-strip">
+                    <span className="draft-ticker-tag">📣 DRAFT ROOM · R{currentRoundObj.round}</span>
+                    <div className="draft-ticker-items">
                       {currentRoundObj.rivalPicks.map((rp) => {
                         const rSw = getClubSwatch(rp.clubPickedBy);
                         return (
-                          <span key={`${rp.clubPickedBy}-${rp.id}`} className="draft-rival-pick-chip">
+                          <span key={`${rp.clubPickedBy}-${rp.id}`} className="draft-ticker-chip">
                             <span
                               className="binder-club-dot"
                               style={{ background: rSw.primary }}
                             />
-                            <strong>{rp.clubPickedBy}</strong> took {rp.name} ({rp.ovr} {rp.slot})
+                            <strong>{rp.clubPickedBy}</strong> {shortInitialName(rp.name)} ({rp.ovr})
                           </span>
                         );
                       })}
                     </div>
                   </div>
                 )}
+
+              <div className="draft-options-grid is-six">
+                {currentRoundObj.options.map((opt) => {
+                  const assignedSlotForRound = slotByRound[activeRound];
+                  const isSelected =
+                    assignedSlotForRound &&
+                    slotMap[assignedSlotForRound]?.player?.id === opt.id;
+                  const pv = optionPreviews[opt.id];
+                  const chemHints = [];
+                  if (pv?.posDelta > 0) chemHints.push(`+${pv.posDelta} ${pv.targetSlot}`);
+                  if (pv?.posDelta < 0) chemHints.push(`${pv.posDelta} OOP`);
+                  if (pv?.clubDelta > 0) chemHints.push(`+${pv.clubDelta} Club`);
+                  if (pv?.stateDelta > 0) chemHints.push(`+${pv.stateDelta} State`);
+
+                  return (
+                    <MiniGuernseyCard
+                      key={opt.id}
+                      card={opt}
+                      slotLabel={`→ ${pv?.targetSlot || normBasePos(opt.pos)}`}
+                      ovrValue={pv?.effectiveOvr ?? opt.ovr}
+                      delta={pv?.totalDelta ?? 0}
+                      subText={
+                        chemHints.length > 0
+                          ? chemHints.join(" · ")
+                          : `${opt.club} · Base ${opt.ovr}`
+                      }
+                      selected={Boolean(isSelected)}
+                      onClick={() => handleSelectOption(activeRound, opt)}
+                      footerSlot={
+                        <div className={`mg-card-cta ${isSelected ? "is-picked" : ""}`}>
+                          {isSelected ? `✓ In ${assignedSlotForRound}` : "Draft"}
+                        </div>
+                      }
+                    />
+                  );
+                })}
+              </div>
             </div>
           )}
         </>

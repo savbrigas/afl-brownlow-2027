@@ -1559,49 +1559,95 @@ export function ClubBinderModal({
           </div>
         ) : activeTab === "squad" ? (
           <div>
-            <div className="collection-subtab-bar">
+            <div className="mg-mode-grid" role="tablist" aria-label="Mini Games Modes">
               <button
                 type="button"
-                className={`collection-subtab-pill ${squadSubTab === "best22" ? "is-active" : ""}`}
+                role="tab"
+                aria-selected={squadSubTab === "best22"}
+                className={`mg-mode-card ${squadSubTab === "best22" ? "is-active" : ""}`}
                 onClick={() => {
                   if (squadSubTab !== "best22") playTabSwitch();
                   setSquadSubTab("best22");
                 }}
               >
-                🏟️ Best 22 Oval
+                <div className="mg-mode-top">
+                  <span className="mg-mode-ico">🏟️</span>
+                  <span
+                    className={`mg-mode-status ${
+                      summary?.best22SimToday ? "is-done" : "is-ready"
+                    }`}
+                  >
+                    {summary?.best22SimToday ? "✓ Played" : "● Sim Ready"}
+                  </span>
+                </div>
+                <strong className="mg-mode-title">Best 22 Oval</strong>
+                <span className="mg-mode-sub">Daily Historical Sim</span>
               </button>
+
               <button
                 type="button"
-                className={`collection-subtab-pill ${squadSubTab === "clash" ? "is-active" : ""}`}
+                role="tab"
+                aria-selected={squadSubTab === "clash"}
+                className={`mg-mode-card ${squadSubTab === "clash" ? "is-active" : ""}`}
                 onClick={() => {
                   if (squadSubTab !== "clash") playTabSwitch();
                   setSquadSubTab("clash");
                 }}
               >
-                ⚔️ Daily 5-Card Clash
-                {!summary?.dailyClashToday && (
-                  <span className="collection-subtab-dot" aria-label="Available today" />
-                )}
+                <div className="mg-mode-top">
+                  <span className="mg-mode-ico">⚔️</span>
+                  <span
+                    className={`mg-mode-status ${
+                      summary?.dailyClashToday ? "is-done" : "is-ready"
+                    }`}
+                  >
+                    {summary?.dailyClashToday ? "✓ Done" : "● Ready Today"}
+                  </span>
+                </div>
+                <strong className="mg-mode-title">5-Card Clash</strong>
+                <span className="mg-mode-sub">Daily 1v1 Duels</span>
               </button>
+
               <button
                 type="button"
-                className={`collection-subtab-pill ${squadSubTab === "draft" ? "is-active" : ""}`}
+                role="tab"
+                aria-selected={squadSubTab === "draft"}
+                className={`mg-mode-card ${squadSubTab === "draft" ? "is-active" : ""}`}
                 onClick={() => {
                   if (squadSubTab !== "draft") playTabSwitch();
                   setSquadSubTab("draft");
                 }}
               >
-                📋 Weekly Draft
+                <div className="mg-mode-top">
+                  <span className="mg-mode-ico">📋</span>
+                  <span
+                    className={`mg-mode-status ${
+                      summary?.draftGauntletThisWeek ? "is-done" : "is-ready"
+                    }`}
+                  >
+                    {summary?.draftGauntletThisWeek ? "✓ Done · ∞" : "● Weekly Live"}
+                  </span>
+                </div>
+                <strong className="mg-mode-title">Weekly Draft</strong>
+                <span className="mg-mode-sub">8-Club Knockout</span>
               </button>
+
               <button
                 type="button"
-                className={`collection-subtab-pill ${squadSubTab === "chase23" ? "is-active" : ""}`}
+                role="tab"
+                aria-selected={squadSubTab === "chase23"}
+                className={`mg-mode-card ${squadSubTab === "chase23" ? "is-active" : ""}`}
                 onClick={() => {
                   if (squadSubTab !== "chase23") playTabSwitch();
                   setSquadSubTab("chase23");
                 }}
               >
-                🏆 Chase 23–0
+                <div className="mg-mode-top">
+                  <span className="mg-mode-ico">🏆</span>
+                  <span className="mg-mode-status is-free">∞ Free Play</span>
+                </div>
+                <strong className="mg-mode-title">Chase 23–0</strong>
+                <span className="mg-mode-sub">23-Rd Season Draft</span>
               </button>
             </div>
 
