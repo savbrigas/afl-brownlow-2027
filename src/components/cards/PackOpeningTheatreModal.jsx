@@ -92,7 +92,7 @@ export function PackOpeningTheatreModal({
     setWalkoutCard(card);
     walkoutTimer.current = window.setTimeout(() => {
       setWalkoutCard(null);
-    }, 1050);
+    }, 525);
   }, []);
 
   useEffect(
@@ -152,7 +152,7 @@ export function PackOpeningTheatreModal({
       playFoilShimmer(foilHit.upgradedVariant);
     }
 
-    // Satisfying domino wave across the spread (50ms stagger)
+    // Crisp rapid domino wave across the spread (25ms stagger)
     unflipped.forEach(({ idx }, wavePos) => {
       const tid = window.setTimeout(() => {
         setFlippedSet((prev) => {
@@ -161,12 +161,12 @@ export function PackOpeningTheatreModal({
           next.add(idx);
           return next;
         });
-      }, wavePos * 50);
+      }, wavePos * 25);
       revealTimersRef.current.push(tid);
     });
 
     if (bestHit && (bestHit.rarity === "legendary" || bestHit.rarity === "epic")) {
-      const celebrationDelay = Math.min(280, unflipped.length * 35);
+      const celebrationDelay = Math.min(140, unflipped.length * 18);
       const tid = window.setTimeout(() => {
         fireConfetti();
         triggerWalkout(bestHit);
@@ -203,7 +203,7 @@ export function PackOpeningTheatreModal({
           openQueuedPack(playerId, pack.packId, {
             clubId: pack.clubId || "",
           }),
-          new Promise((r) => window.setTimeout(r, 420)),
+          new Promise((r) => window.setTimeout(r, 210)),
         ]);
 
         // Determine highest rarity in the pack to colour the light-burst flash
@@ -219,7 +219,7 @@ export function PackOpeningTheatreModal({
         playPackBurst(topRarity);
         hapticTap(topRarity === "legendary" || topRarity === "epic" ? 20 : 10);
 
-        await new Promise((r) => window.setTimeout(r, 240));
+        await new Promise((r) => window.setTimeout(r, 120));
 
         setStagedPack(null);
         setRipPhase("idle");

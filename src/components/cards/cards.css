@@ -1281,10 +1281,10 @@
 
 /* Smart-Paced Pack Reveal Flip Animations (GPU transform + opacity only) */
 .pcard.is-flip-snap {
-  animation: pcardFlipSnap 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pcardFlipSnap 100ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .pcard.is-flip-burst {
-  animation: pcardFlipBurst 400ms cubic-bezier(0.18, 0.9, 0.28, 1.15) both;
+  animation: pcardFlipBurst 200ms cubic-bezier(0.18, 0.9, 0.28, 1.15) both;
 }
 @keyframes pcardFlipSnap {
   0% { opacity: 0; transform: perspective(720px) rotateY(70deg) scale(0.92); }
@@ -1575,7 +1575,7 @@
   transform: perspective(800px)
     rotateZ(calc(var(--rip, 0) * -2.2deg))
     scale(calc(1 + var(--rip, 0) * 0.03));
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), opacity 110ms ease;
 }
 .sealed-pack-pouch.is-dragging {
   cursor: grabbing;
@@ -1586,13 +1586,13 @@
 }
 .sealed-pack-pouch.is-ripping {
   cursor: default;
-  animation: packEnergyShake 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+  animation: packEnergyShake 190ms cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
 }
 .sealed-pack-pouch.is-bursting {
   cursor: default;
   transform: scale(1.16) translateY(-10px);
   opacity: 0;
-  transition: transform 210ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease-out;
+  transition: transform 105ms cubic-bezier(0.16, 1, 0.3, 1), opacity 100ms ease-out;
 }
 .sealed-pack-foil-sheen {
   position: absolute;
@@ -1636,7 +1636,7 @@
       0
     )
     rotate(calc(var(--rip, 0) * 10deg));
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), opacity 110ms ease;
 }
 .sealed-pack-pouch.is-dragging .sealed-tear-cap {
   transition: none;
@@ -1645,7 +1645,7 @@
 .sealed-pack-pouch.is-bursting .sealed-tear-cap {
   transform: translate3d(135px, -74px, 0) rotate(24deg);
   opacity: 0;
-  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), opacity 130ms ease-out;
 }
 .sealed-crimp-top,
 .sealed-crimp-bottom {
@@ -1683,7 +1683,7 @@
   font-size: 14px;
   will-change: transform;
   transform: translateX(calc(var(--rip, 0) * 140px));
-  transition: transform 180ms ease;
+  transition: transform 90ms ease;
 }
 .sealed-pack-pouch.is-dragging .sealed-tear-zipper {
   transition: none;
@@ -1710,11 +1710,11 @@
   transform: scaleY(calc(0.5 + var(--rip, 0) * 1.4));
   pointer-events: none;
   will-change: transform, opacity;
-  transition: opacity 160ms ease, transform 160ms ease;
+  transition: opacity 80ms ease, transform 80ms ease;
 }
 .sealed-pack-pouch.is-ripping .sealed-energy-seam {
   opacity: 1;
-  animation: seamPulse 340ms ease-in-out infinite alternate;
+  animation: seamPulse 170ms ease-in-out infinite alternate;
 }
 @keyframes seamPulse {
   0% { transform: scaleY(1.2) scaleX(0.96); opacity: 0.82; }
@@ -1743,7 +1743,7 @@
     rgba(147, 197, 253, 0.72) 38%,
     transparent 72%
   );
-  animation: packBurstFlash 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: packBurstFlash 130ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .pack-burst-flash.is-rare {
   background: radial-gradient(
@@ -1836,8 +1836,8 @@
   overflow: hidden;
 }
 .pcard-back.is-deal-in {
-  animation: cardDealIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--deal-i, 0) * 42ms);
+  animation: cardDealIn 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--deal-i, 0) * 21ms);
   will-change: transform, opacity;
 }
 @keyframes cardDealIn {
@@ -1892,7 +1892,7 @@
   justify-content: center;
   cursor: pointer;
   overflow: hidden;
-  animation: walkoutFlash 950ms ease-out forwards;
+  animation: walkoutFlash 475ms ease-out forwards;
 }
 .walkout-scrim {
   position: absolute;
@@ -4928,8 +4928,8 @@
 .lucky-dip-option {
   display: flex;
   flex-direction: column;
-  animation: cardDealIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--deal-i, 0) * 70ms);
+  animation: cardDealIn 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--deal-i, 0) * 35ms);
 }
 .lucky-dip-badge-row {
   display: flex;
