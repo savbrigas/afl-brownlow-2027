@@ -8,6 +8,7 @@ import {
 } from "./_cardsFeatureGate.js";
 import { CURRENT_CARDS_SEASON } from "./_cardsSchema.js";
 import {
+  buildBest22LeaderboardFromTheme,
   buildCollectorLeaderboardFromTheme,
   loadCardProfile,
   loadSummaryBundle,
@@ -40,6 +41,7 @@ import {
   playBest22SimOnProfile,
   playDailyClashOnProfile,
   playDraftGauntletOnProfile,
+  saveBest22SquadOnProfile,
 } from "./_cardsModes.js";
 
 /**
@@ -711,6 +713,9 @@ async function handleSummary(req, res, body) {
     const collectorLeaderboard = theme
       ? buildCollectorLeaderboardFromTheme(theme, season, rosterIndex)
       : [];
+    const best22Leaderboard = theme
+      ? buildBest22LeaderboardFromTheme(theme, season, rosterIndex)
+      : [];
 
     return res.status(200).json({
       ok: true,
@@ -722,6 +727,7 @@ async function handleSummary(req, res, body) {
       dailyClashOpponent,
       pendingLuckyDip,
       collectorLeaderboard,
+      best22Leaderboard,
     });
   } catch (err) {
     const status = Number(err?.status) || 500;
@@ -1116,6 +1122,58 @@ async function handleDraftGauntlet(req, res, body) {
   }
 }
 
+async function handleBest22Save(req, res, body) {
+  const supabase = getServerSupabase();
+  if (!supabase) {
+    return res.status(503).json({
+      ok: false,
+      code: "SUPABASE_UNAVAILABLE",
+      error: "Database not configured.",
+    });
+  }
+  await ensureTestNicknameAllowlistHydrated(supabase);
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+
+  try {
+    const { profile, rawUpdatedAt } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      CURRENT_CARDS_SEASON
+    );
+    const outcome = saveBest22SquadOnProfile(profile, {
+      squadIds: Array.isArray(body?.squadIds) ? body.squadIds : [],
+      chemistry: Number(body?.chemistry) || 0,
+    });
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt
+    );
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please retry.",
+      });
+    }
+    return res.status(200).json({
+      ok: true,
+      best22: outcome.best22,
+    });
+  } catch (err) {
+    return res.status(Number(err?.status) || 500).json({
+      ok: false,
+      code: err?.code || "BEST22_SAVE_ERROR",
+      error: err?.message || "Failed to save Best 22 squad.",
+    });
+  }
+}
+
 const ACTION_ROUTES = {
   summary: { handler: handleSummary, methods: ["GET", "POST"] },
   "collection/summary": { handler: handleSummary, methods: ["GET", "POST"] },
@@ -1138,6 +1196,7 @@ const ACTION_ROUTES = {
   "claim-set-challenge": { handler: handleClaimSetChallenge, methods: ["POST"] },
   "daily-clash": { handler: handleDailyClash, methods: ["POST"] },
   "best22-sim": { handler: handleBest22Sim, methods: ["GET", "POST"] },
+  "best22-save": { handler: handleBest22Save, methods: ["POST"] },
   "draft-gauntlet": { handler: handleDraftGauntlet, methods: ["GET", "POST"] },
   "lucky-dip/open": { handler: handleLuckyDipOpen, methods: ["POST"] },
   "lucky-dip-open": { handler: handleLuckyDipOpen, methods: ["POST"] },

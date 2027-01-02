@@ -363,6 +363,15 @@ export function playBest22Sim(playerId, squadIds = [], chemistry = 0) {
   );
 }
 
+export function saveBest22Squad(playerId, squadIds = [], chemistry = 0) {
+  return postCardsAction(
+    playerId,
+    "best22-save",
+    { squadIds, chemistry },
+    "Could not sync Best 22 to Community Ladder."
+  );
+}
+
 export function fetchDraftGauntletBoard(playerId) {
   return postCardsAction(
     playerId,

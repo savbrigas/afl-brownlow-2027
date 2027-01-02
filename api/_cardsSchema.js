@@ -283,6 +283,26 @@ export function normalizeCardProfile(
         }
       : null;
 
+  const rawB22 =
+    raw.best22 && typeof raw.best22 === "object" ? raw.best22 : null;
+  const best22 =
+    rawB22 && Array.isArray(rawB22.squadIds) && rawB22.squadIds.length > 0
+      ? {
+          squadIds: Array.from(
+            new Set(
+              rawB22.squadIds
+                .map((id) => String(id || "").trim())
+                .filter(Boolean)
+            )
+          ).slice(0, 22),
+          chemistry: Math.max(
+            0,
+            Math.min(100, Math.round(Number(rawB22.chemistry) || 0))
+          ),
+          updatedAt: String(rawB22.updatedAt || new Date().toISOString()),
+        }
+      : null;
+
   return {
     playerId: base.playerId,
     season: base.season,
@@ -300,6 +320,7 @@ export function normalizeCardProfile(
     badges,
     grantLedger,
     pendingLuckyDip,
+    ...(best22 ? { best22 } : {}),
     ...(seedPreLaunchHistory ? { seedPreLaunchHistory } : {}),
     ...(raw.updatedAt ? { updatedAt: String(raw.updatedAt) } : {}),
   };
@@ -334,6 +355,7 @@ export function rowToCardProfile(
       badges: meta.badges,
       grantLedger: meta.grantLedger,
       pendingLuckyDip: meta.pendingLuckyDip || null,
+      best22: meta.best22 || null,
       seedPreLaunchHistory: meta.seedPreLaunchHistory,
       updatedAt: row.updated_at,
     },
@@ -351,6 +373,7 @@ export function cardProfileToRow(profile) {
     badges: norm.badges,
     grantLedger: norm.grantLedger,
     ...(norm.pendingLuckyDip ? { pendingLuckyDip: norm.pendingLuckyDip } : {}),
+    ...(norm.best22 ? { best22: norm.best22 } : {}),
     ...(norm.seedPreLaunchHistory
       ? { seedPreLaunchHistory: norm.seedPreLaunchHistory }
       : {}),

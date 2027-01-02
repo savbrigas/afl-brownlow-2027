@@ -3,6 +3,7 @@ import {
   fetchBest22SimPreview,
   getClubSwatch,
   playBest22Sim,
+  saveBest22Squad,
 } from "../../lib/cardsService.js";
 import {
   playClashVictory,
@@ -113,12 +114,14 @@ export default function Best22SquadView({
   rosterPlayers = [],
   collection = {},
   onSimComplete,
+  onOpenBest22Ladder,
   onOpenPacks,
   onToast,
 }) {
   const storageKey = getStorageKey(playerId);
   const [simPreview, setSimPreview] = useState(null);
   const [simBusy, setSimBusy] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
   const [simResult, setSimResult] = useState(null);
   const [simExpanded, setSimExpanded] = useState(false);
 
@@ -517,6 +520,22 @@ export default function Best22SquadView({
     }
   };
 
+  const handlePublishSquad = async () => {
+    if (syncBusy || !playerId || stats.filledCount < 18) return;
+    setSyncBusy(true);
+    hapticTap(8);
+    try {
+      const squadIds = ALL_SLOTS.map((s) => cleanSquad[s.id]).filter(Boolean);
+      await saveBest22Squad(playerId, squadIds, stats.chemistry);
+      await onSimComplete?.();
+      onToast?.("🏟️ Best 22 published to the Live Community Ladder!", "ok");
+    } catch (err) {
+      onToast?.(err?.message || "Could not publish Best 22.", "err");
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
   const oppSwatch = simPreview?.opponent?.club
     ? getClubSwatch(simPreview.opponent.club)
     : null;
@@ -563,15 +582,39 @@ export default function Best22SquadView({
             onClick={handleAutoFill}
             disabled={ownedPlayers.length === 0}
           >
-            ⚡ Auto-Fill Best 22
+            ⚡ Auto-Fill
           </button>
+          {stats.filledCount >= 18 && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={handlePublishSquad}
+              disabled={syncBusy}
+              title="Publish your current Best 22 & Chemistry to the live Community Ladder"
+            >
+              {syncBusy ? "Saving..." : "☁️ Publish"}
+            </button>
+          )}
+          {onOpenBest22Ladder && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                hapticTap(6);
+                onOpenBest22Ladder();
+              }}
+              title="View the Live Best 22 Community Ladder"
+            >
+              🏆 Ladder
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-sm"
             onClick={handleShareSquad}
             disabled={stats.filledCount === 0}
           >
-            📤 Share Squad
+            📤 Share
           </button>
           {stats.filledCount > 0 && (
             <button

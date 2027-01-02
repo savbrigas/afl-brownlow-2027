@@ -124,8 +124,9 @@ export function ClubBinderModal({
     setInternalTab(next);
     onTabChange?.(next);
   };
-  const [squadSubTab, setSquadSubTab] = useState("best22"); // best22 | clash
+  const [squadSubTab, setSquadSubTab] = useState("best22"); // best22 | clash | draft
   const [milestonesSubTab, setMilestonesSubTab] = useState("sets"); // sets | leaderboard | milestones
+  const [lbMode, setLbMode] = useState("album"); // album | best22
   const [activeLuckyDip, setActiveLuckyDip] = useState(null);
   const [claimingClubMaster, setClaimingClubMaster] = useState("");
   const [claimingSetId, setClaimingSetId] = useState("");
@@ -1610,6 +1611,11 @@ export function ClubBinderModal({
                 onSimComplete={async () => {
                   await onSummaryChanged?.();
                 }}
+                onOpenBest22Ladder={() => {
+                  setMilestonesSubTab("leaderboard");
+                  setLbMode("best22");
+                  setActiveTab("milestones");
+                }}
                 onOpenPacks={() => setActiveTab("packs")}
                 onToast={onToast}
               />
@@ -1739,9 +1745,94 @@ export function ClubBinderModal({
                 })}
               </div>
             ) : milestonesSubTab === "leaderboard" ? (
-              /* #14 — Collector Leaderboard */
+              /* Collector & Best 22 Community Leaderboards */
               <div className="collector-lb-wrap">
-                {(summary?.collectorLeaderboard || []).length === 0 ? (
+                <div className="seg" style={{ width: "100%", marginBottom: 12 }}>
+                  <button
+                    type="button"
+                    style={{ flex: 1 }}
+                    className={lbMode === "album" ? "active" : ""}
+                    onClick={() => {
+                      hapticTap(5);
+                      setLbMode("album");
+                    }}
+                  >
+                    📚 Album % ({(summary?.collectorLeaderboard || []).length})
+                  </button>
+                  <button
+                    type="button"
+                    style={{ flex: 1 }}
+                    className={lbMode === "best22" ? "active" : ""}
+                    onClick={() => {
+                      hapticTap(5);
+                      setLbMode("best22");
+                    }}
+                  >
+                    🏟️ Best 22 Ladder ({(summary?.best22Leaderboard || []).length})
+                  </button>
+                </div>
+
+                {lbMode === "best22" ? (
+                  (summary?.best22Leaderboard || []).length === 0 ? (
+                    <div className="sub" style={{ textAlign: "center", padding: "24px 0" }}>
+                      Own at least 18 cards and save your Best 22 to appear on the Community Ladder!
+                    </div>
+                  ) : (
+                    <div className="collector-lb-list">
+                      {(summary?.best22Leaderboard || []).map((row, idx) => {
+                        const isMe =
+                          String(row.playerId || "").toLowerCase() ===
+                          String(playerId || "").toLowerCase();
+                        const sw = row.club ? getClubSwatch(row.club) : null;
+                        const medal =
+                          idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                        const totalSims =
+                          (row.simWins || 0) + (row.simDraws || 0) + (row.simLosses || 0);
+                        return (
+                          <div
+                            key={row.playerId}
+                            className={`collector-lb-row ${isMe ? "is-me" : ""}`}
+                          >
+                            <span className="collector-lb-rank">{medal}</span>
+                            <span className="collector-lb-identity">
+                              {sw && (
+                                <span
+                                  className="binder-club-dot"
+                                  style={{ background: sw.primary }}
+                                />
+                              )}
+                              <div style={{ minWidth: 0 }}>
+                                <strong>
+                                  {row.nickname}
+                                  {isMe ? " (You)" : ""}
+                                </strong>
+                                {row.topStar && (
+                                  <div className="sub" style={{ fontSize: 10.5 }}>
+                                    ⭐ {row.topStar.name} ({row.topStar.ovr})
+                                    {totalSims > 0
+                                      ? ` · Sim ${row.simWins}W-${row.simLosses}L${row.simDraws ? `-${row.simDraws}D` : ""}`
+                                      : ""}
+                                  </div>
+                                )}
+                              </div>
+                            </span>
+                            <span className="collector-lb-stats">
+                              <strong title="Squad Power Rating (OVR + Foil + Chemistry)">
+                                {row.powerRating} PWR
+                              </strong>
+                              <span className="collector-lb-foils" title="Team Average OVR">
+                                {row.avgOvr} OVR
+                              </span>
+                              <span className="collector-lb-legs" title="Team Chemistry (0–100)">
+                                🧪{row.chemistry}
+                              </span>
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                ) : (summary?.collectorLeaderboard || []).length === 0 ? (
                   <div className="sub" style={{ textAlign: "center", padding: "24px 0" }}>
                     Collector rankings will appear as players build their 2027 Binders.
                   </div>

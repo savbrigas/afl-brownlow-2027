@@ -1159,6 +1159,11 @@ export function playBest22SimOnProfile(
     ...profile,
     draftTokens: profile.draftTokens + tokensEarned,
     unopenedPacks: nextPacks,
+    best22: {
+      squadIds: uniqueIds,
+      chemistry: safeChem,
+      updatedAt: nowIso,
+    },
     grantLedger: {
       ...profile.grantLedger,
       best22Sim: {
@@ -1174,6 +1179,47 @@ export function playBest22SimOnProfile(
     bonusPack,
     draftTokens: nextProfile.draftTokens,
     unopenedPacks: nextProfile.unopenedPacks,
+  };
+}
+
+export function saveBest22SquadOnProfile(
+  inputProfile,
+  { squadIds = [], chemistry = 0, nowIso = new Date().toISOString(), rosterIndex } = {}
+) {
+  const roster = rosterIndex || loadRosterIndex();
+  const profile = normalizeCardProfile(inputProfile);
+  const validIds = [];
+  const seen = new Set();
+  if (Array.isArray(squadIds)) {
+    for (const rawId of squadIds) {
+      const id = String(rawId || "").trim();
+      if (!id || seen.has(id)) continue;
+      if (!profile.collection[id] || profile.collection[id].totalPulled < 1) continue;
+      if (!roster.byId[id]) continue;
+      seen.add(id);
+      validIds.push(id);
+      if (validIds.length >= 22) break;
+    }
+  }
+  if (validIds.length < BEST22_SIM_MIN_SQUAD) {
+    throw makeError(
+      `Fill at least ${BEST22_SIM_MIN_SQUAD} slots in your Best 22 to publish to the Community Ladder.`,
+      "INSUFFICIENT_SQUAD",
+      400
+    );
+  }
+  const safeChem = Math.max(0, Math.min(100, Math.round(Number(chemistry) || 0)));
+  const nextProfile = normalizeCardProfile({
+    ...profile,
+    best22: {
+      squadIds: validIds,
+      chemistry: safeChem,
+      updatedAt: nowIso,
+    },
+  });
+  return {
+    nextProfile,
+    best22: nextProfile.best22,
   };
 }
 
