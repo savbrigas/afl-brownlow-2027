@@ -1093,6 +1093,57 @@ describe("Stage 7 — Daily Clash (#4), Club Master (#8), Set Challenges (#9), L
     assert.equal(d5.players[1].posDelta, -2);
     assert.equal(d5.players[2].posDelta, 0);
   });
+
+  it("records Chase 23-0 runs with zero rewards and builds sorted Community Mini-Leaderboard", async () => {
+    const { recordChase23RunOnProfile } = await import("../api/_cardsModes.js");
+    const { buildChase23LeaderboardFromTheme } = await import("../api/_cardsStore.js");
+    const { cardProfileToRow } = await import("../api/_cardsSchema.js");
+
+    const p1 = createDefaultCardProfile("crew:Gunners");
+    const r1 = recordChase23RunOnProfile(p1, {
+      wins: 21,
+      pct: 138.4,
+      wonFlag: true,
+      effOvr: 87.2,
+      poolMode: "all",
+      brownlowSummary: "M. Bontempelli (29v 🏅)",
+      colemanSummary: "C. Curnow (71G 🎯)",
+    });
+    assert.equal(r1.nextProfile.draftTokens, p1.draftTokens);
+    assert.equal(r1.nextProfile.unopenedPacks.length, p1.unopenedPacks.length);
+    assert.equal(r1.chase23Best.bestWins, 21);
+    assert.equal(r1.chase23Best.flags, 1);
+
+    const p2 = createDefaultCardProfile("crew:Jarrod");
+    const r2 = recordChase23RunOnProfile(p2, {
+      wins: 23,
+      pct: 162.5,
+      wonFlag: true,
+      effOvr: 90.4,
+      poolMode: "all",
+    });
+    assert.equal(r2.chase23Best.undefeated, 1);
+
+    const theme = {
+      arcadeAccounts: {
+        "crew:Gunners": { playerId: "crew:Gunners", nickname: "Gunners", club: "STK" },
+        "crew:Jarrod": { playerId: "crew:Jarrod", nickname: "Jarrod", club: "COL" },
+      },
+      arcadeCardCollections: {
+        "crew:Gunners|2027": cardProfileToRow(r1.nextProfile),
+        "crew:Jarrod|2027": cardProfileToRow(r2.nextProfile),
+      },
+    };
+
+    const lb = buildChase23LeaderboardFromTheme(theme, "2027");
+    assert.equal(lb.length, 2);
+    assert.equal(lb[0].nickname, "Jarrod");
+    assert.equal(lb[0].bestWins, 23);
+    assert.equal(lb[1].nickname, "Gunners");
+    assert.equal(lb[1].bestWins, 21);
+    assert.equal(lb[1].brownlowSummary, "M. Bontempelli (29v 🏅)");
+  });
 });
+
 
 

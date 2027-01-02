@@ -1125,5 +1125,89 @@ export function buildPublicCollectorInspectFromTheme(
   };
 }
 
+/**
+ * Computes the Chase 23-0 Community Mini-Leaderboard from `app_settings.theme`
+ * (zero extra DB queries).
+ */
+export function buildChase23LeaderboardFromTheme(
+  theme,
+  season = CURRENT_CARDS_SEASON
+) {
+  if (!theme || typeof theme !== "object") return [];
+  const ssn = String(season || CURRENT_CARDS_SEASON).trim();
+  const cardMap =
+    theme[FALLBACK_THEME_KEY] && typeof theme[FALLBACK_THEME_KEY] === "object"
+      ? theme[FALLBACK_THEME_KEY]
+      : {};
+
+  const metaByPid = new Map();
+  const accounts =
+    theme.arcadeAccounts && typeof theme.arcadeAccounts === "object"
+      ? theme.arcadeAccounts
+      : {};
+  for (const [key, acc] of Object.entries(accounts)) {
+    const pid = String(acc?.playerId || acc?.player_id || key || "").trim();
+    if (!pid) continue;
+    metaByPid.set(pid.toLowerCase(), {
+      nickname: String(acc?.nickname || "").trim(),
+      club: String(acc?.club || "").trim().toUpperCase(),
+    });
+  }
+  const arcadeRows =
+    theme.arcadeRows && typeof theme.arcadeRows === "object"
+      ? theme.arcadeRows
+      : {};
+  for (const r of Object.values(arcadeRows)) {
+    const pid = String(r?.player_id || r?.playerId || "").trim();
+    if (!pid) continue;
+    const low = pid.toLowerCase();
+    const prev = metaByPid.get(low) || { nickname: "", club: "" };
+    if (!prev.nickname && r?.nickname) prev.nickname = String(r.nickname).trim();
+    if (!prev.club && r?.club) prev.club = String(r.club).trim().toUpperCase();
+    metaByPid.set(low, prev);
+  }
+
+  const rows = [];
+  for (const raw of Object.values(cardMap)) {
+    if (!raw || String(raw.season || CURRENT_CARDS_SEASON) !== ssn) continue;
+    const pid = String(raw.player_id || "").trim();
+    const best = raw.progression_meta?.chase23Best;
+    if (!pid || !best || typeof best !== "object") continue;
+    const bestWins = Math.max(0, Math.min(23, Math.floor(Number(best.bestWins) || 0)));
+    const runs = Math.max(1, Math.floor(Number(best.runs) || 1));
+    const meta = metaByPid.get(pid.toLowerCase()) || { nickname: "", club: "" };
+    const nickname =
+      meta.nickname ||
+      (pid.startsWith("crew:") ? pid.slice(5) : `Coach ${pid.slice(-4)}`);
+
+    rows.push({
+      playerId: pid,
+      nickname,
+      club: meta.club || "",
+      bestWins,
+      bestPct: Number(best.bestPct) || 0,
+      flags: Math.max(0, Math.floor(Number(best.flags) || 0)),
+      undefeated: Math.max(0, Math.floor(Number(best.undefeated) || 0)),
+      runs,
+      bestEffOvr: Number(best.bestEffOvr) || 0,
+      poolMode: best.poolMode === "owned" ? "owned" : "all",
+      brownlowSummary: best.brownlowSummary || "",
+      colemanSummary: best.colemanSummary || "",
+    });
+  }
+
+  rows.sort(
+    (a, b) =>
+      b.bestWins - a.bestWins ||
+      b.undefeated - a.undefeated ||
+      b.flags - a.flags ||
+      b.bestPct - a.bestPct ||
+      a.nickname.localeCompare(b.nickname)
+  );
+
+  return rows.slice(0, 25);
+}
+
+
 
 

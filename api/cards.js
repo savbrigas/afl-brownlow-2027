@@ -9,6 +9,7 @@ import {
 import { CURRENT_CARDS_SEASON } from "./_cardsSchema.js";
 import {
   buildBest22LeaderboardFromTheme,
+  buildChase23LeaderboardFromTheme,
   buildCollectorLeaderboardFromTheme,
   buildPublicCollectorInspectFromTheme,
   loadCardProfile,
@@ -42,6 +43,7 @@ import {
   playBest22SimOnProfile,
   playDailyClashOnProfile,
   playDraftGauntletOnProfile,
+  recordChase23RunOnProfile,
   saveBest22SquadOnProfile,
 } from "./_cardsModes.js";
 
@@ -717,6 +719,9 @@ async function handleSummary(req, res, body) {
     const best22Leaderboard = theme
       ? buildBest22LeaderboardFromTheme(theme, season, rosterIndex)
       : [];
+    const chase23Leaderboard = theme
+      ? buildChase23LeaderboardFromTheme(theme, season)
+      : [];
 
     return res.status(200).json({
       ok: true,
@@ -729,6 +734,7 @@ async function handleSummary(req, res, body) {
       pendingLuckyDip,
       collectorLeaderboard,
       best22Leaderboard,
+      chase23Leaderboard,
     });
   } catch (err) {
     const status = Number(err?.status) || 500;
@@ -1249,6 +1255,63 @@ async function handleInspectCollector(req, res, body) {
   }
 }
 
+async function handleChase23Submit(req, res, body) {
+  const supabase = getServerSupabase();
+  if (!supabase) {
+    return res.status(503).json({
+      ok: false,
+      code: "SUPABASE_UNAVAILABLE",
+      error: "Database not configured.",
+    });
+  }
+  await ensureTestNicknameAllowlistHydrated(supabase);
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+
+  try {
+    const { profile, rawUpdatedAt } = await loadCardProfile(
+      supabase,
+      gate.playerId,
+      CURRENT_CARDS_SEASON
+    );
+    const outcome = recordChase23RunOnProfile(profile, {
+      wins: body?.wins,
+      pct: body?.pct,
+      wonFlag: Boolean(body?.wonFlag),
+      effOvr: body?.effOvr,
+      poolMode: body?.poolMode,
+      brownlowSummary: body?.brownlowSummary,
+      colemanSummary: body?.colemanSummary,
+    });
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt
+    );
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please retry.",
+      });
+    }
+    return res.status(200).json({
+      ok: true,
+      chase23Best: outcome.chase23Best,
+    });
+  } catch (err) {
+    return res.status(Number(err?.status) || 500).json({
+      ok: false,
+      code: err?.code || "CHASE23_SUBMIT_ERROR",
+      error: err?.message || "Failed to record Chase 23-0 run.",
+    });
+  }
+}
+
 const ACTION_ROUTES = {
   summary: { handler: handleSummary, methods: ["GET", "POST"] },
   "collection/summary": { handler: handleSummary, methods: ["GET", "POST"] },
@@ -1274,6 +1337,7 @@ const ACTION_ROUTES = {
   "best22-save": { handler: handleBest22Save, methods: ["POST"] },
   "inspect-collector": { handler: handleInspectCollector, methods: ["GET", "POST"] },
   "draft-gauntlet": { handler: handleDraftGauntlet, methods: ["GET", "POST"] },
+  "chase23-submit": { handler: handleChase23Submit, methods: ["POST"] },
   "lucky-dip/open": { handler: handleLuckyDipOpen, methods: ["POST"] },
   "lucky-dip-open": { handler: handleLuckyDipOpen, methods: ["POST"] },
   "lucky-dip/pick": { handler: handleLuckyDipPick, methods: ["POST"] },

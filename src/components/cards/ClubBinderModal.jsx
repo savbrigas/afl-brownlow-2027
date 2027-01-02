@@ -1626,8 +1626,13 @@ export function ClubBinderModal({
               />
             ) : squadSubTab === "chase23" ? (
               <Chase23GameView
+                playerId={playerId}
                 rosterPlayers={rosterPlayers}
                 collection={collection}
+                communityLeaderboard={summary?.chase23Leaderboard || []}
+                onRunRecorded={async () => {
+                  await onSummaryChanged?.();
+                }}
                 onToast={onToast}
               />
             ) : (
@@ -2987,8 +2992,10 @@ export function ClubBinderModal({
       {inspectedCollector?.playerId && (
         <CollectorInspectModal
           viewerPlayerId={playerId}
+          viewerCollection={collection}
           targetPlayerId={inspectedCollector.playerId}
           initialTab={inspectedCollector.tab || "showcase"}
+          onToast={onToast}
           onClose={() => setInspectedCollector(null)}
         />
       )}

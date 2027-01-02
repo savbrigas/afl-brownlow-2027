@@ -1731,3 +1731,71 @@ export function playDraftGauntletOnProfile(
     unopenedPacks: nextProfile.unopenedPacks,
   };
 }
+
+/**
+ * Records a completed Chase 23-0 full-season run onto the player's profile for the
+ * Community Mini-Leaderboard (zero tokens, zero packs — purely for fun & bragging rights).
+ */
+export function recordChase23RunOnProfile(
+  inputProfile,
+  {
+    wins = 0,
+    pct = 100,
+    wonFlag = false,
+    effOvr = 0,
+    poolMode = "all",
+    brownlowSummary = "",
+    colemanSummary = "",
+    nowIso = new Date().toISOString(),
+  } = {}
+) {
+  const profile = normalizeCardProfile(inputProfile);
+  const w = Math.max(0, Math.min(23, Math.floor(Number(wins) || 0)));
+  const p = Math.max(0, Math.min(999.9, Math.round((Number(pct) || 0) * 10) / 10));
+  const o = Math.max(0, Math.min(99, Math.round((Number(effOvr) || 0) * 10) / 10));
+  const prev = profile.chase23Best || {
+    bestWins: 0,
+    bestPct: 0,
+    flags: 0,
+    undefeated: 0,
+    runs: 0,
+    bestEffOvr: 0,
+    poolMode: "all",
+  };
+
+  const isBetter =
+    w > (prev.bestWins || 0) ||
+    (w === (prev.bestWins || 0) && p > (prev.bestPct || 0));
+
+  const nextBest = {
+    bestWins: isBetter ? w : prev.bestWins || 0,
+    bestPct: isBetter ? p : prev.bestPct || 0,
+    flags: (prev.flags || 0) + (wonFlag ? 1 : 0),
+    undefeated: (prev.undefeated || 0) + (w === 23 ? 1 : 0),
+    runs: (prev.runs || 0) + 1,
+    bestEffOvr: Math.max(prev.bestEffOvr || 0, o),
+    poolMode: isBetter ? (poolMode === "owned" ? "owned" : "all") : prev.poolMode || "all",
+    ...(brownlowSummary
+      ? { brownlowSummary: String(brownlowSummary).slice(0, 60) }
+      : prev.brownlowSummary
+        ? { brownlowSummary: prev.brownlowSummary }
+        : {}),
+    ...(colemanSummary
+      ? { colemanSummary: String(colemanSummary).slice(0, 60) }
+      : prev.colemanSummary
+        ? { colemanSummary: prev.colemanSummary }
+        : {}),
+    updatedAt: nowIso,
+  };
+
+  const nextProfile = normalizeCardProfile({
+    ...profile,
+    chase23Best: nextBest,
+  });
+
+  return {
+    nextProfile,
+    chase23Best: nextProfile.chase23Best,
+  };
+}
+

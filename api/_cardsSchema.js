@@ -321,6 +321,36 @@ export function normalizeCardProfile(
         }
       : null;
 
+  const rawChase =
+    raw.chase23Best && typeof raw.chase23Best === "object"
+      ? raw.chase23Best
+      : null;
+  const chase23Best =
+    rawChase && (Number(rawChase.runs) > 0 || Number(rawChase.bestWins) > 0)
+      ? {
+          bestWins: Math.max(0, Math.min(23, Math.floor(Number(rawChase.bestWins) || 0))),
+          bestPct: Math.max(
+            0,
+            Math.min(999.9, Math.round((Number(rawChase.bestPct) || 0) * 10) / 10)
+          ),
+          flags: Math.max(0, Math.floor(Number(rawChase.flags) || 0)),
+          undefeated: Math.max(0, Math.floor(Number(rawChase.undefeated) || 0)),
+          runs: Math.max(1, Math.floor(Number(rawChase.runs) || 1)),
+          bestEffOvr: Math.max(
+            0,
+            Math.min(99, Math.round((Number(rawChase.bestEffOvr) || 0) * 10) / 10)
+          ),
+          poolMode: rawChase.poolMode === "owned" ? "owned" : "all",
+          ...(rawChase.brownlowSummary
+            ? { brownlowSummary: String(rawChase.brownlowSummary).slice(0, 60) }
+            : {}),
+          ...(rawChase.colemanSummary
+            ? { colemanSummary: String(rawChase.colemanSummary).slice(0, 60) }
+            : {}),
+          updatedAt: String(rawChase.updatedAt || new Date().toISOString()),
+        }
+      : null;
+
   return {
     playerId: base.playerId,
     season: base.season,
@@ -339,6 +369,7 @@ export function normalizeCardProfile(
     grantLedger,
     pendingLuckyDip,
     ...(best22 ? { best22 } : {}),
+    ...(chase23Best ? { chase23Best } : {}),
     ...(seedPreLaunchHistory ? { seedPreLaunchHistory } : {}),
     ...(raw.updatedAt ? { updatedAt: String(raw.updatedAt) } : {}),
   };
@@ -374,6 +405,7 @@ export function rowToCardProfile(
       grantLedger: meta.grantLedger,
       pendingLuckyDip: meta.pendingLuckyDip || null,
       best22: meta.best22 || null,
+      chase23Best: meta.chase23Best || null,
       seedPreLaunchHistory: meta.seedPreLaunchHistory,
       updatedAt: row.updated_at,
     },
@@ -392,6 +424,7 @@ export function cardProfileToRow(profile) {
     grantLedger: norm.grantLedger,
     ...(norm.pendingLuckyDip ? { pendingLuckyDip: norm.pendingLuckyDip } : {}),
     ...(norm.best22 ? { best22: norm.best22 } : {}),
+    ...(norm.chase23Best ? { chase23Best: norm.chase23Best } : {}),
     ...(norm.seedPreLaunchHistory
       ? { seedPreLaunchHistory: norm.seedPreLaunchHistory }
       : {}),

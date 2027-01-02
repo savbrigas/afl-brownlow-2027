@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getClubSwatch } from "../../lib/cardsService";
 import {
   playClashRound,
@@ -7,17 +7,260 @@ import {
 } from "../../lib/cardsSoundEngine";
 import { hapticTap } from "../../lib/haptics";
 
+const HALFTIME_MOVES = [
+  {
+    id: "attack",
+    icon: "🔥",
+    label: "All-Out Attack",
+    short: "Shootout (+attack, higher risk)",
+  },
+  {
+    id: "flood",
+    icon: "🛡️",
+    label: "Flood Backline",
+    short: "Lock down lead (low-scoring)",
+  },
+  {
+    id: "tag",
+    icon: "⚡",
+    label: "Tag Their Star",
+    short: "Clamp opponent's #1 threat",
+  },
+];
+
+function parseGB(str = "0.0") {
+  const [g, b] = String(str || "0.0").split(".").map((n) => Math.max(0, Number(n) || 0));
+  return { g, b };
+}
+
+function fmtAfl(g, b) {
+  return `${g}.${b} (${g * 6 + b})`;
+}
+
+/**
+ * Applies a live Half-Time Coach's Move to Q3 & Q4 when `allowTacticalShift` is enabled
+ * (Friendly Exhibitions & Fun Replays). For official server-recorded matches, preserves
+ * exact official scores and adds the tactical commentary badge.
+ */
+function applyHalfTimeMoveToMatch(match, moveId, allowTacticalShift = false) {
+  if (!match || !moveId || !Array.isArray(match.quarters) || match.quarters.length < 4) {
+    return match;
+  }
+  const move = HALFTIME_MOVES.find((m) => m.id === moveId);
+  if (!move) return match;
+
+  if (!allowTacticalShift) {
+    const qs = match.quarters.map((q, idx) => {
+      if (idx === 2) {
+        return {
+          ...q,
+          highlight: `${move.icon} Coach called ${move.label} at HT! ${q.highlight}`,
+        };
+      }
+      return q;
+    });
+    return { ...match, quarters: qs };
+  }
+
+  // Recompute Q3 & Q4 from Q2 cumulative totals with genuine tactical swing
+  const q1 = match.quarters[0];
+  const q2 = match.quarters[1];
+  const q1u = parseGB(q1.qUserDisplay);
+  const q1o = parseGB(q1.qOppDisplay);
+  const q2u = parseGB(q2.qUserDisplay);
+  const q2o = parseGB(q2.qOppDisplay);
+
+  let uG = q1u.g + q2u.g;
+  let uB = q1u.b + q2u.b;
+  let oG = q1o.g + q2o.g;
+  let oB = q1o.b + q2o.b;
+
+  const newQuarters = [q1, q2];
+  for (let idx = 2; idx <= 3; idx += 1) {
+    const baseQ = match.quarters[idx];
+    const bu = parseGB(baseQ.qUserDisplay);
+    const bo = parseGB(baseQ.qOppDisplay);
+    let qUG = bu.g;
+    let qUB = bu.b;
+    let qOG = bo.g;
+    let qOB = bo.b;
+
+    if (moveId === "attack") {
+      qUG = Math.max(0, qUG + 2);
+      qOG = Math.max(0, qOG + 1);
+      qUB += 1;
+    } else if (moveId === "flood") {
+      qUG = Math.max(0, qUG - 1);
+      qOG = Math.max(0, qOG - 2);
+    } else if (moveId === "tag") {
+      qOG = Math.max(0, qOG - 1);
+      qOB = Math.max(0, qOB - 1);
+    }
+
+    uG += qUG;
+    uB += qUB;
+    oG += qOG;
+    oB += qOB;
+    const uScore = uG * 6 + uB;
+    const oScore = oG * 6 + oB;
+    const prefix =
+      idx === 2 ? `${move.icon} ${move.label} pays off in Q3! ` : "";
+    newQuarters.push({
+      ...baseQ,
+      qUserDisplay: `${qUG}.${qUB}`,
+      qOppDisplay: `${qOG}.${qOB}`,
+      userScore: uScore,
+      userDisplay: fmtAfl(uG, uB),
+      oppScore: oScore,
+      oppDisplay: fmtAfl(oG, oB),
+      margin: uScore - oScore,
+      highlight: `${prefix}${baseQ.highlight}`,
+    });
+  }
+
+  const finalQ = newQuarters[3];
+  const outcome =
+    finalQ.userScore > finalQ.oppScore
+      ? "win"
+      : finalQ.userScore < finalQ.oppScore
+        ? "loss"
+        : "draw";
+
+  return {
+    ...match,
+    quarters: newQuarters,
+    userScore: finalQ.userScore,
+    userDisplay: finalQ.userDisplay,
+    oppScore: finalQ.oppScore,
+    oppDisplay: finalQ.oppDisplay,
+    margin: finalQ.margin,
+    won: outcome === "win",
+    outcome,
+  };
+}
+
+/**
+ * Clean inline SVG AFL Scoreworm plotting progressive margin from Start (0) -> Q1 -> HT -> 3QT -> FT.
+ */
+function MatchScoreworm({ shownQuarters = [] }) {
+  const points = [
+    { label: "0'", margin: 0 },
+    ...shownQuarters.map((q) => ({
+      label: q.label === "FT" ? "FT" : q.label,
+      margin: Number(q.margin) || 0,
+    })),
+  ];
+
+  const width = 340;
+  const height = 84;
+  const padX = 24;
+  const padY = 16;
+  const usableW = width - padX * 2;
+  const usableH = height - padY * 2;
+  const maxAbs = Math.max(18, ...points.map((p) => Math.abs(p.margin)));
+
+  const toX = (i) => padX + (i / 4) * usableW;
+  const toY = (m) => padY + usableH / 2 - (m / maxAbs) * (usableH / 2);
+  const midY = toY(0);
+
+  const polyPts = points.map((p, i) => `${toX(i).toFixed(1)},${toY(p.margin).toFixed(1)}`).join(" ");
+  const last = points[points.length - 1];
+  const lineColor =
+    last.margin > 0 ? "#4ade80" : last.margin < 0 ? "#f87171" : "#fbbf24";
+
+  return (
+    <div className="qsim-worm-wrap" aria-label="Match Scoreworm">
+      <div className="qsim-worm-head">
+        <span>📈 Match Scoreworm</span>
+        <span className="qsim-worm-margin" style={{ color: lineColor }}>
+          {last.margin > 0
+            ? `You +${last.margin}`
+            : last.margin < 0
+              ? `Opp +${Math.abs(last.margin)}`
+              : "Scores Level"}
+        </span>
+      </div>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="qsim-worm-svg"
+        role="img"
+        aria-label="Quarter by quarter margin worm"
+      >
+        {/* Zero midline */}
+        <line
+          x1={padX}
+          y1={midY}
+          x2={width - padX}
+          y2={midY}
+          stroke="rgba(255,255,255,0.22)"
+          strokeDasharray="4 4"
+          strokeWidth="1"
+        />
+        {/* Vertical quarter guide lines */}
+        {[1, 2, 3, 4].map((q) => (
+          <line
+            key={q}
+            x1={toX(q)}
+            y1={padY - 4}
+            x2={toX(q)}
+            y2={height - padY + 4}
+            stroke="rgba(255,255,255,0.08)"
+            strokeWidth="1"
+          />
+        ))}
+        {/* Worm path */}
+        {points.length > 1 && (
+          <polyline
+            fill="none"
+            stroke={lineColor}
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={polyPts}
+          />
+        )}
+        {/* Nodes + margin labels */}
+        {points.map((p, i) => {
+          const cx = toX(i);
+          const cy = toY(p.margin);
+          const dotColor =
+            p.margin > 0 ? "#4ade80" : p.margin < 0 ? "#f87171" : "#fbbf24";
+          const lblY = p.margin >= 0 ? Math.max(10, cy - 6) : Math.min(height - 3, cy + 12);
+          return (
+            <g key={`${p.label}-${i}`}>
+              <circle cx={cx} cy={cy} r={i === points.length - 1 ? 4 : 3} fill={dotColor} />
+              {i > 0 && (
+                <text
+                  x={cx}
+                  y={lblY}
+                  textAnchor="middle"
+                  fontSize="9"
+                  fontWeight="800"
+                  fill="rgba(248,250,252,0.88)"
+                >
+                  {p.margin > 0 ? `+${p.margin}` : p.margin}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
 /**
  * Interactive Quarter-by-Quarter AFL Match Simulator.
- * Supports single-match (Best 22 Weekly Sim) and multi-match knockout tournaments
- * (Weekly Draft: Quarter-Final -> Semi-Final -> Grand Final).
- *
- * Pauses after every quarter (Q1, Q2, Q3, FT) and at the end of each game so the
- * coach clicks "Play Next Quarter" or "Play Next Game", OR toggles "Auto-Progress".
+ * Features:
+ * - Live AFL Scoreboard + Inline SVG Scoreworm
+ * - Half-Time Coach's Move (All-Out Attack / Flood Backline / Tag Their Star)
+ * - Side-by-side Your Lineup vs Opponent Lineup with Effective OVRs
+ * - Pauses every quarter & between games + Auto-Progress toggle
  */
 export function QuarterMatchSimulator({
   matches = [],
   startCompleted = false,
+  allowTacticalShift = false,
   onAllFinished,
 }) {
   const safeMatches = Array.isArray(matches) ? matches : [];
@@ -29,9 +272,10 @@ export function QuarterMatchSimulator({
   // 0 = pre-bounce, 1 = after Q1, 2 = after Q2 (HT), 3 = after Q3 (3QT), 4 = FT
   const [quarterStep, setQuarterStep] = useState(startCompleted ? 4 : 0);
   const [autoProgress, setAutoProgress] = useState(false);
+  // Map matchIdx -> selected halftime move id
+  const [htMoves, setHtMoves] = useState({});
   const finishedNotifiedRef = useRef(startCompleted);
 
-  // Reset if a brand-new set of matches arrives (e.g. Replay for Fun)
   const matchesKey = safeMatches
     .map((m) => `${m.name}:${m.userScore}-${m.oppScore}`)
     .join("|");
@@ -43,23 +287,32 @@ export function QuarterMatchSimulator({
       setMatchIdx(startCompleted && totalMatches > 0 ? totalMatches - 1 : 0);
       setQuarterStep(startCompleted ? 4 : 0);
       setAutoProgress(false);
+      setHtMoves({});
       finishedNotifiedRef.current = startCompleted;
     }
   }, [matchesKey, startCompleted, totalMatches]);
 
-  const currentMatch = safeMatches[matchIdx] || null;
+  // Apply chosen Half-Time Coach's Move per match cleanly
+  const adjustedMatches = useMemo(
+    () =>
+      safeMatches.map((m, idx) =>
+        applyHalfTimeMoveToMatch(m, htMoves[idx], allowTacticalShift)
+      ),
+    [safeMatches, htMoves, allowTacticalShift]
+  );
+
+  const currentMatch = adjustedMatches[matchIdx] || null;
   const quarters = currentMatch?.quarters || [];
   const isAtFullTime = quarterStep >= 4;
   const hasNextMatch = matchIdx < totalMatches - 1;
   const allComplete = totalMatches > 0 && matchIdx === totalMatches - 1 && isAtFullTime;
 
-  // Notify parent once when the final siren of the final match sounds
   useEffect(() => {
     if (allComplete && !finishedNotifiedRef.current) {
       finishedNotifiedRef.current = true;
-      onAllFinished?.();
+      onAllFinished?.(currentMatch);
     }
-  }, [allComplete, onAllFinished]);
+  }, [allComplete, onAllFinished, currentMatch]);
 
   const advanceOneStep = () => {
     if (!currentMatch) return;
@@ -87,7 +340,6 @@ export function QuarterMatchSimulator({
     }
   };
 
-  // Auto-progress timer
   useEffect(() => {
     if (!autoProgress || !currentMatch) return undefined;
     if (allComplete) {
@@ -133,8 +385,8 @@ export function QuarterMatchSimulator({
       ? Boolean(currentMatch.won)
       : currentMatch.outcome === "win";
   const isDraw = currentMatch.outcome === "draw";
-
-  const nextMatchName = hasNextMatch ? safeMatches[matchIdx + 1]?.name : "";
+  const nextMatchName = hasNextMatch ? adjustedMatches[matchIdx + 1]?.name : "";
+  const selectedHtMove = htMoves[matchIdx] || "";
 
   const formatDelta = (d) => {
     const n = Number(d) || 0;
@@ -145,10 +397,10 @@ export function QuarterMatchSimulator({
 
   return (
     <div className="qsim-card">
-      {/* Multi-Match Stage Selector / Progress Bar */}
+      {/* Multi-Match Stage Selector */}
       {totalMatches > 1 && (
         <div className="qsim-stage-strip">
-          {safeMatches.map((m, idx) => {
+          {adjustedMatches.map((m, idx) => {
             const done = idx < matchIdx || (idx === matchIdx && isAtFullTime);
             const active = idx === matchIdx;
             return (
@@ -168,16 +420,14 @@ export function QuarterMatchSimulator({
                 }}
               >
                 <span>{m.name}</span>
-                {done && (
-                  <strong>{m.won ? "W" : "L"}</strong>
-                )}
+                {done && <strong>{m.won ? "W" : "L"}</strong>}
               </button>
             );
           })}
         </div>
       )}
 
-      {/* Match Header & Live AFL Scoreboard */}
+      {/* Match Header, Live AFL Scoreboard & Scoreworm */}
       <div className="qsim-board">
         <div className="qsim-board-meta">
           <span className="qsim-stage-name">
@@ -236,6 +486,9 @@ export function QuarterMatchSimulator({
           </div>
         </div>
 
+        {/* Live SVG Scoreworm */}
+        <MatchScoreworm shownQuarters={shownQuarters} />
+
         {/* Quarter-by-Quarter Strip */}
         <div className="qsim-quarters-grid">
           {[0, 1, 2, 3].map((qIdx) => {
@@ -272,9 +525,9 @@ export function QuarterMatchSimulator({
           </div>
         )}
 
-        {/* Best on Ground (for Best 22 Matchday Sim at FT) */}
+        {/* Best on Ground */}
         {isAtFullTime && Array.isArray(currentMatch.bog) && currentMatch.bog.length > 0 && (
-          <div className="b22-sim-bog" style={{ marginTop: 10 }}>
+          <div className="b22-sim-bog" style={{ marginTop: 6 }}>
             <span className="b22-sim-bog-lbl">🏅 Best on Ground:</span>
             {currentMatch.bog.map((b) => (
               <span key={b.id} className="b22-sim-bog-chip">
@@ -285,7 +538,46 @@ export function QuarterMatchSimulator({
         )}
       </div>
 
-      {/* Controls Bar: Play Next Quarter / Play Next Game / Auto-Progress */}
+      {/* Half-Time Coach's Move Panel (shown at Half-Time before Q3) */}
+      {quarterStep === 2 && !autoProgress && (
+        <div className="qsim-ht-box">
+          <div className="qsim-ht-head">
+            <strong>📋 Half-Time Coach&apos;s Move</strong>
+            <span className="sub" style={{ fontSize: 11 }}>
+              {allowTacticalShift
+                ? "Pick a 2nd-half tactic — reshapes Q3 & Q4 live!"
+                : "Set your 2nd-half coaching emphasis before Q3"}
+            </span>
+          </div>
+          <div className="qsim-ht-grid">
+            {HALFTIME_MOVES.map((mv) => {
+              const active = selectedHtMove === mv.id;
+              return (
+                <button
+                  key={mv.id}
+                  type="button"
+                  className={`qsim-ht-btn ${active ? "is-active" : ""}`}
+                  onClick={() => {
+                    hapticTap(7);
+                    playUiClick();
+                    setHtMoves((prev) => ({
+                      ...prev,
+                      [matchIdx]: active ? "" : mv.id,
+                    }));
+                  }}
+                >
+                  <strong>
+                    {mv.icon} {mv.label}
+                  </strong>
+                  <small>{mv.short}</small>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Controls Bar */}
       <div className="qsim-controls">
         {!allComplete ? (
           <>
@@ -337,6 +629,7 @@ export function QuarterMatchSimulator({
               setAutoProgress(false);
               setMatchIdx(0);
               setQuarterStep(0);
+              setHtMoves({});
             }}
           >
             🔁 Watch Replay Quarter-by-Quarter
@@ -344,7 +637,7 @@ export function QuarterMatchSimulator({
         )}
       </div>
 
-      {/* Side-by-Side Lineups: Your Team vs Opponent */}
+      {/* Side-by-Side Lineups */}
       {(currentMatch.userLineup?.length > 0 || currentMatch.oppLineup?.length > 0) && (
         <div className="qsim-lineups-grid">
           {currentMatch.userLineup?.length > 0 && (

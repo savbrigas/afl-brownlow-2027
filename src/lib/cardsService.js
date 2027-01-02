@@ -416,6 +416,26 @@ export function playDraftGauntlet(
   );
 }
 
+export function submitChase23Run(
+  playerId,
+  {
+    wins = 0,
+    pct = 100,
+    wonFlag = false,
+    effOvr = 0,
+    poolMode = "all",
+    brownlowSummary = "",
+    colemanSummary = "",
+  } = {}
+) {
+  return postCardsAction(
+    playerId,
+    "chase23-submit",
+    { wins, pct, wonFlag, effOvr, poolMode, brownlowSummary, colemanSummary },
+    "Could not save Chase 23–0 run to leaderboard."
+  );
+}
+
 export function openLuckyDipChoice(playerId, { packId = "", buyWithTokens = false } = {}) {
   return postCardsAction(
     playerId,

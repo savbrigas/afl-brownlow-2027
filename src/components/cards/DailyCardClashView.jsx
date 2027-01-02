@@ -545,134 +545,230 @@ export function DailyCardClashView({
           )}
         </div>
       ) : (
-        <div className="clash-lineup-grid">
-          {CLASH_SLOTS.map((slot) => {
-            const cid = lineup[slot.idx];
-            const card = cid ? ownedById.get(cid) : null;
-            const swatch = card ? getClubSwatch(card.club) : null;
-            const posMatch = card && card.posNorm === slot.pos;
-            const sameClub = card ? clubCounts[card.club] || 1 : 0;
-            const synBonus = sameClub >= 3 ? 4 : sameClub >= 2 ? 2 : 0;
-            const totalPower = card
-              ? card.basePower + (posMatch ? posMatchPts : 0) + synBonus + collectorBonus
-              : 0;
-            const isBoosted = Boolean(card && (card.clubBoostBonus > 0 || card.twistBonus > 0));
-
+        <>
+          {/* Pre-Match Matchup Preview / Projected Score Bar */}
+          {Array.isArray(opponent?.lineup) && opponent.lineup.length === 5 && (() => {
+            let projW = 0;
+            let projL = 0;
+            let projD = 0;
+            let pickedCount = 0;
+            CLASH_SLOTS.forEach((slot) => {
+              const cid = lineup[slot.idx];
+              const card = cid ? ownedById.get(cid) : null;
+              const opp = opponent.lineup[slot.idx];
+              if (!card || !opp) return;
+              pickedCount += 1;
+              const posMatch = card.posNorm === slot.pos;
+              const sameClub = clubCounts[card.club] || 1;
+              const synBonus = sameClub >= 3 ? 4 : sameClub >= 2 ? 2 : 0;
+              const totalPower =
+                card.basePower + (posMatch ? posMatchPts : 0) + synBonus + collectorBonus;
+              if (totalPower > opp.power) projW += 1;
+              else if (totalPower < opp.power) projL += 1;
+              else projD += 1;
+            });
             return (
-              <button
-                key={slot.idx}
-                type="button"
-                className={`clash-slot-card ${card ? "is-filled" : "is-empty"} ${
-                  isBoosted ? "is-boosted" : ""
-                }`}
-                onClick={() => {
-                  playUiClick();
-                  setPickingSlotIdx(slot.idx);
-                  setSearch("");
-                }}
-              >
-                <div className="clash-slot-pos">{slot.pos}</div>
-                {isBoosted && <span className="clash-slot-boost-badge">🔥 BOOST</span>}
-                {card ? (
-                  <>
-                    <div
-                      className="clash-slot-bar"
-                      style={{
-                        background: `linear-gradient(90deg, ${swatch.primary}, ${swatch.accent})`,
-                      }}
-                    />
-                    <div className="clash-slot-pwr">{totalPower} PWR</div>
-                    <div className="clash-slot-name">{card.name}</div>
-                    <div className="clash-slot-meta">
-                      {card.club} · {card.ovr} OVR
-                      {card.clubBoostBonus > 0 ? ` · +${card.clubBoostBonus} Club` : ""}
-                      {card.twistBonus > 0 ? ` · +${card.twistBonus} Twist` : ""}
-                      {synBonus > 0 ? ` · +${synBonus} Syn` : ""}
-                      {card.foilBonus > 0 ? ` · +${card.foilBonus}✨` : ""}
-                      {posMatch ? ` · +${posMatchPts} Pos` : ""}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="clash-slot-plus">+</div>
-                    <div className="clash-slot-hint">Pick {slot.label}</div>
-                  </>
+              <div className="clash-scout-bar">
+                <span>
+                  🔎 <strong>Pre-Match Scout vs {opponent.rivalName}:</strong>{" "}
+                  {pickedCount === 0
+                    ? "Each slot shows your exact 1v1 opponent & target Power."
+                    : `Projected ${projW}W – ${projL}L${projD ? ` – ${projD}D` : ""} (${pickedCount}/5 slotted)`}
+                </span>
+                {pickedCount === 5 && (
+                  <span
+                    className={`clash-scout-verdict ${
+                      projW === 5
+                        ? "is-sweep"
+                        : projW > projL
+                          ? "is-fav"
+                          : projW < projL
+                            ? "is-dog"
+                            : "is-even"
+                    }`}
+                  >
+                    {projW === 5
+                      ? "👑 5–0 Sweep Projected!"
+                      : projW > projL
+                        ? "🟢 Favoured"
+                        : projW < projL
+                          ? "🔴 Underdog"
+                          : "🟡 Coin Flip"}
+                  </span>
                 )}
-              </button>
+              </div>
             );
-          })}
-        </div>
+          })()}
+
+          <div className="clash-lineup-grid">
+            {CLASH_SLOTS.map((slot) => {
+              const cid = lineup[slot.idx];
+              const card = cid ? ownedById.get(cid) : null;
+              const swatch = card ? getClubSwatch(card.club) : null;
+              const posMatch = card && card.posNorm === slot.pos;
+              const sameClub = card ? clubCounts[card.club] || 1 : 0;
+              const synBonus = sameClub >= 3 ? 4 : sameClub >= 2 ? 2 : 0;
+              const totalPower = card
+                ? card.basePower + (posMatch ? posMatchPts : 0) + synBonus + collectorBonus
+                : 0;
+              const isBoosted = Boolean(card && (card.clubBoostBonus > 0 || card.twistBonus > 0));
+              const opp = opponent?.lineup?.[slot.idx] || null;
+              const edge = card && opp ? totalPower - opp.power : null;
+
+              return (
+                <button
+                  key={slot.idx}
+                  type="button"
+                  className={`clash-slot-card ${card ? "is-filled" : "is-empty"} ${
+                    isBoosted ? "is-boosted" : ""
+                  }`}
+                  onClick={() => {
+                    playUiClick();
+                    setPickingSlotIdx(slot.idx);
+                    setSearch("");
+                  }}
+                >
+                  <div className="clash-slot-pos">{slot.pos}</div>
+                  {isBoosted && <span className="clash-slot-boost-badge">🔥 BOOST</span>}
+                  {card ? (
+                    <>
+                      <div
+                        className="clash-slot-bar"
+                        style={{
+                          background: `linear-gradient(90deg, ${swatch.primary}, ${swatch.accent})`,
+                        }}
+                      />
+                      <div className="clash-slot-pwr">{totalPower} PWR</div>
+                      <div className="clash-slot-name">{card.name}</div>
+                      <div className="clash-slot-meta">
+                        {card.club} · {card.ovr} OVR
+                        {card.clubBoostBonus > 0 ? ` · +${card.clubBoostBonus} Club` : ""}
+                        {card.twistBonus > 0 ? ` · +${card.twistBonus} Twist` : ""}
+                        {synBonus > 0 ? ` · +${synBonus} Syn` : ""}
+                        {card.foilBonus > 0 ? ` · +${card.foilBonus}✨` : ""}
+                        {posMatch ? ` · +${posMatchPts} Pos` : ""}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="clash-slot-plus">+</div>
+                      <div className="clash-slot-hint">Pick {slot.label}</div>
+                    </>
+                  )}
+                  {opp && (
+                    <div
+                      className={`clash-slot-opp-preview ${
+                        edge == null
+                          ? ""
+                          : edge > 0
+                            ? "is-win"
+                            : edge < 0
+                              ? "is-loss"
+                              : "is-draw"
+                      }`}
+                    >
+                      <span>
+                        vs {shortSurname(opp.name)} ({opp.power})
+                      </span>
+                      {edge != null && (
+                        <strong>
+                          {edge > 0 ? `+${edge}` : edge < 0 ? `${edge}` : "EVEN"}
+                        </strong>
+                      )}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
 
-      {pickingSlotIdx != null && (
-        <div
-          className="cards-modal-backdrop"
-          style={{ zIndex: 1450 }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPickingSlotIdx(null);
-          }}
-        >
-          <div className="cards-modal-card b22-picker-modal" role="dialog" aria-modal="true">
-            <div className="cards-modal-head">
-              <div>
-                <h3 style={{ margin: 0, fontSize: 16 }}>
-                  Pick {CLASH_SLOTS[pickingSlotIdx].label} ({CLASH_SLOTS[pickingSlotIdx].pos} = +{posMatchPts} PWR)
-                </h3>
-                <div className="sub" style={{ fontSize: 12 }}>
-                  Sorted by total Clash Power with today&apos;s Club Boost &amp; Twist
+      {pickingSlotIdx != null && (() => {
+        const slotOpp = opponent?.lineup?.[pickingSlotIdx] || null;
+        return (
+          <div
+            className="cards-modal-backdrop"
+            style={{ zIndex: 1450 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPickingSlotIdx(null);
+            }}
+          >
+            <div className="cards-modal-card b22-picker-modal" role="dialog" aria-modal="true">
+              <div className="cards-modal-head">
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 16 }}>
+                    Pick {CLASH_SLOTS[pickingSlotIdx].label} ({CLASH_SLOTS[pickingSlotIdx].pos} = +{posMatchPts} PWR)
+                  </h3>
+                  <div className="sub" style={{ fontSize: 12 }}>
+                    {slotOpp
+                      ? `Facing ${slotOpp.name} (${slotOpp.club}) · Target to beat: ${slotOpp.power} PWR`
+                      : "Sorted by total Clash Power with today's Club Boost & Twist"}
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setPickingSlotIdx(null)}
+                >
+                  &times;
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setPickingSlotIdx(null)}
-              >
-                &times;
-              </button>
-            </div>
-            <div className="b22-picker-controls">
-              <input
-                type="search"
-                className="binder-search"
-                placeholder="Search owned players, club, or rarity…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <div className="b22-picker-list">
-              {pickerCandidates.slice(0, 60).map((p) => {
-                const posMatch = p.posNorm === CLASH_SLOTS[pickingSlotIdx].pos;
-                const pwr = p.basePower + (posMatch ? posMatchPts : 0) + collectorBonus;
-                const inUse = usedSet.has(p.id);
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`b22-picker-row ${inUse ? "is-assigned" : ""}`}
-                    onClick={() => handleSelectCard(pickingSlotIdx, p.id)}
-                  >
-                    <span className="b22-picker-ovr">{pwr}</span>
-                    <span className="b22-picker-info">
-                      <strong>
-                        {p.name}
-                        {p.clubBoostBonus > 0 ? " 🔥" : ""}
-                      </strong>
-                      <span className="sub">
-                        {p.club} · {p.posNorm} · {p.ovr} OVR
-                        {p.clubBoostBonus > 0 ? ` (+${p.clubBoostBonus} Club)` : ""}
-                        {p.twistBonus > 0 ? ` (+${p.twistBonus} Twist)` : ""}
-                        {p.foilBonus > 0 ? ` (+${p.foilBonus} Foil)` : ""}
-                        {posMatch ? ` (+${posMatchPts} Pos)` : ""}
+              <div className="b22-picker-controls">
+                <input
+                  type="search"
+                  className="binder-search"
+                  placeholder="Search owned players, club, or rarity…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              <div className="b22-picker-list">
+                {pickerCandidates.slice(0, 60).map((p) => {
+                  const posMatch = p.posNorm === CLASH_SLOTS[pickingSlotIdx].pos;
+                  const pwr = p.basePower + (posMatch ? posMatchPts : 0) + collectorBonus;
+                  const inUse = usedSet.has(p.id);
+                  const diffVsOpp = slotOpp ? pwr - slotOpp.power : null;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={`b22-picker-row ${inUse ? "is-assigned" : ""}`}
+                      onClick={() => handleSelectCard(pickingSlotIdx, p.id)}
+                    >
+                      <span className="b22-picker-ovr">{pwr}</span>
+                      <span className="b22-picker-info">
+                        <strong>
+                          {p.name}
+                          {p.clubBoostBonus > 0 ? " 🔥" : ""}
+                        </strong>
+                        <span className="sub">
+                          {p.club} · {p.posNorm} · {p.ovr} OVR
+                          {p.clubBoostBonus > 0 ? ` (+${p.clubBoostBonus} Club)` : ""}
+                          {p.twistBonus > 0 ? ` (+${p.twistBonus} Twist)` : ""}
+                          {p.foilBonus > 0 ? ` (+${p.foilBonus} Foil)` : ""}
+                          {posMatch ? ` (+${posMatchPts} Pos)` : ""}
+                        </span>
                       </span>
-                    </span>
-                    {inUse && <span className="b22-picker-tag">In Lineup</span>}
-                  </button>
-                );
-              })}
+                      {inUse ? (
+                        <span className="b22-picker-tag">In Lineup</span>
+                      ) : diffVsOpp != null ? (
+                        <span
+                          className={`b22-slot-delta ${
+                            diffVsOpp > 0 ? "is-pos" : diffVsOpp < 0 ? "is-neg" : ""
+                          }`}
+                        >
+                          {diffVsOpp > 0 ? `+${diffVsOpp} ✓` : diffVsOpp < 0 ? `${diffVsOpp}` : "EVEN"}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

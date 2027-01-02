@@ -473,6 +473,7 @@ export function DraftGauntletView({
               userLabel: "Your Draft V",
             }))}
             startCompleted={!simJustPlayed}
+            allowTacticalShift={Boolean(result.practice)}
             onAllFinished={() => {
               setSimDoneRevealed(true);
               if (!simJustPlayed) return;
