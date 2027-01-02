@@ -27,6 +27,7 @@ import { hapticTap } from "../../lib/haptics";
 import { GuernseyPattern } from "../ClubBadge";
 import Best22SquadView from "./Best22SquadView";
 import { CardInspectorModal } from "./CardInspectorModal";
+import { CollectorInspectModal } from "./CollectorInspectModal";
 import { CraftPlayerModal } from "./CraftPlayerModal";
 import { DailyCardClashView } from "./DailyCardClashView";
 import { DraftGauntletView } from "./DraftGauntletView";
@@ -126,7 +127,17 @@ export function ClubBinderModal({
   };
   const [squadSubTab, setSquadSubTab] = useState("best22"); // best22 | clash | draft
   const [milestonesSubTab, setMilestonesSubTab] = useState("sets"); // sets | leaderboard | milestones
-  const [lbMode, setLbMode] = useState("album"); // album | best22
+  const [lbMode, setLbMode] = useState("album"); // album | best22 | prestige | gameplay
+  const [lbClubFilter, setLbClubFilter] = useState("ALL");
+  const [inspectedCollector, setInspectedCollector] = useState(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const q = new URLSearchParams(window.location.search).get("inspect");
+      return q ? { playerId: q, tab: "showcase" } : null;
+    } catch {
+      return null;
+    }
+  });
   const [activeLuckyDip, setActiveLuckyDip] = useState(null);
   const [claimingClubMaster, setClaimingClubMaster] = useState("");
   const [claimingSetId, setClaimingSetId] = useState("");
@@ -1745,31 +1756,81 @@ export function ClubBinderModal({
                 })}
               </div>
             ) : milestonesSubTab === "leaderboard" ? (
-              /* Collector & Best 22 Community Leaderboards */
+              /* All 4 Collector Leaderboards + Club Filter + 1-Tap Inspect */
               <div className="collector-lb-wrap">
-                <div className="seg" style={{ width: "100%", marginBottom: 12 }}>
-                  <button
-                    type="button"
-                    style={{ flex: 1 }}
-                    className={lbMode === "album" ? "active" : ""}
-                    onClick={() => {
-                      hapticTap(5);
-                      setLbMode("album");
-                    }}
-                  >
-                    📚 Album % ({(summary?.collectorLeaderboard || []).length})
-                  </button>
-                  <button
-                    type="button"
-                    style={{ flex: 1 }}
-                    className={lbMode === "best22" ? "active" : ""}
-                    onClick={() => {
-                      hapticTap(5);
-                      setLbMode("best22");
-                    }}
-                  >
-                    🏟️ Best 22 Ladder ({(summary?.best22Leaderboard || []).length})
-                  </button>
+                <div className="collector-lb-top-bar">
+                  <div className="seg" style={{ flex: 1 }}>
+                    <button
+                      type="button"
+                      style={{ flex: 1 }}
+                      className={lbMode === "album" ? "active" : ""}
+                      onClick={() => {
+                        hapticTap(5);
+                        setLbMode("album");
+                      }}
+                    >
+                      📚 Album %
+                    </button>
+                    <button
+                      type="button"
+                      style={{ flex: 1 }}
+                      className={lbMode === "best22" ? "active" : ""}
+                      onClick={() => {
+                        hapticTap(5);
+                        setLbMode("best22");
+                      }}
+                    >
+                      🏟️ Best 22
+                    </button>
+                    <button
+                      type="button"
+                      style={{ flex: 1 }}
+                      className={lbMode === "prestige" ? "active" : ""}
+                      onClick={() => {
+                        hapticTap(5);
+                        setLbMode("prestige");
+                      }}
+                    >
+                      ✨ Prestige
+                    </button>
+                    <button
+                      type="button"
+                      style={{ flex: 1 }}
+                      className={lbMode === "gameplay" ? "active" : ""}
+                      onClick={() => {
+                        hapticTap(5);
+                        setLbMode("gameplay");
+                      }}
+                    >
+                      ⚔️ Clash &amp; Sim
+                    </button>
+                  </div>
+
+                  {lbMode === "album" && (
+                    <select
+                      className="inp"
+                      aria-label="Filter Album leaderboard by AFL club"
+                      value={lbClubFilter}
+                      onChange={(e) => {
+                        hapticTap(5);
+                        setLbClubFilter(e.target.value);
+                      }}
+                      style={{ width: "auto", fontSize: 12, padding: "5px 10px" }}
+                    >
+                      <option value="ALL">All 18 Clubs</option>
+                      {Object.keys(completion.byClub || {})
+                        .sort()
+                        .map((code) => (
+                          <option key={code} value={code}>
+                            {getClubSwatch(code).name} ({code})
+                          </option>
+                        ))}
+                    </select>
+                  )}
+                </div>
+
+                <div className="sub" style={{ fontSize: 11.5, marginBottom: 8 }}>
+                  Tap any collector to inspect their Showcase, Best 22 &amp; missing-card comparison.
                 </div>
 
                 {lbMode === "best22" ? (
@@ -1789,9 +1850,17 @@ export function ClubBinderModal({
                         const totalSims =
                           (row.simWins || 0) + (row.simDraws || 0) + (row.simLosses || 0);
                         return (
-                          <div
+                          <button
                             key={row.playerId}
-                            className={`collector-lb-row ${isMe ? "is-me" : ""}`}
+                            type="button"
+                            className={`collector-lb-row is-clickable ${isMe ? "is-me" : ""}`}
+                            onClick={() => {
+                              hapticTap(6);
+                              setInspectedCollector({
+                                playerId: row.playerId,
+                                tab: "best22",
+                              });
+                            }}
                           >
                             <span className="collector-lb-rank">{medal}</span>
                             <span className="collector-lb-identity">
@@ -1801,7 +1870,7 @@ export function ClubBinderModal({
                                   style={{ background: sw.primary }}
                                 />
                               )}
-                              <div style={{ minWidth: 0 }}>
+                              <div style={{ minWidth: 0, textAlign: "left" }}>
                                 <strong>
                                   {row.nickname}
                                   {isMe ? " (You)" : ""}
@@ -1827,72 +1896,242 @@ export function ClubBinderModal({
                                 🧪{row.chemistry}
                               </span>
                             </span>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
                   )
-                ) : (summary?.collectorLeaderboard || []).length === 0 ? (
-                  <div className="sub" style={{ textAlign: "center", padding: "24px 0" }}>
-                    Collector rankings will appear as players build their 2027 Binders.
-                  </div>
-                ) : (
-                  <div className="collector-lb-list">
-                    {(summary?.collectorLeaderboard || []).map((row, idx) => {
-                      const isMe =
-                        String(row.playerId || "").toLowerCase() ===
-                        String(playerId || "").toLowerCase();
-                      const sw = row.club ? getClubSwatch(row.club) : null;
-                      const medal =
-                        idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
-                      return (
-                        <div
-                          key={row.playerId}
-                          className={`collector-lb-row ${isMe ? "is-me" : ""}`}
-                        >
-                          <span className="collector-lb-rank">{medal}</span>
-                          <span className="collector-lb-identity">
-                            {sw && (
-                              <span
-                                className="binder-club-dot"
-                                style={{ background: sw.primary }}
-                              />
-                            )}
-                            <strong>
-                              {row.nickname}
-                              {isMe ? " (You)" : ""}
-                            </strong>
-                            {row.isFoundingCollector && (
-                              <span className="collector-lb-badge" title="Founding Collector">
-                                🏅
+                ) : lbMode === "prestige" ? (
+                  (() => {
+                    const rows = [...(summary?.collectorLeaderboard || [])].sort(
+                      (a, b) =>
+                        (b.prestigeScore || 0) - (a.prestigeScore || 0) ||
+                        (b.holoCount || 0) - (a.holoCount || 0) ||
+                        (b.legendaryCount || 0) - (a.legendaryCount || 0)
+                    );
+                    return rows.length === 0 ? (
+                      <div className="sub" style={{ textAlign: "center", padding: "24px 0" }}>
+                        Prestige rankings appear as players pull Foils, Holos &amp; Legendaries.
+                      </div>
+                    ) : (
+                      <div className="collector-lb-list">
+                        {rows.map((row, idx) => {
+                          const isMe =
+                            String(row.playerId || "").toLowerCase() ===
+                            String(playerId || "").toLowerCase();
+                          const sw = row.club ? getClubSwatch(row.club) : null;
+                          const medal =
+                            idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                          return (
+                            <button
+                              key={row.playerId}
+                              type="button"
+                              className={`collector-lb-row is-clickable ${isMe ? "is-me" : ""}`}
+                              onClick={() => {
+                                hapticTap(6);
+                                setInspectedCollector({
+                                  playerId: row.playerId,
+                                  tab: "showcase",
+                                });
+                              }}
+                            >
+                              <span className="collector-lb-rank">{medal}</span>
+                              <span className="collector-lb-identity">
+                                {sw && (
+                                  <span
+                                    className="binder-club-dot"
+                                    style={{ background: sw.primary }}
+                                  />
+                                )}
+                                <strong>
+                                  {row.nickname}
+                                  {isMe ? " (You)" : ""}
+                                </strong>
                               </span>
-                            )}
-                            {row.clubsCompleted > 0 && (
-                              <span className="collector-lb-badge" title={`${row.clubsCompleted} Club(s) Mastered`}>
-                                👑{row.clubsCompleted}
+                              <span className="collector-lb-stats">
+                                <strong>{(row.prestigeScore || 0).toLocaleString()} pts</strong>
+                                <span className="collector-lb-foils" title="Gold Holos & Silver Foils">
+                                  🌟{row.holoCount || 0} · ✨{row.foilCount || 0}
+                                </span>
+                                <span className="collector-lb-legs" title="Legendaries">
+                                  👑{row.legendaryCount || 0}L
+                                </span>
                               </span>
-                            )}
-                          </span>
-                          <span className="collector-lb-stats">
-                            <strong>
-                              {row.uniqueOwned}/{row.totalRoster}
-                            </strong>{" "}
-                            <span className="sub">({row.completionPct}%)</span>
-                            {(row.foilCount > 0 || row.holoCount > 0) && (
-                              <span className="collector-lb-foils">
-                                ✨{row.foilCount + row.holoCount}
-                              </span>
-                            )}
-                            {row.legendaryCount > 0 && (
-                              <span className="collector-lb-legs">
-                                👑{row.legendaryCount}L
-                              </span>
-                            )}
-                          </span>
-                        </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()
+                ) : lbMode === "gameplay" ? (
+                  (() => {
+                    const rows = [...(summary?.collectorLeaderboard || [])]
+                      .filter((r) => (r.gameplayPoints || 0) > 0 || (r.clashDays || 0) > 0)
+                      .sort(
+                        (a, b) =>
+                          (b.gameplayPoints || 0) - (a.gameplayPoints || 0) ||
+                          (b.clashWins || 0) - (a.clashWins || 0) ||
+                          (b.simWins || 0) - (a.simWins || 0)
                       );
-                    })}
-                  </div>
+                    return rows.length === 0 ? (
+                      <div className="sub" style={{ textAlign: "center", padding: "24px 0" }}>
+                        Play Daily 5-Card Clash or Best 22 Matchday Sim to climb the Gameplay Ladder!
+                      </div>
+                    ) : (
+                      <div className="collector-lb-list">
+                        {rows.map((row, idx) => {
+                          const isMe =
+                            String(row.playerId || "").toLowerCase() ===
+                            String(playerId || "").toLowerCase();
+                          const sw = row.club ? getClubSwatch(row.club) : null;
+                          const medal =
+                            idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                          return (
+                            <button
+                              key={row.playerId}
+                              type="button"
+                              className={`collector-lb-row is-clickable ${isMe ? "is-me" : ""}`}
+                              onClick={() => {
+                                hapticTap(6);
+                                setInspectedCollector({
+                                  playerId: row.playerId,
+                                  tab: "best22",
+                                });
+                              }}
+                            >
+                              <span className="collector-lb-rank">{medal}</span>
+                              <span className="collector-lb-identity">
+                                {sw && (
+                                  <span
+                                    className="binder-club-dot"
+                                    style={{ background: sw.primary }}
+                                  />
+                                )}
+                                <strong>
+                                  {row.nickname}
+                                  {isMe ? " (You)" : ""}
+                                </strong>
+                              </span>
+                              <span className="collector-lb-stats">
+                                <strong>{row.gameplayPoints || 0} pts</strong>
+                                <span className="collector-lb-foils" title="Daily Clash Round Wins">
+                                  ⚔️ {row.clashWins || 0}W
+                                </span>
+                                <span className="collector-lb-legs" title="Best 22 Sim Wins">
+                                  🏟️ {row.simWins || 0}W
+                                </span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()
+                ) : (
+                  (() => {
+                    const clubTotal =
+                      lbClubFilter !== "ALL"
+                        ? completion.byClub?.[lbClubFilter]?.total || 1
+                        : 0;
+                    const rows = [...(summary?.collectorLeaderboard || [])].sort(
+                      (a, b) => {
+                        if (lbClubFilter !== "ALL") {
+                          const aC = a.clubOwned?.[lbClubFilter] || 0;
+                          const bC = b.clubOwned?.[lbClubFilter] || 0;
+                          return (
+                            bC - aC ||
+                            b.uniqueOwned - a.uniqueOwned ||
+                            a.nickname.localeCompare(b.nickname)
+                          );
+                        }
+                        return (
+                          b.uniqueOwned - a.uniqueOwned ||
+                          (b.collectorScore || 0) - (a.collectorScore || 0)
+                        );
+                      }
+                    );
+                    return rows.length === 0 ? (
+                      <div className="sub" style={{ textAlign: "center", padding: "24px 0" }}>
+                        Collector rankings will appear as players build their 2027 Binders.
+                      </div>
+                    ) : (
+                      <div className="collector-lb-list">
+                        {rows.map((row, idx) => {
+                          const isMe =
+                            String(row.playerId || "").toLowerCase() ===
+                            String(playerId || "").toLowerCase();
+                          const sw = row.club ? getClubSwatch(row.club) : null;
+                          const medal =
+                            idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                          const ownedNum =
+                            lbClubFilter !== "ALL"
+                              ? row.clubOwned?.[lbClubFilter] || 0
+                              : row.uniqueOwned;
+                          const totalNum =
+                            lbClubFilter !== "ALL" ? clubTotal : row.totalRoster;
+                          const pctNum =
+                            totalNum > 0
+                              ? Number(((ownedNum / totalNum) * 100).toFixed(1))
+                              : 0;
+                          return (
+                            <button
+                              key={row.playerId}
+                              type="button"
+                              className={`collector-lb-row is-clickable ${isMe ? "is-me" : ""}`}
+                              onClick={() => {
+                                hapticTap(6);
+                                setInspectedCollector({
+                                  playerId: row.playerId,
+                                  tab: lbClubFilter !== "ALL" ? "clubs" : "showcase",
+                                });
+                              }}
+                            >
+                              <span className="collector-lb-rank">{medal}</span>
+                              <span className="collector-lb-identity">
+                                {sw && (
+                                  <span
+                                    className="binder-club-dot"
+                                    style={{ background: sw.primary }}
+                                  />
+                                )}
+                                <strong>
+                                  {row.nickname}
+                                  {isMe ? " (You)" : ""}
+                                </strong>
+                                {row.isFoundingCollector && (
+                                  <span className="collector-lb-badge" title="Founding Collector">
+                                    🏅
+                                  </span>
+                                )}
+                                {row.clubsCompleted > 0 && (
+                                  <span className="collector-lb-badge" title={`${row.clubsCompleted} Club(s) Mastered`}>
+                                    👑{row.clubsCompleted}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="collector-lb-stats">
+                                <strong>
+                                  {ownedNum}/{totalNum}
+                                </strong>{" "}
+                                <span className="sub">({pctNum}%)</span>
+                                {lbClubFilter === "ALL" &&
+                                  (row.foilCount > 0 || row.holoCount > 0) && (
+                                    <span className="collector-lb-foils">
+                                      ✨{row.foilCount + row.holoCount}
+                                    </span>
+                                  )}
+                                {lbClubFilter === "ALL" && row.legendaryCount > 0 && (
+                                  <span className="collector-lb-legs">
+                                    👑{row.legendaryCount}L
+                                  </span>
+                                )}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()
                 )}
               </div>
             ) : (
@@ -2722,6 +2961,14 @@ export function ClubBinderModal({
           }}
           onClose={() => setActiveLuckyDip(null)}
           onToast={onToast}
+        />
+      )}
+      {inspectedCollector?.playerId && (
+        <CollectorInspectModal
+          viewerPlayerId={playerId}
+          targetPlayerId={inspectedCollector.playerId}
+          initialTab={inspectedCollector.tab || "showcase"}
+          onClose={() => setInspectedCollector(null)}
         />
       )}
     </>

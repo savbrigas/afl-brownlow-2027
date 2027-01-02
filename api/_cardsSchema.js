@@ -299,6 +299,12 @@ export function normalizeCardProfile(
             0,
             Math.min(100, Math.round(Number(rawB22.chemistry) || 0))
           ),
+          ...(rawB22.captainId
+            ? { captainId: String(rawB22.captainId).trim() }
+            : {}),
+          ...(rawB22.viceCaptainId
+            ? { viceCaptainId: String(rawB22.viceCaptainId).trim() }
+            : {}),
           updatedAt: String(rawB22.updatedAt || new Date().toISOString()),
         }
       : null;

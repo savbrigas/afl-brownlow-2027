@@ -80,8 +80,33 @@ const ALL_SLOTS = [
   ...INTERCHANGE_SLOTS,
 ];
 
+const CLUB_STATE = {
+  CAR: "VIC",
+  COL: "VIC",
+  ESS: "VIC",
+  GEE: "VIC",
+  HAW: "VIC",
+  MEL: "VIC",
+  NTH: "VIC",
+  RIC: "VIC",
+  STK: "VIC",
+  WBD: "VIC",
+  ADE: "SA",
+  PTA: "SA",
+  FRE: "WA",
+  WCE: "WA",
+  GWS: "NSW",
+  SYD: "NSW",
+  BRL: "QLD",
+  GCS: "QLD",
+};
+
 function getStorageKey(playerId) {
   return `fda_cards_best22_v1_${playerId || "guest"}`;
+}
+
+function getLeadersStorageKey(playerId) {
+  return `fda_cards_best22_leaders_v1_${playerId || "guest"}`;
 }
 
 function shortSurname(fullName) {
@@ -179,6 +204,30 @@ export default function Best22SquadView({
     }
   }, [storageKey, squad]);
 
+  const leadersStorageKey = getLeadersStorageKey(playerId);
+  const [leaders, setLeaders] = useState(() => {
+    if (typeof window === "undefined") return { captainId: "", viceCaptainId: "" };
+    try {
+      const raw = window.localStorage.getItem(leadersStorageKey);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        captainId: String(parsed?.captainId || ""),
+        viceCaptainId: String(parsed?.viceCaptainId || ""),
+      };
+    } catch {
+      return { captainId: "", viceCaptainId: "" };
+    }
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(leadersStorageKey, JSON.stringify(leaders));
+    } catch {
+      // ignore
+    }
+  }, [leadersStorageKey, leaders]);
+
   // Clean out any playerIds no longer owned
   const cleanSquad = useMemo(() => {
     const out = {};
@@ -199,12 +248,23 @@ export default function Best22SquadView({
     return map;
   }, [cleanSquad]);
 
+  const effectiveCaptainId =
+    leaders.captainId && slotByPlayerId.has(leaders.captainId)
+      ? leaders.captainId
+      : "";
+  const effectiveViceCaptainId =
+    leaders.viceCaptainId &&
+    leaders.viceCaptainId !== effectiveCaptainId &&
+    slotByPlayerId.has(leaders.viceCaptainId)
+      ? leaders.viceCaptainId
+      : "";
+
   // Picker modal state
   const [pickingSlot, setPickingSlot] = useState(null);
   const [pickerSearch, setPickerSearch] = useState("");
   const [showAllPositions, setShowAllPositions] = useState(false);
 
-  // Live Team OVR & Line Ratings
+  // Live Team OVR, Line Ratings & Expanded Chemistry (#2 State Links + #3 C/VC)
   const stats = useMemo(() => {
     const filledEntries = ALL_SLOTS.map((s) => ({
       slot: s,
@@ -233,38 +293,82 @@ export default function Best22SquadView({
         x.player.variant === "silver_foil" || x.player.variant === "gold_holo"
     ).length;
 
-    // #14 — Team Chemistry (0-100): Position fit (up to 70) + Same-club links (up to 30)
+    // Expanded Team Chemistry (0-100):
+    // 1) Position Fit (up to 58)
+    // 2) Same-Club Links (up to 18)
+    // 3) State-of-Origin Soft Links (up to 12)
+    // 4) Captain (C) & Vice-Captain (VC) Leadership (up to 12)
     let posPts = 0;
     let inPosCount = 0;
     const clubCounts = {};
+    const stateCounts = {};
     for (const x of filledEntries) {
       if (x.slot.pos === "ANY") {
-        posPts += 2.5;
+        posPts += 2;
       } else if (x.player.posNorm === x.slot.pos) {
-        posPts += 60 / 18;
+        posPts += 50 / 18;
         inPosCount += 1;
       } else {
-        posPts += 1.2;
+        posPts += 1;
       }
-      if (x.player.club) {
-        clubCounts[x.player.club] = (clubCounts[x.player.club] || 0) + 1;
+      const cCode = String(x.player.club || "").toUpperCase();
+      if (cCode) {
+        clubCounts[cCode] = (clubCounts[cCode] || 0) + 1;
+        const st = CLUB_STATE[cCode];
+        if (st) stateCounts[st] = (stateCounts[st] || 0) + 1;
       }
     }
+
     let clubPts = 0;
     let linkedClubs = 0;
     for (const cnt of Object.values(clubCounts)) {
       if (cnt >= 5) {
-        clubPts += 15;
-        linkedClubs += 1;
-      } else if (cnt >= 3) {
         clubPts += 10;
         linkedClubs += 1;
+      } else if (cnt >= 3) {
+        clubPts += 6;
+        linkedClubs += 1;
       } else if (cnt === 2) {
-        clubPts += 5;
+        clubPts += 3;
         linkedClubs += 1;
       }
     }
-    const chemistry = Math.min(100, Math.round(posPts + Math.min(30, clubPts)));
+    clubPts = Math.min(18, clubPts);
+
+    let statePts = 0;
+    const activeStates = [];
+    for (const [st, cnt] of Object.entries(stateCounts)) {
+      if (cnt >= 6) {
+        statePts += 4;
+        activeStates.push(`${st}×${cnt}`);
+      } else if (cnt >= 3) {
+        statePts += 2;
+        activeStates.push(`${st}×${cnt}`);
+      }
+    }
+    statePts = Math.min(12, statePts);
+
+    let leaderPts = 0;
+    const isStar = (p) =>
+      p &&
+      (p.rarity === "legendary" ||
+        p.rarity === "epic" ||
+        p.variant === "silver_foil" ||
+        p.variant === "gold_holo");
+    if (effectiveCaptainId) {
+      const cap = ownedById.get(effectiveCaptainId);
+      leaderPts += isStar(cap) ? 7 : 5;
+    }
+    if (effectiveViceCaptainId) {
+      const vc = ownedById.get(effectiveViceCaptainId);
+      leaderPts += isStar(vc) ? 5 : 3;
+    }
+    leaderPts = Math.min(12, leaderPts);
+
+    const chemistry = Math.min(
+      100,
+      Math.round(posPts + clubPts + statePts + leaderPts)
+    );
 
     return {
       filledCount,
@@ -276,8 +380,11 @@ export default function Best22SquadView({
       chemistry,
       inPosCount,
       linkedClubs,
+      statePts,
+      activeStates,
+      leaderPts,
     };
-  }, [cleanSquad, ownedById]);
+  }, [cleanSquad, ownedById, effectiveCaptainId, effectiveViceCaptainId]);
 
   const handleAutoFill = () => {
     if (!ownedPlayers.length) {
@@ -437,6 +544,8 @@ export default function Best22SquadView({
           : "";
     const outOfPos =
       p && slot.pos !== "ANY" && p.posNorm !== slot.pos;
+    const isCaptain = Boolean(p && p.id === effectiveCaptainId);
+    const isViceCaptain = Boolean(p && p.id === effectiveViceCaptainId);
 
     return (
       <button
@@ -453,7 +562,7 @@ export default function Best22SquadView({
         }}
         title={
           p
-            ? `${p.name} (${p.club}, ${p.ovr} OVR ${p.posNorm}) — tap to swap`
+            ? `${p.name} (${p.club}, ${p.ovr} OVR ${p.posNorm})${isCaptain ? " · CAPTAIN" : isViceCaptain ? " · VICE-CAPTAIN" : ""} — tap to swap or set C/VC`
             : `Tap to assign ${slot.code} (${slot.pos})`
         }
       >
@@ -461,6 +570,16 @@ export default function Best22SquadView({
           {slot.code}
           {outOfPos ? "*" : ""}
         </span>
+        {isCaptain && (
+          <span className="b22-leader-badge is-cap" title="Team Captain">
+            C
+          </span>
+        )}
+        {isViceCaptain && (
+          <span className="b22-leader-badge is-vc" title="Vice-Captain">
+            VC
+          </span>
+        )}
         {p ? (
           <>
             <span
@@ -526,7 +645,13 @@ export default function Best22SquadView({
     hapticTap(8);
     try {
       const squadIds = ALL_SLOTS.map((s) => cleanSquad[s.id]).filter(Boolean);
-      await saveBest22Squad(playerId, squadIds, stats.chemistry);
+      await saveBest22Squad(
+        playerId,
+        squadIds,
+        stats.chemistry,
+        effectiveCaptainId,
+        effectiveViceCaptainId
+      );
       await onSimComplete?.();
       onToast?.("🏟️ Best 22 published to the Live Community Ladder!", "ok");
     } catch (err) {
@@ -559,7 +684,7 @@ export default function Best22SquadView({
               <span className="b22-filled-pill">{stats.filledCount}/22</span>
               <span
                 className="b22-chem-pill"
-                title={`Team Chemistry ${stats.chemistry}/100 (${stats.inPosCount}/18 natural position fit · ${stats.linkedClubs} same-club link${stats.linkedClubs === 1 ? "" : "s"}). Boosts Weekly Matchday Sim by up to +3.5 OVR!`}
+                title={`Team Chemistry ${stats.chemistry}/100 · Pos Fit ${stats.inPosCount}/18 · ${stats.linkedClubs} Club Links · State Soft Links +${stats.statePts} (${stats.activeStates.join(", ") || "none"}) · C/VC Leadership +${stats.leaderPts}/12. Boosts Weekly Matchday Sim by up to +3.5 OVR!`}
               >
                 🧪 {stats.chemistry} CHEM
               </span>
@@ -791,6 +916,61 @@ export default function Best22SquadView({
                 &times;
               </button>
             </div>
+
+            {cleanSquad[pickingSlot.id] && (() => {
+              const curPid = cleanSquad[pickingSlot.id];
+              const curPlayer = ownedById.get(curPid);
+              const isCap = curPid === effectiveCaptainId;
+              const isVc = curPid === effectiveViceCaptainId;
+              return curPlayer ? (
+                <div className="b22-leader-picker-bar">
+                  <span style={{ fontSize: 12, fontWeight: 800 }}>
+                    {curPlayer.name}
+                  </span>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${isCap ? "btn-p" : ""}`}
+                      onClick={() => {
+                        hapticTap(7);
+                        setLeaders((prev) => ({
+                          captainId: isCap ? "" : curPid,
+                          viceCaptainId:
+                            prev.viceCaptainId === curPid ? "" : prev.viceCaptainId,
+                        }));
+                        onToast?.(
+                          isCap
+                            ? `Removed Captaincy from ${curPlayer.name}`
+                            : `👑 ${curPlayer.name} named Best 22 Captain!`,
+                          "ok"
+                        );
+                      }}
+                    >
+                      {isCap ? "✓ Captain (C)" : "👑 Set Captain (C)"}
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${isVc ? "btn-p" : ""}`}
+                      onClick={() => {
+                        hapticTap(7);
+                        setLeaders((prev) => ({
+                          captainId: prev.captainId === curPid ? "" : prev.captainId,
+                          viceCaptainId: isVc ? "" : curPid,
+                        }));
+                        onToast?.(
+                          isVc
+                            ? `Removed Vice-Captaincy from ${curPlayer.name}`
+                            : `⭐ ${curPlayer.name} named Vice-Captain!`,
+                          "ok"
+                        );
+                      }}
+                    >
+                      {isVc ? "✓ Vice-Captain (VC)" : "⭐ Set VC"}
+                    </button>
+                  </div>
+                </div>
+              ) : null;
+            })()}
 
             <div className="b22-picker-controls">
               <input

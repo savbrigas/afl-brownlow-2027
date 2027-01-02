@@ -10,6 +10,7 @@ import { CURRENT_CARDS_SEASON } from "./_cardsSchema.js";
 import {
   buildBest22LeaderboardFromTheme,
   buildCollectorLeaderboardFromTheme,
+  buildPublicCollectorInspectFromTheme,
   loadCardProfile,
   loadSummaryBundle,
   saveCardProfileAtomic,
@@ -1148,6 +1149,8 @@ async function handleBest22Save(req, res, body) {
     const outcome = saveBest22SquadOnProfile(profile, {
       squadIds: Array.isArray(body?.squadIds) ? body.squadIds : [],
       chemistry: Number(body?.chemistry) || 0,
+      captainId: String(body?.captainId || "").trim(),
+      viceCaptainId: String(body?.viceCaptainId || "").trim(),
     });
     const saved = await saveCardProfileAtomic(
       supabase,
@@ -1170,6 +1173,65 @@ async function handleBest22Save(req, res, body) {
       ok: false,
       code: err?.code || "BEST22_SAVE_ERROR",
       error: err?.message || "Failed to save Best 22 squad.",
+    });
+  }
+}
+
+async function handleInspectCollector(req, res, body) {
+  const supabase = getServerSupabase();
+  if (!supabase) {
+    return res.status(503).json({
+      ok: false,
+      code: "SUPABASE_UNAVAILABLE",
+      error: "Database not configured.",
+    });
+  }
+  await ensureTestNicknameAllowlistHydrated(supabase);
+  const gate = requireCardsFeatureAccess(
+    req,
+    res,
+    String(body?.playerId || "").trim()
+  );
+  if (!gate.allowed) return;
+
+  const targetPlayerId = String(
+    body?.targetPlayerId || req?.query?.targetPlayerId || ""
+  ).trim();
+  if (!targetPlayerId) {
+    return res.status(400).json({
+      ok: false,
+      code: "MISSING_TARGET_PLAYER_ID",
+      error: "targetPlayerId is required.",
+    });
+  }
+
+  try {
+    const bundle = await loadSummaryBundle(
+      supabase,
+      gate.playerId,
+      CURRENT_CARDS_SEASON
+    );
+    const rosterIndex = loadRosterIndex();
+    const collector = buildPublicCollectorInspectFromTheme(
+      bundle.theme,
+      targetPlayerId,
+      gate.playerId,
+      CURRENT_CARDS_SEASON,
+      rosterIndex
+    );
+    if (!collector) {
+      return res.status(404).json({
+        ok: false,
+        code: "COLLECTOR_NOT_FOUND",
+        error: "Collector profile not found.",
+      });
+    }
+    return res.status(200).json({ ok: true, collector });
+  } catch (err) {
+    return res.status(Number(err?.status) || 500).json({
+      ok: false,
+      code: err?.code || "INSPECT_COLLECTOR_ERROR",
+      error: err?.message || "Failed to inspect collector.",
     });
   }
 }
@@ -1197,6 +1259,7 @@ const ACTION_ROUTES = {
   "daily-clash": { handler: handleDailyClash, methods: ["POST"] },
   "best22-sim": { handler: handleBest22Sim, methods: ["GET", "POST"] },
   "best22-save": { handler: handleBest22Save, methods: ["POST"] },
+  "inspect-collector": { handler: handleInspectCollector, methods: ["GET", "POST"] },
   "draft-gauntlet": { handler: handleDraftGauntlet, methods: ["GET", "POST"] },
   "lucky-dip/open": { handler: handleLuckyDipOpen, methods: ["POST"] },
   "lucky-dip-open": { handler: handleLuckyDipOpen, methods: ["POST"] },

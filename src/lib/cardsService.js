@@ -363,12 +363,27 @@ export function playBest22Sim(playerId, squadIds = [], chemistry = 0) {
   );
 }
 
-export function saveBest22Squad(playerId, squadIds = [], chemistry = 0) {
+export function saveBest22Squad(
+  playerId,
+  squadIds = [],
+  chemistry = 0,
+  captainId = "",
+  viceCaptainId = ""
+) {
   return postCardsAction(
     playerId,
     "best22-save",
-    { squadIds, chemistry },
+    { squadIds, chemistry, captainId, viceCaptainId },
     "Could not sync Best 22 to Community Ladder."
+  );
+}
+
+export function inspectCollector(playerId, targetPlayerId) {
+  return postCardsAction(
+    playerId,
+    "inspect-collector",
+    { targetPlayerId },
+    "Could not load collector profile."
   );
 }
 

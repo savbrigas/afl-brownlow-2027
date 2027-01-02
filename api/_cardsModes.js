@@ -1184,7 +1184,14 @@ export function playBest22SimOnProfile(
 
 export function saveBest22SquadOnProfile(
   inputProfile,
-  { squadIds = [], chemistry = 0, nowIso = new Date().toISOString(), rosterIndex } = {}
+  {
+    squadIds = [],
+    chemistry = 0,
+    captainId = "",
+    viceCaptainId = "",
+    nowIso = new Date().toISOString(),
+    rosterIndex,
+  } = {}
 ) {
   const roster = rosterIndex || loadRosterIndex();
   const profile = normalizeCardProfile(inputProfile);
@@ -1209,11 +1216,21 @@ export function saveBest22SquadOnProfile(
     );
   }
   const safeChem = Math.max(0, Math.min(100, Math.round(Number(chemistry) || 0)));
+  const cleanCap = seen.has(String(captainId || "").trim())
+    ? String(captainId).trim()
+    : "";
+  const cleanVc =
+    seen.has(String(viceCaptainId || "").trim()) &&
+    String(viceCaptainId).trim() !== cleanCap
+      ? String(viceCaptainId).trim()
+      : "";
   const nextProfile = normalizeCardProfile({
     ...profile,
     best22: {
       squadIds: validIds,
       chemistry: safeChem,
+      ...(cleanCap ? { captainId: cleanCap } : {}),
+      ...(cleanVc ? { viceCaptainId: cleanVc } : {}),
       updatedAt: nowIso,
     },
   });

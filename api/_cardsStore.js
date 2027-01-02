@@ -649,13 +649,35 @@ export function buildCollectorLeaderboardFromTheme(
       badges.includes("founding_collector");
 
     // Weighted collector score for tie-breaking & prestige
-    const collectorScore =
-      uniqueOwned * 10 +
-      foilCount * 15 +
+    const prestigeScore =
       holoCount * 40 +
-      epicCount * 12 +
+      foilCount * 15 +
       legendaryCount * 35 +
-      clubsCompleted * 200;
+      epicCount * 12;
+    const collectorScore =
+      uniqueOwned * 10 + prestigeScore + clubsCompleted * 200;
+
+    // Gameplay stats: Daily 5-Card Clash + Best 22 Sim
+    const clashLedger = raw.progression_meta?.grantLedger?.dailyClash || {};
+    let clashWins = 0;
+    let clashLosses = 0;
+    let clashDays = 0;
+    for (const rec of Object.values(clashLedger)) {
+      if (!rec || typeof rec !== "object") continue;
+      clashDays += 1;
+      clashWins += Math.max(0, Math.floor(Number(rec.wins) || 0));
+      clashLosses += Math.max(0, Math.floor(Number(rec.losses) || 0));
+    }
+    const simLedger = raw.progression_meta?.grantLedger?.best22Sim || {};
+    let simWins = 0;
+    let simDraws = 0;
+    let simLosses = 0;
+    for (const rec of Object.values(simLedger)) {
+      if (rec?.outcome === "win") simWins += 1;
+      else if (rec?.outcome === "draw") simDraws += 1;
+      else if (rec?.outcome === "loss") simLosses += 1;
+    }
+    const gameplayPoints = clashWins * 3 + simWins * 10 + simDraws * 4;
 
     rows.push({
       playerId: pid,
@@ -664,11 +686,21 @@ export function buildCollectorLeaderboardFromTheme(
       uniqueOwned,
       totalRoster,
       completionPct: Number(((uniqueOwned / totalRoster) * 100).toFixed(1)),
+      clubOwned,
       foilCount,
       holoCount,
+      epicCount,
       legendaryCount,
       clubsCompleted,
+      prestigeScore,
       collectorScore,
+      clashWins,
+      clashLosses,
+      clashDays,
+      simWins,
+      simDraws,
+      simLosses,
+      gameplayPoints,
       isFoundingCollector,
       pinnedShowcase: Array.isArray(raw.pinned_showcase)
         ? raw.pinned_showcase.slice(0, 3)
@@ -683,7 +715,7 @@ export function buildCollectorLeaderboardFromTheme(
       a.nickname.localeCompare(b.nickname)
   );
 
-  return rows.slice(0, 30);
+  return rows.slice(0, 40);
 }
 
 /**
@@ -856,6 +888,199 @@ export function buildBest22LeaderboardFromTheme(
   );
 
   return rows.slice(0, 30);
+}
+
+/**
+ * Builds a safe read-only Collector Profile snapshot for inspecting another player's
+ * Showcase, Best 22, Rarest Cards, 18-Club completion, and missing-card diff vs viewer.
+ */
+export function buildPublicCollectorInspectFromTheme(
+  theme,
+  targetPlayerId,
+  viewerPlayerId = "",
+  season = CURRENT_CARDS_SEASON,
+  rosterIndex
+) {
+  if (!theme || typeof theme !== "object" || !rosterIndex) return null;
+  const ssn = String(season || CURRENT_CARDS_SEASON).trim();
+  const targetLow = String(targetPlayerId || "").trim().toLowerCase();
+  const viewerLow = String(viewerPlayerId || "").trim().toLowerCase();
+  if (!targetLow) return null;
+
+  const cardMap =
+    theme[FALLBACK_THEME_KEY] && typeof theme[FALLBACK_THEME_KEY] === "object"
+      ? theme[FALLBACK_THEME_KEY]
+      : {};
+
+  let targetRaw = null;
+  let viewerRaw = null;
+  for (const raw of Object.values(cardMap)) {
+    if (!raw || String(raw.season || CURRENT_CARDS_SEASON) !== ssn) continue;
+    const low = String(raw.player_id || "").trim().toLowerCase();
+    if (low === targetLow) targetRaw = raw;
+    if (viewerLow && low === viewerLow) viewerRaw = raw;
+  }
+  if (!targetRaw) return null;
+
+  // Resolve nickname & club
+  const meta = { nickname: "", club: "" };
+  const accounts =
+    theme.arcadeAccounts && typeof theme.arcadeAccounts === "object"
+      ? theme.arcadeAccounts
+      : {};
+  for (const [key, acc] of Object.entries(accounts)) {
+    const pid = String(acc?.playerId || acc?.player_id || key || "").trim().toLowerCase();
+    if (pid === targetLow) {
+      meta.nickname = String(acc?.nickname || "").trim();
+      meta.club = String(acc?.club || "").trim().toUpperCase();
+      break;
+    }
+  }
+  if (!meta.nickname && theme.arcadeRows && typeof theme.arcadeRows === "object") {
+    for (const r of Object.values(theme.arcadeRows)) {
+      const pid = String(r?.player_id || r?.playerId || "").trim().toLowerCase();
+      if (pid === targetLow) {
+        if (!meta.nickname && r?.nickname) meta.nickname = String(r.nickname).trim();
+        if (!meta.club && r?.club) meta.club = String(r.club).trim().toUpperCase();
+        if (meta.nickname) break;
+      }
+    }
+  }
+  const actualPid = String(targetRaw.player_id || targetPlayerId).trim();
+  const nickname =
+    meta.nickname ||
+    (actualPid.startsWith("crew:") ? actualPid.slice(5) : `Collector ${actualPid.slice(-4)}`);
+
+  const col = targetRaw.collection && typeof targetRaw.collection === "object" ? targetRaw.collection : {};
+  const viewerCol =
+    viewerRaw?.collection && typeof viewerRaw.collection === "object"
+      ? viewerRaw.collection
+      : {};
+
+  const ownedCards = [];
+  const clubOwned = {};
+  let foilCount = 0;
+  let holoCount = 0;
+  let legendaryCount = 0;
+  let theyHaveYouNeed = 0;
+  let youHaveTheyNeed = 0;
+
+  for (const [cardId, entry] of Object.entries(col)) {
+    if (!entry || Number(entry.totalPulled) < 1) continue;
+    const card = rosterIndex.byId[cardId];
+    if (!card) continue;
+    const variant = entry.variant || "base";
+    if (variant === "gold_holo") holoCount += 1;
+    else if (variant === "silver_foil") foilCount += 1;
+    if (card.rarity === "legendary") legendaryCount += 1;
+    if (card.club) clubOwned[card.club] = (clubOwned[card.club] || 0) + 1;
+    if (viewerLow && viewerLow !== targetLow && !(viewerCol[cardId]?.totalPulled >= 1)) {
+      theyHaveYouNeed += 1;
+    }
+    ownedCards.push({
+      ...card,
+      variant,
+      totalPulled: Number(entry.totalPulled) || 1,
+      founding: Boolean(entry.founding),
+    });
+  }
+
+  if (viewerLow && viewerLow !== targetLow) {
+    for (const [cardId, entry] of Object.entries(viewerCol)) {
+      if (!entry || Number(entry.totalPulled) < 1) continue;
+      if (!rosterIndex.byId[cardId]) continue;
+      if (!(col[cardId]?.totalPulled >= 1)) youHaveTheyNeed += 1;
+    }
+  }
+
+  const totalRoster = rosterIndex.totalPlayers || 1;
+  const byClub = Object.entries(rosterIndex.byClub || {})
+    .map(([code, list]) => ({
+      club: code,
+      owned: clubOwned[code] || 0,
+      total: list.length,
+      pct: list.length > 0 ? Math.round(((clubOwned[code] || 0) / list.length) * 100) : 0,
+    }))
+    .sort((a, b) => b.pct - a.pct || b.owned - a.owned || a.club.localeCompare(b.club));
+
+  const pinnedIds = Array.isArray(targetRaw.pinned_showcase)
+    ? targetRaw.pinned_showcase.slice(0, 3)
+    : [];
+  const showcase = pinnedIds
+    .map((id) => {
+      const card = rosterIndex.byId[id];
+      const entry = col[id];
+      if (!card || !entry || Number(entry.totalPulled) < 1) return null;
+      return {
+        ...card,
+        variant: entry.variant || "base",
+        totalPulled: Number(entry.totalPulled) || 1,
+        founding: Boolean(entry.founding),
+      };
+    })
+    .filter(Boolean);
+
+  const rarityRank = { legendary: 5, epic: 4, rare: 3, uncommon: 2, common: 1 };
+  const variantRank = { gold_holo: 3, silver_foil: 2, base: 1 };
+  const rarestCards = [...ownedCards]
+    .sort(
+      (a, b) =>
+        (variantRank[b.variant] || 1) - (variantRank[a.variant] || 1) ||
+        (rarityRank[b.rarity] || 1) - (rarityRank[a.rarity] || 1) ||
+        (b.ovr || 0) - (a.ovr || 0)
+    )
+    .slice(0, 8);
+
+  // Best 22 snapshot
+  const savedB22 = targetRaw.progression_meta?.best22;
+  const validSaved = Array.isArray(savedB22?.squadIds)
+    ? savedB22.squadIds.filter((id) => col[id]?.totalPulled >= 1 && Boolean(rosterIndex.byId[id]))
+    : [];
+  const b22Cards =
+    validSaved.length >= 18
+      ? validSaved.slice(0, 22).map((id) => ({
+          ...rosterIndex.byId[id],
+          variant: col[id]?.variant || "base",
+        }))
+      : [...ownedCards].sort((a, b) => (b.ovr || 0) - (a.ovr || 0)).slice(0, 22);
+
+  const b22AvgOvr =
+    b22Cards.length > 0
+      ? Math.round((b22Cards.reduce((s, c) => s + (c.ovr || 70), 0) / b22Cards.length) * 10) / 10
+      : 0;
+
+  const badges = Array.isArray(targetRaw.progression_meta?.badges)
+    ? targetRaw.progression_meta.badges
+    : [];
+  const isFoundingCollector =
+    targetRaw.loyalty_grant_version === "cards_v1" || badges.includes("founding_collector");
+
+  return {
+    playerId: actualPid,
+    nickname,
+    club: meta.club || "",
+    isFoundingCollector,
+    uniqueOwned: ownedCards.length,
+    totalRoster,
+    completionPct: Number(((ownedCards.length / totalRoster) * 100).toFixed(1)),
+    foilCount,
+    holoCount,
+    legendaryCount,
+    clubsCompleted: byClub.filter((c) => c.total > 0 && c.owned >= c.total).length,
+    theyHaveYouNeed,
+    youHaveTheyNeed,
+    showcase,
+    rarestCards,
+    byClub,
+    best22: {
+      squadSize: b22Cards.length,
+      avgOvr: b22AvgOvr,
+      chemistry: Number(savedB22?.chemistry) || 0,
+      captainId: savedB22?.captainId || "",
+      viceCaptainId: savedB22?.viceCaptainId || "",
+      cards: b22Cards,
+    },
+  };
 }
 
 
