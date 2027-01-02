@@ -914,5 +914,89 @@ describe("Stage 7 — Daily Clash (#4), Club Master (#8), Set Challenges (#9), L
     assert.equal(picked.nextProfile.pendingLuckyDip, null);
     assert.equal(picked.nextProfile.collection[chosenId].totalPulled, 1);
   });
+
+  it("simulates Best 22 Weekly Matchday with 4 quarters, modest rewards, and 1/week cap", async () => {
+    const { getBest22SimPreview, playBest22SimOnProfile } = await import(
+      "../api/_cardsModes.js"
+    );
+    const profile = createDefaultCardProfile("crew:Gunners");
+    const top22 = roster.players.slice(0, 22);
+    for (const c of top22) {
+      profile.collection[c.id] = {
+        totalPulled: 1,
+        spareCount: 0,
+        variant: "base",
+        firstPulledAt: "2027-01-01T00:00:00Z",
+      };
+    }
+
+    const preview = getBest22SimPreview(profile, {
+      weekKey: "2027-01-04",
+      rosterIndex: roster,
+    });
+    assert.equal(preview.playedThisWeek, false);
+    assert.ok(preview.opponent.club);
+
+    const sim = playBest22SimOnProfile(profile, {
+      squadIds: top22.map((c) => c.id),
+      weekKey: "2027-01-04",
+      rosterIndex: roster,
+    });
+    assert.equal(sim.result.quarters.length, 4);
+    assert.equal(sim.result.bog.length, 3);
+    assert.ok(sim.result.tokensEarned >= 10 && sim.result.tokensEarned <= 15);
+    if (sim.result.outcome === "win") {
+      assert.equal(sim.bonusPack?.tier, "standard");
+      assert.equal(sim.bonusPack?.size, "small");
+    }
+
+    assert.throws(
+      () =>
+        playBest22SimOnProfile(sim.nextProfile, {
+          squadIds: top22.map((c) => c.id),
+          weekKey: "2027-01-04",
+          rosterIndex: roster,
+        }),
+      /already played/
+    );
+  });
+
+  it("runs Weekly Draft Gauntlet (5 rounds 1-of-3 -> 3-match KO) with low rewards and 1/week cap", async () => {
+    const { getDraftGauntletBoard, playDraftGauntletOnProfile } = await import(
+      "../api/_cardsModes.js"
+    );
+    const profile = createDefaultCardProfile("crew:Gunners");
+
+    const board = getDraftGauntletBoard(profile, {
+      weekKey: "2027-01-04",
+      rosterIndex: roster,
+    });
+    assert.equal(board.rounds.length, 5);
+    assert.equal(board.rounds[0].options.length, 3);
+
+    const pickIds = board.rounds.map((r) => r.options[0].id);
+    const run = playDraftGauntletOnProfile(profile, {
+      pickIds,
+      weekKey: "2027-01-04",
+      rosterIndex: roster,
+    });
+    assert.equal(run.result.matches.length, 3);
+    assert.equal(run.result.drafted.length, 5);
+    assert.ok(run.result.tokensEarned >= 5 && run.result.tokensEarned <= 15);
+    if (run.result.isChampion) {
+      assert.equal(run.bonusPack?.tier, "standard");
+      assert.equal(run.bonusPack?.size, "small");
+    }
+
+    assert.throws(
+      () =>
+        playDraftGauntletOnProfile(run.nextProfile, {
+          pickIds,
+          weekKey: "2027-01-04",
+          rosterIndex: roster,
+        }),
+      /already completed/
+    );
+  });
 });
 

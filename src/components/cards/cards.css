@@ -5048,6 +5048,245 @@
   }
 }
 
+/* =====================================================================
+   #11 Best 22 Weekly Matchday Sim & #12 Weekly Draft Gauntlet
+   ===================================================================== */
+.b22-sim-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.11), rgba(37, 99, 235, 0.09));
+  border: 1.5px solid rgba(16, 185, 129, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.b22-sim-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.b22-sim-kicker {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  color: #059669;
+}
+[data-theme="dark"] .b22-sim-kicker {
+  color: #34d399;
+}
+.b22-sim-matchup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 800;
+  margin-top: 2px;
+}
+.b22-sim-vs {
+  font-size: 11px;
+  font-weight: 900;
+  opacity: 0.6;
+  text-transform: uppercase;
+}
+.b22-sim-opp-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.b22-sim-sub {
+  font-size: 11.5px;
+  opacity: 0.82;
+  margin-top: 2px;
+}
+.b22-sim-ctas {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.b22-sim-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border, rgba(148, 163, 184, 0.25));
+}
+.b22-sim-quarters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.b22-sim-q {
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: var(--card-bg, rgba(148, 163, 184, 0.08));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.24));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: 12px;
+}
+.b22-sim-q.is-ft {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.12);
+}
+.b22-sim-qlbl {
+  font-size: 10px;
+  font-weight: 900;
+  opacity: 0.68;
+}
+.b22-sim-bog {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.b22-sim-bog-lbl {
+  font-weight: 800;
+}
+.b22-sim-bog-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  font-size: 11px;
+}
+
+/* #12 — Weekly Draft Gauntlet */
+.draft-round-box {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--card-bg, rgba(148, 163, 184, 0.07));
+  border: 1.5px solid var(--border, rgba(148, 163, 184, 0.28));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.draft-round-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.draft-options-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 680px) {
+  .draft-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.draft-opt-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 12px 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border, rgba(148, 163, 184, 0.34));
+  background: var(--surface, rgba(148, 163, 184, 0.05));
+  color: var(--ink, inherit);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+.draft-opt-card:hover {
+  transform: translateY(-2px);
+  border-color: #2563eb;
+}
+.draft-opt-card.is-selected {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.1);
+}
+.draft-opt-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+}
+.draft-opt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.draft-opt-ovr {
+  font-size: 20px;
+  font-weight: 900;
+  color: #2563eb;
+}
+[data-theme="dark"] .draft-opt-ovr {
+  color: #60a5fa;
+}
+.draft-opt-pos {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+}
+.draft-opt-name {
+  font-size: 15px;
+  font-weight: 900;
+}
+.draft-opt-meta {
+  font-size: 11.5px;
+  opacity: 0.78;
+}
+.draft-opt-cta {
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #2563eb;
+}
+[data-theme="dark"] .draft-opt-cta {
+  color: #93c5fd;
+}
+.draft-results-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.draft-picked-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+.draft-picked-chip {
+  position: relative;
+  padding: 10px 10px 8px;
+  border-radius: 12px;
+  background: var(--card-bg, rgba(148, 163, 184, 0.08));
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.28));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  overflow: hidden;
+}
+.draft-picked-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+.draft-picked-rnd {
+  font-size: 10px;
+  font-weight: 900;
+  opacity: 0.68;
+}
+
+
 
 
 

@@ -29,6 +29,7 @@ import Best22SquadView from "./Best22SquadView";
 import { CardInspectorModal } from "./CardInspectorModal";
 import { CraftPlayerModal } from "./CraftPlayerModal";
 import { DailyCardClashView } from "./DailyCardClashView";
+import { DraftGauntletView } from "./DraftGauntletView";
 import { LuckyDipModal } from "./LuckyDipModal";
 import { PackOpeningTheatreModal } from "./PackOpeningTheatreModal";
 import { PlayerCardTile } from "./PlayerCardTile";
@@ -1581,6 +1582,16 @@ export function ClubBinderModal({
                   <span className="collection-subtab-dot" aria-label="Available today" />
                 )}
               </button>
+              <button
+                type="button"
+                className={`collection-subtab-pill ${squadSubTab === "draft" ? "is-active" : ""}`}
+                onClick={() => {
+                  if (squadSubTab !== "draft") playTabSwitch();
+                  setSquadSubTab("draft");
+                }}
+              >
+                📋 Weekly Draft
+              </button>
             </div>
 
             {squadSubTab === "clash" ? (
@@ -1593,12 +1604,25 @@ export function ClubBinderModal({
                 onOpenPacks={() => setActiveTab("packs")}
                 onToast={onToast}
               />
+            ) : squadSubTab === "draft" ? (
+              <DraftGauntletView
+                playerId={playerId}
+                onComplete={async () => {
+                  await onSummaryChanged?.();
+                }}
+                onOpenPacks={() => setActiveTab("packs")}
+                onToast={onToast}
+              />
             ) : (
               <Best22SquadView
                 key={playerId || "guest"}
                 playerId={playerId}
                 rosterPlayers={rosterPlayers}
                 collection={collection}
+                onSimComplete={async () => {
+                  await onSummaryChanged?.();
+                }}
+                onOpenPacks={() => setActiveTab("packs")}
                 onToast={onToast}
               />
             )}

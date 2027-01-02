@@ -20819,4 +20819,39 @@ button.active .pill-cnt {
   border: 1px dashed rgba(148, 163, 184, 0.35);
 }
 
+/* #5 — Live Crowd Difficulty Meter on Hub Tiles */
+.nf-tile-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  width: fit-content;
+}
+.nf-tile-diff.is-easy {
+  background: rgba(34, 197, 94, 0.14);
+  color: #15803d;
+}
+[data-theme="dark"] .nf-tile-diff.is-easy {
+  color: #86efac;
+}
+.nf-tile-diff.is-tricky {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+[data-theme="dark"] .nf-tile-diff.is-tricky {
+  color: #fde68a;
+}
+.nf-tile-diff.is-brutal {
+  background: rgba(239, 68, 68, 0.15);
+  color: #b91c1c;
+}
+[data-theme="dark"] .nf-tile-diff.is-brutal {
+  color: #fca5a5;
+}
+
+
 

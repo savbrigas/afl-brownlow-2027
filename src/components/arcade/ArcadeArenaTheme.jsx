@@ -342,6 +342,7 @@ export function ArcadeThemedCard({
   todayResult,
   isArchiveDay = false,
   isFavorite = false,
+  crowdDiff = null,
   onToggleFavorite,
   onSelect,
 }) {
@@ -401,6 +402,14 @@ export function ArcadeThemedCard({
         </div>
         <div className="nf-tile-caption">
           <span className="nf-tile-desc">{game.shortDesc || game.tagline}</span>
+          {crowdDiff && (
+            <span
+              className={`nf-tile-diff is-${crowdDiff.level}`}
+              title={`Today's crowd (${crowdDiff.count} players): ${crowdDiff.solvePct}% solved · avg ${crowdDiff.avgScore} pts`}
+            >
+              {crowdDiff.icon} {crowdDiff.label} · {crowdDiff.solvePct}%
+            </span>
+          )}
         </div>
       </button>
     </div>

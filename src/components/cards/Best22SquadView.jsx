@@ -1,6 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { getClubSwatch } from "../../lib/cardsService.js";
-import { playSquadSlot } from "../../lib/cardsSoundEngine.js";
+import {
+  fetchBest22SimPreview,
+  getClubSwatch,
+  playBest22Sim,
+} from "../../lib/cardsService.js";
+import {
+  playClashVictory,
+  playSquadSlot,
+} from "../../lib/cardsSoundEngine.js";
 
 // Authentic AFL Best 22 formation: 6 on-field lines (18) + 4 Interchange (22 total)
 const FIELD_LINES = [
@@ -105,9 +112,30 @@ export default function Best22SquadView({
   playerId,
   rosterPlayers = [],
   collection = {},
+  onSimComplete,
+  onOpenPacks,
   onToast,
 }) {
   const storageKey = getStorageKey(playerId);
+  const [simPreview, setSimPreview] = useState(null);
+  const [simBusy, setSimBusy] = useState(false);
+  const [simResult, setSimResult] = useState(null);
+  const [simExpanded, setSimExpanded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!playerId) return undefined;
+    fetchBest22SimPreview(playerId)
+      .then((res) => {
+        if (!active) return;
+        setSimPreview(res);
+        if (res?.lastResult) setSimResult(res.lastResult);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [playerId]);
 
   const ownedPlayers = useMemo(() => {
     return rosterPlayers
@@ -418,6 +446,49 @@ export default function Best22SquadView({
     );
   };
 
+  const handleRunWeeklySim = async () => {
+    if (simBusy || !playerId) return;
+    setSimBusy(true);
+    hapticTap(10);
+    try {
+      const squadIds = ALL_SLOTS.map((s) => cleanSquad[s.id]).filter(Boolean);
+      const res = await playBest22Sim(playerId, squadIds);
+      setSimResult(res.result);
+      setSimExpanded(true);
+      setSimPreview((prev) => ({
+        ...(prev || {}),
+        playedThisWeek: true,
+        lastResult: res.result,
+      }));
+      if (res.result?.outcome === "win") {
+        playClashVictory();
+        onToast?.(
+          `🏆 Best 22 Victory! +${res.result.tokensEarned} 🪙 & 1 Small Standard Pack!`,
+          "ok"
+        );
+      } else {
+        playClashVictory(false);
+        onToast?.(
+          `🏟️ Matchday complete! +${res.result?.tokensEarned || 10} 🪙 earned.`,
+          "info"
+        );
+      }
+      await onSimComplete?.();
+    } catch (err) {
+      onToast?.(err?.message || "Could not simulate matchday.", "err");
+    } finally {
+      setSimBusy(false);
+    }
+  };
+
+  const oppSwatch = simPreview?.opponent?.club
+    ? getClubSwatch(simPreview.opponent.club)
+    : null;
+  const canSim =
+    Boolean(playerId) &&
+    !simPreview?.playedThisWeek &&
+    ownedPlayers.length >= (simPreview?.minSquad || 18);
+
   return (
     <div className="b22-wrap">
       {/* Top Team OVR & Actions Bar */}
@@ -472,6 +543,101 @@ export default function Best22SquadView({
           )}
         </div>
       </div>
+
+      {/* #11 — Weekly Best 22 Simulated Matchday Bar */}
+      {simPreview && (
+        <div className="b22-sim-card">
+          <div className="b22-sim-top">
+            <div className="b22-sim-info">
+              <div className="b22-sim-kicker">
+                🏟️ WEEKLY MATCHDAY SIM · 1 PER WEEK
+              </div>
+              <div className="b22-sim-matchup">
+                <span>Your Best 22</span>
+                <span className="b22-sim-vs">vs</span>
+                {oppSwatch && (
+                  <span
+                    className="b22-sim-opp-dot"
+                    style={{
+                      background: `linear-gradient(135deg, ${oppSwatch.primary}, ${oppSwatch.accent})`,
+                    }}
+                  />
+                )}
+                <strong>
+                  {simPreview.opponent?.club || "AFL"} AI Best 22
+                </strong>
+                <small>(Avg {simPreview.opponent?.avgOvr} OVR)</small>
+              </div>
+              <div className="b22-sim-sub">
+                {simResult
+                  ? `Final: You ${simResult.userDisplay} vs ${simResult.opponentClub} ${simResult.oppDisplay} · +${simResult.tokensEarned} 🪙${simResult.bonusPackGranted ? " + 1 Small Pack" : ""}`
+                  : ownedPlayers.length < (simPreview.minSquad || 18)
+                    ? `Collect ${simPreview.minSquad || 18} cards to play (${ownedPlayers.length}/${simPreview.minSquad || 18})`
+                    : "Win: +15 🪙 + Small Standard Pack · Draw: +15 🪙 · Loss: +10 🪙"}
+              </div>
+            </div>
+
+            <div className="b22-sim-ctas">
+              {simResult ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setSimExpanded((v) => !v)}
+                  >
+                    {simExpanded ? "Hide Scoreboard" : "View Scoreboard"}
+                  </button>
+                  {simResult.bonusPackGranted && onOpenPacks && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-p"
+                      onClick={onOpenPacks}
+                    >
+                      🃏 Open Pack
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-p"
+                  disabled={!canSim || simBusy}
+                  onClick={handleRunWeeklySim}
+                >
+                  {simBusy ? "Simulating..." : "🏉 Bounce the Ball"}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {simResult && simExpanded && (
+            <div className="b22-sim-board">
+              <div className="b22-sim-quarters">
+                {(simResult.quarters || []).map((q) => (
+                  <div
+                    key={q.quarter}
+                    className={`b22-sim-q ${q.label === "FT" ? "is-ft" : ""}`}
+                  >
+                    <span className="b22-sim-qlbl">{q.label}</span>
+                    <strong>{q.userDisplay}</strong>
+                    <small>{q.oppDisplay}</small>
+                  </div>
+                ))}
+              </div>
+              {Array.isArray(simResult.bog) && simResult.bog.length > 0 && (
+                <div className="b22-sim-bog">
+                  <span className="b22-sim-bog-lbl">🏅 Best on Ground:</span>
+                  {simResult.bog.map((b) => (
+                    <span key={b.id} className="b22-sim-bog-chip">
+                      <strong>{b.votes}v</strong> {b.name} ({b.statLine})
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* AFL Footy Oval Pitch */}
       <div className="b22-oval" role="region" aria-label="Best 22 AFL Footy Oval">

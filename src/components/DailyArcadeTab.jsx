@@ -685,6 +685,45 @@ export function DailyArcadeTab({
       .map((g) => g.id)
   );
 
+  // #5 — Live Crowd Difficulty Meter per game for the selected date
+  const crowdDiffByGame = useMemo(() => {
+    const byGame = new Map();
+    const listAll = arcadeRows || [];
+    for (let idx = 0; idx < listAll.length; idx += 1) {
+      const r = listAll[idx];
+      if (!r || r.date_key !== effectiveDateKey || !r.game_id) continue;
+      if (!byGame.has(r.game_id)) byGame.set(r.game_id, new Map());
+      byGame.get(r.game_id).set(r.player_id || `row_${idx}`, r);
+    }
+    const out = {};
+    byGame.forEach((pMap, gid) => {
+      const list = Array.from(pMap.values());
+      if (list.length < 2) return;
+      let wins = 0;
+      let sumScore = 0;
+      for (const row of list) {
+        if (row.won) wins += 1;
+        sumScore += Number(row.score) || 0;
+      }
+      const solvePct = Math.round((wins / list.length) * 100);
+      const avgScore = Math.round(sumScore / list.length);
+      let level = "tricky";
+      let label = "Tricky";
+      let icon = "🟡";
+      if (solvePct >= 72 && avgScore >= 65) {
+        level = "easy";
+        label = "Easy";
+        icon = "🟢";
+      } else if (solvePct < 45 || avgScore < 48) {
+        level = "brutal";
+        label = "Brutal";
+        icon = "🔴";
+      }
+      out[gid] = { level, label, icon, solvePct, avgScore, count: list.length };
+    });
+    return out;
+  }, [arcadeRows, effectiveDateKey]);
+
   const arcadeNavBar = hideInPageNav ? null : (
     <ArcadeNavBar
       categories={ARCADE_CATEGORIES}
@@ -1420,6 +1459,7 @@ export function DailyArcadeTab({
         todayResult={dayRes}
         isArchiveDay={isArchiveDay}
         isFavorite={favoriteSet.has(g.id)}
+        crowdDiff={crowdDiffByGame[g.id] || null}
         onToggleFavorite={handleToggleFavorite}
         onSelect={openGame}
       />

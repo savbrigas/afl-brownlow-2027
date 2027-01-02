@@ -345,6 +345,42 @@ export function playDailyCardClash(playerId, cardIds, dateKey = "") {
   );
 }
 
+export function fetchBest22SimPreview(playerId) {
+  return postCardsAction(
+    playerId,
+    "best22-sim",
+    { mode: "preview" },
+    "Could not load Best 22 Weekly Matchday."
+  );
+}
+
+export function playBest22Sim(playerId, squadIds = []) {
+  return postCardsAction(
+    playerId,
+    "best22-sim",
+    { squadIds },
+    "Could not simulate Best 22 Matchday."
+  );
+}
+
+export function fetchDraftGauntletBoard(playerId) {
+  return postCardsAction(
+    playerId,
+    "draft-gauntlet",
+    { mode: "preview" },
+    "Could not load Weekly Draft Gauntlet."
+  );
+}
+
+export function playDraftGauntlet(playerId, pickIds = []) {
+  return postCardsAction(
+    playerId,
+    "draft-gauntlet",
+    { pickIds },
+    "Could not run Weekly Draft Gauntlet."
+  );
+}
+
 export function openLuckyDipChoice(playerId, { packId = "", buyWithTokens = false } = {}) {
   return postCardsAction(
     playerId,

@@ -139,6 +139,21 @@ function normalizeGrantLedger(rawLedger) {
     }
     return out;
   };
+  const cleanWeeklyLedger = (obj) => {
+    const out = {};
+    if (obj && typeof obj === "object") {
+      for (const [k, v] of Object.entries(obj)) {
+        if (k && v && typeof v === "object") {
+          out[String(k)] = {
+            ...v,
+            tokensEarned: Math.max(0, Math.floor(Number(v.tokensEarned) || 0)),
+            playedAt: String(v.playedAt || ""),
+          };
+        }
+      }
+    }
+    return out;
+  };
   return {
     dailyPlay: cleanBoolMap(src.dailyPlay),
     cleanSweep: cleanBoolMap(src.cleanSweep),
@@ -151,6 +166,8 @@ function normalizeGrantLedger(rawLedger) {
     clubMasters: cleanBoolMap(src.clubMasters),
     setChallenges: cleanBoolMap(src.setChallenges),
     dailyClash: cleanClashMap(src.dailyClash),
+    best22Sim: cleanWeeklyLedger(src.best22Sim),
+    draftGauntlet: cleanWeeklyLedger(src.draftGauntlet),
   };
 }
 

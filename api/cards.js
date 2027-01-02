@@ -32,10 +32,14 @@ import {
   claimClubMasterOnProfile,
   claimSetChallengeOnProfile,
   evaluateSetChallenges,
+  getBest22SimPreview,
   getDailyClashOpponent,
+  getDraftGauntletBoard,
   openLuckyDipOnProfile,
   pickLuckyDipOnProfile,
+  playBest22SimOnProfile,
   playDailyClashOnProfile,
+  playDraftGauntletOnProfile,
 } from "./_cardsModes.js";
 
 /**
@@ -995,6 +999,114 @@ async function handleLuckyDipPick(req, res, body) {
   }
 }
 
+async function handleBest22Sim(req, res, body) {
+  const supabase = getServerSupabase();
+  if (!supabase) {
+    return res.status(503).json({
+      ok: false,
+      code: "SUPABASE_UNAVAILABLE",
+      error: "Database not configured.",
+    });
+  }
+  await ensureTestNicknameAllowlistHydrated(supabase);
+  const access = requireCardsFeatureAccess(req, res, body);
+  if (!access.ok) return;
+
+  try {
+    const { profile, rawUpdatedAt } = await loadCardProfile(
+      supabase,
+      access.playerId,
+      CURRENT_CARDS_SEASON
+    );
+    if (req.method === "GET" || body?.mode === "preview") {
+      const preview = getBest22SimPreview(profile);
+      return res.status(200).json({ ok: true, ...preview });
+    }
+    const outcome = playBest22SimOnProfile(profile, {
+      squadIds: Array.isArray(body?.squadIds) ? body.squadIds : [],
+    });
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt
+    );
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please retry.",
+      });
+    }
+    return res.status(200).json({
+      ok: true,
+      result: outcome.result,
+      bonusPack: outcome.bonusPack,
+      draftTokens: outcome.draftTokens,
+      unopenedPacks: outcome.unopenedPacks,
+    });
+  } catch (err) {
+    return res.status(Number(err?.status) || 500).json({
+      ok: false,
+      code: err?.code || "BEST22_SIM_ERROR",
+      error: err?.message || "Failed to simulate Best 22 Matchday.",
+    });
+  }
+}
+
+async function handleDraftGauntlet(req, res, body) {
+  const supabase = getServerSupabase();
+  if (!supabase) {
+    return res.status(503).json({
+      ok: false,
+      code: "SUPABASE_UNAVAILABLE",
+      error: "Database not configured.",
+    });
+  }
+  await ensureTestNicknameAllowlistHydrated(supabase);
+  const access = requireCardsFeatureAccess(req, res, body);
+  if (!access.ok) return;
+
+  try {
+    const { profile, rawUpdatedAt } = await loadCardProfile(
+      supabase,
+      access.playerId,
+      CURRENT_CARDS_SEASON
+    );
+    if (req.method === "GET" || body?.mode === "preview") {
+      const board = getDraftGauntletBoard(profile);
+      return res.status(200).json({ ok: true, ...board });
+    }
+    const outcome = playDraftGauntletOnProfile(profile, {
+      pickIds: Array.isArray(body?.pickIds) ? body.pickIds : [],
+    });
+    const saved = await saveCardProfileAtomic(
+      supabase,
+      outcome.nextProfile,
+      rawUpdatedAt
+    );
+    if (saved.conflict) {
+      return res.status(409).json({
+        ok: false,
+        code: "COLLECTION_CONFLICT",
+        error: "Collection updated concurrently. Please retry.",
+      });
+    }
+    return res.status(200).json({
+      ok: true,
+      result: outcome.result,
+      bonusPack: outcome.bonusPack,
+      draftTokens: outcome.draftTokens,
+      unopenedPacks: outcome.unopenedPacks,
+    });
+  } catch (err) {
+    return res.status(Number(err?.status) || 500).json({
+      ok: false,
+      code: err?.code || "DRAFT_GAUNTLET_ERROR",
+      error: err?.message || "Failed to run Weekly Draft Gauntlet.",
+    });
+  }
+}
+
 const ACTION_ROUTES = {
   summary: { handler: handleSummary, methods: ["GET", "POST"] },
   "collection/summary": { handler: handleSummary, methods: ["GET", "POST"] },
@@ -1016,6 +1128,8 @@ const ACTION_ROUTES = {
   "claim-club-master": { handler: handleClaimClubMaster, methods: ["POST"] },
   "claim-set-challenge": { handler: handleClaimSetChallenge, methods: ["POST"] },
   "daily-clash": { handler: handleDailyClash, methods: ["POST"] },
+  "best22-sim": { handler: handleBest22Sim, methods: ["GET", "POST"] },
+  "draft-gauntlet": { handler: handleDraftGauntlet, methods: ["GET", "POST"] },
   "lucky-dip/open": { handler: handleLuckyDipOpen, methods: ["POST"] },
   "lucky-dip-open": { handler: handleLuckyDipOpen, methods: ["POST"] },
   "lucky-dip/pick": { handler: handleLuckyDipPick, methods: ["POST"] },
