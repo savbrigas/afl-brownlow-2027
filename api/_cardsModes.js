@@ -363,16 +363,92 @@ const CLASH_RIVAL_NAMES = Object.freeze([
   "Premiership Core",
 ]);
 
-function foilBonusForVariant(variant) {
+export const CLASH_TWISTS = Object.freeze([
+  {
+    id: "foil_frenzy",
+    icon: "✨",
+    title: "Foil Frenzy",
+    desc: "Silver Foil +5 PWR · Gold Holo +9 PWR",
+  },
+  {
+    id: "rare_surge",
+    icon: "💎",
+    title: "Rare Surge",
+    desc: "All Rare cards gain +5 PWR",
+  },
+  {
+    id: "epic_charge",
+    icon: "⚡",
+    title: "Epic Charge",
+    desc: "All Epic cards gain +6 PWR",
+  },
+  {
+    id: "underdog_rise",
+    icon: "🌱",
+    title: "Underdog Uprising",
+    desc: "Common & Uncommon cards gain +8 PWR",
+  },
+  {
+    id: "tactical_lock",
+    icon: "🛡️",
+    title: "Tactical Lock",
+    desc: "Exact Position Match gives +5 PWR (instead of +2)",
+  },
+  {
+    id: "superstar_stage",
+    icon: "👑",
+    title: "Prime Time",
+    desc: "85+ OVR players gain +4 PWR",
+  },
+]);
+
+function foilBonusForVariant(variant, twistId = "") {
+  if (twistId === "foil_frenzy") {
+    if (variant === "gold_holo") return 9;
+    if (variant === "silver_foil") return 5;
+    return 0;
+  }
   if (variant === "gold_holo") return 4;
   if (variant === "silver_foil") return 2;
   return 0;
+}
+
+function twistCardBonus(card, twistId) {
+  if (!card || !twistId) return 0;
+  if (twistId === "rare_surge" && card.rarity === "rare") return 5;
+  if (twistId === "epic_charge" && card.rarity === "epic") return 6;
+  if (
+    twistId === "underdog_rise" &&
+    (card.rarity === "common" || card.rarity === "uncommon")
+  ) {
+    return 8;
+  }
+  if (twistId === "superstar_stage" && Number(card.ovr) >= 85) return 4;
+  return 0;
+}
+
+export function getDailyClashModifiers(dateKey = getMelbourneDateKey(), rosterIndex) {
+  const roster = rosterIndex || loadRosterIndex();
+  const key = String(dateKey || getMelbourneDateKey()).trim();
+  const rng = makeSeededRng(`daily_card_clash_mods_v2::${key}`);
+  const clubs = Array.from(roster.clubs || []).sort();
+  const boostedClub = clubs[Math.floor(rng() * clubs.length)] || "RIC";
+  const twist = CLASH_TWISTS[Math.floor(rng() * CLASH_TWISTS.length)] || CLASH_TWISTS[0];
+  return {
+    clubBoost: {
+      club: boostedClub,
+      bonus: 6,
+      label: `${boostedClub} Players +6 PWR`,
+    },
+    twist,
+  };
 }
 
 export function getDailyClashOpponent(dateKey = getMelbourneDateKey(), rosterIndex) {
   const roster = rosterIndex || loadRosterIndex();
   const key = String(dateKey || getMelbourneDateKey()).trim();
   const rng = makeSeededRng(`daily_card_clash_v1::${key}`);
+  const modifiers = getDailyClashModifiers(key, roster);
 
   const rivalName =
     CLASH_RIVAL_NAMES[Math.floor(rng() * CLASH_RIVAL_NAMES.length)];
@@ -395,7 +471,7 @@ export function getDailyClashOpponent(dateKey = getMelbourneDateKey(), rosterInd
     usedIds.add(pick.id);
     // Give 1-2 AI cards a subtle Silver Foil boost on harder days
     const variant = rng() < 0.22 ? "silver_foil" : "base";
-    const foilBonus = foilBonusForVariant(variant);
+    const foilBonus = foilBonusForVariant(variant, "");
     return {
       slotIndex: idx,
       slotPos,
@@ -408,7 +484,7 @@ export function getDailyClashOpponent(dateKey = getMelbourneDateKey(), rosterInd
       rarity: pick.rarity,
       variant,
       foilBonus,
-      power: pick.ovr + foilBonus + 2, // AI matches its own slot position (+2)
+      power: pick.ovr + foilBonus + 2, // AI gets base +2 position match
     };
   });
 
@@ -416,6 +492,7 @@ export function getDailyClashOpponent(dateKey = getMelbourneDateKey(), rosterInd
     dateKey: key,
     rivalName,
     slots: CLASH_SLOTS,
+    modifiers,
     lineup,
   };
 }
@@ -454,13 +531,16 @@ export function playDailyClashOnProfile(
   }
 
   const opponent = getDailyClashOpponent(key, roster);
-  const rounds = [];
-  let wins = 0;
-  let losses = 0;
-  let draws = 0;
+  const { clubBoost, twist } = opponent.modifiers;
 
-  for (let i = 0; i < 5; i += 1) {
-    const cid = cleaned[i];
+  // Compute Collection Mastery bonus (+1 PWR per 50 unique owned cards, max +5)
+  const uniqueOwnedCount = Object.values(profile.collection || {}).filter(
+    (e) => e && Number(e.totalPulled) >= 1
+  ).length;
+  const collectorBonus = Math.min(5, Math.floor(uniqueOwnedCount / 50));
+
+  // Pre-validate ownership and count club synergy across the 5 chosen cards
+  const chosenCards = cleaned.map((cid) => {
     const ownedEntry = profile.collection[cid];
     const card = roster.byId[cid];
     if (!ownedEntry || ownedEntry.totalPulled < 1 || !card) {
@@ -470,13 +550,40 @@ export function playDailyClashOnProfile(
         400
       );
     }
+    return { cid, ownedEntry, card };
+  });
 
+  const clubCounts = {};
+  for (const { card } of chosenCards) {
+    clubCounts[card.club] = (clubCounts[card.club] || 0) + 1;
+  }
+
+  const rounds = [];
+  let wins = 0;
+  let losses = 0;
+  let draws = 0;
+
+  for (let i = 0; i < 5; i += 1) {
+    const { ownedEntry, card } = chosenCards[i];
     const opp = opponent.lineup[i];
     const slotPos = CLASH_SLOTS[i];
     const cardPos = normPos(card.pos);
-    const posBonus = cardPos === slotPos ? 2 : 0;
-    const foilBonus = foilBonusForVariant(ownedEntry.variant);
-    const userPower = card.ovr + foilBonus + posBonus;
+    const posMatchPts = twist.id === "tactical_lock" ? 5 : 2;
+    const posBonus = cardPos === slotPos ? posMatchPts : 0;
+    const foilBonus = foilBonusForVariant(ownedEntry.variant, twist.id);
+    const clubBoostBonus = card.club === clubBoost.club ? clubBoost.bonus : 0;
+    const twistBonus = twistCardBonus(card, twist.id);
+    const sameClubCnt = clubCounts[card.club] || 1;
+    const synergyBonus = sameClubCnt >= 3 ? 4 : sameClubCnt >= 2 ? 2 : 0;
+
+    const userPower =
+      card.ovr +
+      foilBonus +
+      posBonus +
+      clubBoostBonus +
+      twistBonus +
+      synergyBonus +
+      collectorBonus;
 
     let outcome = "draw";
     if (userPower > opp.power) {
@@ -504,6 +611,10 @@ export function playDailyClashOnProfile(
         variant: ownedEntry.variant || "base",
         foilBonus,
         posBonus,
+        clubBoostBonus,
+        twistBonus,
+        synergyBonus,
+        collectorBonus,
         power: userPower,
       },
       opponentCard: opp,
@@ -511,9 +622,22 @@ export function playDailyClashOnProfile(
   }
 
   const wonMatch = wins > losses;
+  const cleanSweep = wins === 5;
   const rawTokens =
-    wins * CLASH_TOKENS_PER_WIN + (wonMatch ? CLASH_VICTORY_BONUS : 0);
+    wins * CLASH_TOKENS_PER_WIN +
+    (wonMatch ? CLASH_VICTORY_BONUS : 0) +
+    (cleanSweep ? 25 : 0);
   const tokensEarned = Math.max(CLASH_MIN_TOKENS, rawTokens);
+
+  const bonusPack = cleanSweep
+    ? {
+        packId: crypto.randomUUID(),
+        tier: "standard",
+        size: "small",
+        grantedAt: nowIso,
+        source: `daily_clash_sweep_${key}`,
+      }
+    : null;
 
   const clashRecord = {
     wins,
@@ -526,6 +650,9 @@ export function playDailyClashOnProfile(
   const nextProfile = normalizeCardProfile({
     ...profile,
     draftTokens: profile.draftTokens + tokensEarned,
+    unopenedPacks: bonusPack
+      ? [...profile.unopenedPacks, bonusPack]
+      : profile.unopenedPacks,
     grantLedger: {
       ...profile.grantLedger,
       dailyClash: {
@@ -539,11 +666,15 @@ export function playDailyClashOnProfile(
     nextProfile,
     dateKey: key,
     rivalName: opponent.rivalName,
+    modifiers: opponent.modifiers,
+    collectorBonus,
     wins,
     losses,
     draws,
     wonMatch,
+    cleanSweep,
     tokensEarned,
+    bonusPack,
     rounds,
     record: clashRecord,
   };

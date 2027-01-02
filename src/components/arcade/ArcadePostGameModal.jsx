@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
 import { getArcadeShareUrl } from "../../lib/arcadeService";
-import { shareResult } from "../../lib/arcadeShare";
+import { shareChallengeLink, shareResult } from "../../lib/arcadeShare";
 import { fireConfetti } from "../../lib/confetti";
 import { hapticTap } from "../../lib/haptics";
 import { FESTIVE_GREETING, isFestivePeriod } from "../../lib/festiveTheme";
 import { MidnightCountdown } from "./ArcadeDailyWidgets";
 import { ArcadeSubLeaderboard } from "./ArcadeSubLeaderboard";
+
+function formatGauntletTime(totalSec) {
+  const s = Math.max(0, Math.round(Number(totalSec) || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
 
 function shortPbValue(summary, score) {
   const s = String(summary || "").trim();
@@ -41,9 +48,12 @@ export function ArcadePostGameModal({
   playerName = "",
   unopenedPackCount = 0,
   onOpenPacks,
+  activeChallenge = null,
+  gauntlet = null,
 }) {
   const [view, setView] = useState("summary");
   const [copied, setCopied] = useState(false);
+  const [challenged, setChallenged] = useState(false);
   const [showXpDetail, setShowXpDetail] = useState(false);
   const [animXp, setAnimXp] = useState(0);
   const [barWidth, setBarWidth] = useState(() =>
@@ -168,6 +178,33 @@ export function ArcadePostGameModal({
       window.setTimeout(() => setCopied(false), 2200);
     }
   };
+
+  const handleChallengeMate = async () => {
+    hapticTap(7);
+    const status = await shareChallengeLink({
+      gameId: gameMeta.id,
+      gameName: gameMeta.name,
+      score,
+      from: playerName || playerProfile?.name || "Your mate",
+      onToast,
+    });
+    if (status === "copied" || status === "shared") {
+      setChallenged(true);
+      window.setTimeout(() => setChallenged(false), 2200);
+    }
+  };
+
+  const challengeMatch =
+    activeChallenge &&
+    activeChallenge.game === gameMeta.id &&
+    Number(activeChallenge.beat) > 0 &&
+    activeChallenge.from
+      ? {
+          from: activeChallenge.from,
+          mateScore: Number(activeChallenge.beat),
+          diff: score - Number(activeChallenge.beat),
+        }
+      : null;
 
   return (
     <div
@@ -320,6 +357,69 @@ export function ArcadePostGameModal({
               </div>
             </div>
 
+            {/* #2 — Head-to-Head You vs Mate Scorecard */}
+            {challengeMatch && (
+              <div
+                className={`arc-h2h-card ${
+                  challengeMatch.diff > 0
+                    ? "is-win"
+                    : challengeMatch.diff < 0
+                      ? "is-loss"
+                      : "is-tie"
+                }`}
+              >
+                <div className="arc-h2h-head">
+                  <span>⚔️ Head-to-Head Challenge</span>
+                  <strong>
+                    {challengeMatch.diff > 0
+                      ? `🏆 You won by +${challengeMatch.diff} pts!`
+                      : challengeMatch.diff < 0
+                        ? `${challengeMatch.from} holds by ${Math.abs(challengeMatch.diff)} pts`
+                        : "🤝 Dead Heat!"}
+                  </strong>
+                </div>
+                <div className="arc-h2h-grid">
+                  <div className="arc-h2h-side">
+                    <span>You</span>
+                    <strong>{score} pts</strong>
+                  </div>
+                  <span className="arc-h2h-vs">VS</span>
+                  <div className="arc-h2h-side">
+                    <span>{challengeMatch.from}</span>
+                    <strong>{challengeMatch.mateScore} pts</strong>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* #1 — Daily Gauntlet Speedrun Banner */}
+            {gauntlet?.finishedAll ? (
+              <div className="arc-gauntlet-banner is-done">
+                <div className="arc-gauntlet-banner-row">
+                  <span>⚡ Daily Gauntlet Complete!</span>
+                  <strong>⏱ {formatGauntletTime(gauntlet.elapsedSec)}</strong>
+                </div>
+                <div className="arc-gauntlet-banner-sub">
+                  {gauntlet.isNewBest
+                    ? "🔥 New Fastest Sweep Personal Best!"
+                    : gauntlet.bestSec
+                      ? `Fastest Sweep PB: ${formatGauntletTime(gauntlet.bestSec)}`
+                      : "All 12 puzzles swept back-to-back!"}
+                </div>
+              </div>
+            ) : gauntlet?.active ? (
+              <div className="arc-gauntlet-banner">
+                <div className="arc-gauntlet-banner-row">
+                  <span>⚡ Gauntlet Mode Active</span>
+                  <strong>⏱ {formatGauntletTime(gauntlet.elapsedSec)}</strong>
+                </div>
+                <div className="arc-gauntlet-banner-sub">
+                  Keep rolling — {Math.max(0, totalGames - completedCount)} game
+                  {totalGames - completedCount === 1 ? "" : "s"} left in today&apos;s sweep!
+                </div>
+              </div>
+            ) : null}
+
             {/* 2. Unified 3-Stat Strip (Rank · Personal Best · Streak) */}
             <div className="arc-pg-kpi-row">
               <div className="arc-pg-kpi">
@@ -449,7 +549,9 @@ export function ArcadePostGameModal({
                     onPlayNext?.(nextGame.id);
                   }}
                 >
-                  Play Next: {nextGame.name} &rarr;
+                  {gauntlet?.active
+                    ? `⚡ Next Gauntlet: ${nextGame.name} →`
+                    : `Play Next: ${nextGame.name} →`}
                 </button>
               ) : (
                 <button
@@ -495,6 +597,17 @@ export function ArcadePostGameModal({
                   onClick={handleCopyShare}
                 >
                   {copied ? "✓ Copied!" : "Share Result"}
+                </button>
+                <button
+                  type="button"
+                  className="btn nyt-pill-outline"
+                  onClick={handleChallengeMate}
+                >
+                  {challenged
+                    ? "✓ Link Ready!"
+                    : challengeMatch
+                      ? "⚔️ Rematch"
+                      : "⚔️ Challenge Mate"}
                 </button>
                 <button
                   type="button"

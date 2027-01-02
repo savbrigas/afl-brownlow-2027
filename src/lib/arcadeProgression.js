@@ -545,6 +545,8 @@ export function calcPeriodLeaderboard(
     dMap.set(e.dateKey, prev);
   });
 
+  const curMonthKey = String(todayKey || "").slice(0, 7);
+
   const board = Array.from(playerMap.values()).map((pl) => {
     const dMap = byPlayerDays.get(pl.playerId) || new Map();
     let totalPts = 0;
@@ -552,6 +554,9 @@ export function calcPeriodLeaderboard(
     let totalWins = 0;
     const weekDayPts = [];
     let weekGamesPlayed = 0;
+    let monthPts = 0;
+    let monthActiveDays = 0;
+    let monthGamesPlayed = 0;
 
     dMap.forEach((dVal, dk) => {
       totalPts += dVal.pts;
@@ -560,6 +565,11 @@ export function calcPeriodLeaderboard(
       if (dk >= curWeek.weekStart && dk <= curWeek.weekEnd) {
         weekDayPts.push(dVal.pts);
         weekGamesPlayed += dVal.games;
+      }
+      if (curMonthKey && dk.startsWith(curMonthKey)) {
+        monthPts += dVal.pts;
+        monthActiveDays += 1;
+        monthGamesPlayed += dVal.games;
       }
     });
 
@@ -577,6 +587,13 @@ export function calcPeriodLeaderboard(
         ? gameId
           ? Math.round((b5.bestPts / b5.countedDays) * 10) / 10
           : Math.round(b5.bestPts / b5.countedDays)
+        : 0;
+
+    const monthAvgPerDay =
+      monthActiveDays > 0
+        ? gameId
+          ? Math.round((monthPts / monthActiveDays) * 10) / 10
+          : Math.round(monthPts / monthActiveDays)
         : 0;
 
     const todayEntry = dMap.get(todayKey) || null;
@@ -604,6 +621,10 @@ export function calcPeriodLeaderboard(
       weekCountedDays: b5.countedDays,
       weekGamesPlayed,
       weekAvgPerDay,
+      monthPts,
+      monthActiveDays,
+      monthGamesPlayed,
+      monthAvgPerDay,
       todayDone,
       todayResult,
       todayPts,
@@ -638,6 +659,15 @@ export function calcPeriodLeaderboard(
         a.nickname.localeCompare(b.nickname)
       );
     }
+    if (period === "month") {
+      return (
+        b.monthPts - a.monthPts ||
+        b.monthAvgPerDay - a.monthAvgPerDay ||
+        b.monthActiveDays - a.monthActiveDays ||
+        b.totalPts - a.totalPts ||
+        a.nickname.localeCompare(b.nickname)
+      );
+    }
     return (
       b.totalPts - a.totalPts ||
       b.avgPerDay - a.avgPerDay ||
@@ -647,6 +677,111 @@ export function calcPeriodLeaderboard(
   });
 
   return board;
+}
+
+const MONTH_SHORT_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export function formatMonthKeyLabel(monthKey) {
+  const parts = String(monthKey || "").split("-").map(Number);
+  if (parts.length < 2 || !parts[0] || !parts[1]) return String(monthKey || "");
+  return `${MONTH_SHORT_NAMES[parts[1] - 1] || ""} ${parts[0]}`.trim();
+}
+
+/**
+ * #7 — Monthly "Coleman / Brownlow" Arcade Seasons & Trophy Cabinet.
+ * Computes completed-month Top 3 podium trophies + current month race standing.
+ */
+export function calcMonthlyTrophies(
+  rows = [],
+  playerId,
+  todayKey,
+  { scope = "public" } = {}
+) {
+  const curMonthKey = String(todayKey || "").slice(0, 7);
+  const { entries } = prepareCleanEntries(rows, {
+    scope,
+    maxDateKey: todayKey,
+  });
+
+  const byMonth = new Map();
+  entries.forEach((e) => {
+    const mk = String(e.dateKey || "").slice(0, 7);
+    if (!mk || mk.length !== 7) return;
+    if (!byMonth.has(mk)) byMonth.set(mk, new Map());
+    const pMap = byMonth.get(mk);
+    pMap.set(e.playerId, (pMap.get(e.playerId) || 0) + e.score);
+  });
+
+  const trophies = [];
+  let currentMonth = {
+    monthKey: curMonthKey,
+    label: formatMonthKeyLabel(curMonthKey),
+    rank: null,
+    totalPts: 0,
+    leaderPts: 0,
+    playersCount: 0,
+  };
+
+  Array.from(byMonth.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .forEach(([mk, pMap]) => {
+      const ranked = Array.from(pMap.entries())
+        .map(([pid, pts]) => ({ pid, pts }))
+        .filter((x) => x.pts > 0)
+        .sort((a, b) => b.pts - a.pts || a.pid.localeCompare(b.pid));
+      if (!ranked.length) return;
+
+      // Competition ranking (ties share rank)
+      let prevPts = null;
+      let prevRank = 0;
+      const withRank = ranked.map((item, idx) => {
+        const rank = prevPts === item.pts ? prevRank : idx + 1;
+        prevPts = item.pts;
+        prevRank = rank;
+        return { ...item, rank };
+      });
+
+      const mine = withRank.find((x) => x.pid === playerId);
+      if (mk === curMonthKey) {
+        currentMonth = {
+          monthKey: mk,
+          label: formatMonthKeyLabel(mk),
+          rank: mine?.rank || null,
+          totalPts: mine?.pts || 0,
+          leaderPts: withRank[0]?.pts || 0,
+          playersCount: withRank.length,
+        };
+      } else if (mk < curMonthKey && mine && mine.rank <= 3) {
+        trophies.push({
+          monthKey: mk,
+          label: formatMonthKeyLabel(mk),
+          rank: mine.rank,
+          totalPts: mine.pts,
+          playersCount: withRank.length,
+          badge:
+            mine.rank === 1
+              ? "🏆 Monthly Premier"
+              : mine.rank === 2
+                ? "🥈 Monthly Runner-Up"
+                : "🥉 Monthly 3rd",
+        });
+      }
+    });
+
+  return { trophies, currentMonth };
 }
 
 /**

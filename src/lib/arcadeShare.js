@@ -37,13 +37,31 @@ export function readChallengeFromUrl(search = window.location.search) {
   return { game, beat: valid ? beat : 0, from: valid ? from : "" };
 }
 
+/** Full-day challenge link (?g=day&beat=<totalPts>&from=<name>&s=<sig>). */
+export function buildDayChallengeUrl({ score, from } = {}) {
+  const base = getArcadeShareUrl().replace(/\/+$/, "");
+  const qs = new URLSearchParams();
+  qs.set("g", "day");
+  const n = Number(score);
+  if (Number.isFinite(n) && n > 0 && from) {
+    const name = String(from).slice(0, 24);
+    qs.set("beat", String(Math.round(n)));
+    qs.set("from", name);
+    qs.set("s", sigFor("day", Math.round(n), name));
+  }
+  return `${base}/?${qs.toString()}`;
+}
+
 /**
  * Opens the native share sheet when available (mobile), otherwise copies to the clipboard.
  * Returns "shared" | "copied" | "cancelled" | "failed".
  */
 export async function shareResult(text, { gameId, score, from, onToast, copiedMsg } = {}) {
   const base = getArcadeShareUrl().replace(/\/+$/, "");
-  const url = buildGameShareUrl(gameId, { score, from });
+  const url =
+    gameId === "day"
+      ? buildDayChallengeUrl({ score, from })
+      : buildGameShareUrl(gameId, { score, from });
   const body = String(text || "");
   const finalText = body.includes(base)
     ? body.split(base).join(url)
@@ -68,6 +86,49 @@ export async function shareResult(text, { gameId, score, from, onToast, copiedMs
     return "copied";
   } catch {
     onToast?.("Could not copy — try again");
+    return "failed";
+  }
+}
+
+/** 1-tap Head-to-Head "Challenge a Mate" link share (per-game or full-day). */
+export async function shareChallengeLink({
+  gameId = "day",
+  gameName = "Footy Daily Arcade",
+  score = 0,
+  from = "",
+  onToast,
+} = {}) {
+  const cleanScore = Math.max(0, Math.round(Number(score) || 0));
+  const who = String(from || "Your mate").trim() || "Your mate";
+  const url =
+    gameId === "day"
+      ? buildDayChallengeUrl({ score: cleanScore, from: who })
+      : buildGameShareUrl(gameId, { score: cleanScore, from: who });
+  const headline =
+    gameId === "day"
+      ? `⚔️ ${who} scored ${cleanScore.toLocaleString()} pts across today's Footy Daily Arcade — reckon you can beat it?`
+      : `⚔️ ${who} scored ${cleanScore} pts on ${gameName} — reckon you can beat it?`;
+  const finalText = `${headline}\n${url}`;
+
+  const canNativeShare =
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function" &&
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+  if (canNativeShare) {
+    try {
+      await navigator.share({ text: finalText });
+      onToast?.("Challenge sent! ⚔️");
+      return "shared";
+    } catch (err) {
+      if (err?.name === "AbortError") return "cancelled";
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(finalText);
+    onToast?.("Challenge link copied! Send it to a mate ⚔️");
+    return "copied";
+  } catch {
+    onToast?.("Could not copy challenge link");
     return "failed";
   }
 }

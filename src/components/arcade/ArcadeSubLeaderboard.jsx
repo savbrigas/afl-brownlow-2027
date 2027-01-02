@@ -5,6 +5,7 @@ import {
   calcPeriodLeaderboard,
   calcPlayerProgression,
   calcWeeklyCompetitionSummary,
+  formatMonthKeyLabel,
 } from "../../lib/arcadeProgression";
 import { hapticTap } from "../../lib/haptics";
 import { ClubBadge } from "../ClubBadge";
@@ -69,6 +70,8 @@ export function ArcadeSubLeaderboard({
 
   const isDailyView = sortBy === "today";
   const isWeeklyView = sortBy === "week";
+  const isMonthlyView = sortBy === "month";
+  const curMonthLabel = formatMonthKeyLabel(String(todayKey || "").slice(0, 7)) || "Month";
 
   const enginePeriod = isDailyView
     ? canRevealToday
@@ -76,7 +79,9 @@ export function ArcadeSubLeaderboard({
       : "today_locked"
     : isWeeklyView
       ? "week"
-      : "total";
+      : isMonthlyView
+        ? "month"
+        : "total";
 
   const activeGameId = isOverall ? null : targetMeta?.id || null;
 
@@ -122,9 +127,12 @@ export function ArcadeSubLeaderboard({
     if (isWeeklyView) {
       return rawBoard.filter((r) => r.weekGamesPlayed > 0);
     }
+    if (isMonthlyView) {
+      return rawBoard.filter((r) => (r.monthGamesPlayed || 0) > 0);
+    }
     const active = rawBoard.filter((r) => r.totalPlayed > 0);
     return active.length > 0 ? active : rawBoard;
-  }, [rawBoard, isDailyView, isWeeklyView, isOverall]);
+  }, [rawBoard, isDailyView, isWeeklyView, isMonthlyView, isOverall]);
 
   // Count supporters per club in the active view so the dropdown shows live numbers
   const clubCounts = useMemo(() => {
@@ -175,6 +183,10 @@ export function ArcadeSubLeaderboard({
     filteredBoard[0] && filteredBoard[0].weekGamesPlayed > 0
       ? filteredBoard[0]
       : null;
+  const monthlyLeader =
+    filteredBoard[0] && (filteredBoard[0].monthGamesPlayed || 0) > 0
+      ? filteredBoard[0]
+      : null;
   const allTimeLeader =
     filteredBoard[0] && filteredBoard[0].totalPlayed > 0
       ? filteredBoard[0]
@@ -212,7 +224,9 @@ export function ArcadeSubLeaderboard({
       ? canRevealToday && hasPlayedToday(row)
       : isWeeklyView
         ? row.weekGamesPlayed > 0
-        : row.totalPlayed > 0;
+        : isMonthlyView
+          ? (row.monthGamesPlayed || 0) > 0
+          : row.totalPlayed > 0;
 
     const medal = rankedEligible
       ? rankNum === 1
@@ -300,11 +314,23 @@ export function ArcadeSubLeaderboard({
       </span>
     );
 
+    const monthCell = (
+      <span
+        className="arc-week-score"
+        title={`${curMonthLabel}: ${(row.monthPts || 0).toLocaleString()} pts across ${row.monthActiveDays || 0} active day${row.monthActiveDays === 1 ? "" : "s"}`}
+      >
+        <strong>{(row.monthPts || 0).toLocaleString()}</strong>
+        <small className="arc-week-days-tag">{row.monthActiveDays || 0}d</small>
+      </span>
+    );
+
     const allTimeCell = <strong>{row.totalPts.toLocaleString()}</strong>;
 
     const avgCell = isWeeklyView
       ? formatAvgCell(row.weekAvgPerDay, row.weekCountedDays)
-      : formatAvgCell(row.avgPerDay, row.activeDays);
+      : isMonthlyView
+        ? formatAvgCell(row.monthAvgPerDay, row.monthActiveDays)
+        : formatAvgCell(row.avgPerDay, row.activeDays);
 
     return (
       <tr
@@ -391,6 +417,12 @@ export function ArcadeSubLeaderboard({
             <td className="r num arc-col-today">{todayCell}</td>
             <td className="r num arc-col-avg">{avgCell}</td>
           </>
+        ) : isMonthlyView ? (
+          <>
+            <td className="r num arc-col-pts">{monthCell}</td>
+            <td className="r num arc-col-today">{todayCell}</td>
+            <td className="r num arc-col-avg">{avgCell}</td>
+          </>
         ) : (
           <>
             <td className="r num arc-col-pts">{allTimeCell}</td>
@@ -412,14 +444,18 @@ export function ArcadeSubLeaderboard({
           ? `No ${clubName(selectedClub)} supporters have played ${
               isOverall ? "this week" : `${targetMeta.name} this week`
             } yet.`
-          : `No ${clubName(selectedClub)} supporters on this leaderboard yet.`
+          : isMonthlyView
+            ? `No ${clubName(selectedClub)} supporters have played in ${curMonthLabel} yet.`
+            : `No ${clubName(selectedClub)} supporters on this leaderboard yet.`
       : isDailyView
         ? `No one has finished ${
             isOverall ? "a game" : targetMeta.name
           } today yet — set the pace!`
         : isWeeklyView
           ? `New Weekly Championship underway (${weeklySummary.currentWeek.label}) — play today to claim #1!`
-          : "No scores recorded yet.";
+          : isMonthlyView
+            ? `${curMonthLabel} Monthly Season just tipped off — play today to lead the race!`
+            : "No scores recorded yet.";
 
   const curWeek = weeklySummary.currentWeek;
   const lastWeek = weeklySummary.lastCompletedWeek;
@@ -450,7 +486,17 @@ export function ArcadeSubLeaderboard({
           </button>
           <button
             type="button"
-            className={!isDailyView && !isWeeklyView ? "active" : ""}
+            className={isMonthlyView ? "active" : ""}
+            onClick={() => {
+              hapticTap(5);
+              setSortBy("month");
+            }}
+          >
+            📅 {curMonthLabel}
+          </button>
+          <button
+            type="button"
+            className={!isDailyView && !isWeeklyView && !isMonthlyView ? "active" : ""}
             onClick={() => {
               hapticTap(5);
               setSortBy("total");
@@ -631,6 +677,22 @@ export function ArcadeSubLeaderboard({
         </div>
       )}
 
+      {isMonthlyView && (
+        <div className="arc-week-comp-banner">
+          <div className="arc-week-comp-top">
+            <div>
+              <div className="arc-week-comp-kicker">
+                🏆 MONTHLY SEASON · {curMonthLabel.toUpperCase()}
+              </div>
+              <div className="arc-week-comp-rule">
+                Cumulative points across every day of <strong>{curMonthLabel}</strong>. Top 3 earn
+                permanent silverware in their <strong>Monthly Trophy Cabinet</strong>!
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isDailyView && !canRevealToday && (
         <div className="arc-lb-lock-banner">
           🔒{" "}
@@ -671,6 +733,22 @@ export function ArcadeSubLeaderboard({
                 <th
                   className="r arc-col-avg"
                   title="Weekly average across counted days"
+                >
+                  Avg/Day
+                </th>
+              </>
+            ) : isMonthlyView ? (
+              <>
+                <th
+                  className="r arc-col-pts"
+                  title={`Total points earned in ${curMonthLabel}`}
+                >
+                  {curMonthLabel}
+                </th>
+                <th className="r arc-col-today">Today</th>
+                <th
+                  className="r arc-col-avg"
+                  title={`Average points per active day in ${curMonthLabel}`}
                 >
                   Avg/Day
                 </th>
@@ -724,7 +802,9 @@ export function ArcadeSubLeaderboard({
             ? "players today"
             : isWeeklyView
               ? "players this week"
-              : "players"}
+              : isMonthlyView
+                ? `players in ${curMonthLabel}`
+                : "players"}
           {myIndex >= 0 && (!isDailyView || canRevealToday)
             ? ` · You are #${myIndex + 1}`
             : ""}
@@ -747,9 +827,13 @@ export function ArcadeSubLeaderboard({
       ? weeklyLeader
         ? `Week Leader: ${weeklyLeader.nickname} (${weeklyLeader.weekBest5Pts.toLocaleString()} pts)`
         : "New week underway — set the pace!"
-      : allTimeLeader
-        ? `All-Time Leader: ${allTimeLeader.nickname} (${allTimeLeader.totalPts.toLocaleString()} pts)`
-        : "No scores yet — set the pace!";
+      : isMonthlyView
+        ? monthlyLeader
+          ? `${curMonthLabel} Leader: ${monthlyLeader.nickname} (${(monthlyLeader.monthPts || 0).toLocaleString()} pts)`
+          : `${curMonthLabel} underway — set the pace!`
+        : allTimeLeader
+          ? `All-Time Leader: ${allTimeLeader.nickname} (${allTimeLeader.totalPts.toLocaleString()} pts)`
+          : "No scores yet — set the pace!";
 
   return (
     <div className="card arc-sublb-card">

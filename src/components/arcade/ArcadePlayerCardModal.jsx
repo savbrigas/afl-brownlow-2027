@@ -10,6 +10,7 @@ import {
   ACHIEVEMENT_CATEGORIES,
   ACHIEVEMENT_TIERS,
   XP_REWARDS,
+  calcMonthlyTrophies,
   calcPlayerProgression,
   getLevelRoadmap,
 } from "../../lib/arcadeProgression";
@@ -122,6 +123,14 @@ export function ArcadePlayerCardModal({
   const prog = useMemo(
     () =>
       calcPlayerProgression(arcadeRows, playerId, todayKey, {
+        scope: effectiveScope,
+      }),
+    [arcadeRows, playerId, todayKey, effectiveScope]
+  );
+
+  const monthlyCabinet = useMemo(
+    () =>
+      calcMonthlyTrophies(arcadeRows, playerId, todayKey, {
         scope: effectiveScope,
       }),
     [arcadeRows, playerId, todayKey, effectiveScope]
@@ -673,6 +682,42 @@ export function ArcadePlayerCardModal({
                     {prog.medals.arena[2]}g
                   </div>
                 </div>
+              </div>
+
+              {/* #7 — Monthly Coleman / Brownlow Trophy Cabinet */}
+              <div className="arc-pcard-group">
+                <div className="arc-pcard-group-title">
+                  🏆 Monthly Trophy Cabinet
+                  {monthlyCabinet.currentMonth?.label && (
+                    <span className="arc-month-live-pill">
+                      📅 {monthlyCabinet.currentMonth.label}:{" "}
+                      {monthlyCabinet.currentMonth.rank
+                        ? `#${monthlyCabinet.currentMonth.rank} · ${monthlyCabinet.currentMonth.totalPts.toLocaleString()} pts`
+                        : "Unranked yet"}
+                    </span>
+                  )}
+                </div>
+                {monthlyCabinet.trophies.length > 0 ? (
+                  <div className="arc-month-trophies-grid">
+                    {monthlyCabinet.trophies.map((t) => (
+                      <div
+                        key={t.monthKey}
+                        className={`arc-month-trophy-card is-rank-${t.rank}`}
+                      >
+                        <div className="arc-month-trophy-badge">{t.badge}</div>
+                        <div className="arc-month-trophy-lbl">{t.label}</div>
+                        <div className="arc-month-trophy-pts">
+                          {t.totalPts.toLocaleString()} pts · #{t.rank}/{t.playersCount}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="arc-month-trophy-empty">
+                    Finish Top 3 on the Monthly Season leaderboard to earn permanent Monthly
+                    Premier, Runner-Up &amp; 3rd Place silverware here.
+                  </div>
+                )}
               </div>
 
               {/* Up Next — Closest Milestones Spotlight */}

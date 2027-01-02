@@ -865,14 +865,19 @@ async function handleDailyClash(req, res, body) {
       ok: true,
       dateKey: outcome.dateKey,
       rivalName: outcome.rivalName,
+      modifiers: outcome.modifiers,
+      collectorBonus: outcome.collectorBonus,
       wins: outcome.wins,
       losses: outcome.losses,
       draws: outcome.draws,
       wonMatch: outcome.wonMatch,
+      cleanSweep: outcome.cleanSweep,
       tokensEarned: outcome.tokensEarned,
+      bonusPack: outcome.bonusPack,
       rounds: outcome.rounds,
       record: outcome.record,
       draftTokens: outcome.nextProfile.draftTokens,
+      unopenedPacks: outcome.nextProfile.unopenedPacks,
     });
   } catch (err) {
     return res.status(Number(err?.status) || 500).json({

@@ -623,6 +623,13 @@ export function StandaloneArcadeApp() {
 
   const challengeMyScore = useMemo(() => {
     if (!challenge || !profile?.playerId) return null;
+    if (challenge.game === "day") {
+      const todayRows = arcadeRows.filter(
+        (r) => r.player_id === profile.playerId && r.date_key === todayKey
+      );
+      if (!todayRows.length) return null;
+      return todayRows.reduce((s, r) => s + (Number(r.score) || 0), 0);
+    }
     const row = arcadeRows.find(
       (r) =>
         r.player_id === profile.playerId &&
@@ -1267,9 +1274,22 @@ export function StandaloneArcadeApp() {
         {challenge?.beat > 0 && (
           <ArcadeChallengeBanner
             challenge={challenge}
-            gameName={ARCADE_GAMES.find((g) => g.id === challenge.game)?.name || "this game"}
+            gameName={
+              challenge.game === "day"
+                ? "Today's Full Arcade"
+                : ARCADE_GAMES.find((g) => g.id === challenge.game)?.name || "this game"
+            }
             myScore={challengeMyScore}
-            onPlay={() => setActiveGameId(challenge.game)}
+            onPlay={() => {
+              if (challenge.game === "day") {
+                const firstUnplayed = orderedLiveGames.find(
+                  (g) => !completedTodaySet.has(g.id)
+                );
+                setActiveGameId(firstUnplayed ? firstUnplayed.id : orderedLiveGames[0]?.id || null);
+              } else {
+                setActiveGameId(challenge.game);
+              }
+            }}
             onDismiss={() => setChallenge(null)}
           />
         )}
@@ -1306,6 +1326,7 @@ export function StandaloneArcadeApp() {
           ) : (
             <DailyArcadeTab
               key={`arcade-tab-${syncRevision}`}
+              activeChallenge={challenge}
               playerProfile={
                 profile || {
                   playerId: "pub:guest",

@@ -1,4 +1,4 @@
-import { shareResult } from "../lib/arcadeShare";
+import { shareChallengeLink, shareResult } from "../lib/arcadeShare";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   ARCADE_CATEGORIES,
@@ -66,6 +66,11 @@ const ArcadePlayerCardModal = lazy(() =>
 const ArcadePostGameModal = lazy(() =>
   import("./arcade/ArcadePostGameModal").then((m) => ({
     default: m.ArcadePostGameModal,
+  }))
+);
+const ArcadeQuickPlayerCard = lazy(() =>
+  import("./arcade/ArcadeQuickPlayerCard").then((m) => ({
+    default: m.ArcadeQuickPlayerCard,
   }))
 );
 const HowToPlayModal = lazy(() =>
@@ -176,6 +181,33 @@ function formatEditorialDate(dateKey) {
   });
 }
 
+const GAUNTLET_PB_KEY = "fda_gauntlet_best_v1";
+
+function readGauntletBestSec() {
+  try {
+    const raw = window.localStorage.getItem(GAUNTLET_PB_KEY);
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveGauntletBestSec(sec) {
+  try {
+    window.localStorage.setItem(GAUNTLET_PB_KEY, String(Math.round(sec)));
+  } catch {
+    /* ignore */
+  }
+}
+
+function formatGauntletClock(totalSec) {
+  const s = Math.max(0, Math.round(Number(totalSec) || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
 export function DailyArcadeTab({
   playerProfile,
   arcadeRows = [],
@@ -207,6 +239,7 @@ export function DailyArcadeTab({
   hideDesktopNav = false,
   hideInPageNav = false,
   hideHubProgressRing = false,
+  activeChallenge = null,
 }) {
   const [internalActiveGameId, setInternalActiveGameId] = useState(null);
   const [manualHowToId, setManualHowToId] = useState(null);
@@ -214,6 +247,15 @@ export function DailyArcadeTab({
   const [dismissedUpdates, setDismissedUpdates] = useState({});
   const [statsGameId, setStatsGameId] = useState(null);
   const [postGamePopup, setPostGamePopup] = useState(null);
+  const [quickPlayerName, setQuickPlayerName] = useState(null);
+  const [gauntlet, setGauntlet] = useState(() => ({
+    active: false,
+    startedAt: 0,
+    elapsedSec: 0,
+    finishedAll: false,
+    isNewBest: false,
+    bestSec: readGauntletBestSec(),
+  }));
   const [trophyBanner, setTrophyBanner] = useState(null);
   const [boardScope, setBoardScope] = useState(isPublicMode ? "public" : "crew");
   const [internalBoardGameFilter, setInternalBoardGameFilter] = useState("all");
@@ -224,6 +266,24 @@ export function DailyArcadeTab({
   const [selectedDateKey, setSelectedDateKey] = useState(() =>
     getMelbourneDateKey()
   );
+
+  // #1 — Live Gauntlet stopwatch ticker
+  useEffect(() => {
+    if (!gauntlet.active || gauntlet.finishedAll || !gauntlet.startedAt) return undefined;
+    const id = window.setInterval(() => {
+      setGauntlet((prev) => {
+        if (!prev.active || prev.finishedAll || !prev.startedAt) return prev;
+        return {
+          ...prev,
+          elapsedSec: Math.max(0, Math.floor((Date.now() - prev.startedAt) / 1000)),
+        };
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [gauntlet.active, gauntlet.finishedAll, gauntlet.startedAt]);
+
+  // #5 — Interactive "Why?" Quick Player Stat Card fallback for public Arcade mode
+  const handleOpenPlayerCard = onOpenPlayer || ((name) => setQuickPlayerName(name));
 
   useEffect(() => {
     const checkDate = () => {
@@ -499,9 +559,66 @@ export function DailyArcadeTab({
       }, 5200);
     }
 
+    // #1 — Check if this game completes a Daily Gauntlet sweep
+    if (gauntlet.active && !gauntlet.finishedAll) {
+      const afterDone = new Set(completedIdsForDate);
+      afterDone.add(gameId);
+      if (afterDone.size >= liveGames.length) {
+        const finalSec = Math.max(
+          1,
+          Math.floor((Date.now() - (gauntlet.startedAt || Date.now())) / 1000)
+        );
+        const prevBest = readGauntletBestSec();
+        const isNewBest = !prevBest || finalSec < prevBest;
+        if (isNewBest) saveGauntletBestSec(finalSec);
+        setGauntlet({
+          active: true,
+          startedAt: gauntlet.startedAt,
+          elapsedSec: finalSec,
+          finishedAll: true,
+          isNewBest,
+          bestSec: isNewBest ? finalSec : prevBest,
+        });
+      }
+    }
+
     window.setTimeout(() => {
       setPostGamePopup({ gameId, result, xpDelta });
     }, 450);
+  };
+
+  const startGauntlet = () => {
+    const firstUnplayed = orderedLiveGames.find(
+      (g) => !completedIdsForDate.has(g.id)
+    );
+    if (!firstUnplayed) {
+      onToast?.("You've already swept all 12 games today! 🏆");
+      return;
+    }
+    hapticTap(10);
+    setSelectedDateKey(todayKey);
+    setGauntlet({
+      active: true,
+      startedAt: Date.now(),
+      elapsedSec: 0,
+      finishedAll: false,
+      isNewBest: false,
+      bestSec: readGauntletBestSec(),
+    });
+    openGame(firstUnplayed.id);
+    onToast?.("⚡ Daily Gauntlet started — clock is ticking!");
+  };
+
+  const exitGauntlet = () => {
+    hapticTap(5);
+    setGauntlet((prev) => ({
+      ...prev,
+      active: false,
+      startedAt: 0,
+      elapsedSec: 0,
+      finishedAll: false,
+      isNewBest: false,
+    }));
   };
 
   const handleCopyPublicUrl = async () => {
@@ -853,6 +970,28 @@ export function DailyArcadeTab({
           </div>
         )}
 
+        {gauntlet.active && !isArchiveDay && (
+          <div className="arc-gauntlet-live-bar">
+            <div className="arc-gauntlet-live-left">
+              <span className="arc-gauntlet-live-dot" aria-hidden="true" />
+              <strong>⚡ Daily Gauntlet</strong>
+              <span className="arc-gauntlet-live-clock">
+                ⏱ {formatGauntletClock(gauntlet.elapsedSec)}
+              </span>
+              <span className="arc-gauntlet-live-prog">
+                {completedCountForDate}/{liveGames.length}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={exitGauntlet}
+            >
+              Exit Gauntlet
+            </button>
+          </div>
+        )}
+
         <div className="arc-stage-shell">
           {prevGame && (
             <button
@@ -913,7 +1052,7 @@ export function DailyArcadeTab({
                     todayResult={activeDayResult}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
-                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    onOpenPlayer={handleOpenPlayerCard}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
                     freeKickAvailable={dailyFreeKickReady}
@@ -930,7 +1069,7 @@ export function DailyArcadeTab({
                     todayResult={activeDayResult}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
-                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    onOpenPlayer={handleOpenPlayerCard}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
                     freeKickAvailable={dailyFreeKickReady}
@@ -979,7 +1118,7 @@ export function DailyArcadeTab({
                     todayResult={activeDayResult}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
-                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    onOpenPlayer={handleOpenPlayerCard}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
                     freeKickAvailable={dailyFreeKickReady}
@@ -996,7 +1135,7 @@ export function DailyArcadeTab({
                     todayResult={activeDayResult}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
-                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    onOpenPlayer={handleOpenPlayerCard}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
                     freeKickAvailable={dailyFreeKickReady}
@@ -1013,7 +1152,7 @@ export function DailyArcadeTab({
                     todayResult={activeDayResult}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
-                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    onOpenPlayer={handleOpenPlayerCard}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
                     onToast={onToast}
@@ -1028,7 +1167,7 @@ export function DailyArcadeTab({
                     todayResult={activeDayResult}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
-                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    onOpenPlayer={handleOpenPlayerCard}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
                     onToast={onToast}
@@ -1064,7 +1203,7 @@ export function DailyArcadeTab({
                     dateKey={effectiveDateKey}
                     todayResult={activeDayResult}
                     onCompleteDaily={handleCompleteForSelectedDate}
-                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    onOpenPlayer={handleOpenPlayerCard}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
                     freeKickAvailable={dailyFreeKickReady}
@@ -1081,7 +1220,7 @@ export function DailyArcadeTab({
                     todayResult={activeDayResult}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
-                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    onOpenPlayer={handleOpenPlayerCard}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
                     freeKickAvailable={dailyFreeKickReady}
@@ -1098,7 +1237,7 @@ export function DailyArcadeTab({
                     todayResult={activeDayResult}
                     todayCrowdRows={todayCrowdRows}
                     onCompleteDaily={handleCompleteForSelectedDate}
-                    onOpenPlayer={isPublicMode ? undefined : onOpenPlayer}
+                    onOpenPlayer={handleOpenPlayerCard}
                     vaultUnlocked={hasVault}
                     onRequireVault={handleRequireVault}
                     freeKickAvailable={dailyFreeKickReady}
@@ -1252,7 +1391,17 @@ export function DailyArcadeTab({
                 cardsEnabled ? cardsSummary?.unopenedPacks?.length || 0 : 0
               }
               onOpenPacks={cardsEnabled ? onOpenPacks : undefined}
+              activeChallenge={activeChallenge}
+              gauntlet={gauntlet}
               onClose={() => setPostGamePopup(null)}
+            />
+          </Suspense>
+        )}
+        {quickPlayerName && (
+          <Suspense fallback={null}>
+            <ArcadeQuickPlayerCard
+              playerName={quickPlayerName}
+              onClose={() => setQuickPlayerName(null)}
             />
           </Suspense>
         )}
@@ -1553,6 +1702,44 @@ export function DailyArcadeTab({
                   {cardsSummary.unopenedPacks.length}
                 </span>
               )}
+            </button>
+          )}
+          {!isArchiveDay && completedToday < liveGames.length && (
+            <button
+              type="button"
+              className="nyt-metric nyt-metric-btn arc-gauntlet-hub-btn"
+              title={
+                gauntlet.bestSec
+                  ? `Play all ${liveGames.length} puzzles back-to-back on a live stopwatch · Fastest Sweep PB: ${formatGauntletClock(gauntlet.bestSec)}`
+                  : `Play all ${liveGames.length} puzzles back-to-back on a live stopwatch`
+              }
+              onClick={startGauntlet}
+            >
+              ⚡ <strong>Gauntlet</strong>
+              {gauntlet.bestSec > 0 && (
+                <small style={{ opacity: 0.85, fontWeight: 800 }}>
+                  PB {formatGauntletClock(gauntlet.bestSec)}
+                </small>
+              )}
+            </button>
+          )}
+          {!isArchiveDay && (myRow?.todayPts || 0) > 0 && (
+            <button
+              type="button"
+              className="nyt-metric nyt-metric-btn arc-challenge-hub-btn"
+              title="Send a Head-to-Head link challenging a mate to beat your daily total"
+              onClick={() => {
+                hapticTap(7);
+                shareChallengeLink({
+                  gameId: "day",
+                  gameName: "Footy Daily Arcade",
+                  score: myRow?.todayPts || 0,
+                  from: playerProfile?.nickname || "Your mate",
+                  onToast,
+                });
+              }}
+            >
+              ⚔️ <strong>Challenge Mate</strong>
             </button>
           )}
           {onOpenSync && (
