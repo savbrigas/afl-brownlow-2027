@@ -6568,3 +6568,97 @@
   text-align: right;
 }
 
+/* Prominent Chase 23-0 2-Mode Selector Cards */
+.chase23-mode-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .chase23-mode-picker {
+    grid-template-columns: 1fr;
+  }
+}
+.chase23-mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--border, rgba(148, 163, 184, 0.34));
+  background: var(--card-bg, rgba(148, 163, 184, 0.06));
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.chase23-mode-card:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #2563eb;
+}
+.chase23-mode-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.chase23-mode-card.is-all.is-active {
+  border-color: #2563eb;
+  background: linear-gradient(145deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.08));
+}
+.chase23-mode-card.is-owned.is-active {
+  border-color: #f59e0b;
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.16), rgba(234, 88, 12, 0.08));
+}
+.chase23-mode-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chase23-mode-title {
+  font-size: 14.5px;
+  font-weight: 900;
+}
+.chase23-mode-badge {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  white-space: nowrap;
+}
+.chase23-mode-card.is-all .chase23-mode-badge.is-active {
+  background: #2563eb;
+  color: #ffffff;
+}
+.chase23-mode-card.is-owned .chase23-mode-badge.is-active {
+  background: #d97706;
+  color: #ffffff;
+}
+.chase23-mode-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.86;
+}
+.chase23-mode-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  opacity: 0.8;
+  padding-top: 4px;
+  border-top: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+}
+.chase23-lb-mode-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: rgba(148, 163, 184, 0.18);
+  vertical-align: middle;
+}
+
+

@@ -19,21 +19,57 @@ import { hapticTap } from "../../lib/haptics";
 
 const PB_STORAGE_KEY = "fda_chase23_pb_v1";
 
+function emptyModePb() {
+  return { bestWins: 0, flags: 0, undefeated: 0, runs: 0 };
+}
+
 function loadPb() {
   if (typeof window === "undefined") {
-    return { bestWins: 0, flags: 0, undefeated: 0, runs: 0 };
+    return {
+      bestWins: 0,
+      flags: 0,
+      undefeated: 0,
+      runs: 0,
+      byMode: { all: emptyModePb(), owned: emptyModePb() },
+    };
   }
   try {
     const raw = window.localStorage.getItem(PB_STORAGE_KEY);
     const p = raw ? JSON.parse(raw) : {};
-    return {
+    const overall = {
       bestWins: Number(p.bestWins) || 0,
       flags: Number(p.flags) || 0,
       undefeated: Number(p.undefeated) || 0,
       runs: Number(p.runs) || 0,
     };
+    const allPb = p.byMode?.all
+      ? {
+          bestWins: Number(p.byMode.all.bestWins) || 0,
+          flags: Number(p.byMode.all.flags) || 0,
+          undefeated: Number(p.byMode.all.undefeated) || 0,
+          runs: Number(p.byMode.all.runs) || 0,
+        }
+      : { ...overall };
+    const ownedPb = p.byMode?.owned
+      ? {
+          bestWins: Number(p.byMode.owned.bestWins) || 0,
+          flags: Number(p.byMode.owned.flags) || 0,
+          undefeated: Number(p.byMode.owned.undefeated) || 0,
+          runs: Number(p.byMode.owned.runs) || 0,
+        }
+      : emptyModePb();
+    return {
+      ...overall,
+      byMode: { all: allPb, owned: ownedPb },
+    };
   } catch {
-    return { bestWins: 0, flags: 0, undefeated: 0, runs: 0 };
+    return {
+      bestWins: 0,
+      flags: 0,
+      undefeated: 0,
+      runs: 0,
+      byMode: { all: emptyModePb(), owned: emptyModePb() },
+    };
   }
 }
 
@@ -153,13 +189,22 @@ export function Chase23GameView({
   onToast,
 }) {
   const [viewMode, setViewMode] = useState("play"); // "play" | "leaderboard"
+  const [lbFilter, setLbFilter] = useState("all_modes"); // "all_modes" | "all" | "owned"
   const [poolMode, setPoolMode] = useState("all"); // "all" | "owned"
   const [pb, setPb] = useState(loadPb);
   const [showGuide, setShowGuide] = useState(false);
 
-  const { allClubs, clubPlayersAll, clubPlayersOwned, clubStrength } = useMemo(() => {
+  const {
+    allClubs,
+    clubPlayersAll,
+    clubPlayersOwned,
+    clubStrength,
+    ownedCardCount,
+    ownedClubCount,
+  } = useMemo(() => {
     const byAll = {};
     const byOwned = {};
+    let ownCnt = 0;
     for (const p of rosterPlayers) {
       if (!p.club) continue;
       const c = String(p.club).toUpperCase();
@@ -168,6 +213,7 @@ export function Chase23GameView({
       if (collection?.[p.id]?.totalPulled >= 1) {
         if (!byOwned[c]) byOwned[c] = [];
         byOwned[c].push(p);
+        ownCnt += 1;
       }
     }
     const strength = {};
@@ -188,6 +234,8 @@ export function Chase23GameView({
       clubPlayersAll: byAll,
       clubPlayersOwned: byOwned,
       clubStrength: strength,
+      ownedCardCount: ownCnt,
+      ownedClubCount: Object.keys(byOwned).length,
     };
   }, [rosterPlayers, collection]);
 
@@ -376,11 +424,22 @@ export function Chase23GameView({
 
   const recordRunToPbAndCloud = (totalWins, totalPct, flagWon, finalStatsMap) => {
     setPb((prev) => {
+      const mKey = poolMode === "owned" ? "owned" : "all";
+      const prevMode = prev.byMode?.[mKey] || emptyModePb();
       const next = {
         bestWins: Math.max(prev.bestWins, totalWins),
         flags: prev.flags + (flagWon ? 1 : 0),
         undefeated: prev.undefeated + (totalWins === 23 ? 1 : 0),
         runs: prev.runs + 1,
+        byMode: {
+          ...(prev.byMode || { all: emptyModePb(), owned: emptyModePb() }),
+          [mKey]: {
+            bestWins: Math.max(prevMode.bestWins, totalWins),
+            flags: prevMode.flags + (flagWon ? 1 : 0),
+            undefeated: prevMode.undefeated + (totalWins === 23 ? 1 : 0),
+            runs: prevMode.runs + 1,
+          },
+        },
       };
       savePb(next);
       return next;
@@ -637,38 +696,94 @@ export function Chase23GameView({
             ⓘ Rules
           </button>
           {viewMode === "play" && (
-            <>
-              <div className="seg" style={{ height: 30 }}>
-                <button
-                  type="button"
-                  className={poolMode === "all" ? "active" : ""}
-                  onClick={() => handleResetRun("all")}
-                  style={{ fontSize: 11.5, padding: "0 8px" }}
-                >
-                  All 2027
-                </button>
-                <button
-                  type="button"
-                  className={poolMode === "owned" ? "active" : ""}
-                  onClick={() => handleResetRun("owned")}
-                  style={{ fontSize: 11.5, padding: "0 8px" }}
-                  disabled={Object.keys(clubPlayersOwned).length < 1}
-                  title="Draft using only players you own in your Binder"
-                >
-                  My Cards
-                </button>
-              </div>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => handleResetRun(poolMode)}
-              >
-                🔁 New Run
-              </button>
-            </>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => handleResetRun(poolMode)}
+            >
+              🔁 New Run
+            </button>
           )}
         </div>
       </div>
+
+      {/* Prominent 2-Mode Selector: All 2027 Open Draft vs My Cards Collector Challenge */}
+      {viewMode === "play" && (
+        <div className="chase23-mode-picker" role="radiogroup" aria-label="Chase 23-0 Game Mode">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={poolMode === "all"}
+            className={`chase23-mode-card is-all ${poolMode === "all" ? "is-active" : ""}`}
+            onClick={() => {
+              if (poolMode !== "all") handleResetRun("all");
+            }}
+          >
+            <div className="chase23-mode-top">
+              <span className="chase23-mode-title">🏟️ All 2027 AFL League</span>
+              <span className={`chase23-mode-badge ${poolMode === "all" ? "is-active" : ""}`}>
+                {poolMode === "all" ? "✓ PLAYING" : "SWITCH MODE"}
+              </span>
+            </div>
+            <div className="chase23-mode-desc">
+              <strong>Open Draft:</strong> Spin &amp; draft from every 2027 AFL player across all 18 clubs
+              ({rosterPlayers.length} players). Pure club-spin &amp; positional strategy!
+            </div>
+            <div className="chase23-mode-meta">
+              <span>
+                Mode PB:{" "}
+                <strong>
+                  {pb.byMode?.all?.runs > 0
+                    ? `${pb.byMode.all.bestWins}–${23 - pb.byMode.all.bestWins}`
+                    : "No runs yet"}
+                </strong>
+              </span>
+              {pb.byMode?.all?.flags > 0 && (
+                <span>🏆 {pb.byMode.all.flags} Flag{pb.byMode.all.flags === 1 ? "" : "s"}</span>
+              )}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={poolMode === "owned"}
+            className={`chase23-mode-card is-owned ${poolMode === "owned" ? "is-active" : ""}`}
+            disabled={ownedClubCount < 1}
+            onClick={() => {
+              if (poolMode !== "owned") handleResetRun("owned");
+            }}
+          >
+            <div className="chase23-mode-top">
+              <span className="chase23-mode-title">🃏 My Cards Challenge</span>
+              <span className={`chase23-mode-badge ${poolMode === "owned" ? "is-active" : ""}`}>
+                {ownedClubCount < 1
+                  ? "OPEN PACKS FIRST"
+                  : poolMode === "owned"
+                    ? "✓ PLAYING"
+                    : "SWITCH MODE"}
+              </span>
+            </div>
+            <div className="chase23-mode-desc">
+              <strong>Binder Draft:</strong> Draft exclusively from cards you own ({ownedCardCount} cards
+              across {ownedClubCount}/18 clubs). Bigger Binder = stronger Core V!
+            </div>
+            <div className="chase23-mode-meta">
+              <span>
+                Mode PB:{" "}
+                <strong>
+                  {pb.byMode?.owned?.runs > 0
+                    ? `${pb.byMode.owned.bestWins}–${23 - pb.byMode.owned.bestWins}`
+                    : "No runs yet"}
+                </strong>
+              </span>
+              {pb.byMode?.owned?.flags > 0 && (
+                <span>🏆 {pb.byMode.owned.flags} Flag{pb.byMode.owned.flags === 1 ? "" : "s"}</span>
+              )}
+            </div>
+          </button>
+        </div>
+      )}
 
       {showGuide && (
         <div className="chem-guide-box">
@@ -683,8 +798,9 @@ export function Chase23GameView({
             </button>
           </div>
           <p className="chem-guide-intro">
-            Inspired by 23-0.com! Purely for fun (0 tokens, 0 packs, unlimited plays) with live
-            Community Mini-Leaderboard tracking.
+            Inspired by 23-0.com! Purely for fun (0 tokens, 0 packs, unlimited plays) with two
+            distinct ways to play: <strong>All 2027 AFL League</strong> or{" "}
+            <strong>My Cards Challenge</strong>.
           </p>
           <div className="chem-guide-grid">
             <div className="chem-guide-item">
@@ -708,80 +824,117 @@ export function Chase23GameView({
       )}
 
       {/* COMMUNITY MINI-LEADERBOARD VIEW */}
-      {viewMode === "leaderboard" ? (
-        <div className="chase23-season-box">
-          <div className="chase23-season-head">
-            <div>
-              <strong style={{ fontSize: 15 }}>
-                🏆 Chase 23–0 Community Mini-Leaderboard
-              </strong>
-              <div className="sub" style={{ fontSize: 12 }}>
-                Ranked by Best H&amp;A Wins → Perfect 23–0s → Premiership Flags → Percentage
+      {viewMode === "leaderboard" ? (() => {
+        const filteredLb =
+          lbFilter === "all_modes"
+            ? communityLeaderboard
+            : communityLeaderboard.filter((r) => (r.poolMode || "all") === lbFilter);
+        return (
+          <div className="chase23-season-box">
+            <div className="chase23-season-head">
+              <div>
+                <strong style={{ fontSize: 15 }}>
+                  🏆 Chase 23–0 Community Mini-Leaderboard
+                </strong>
+                <div className="sub" style={{ fontSize: 12 }}>
+                  Ranked by Best H&amp;A Wins → Perfect 23–0s → Premiership Flags → Percentage
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                <div className="seg" style={{ height: 28 }}>
+                  <button
+                    type="button"
+                    className={lbFilter === "all_modes" ? "active" : ""}
+                    onClick={() => setLbFilter("all_modes")}
+                    style={{ fontSize: 11, padding: "0 8px" }}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    className={lbFilter === "all" ? "active" : ""}
+                    onClick={() => setLbFilter("all")}
+                    style={{ fontSize: 11, padding: "0 8px" }}
+                  >
+                    🏟️ All 2027
+                  </button>
+                  <button
+                    type="button"
+                    className={lbFilter === "owned" ? "active" : ""}
+                    onClick={() => setLbFilter("owned")}
+                    style={{ fontSize: 11, padding: "0 8px" }}
+                  >
+                    🃏 My Cards
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-p"
+                  onClick={() => setViewMode("play")}
+                >
+                  ← Back to Draft
+                </button>
               </div>
             </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-p"
-              onClick={() => setViewMode("play")}
-            >
-              ← Back to Draft
-            </button>
-          </div>
 
-          {communityLeaderboard.length === 0 ? (
-            <div className="sub" style={{ textAlign: "center", padding: "24px 8px" }}>
-              Complete a 23-round season to put your coach name on top of the Chase 23–0 board!
-            </div>
-          ) : (
-            <div className="collector-lb-list">
-              {communityLeaderboard.map((row, idx) => {
-                const isMe =
-                  String(row.playerId || "").toLowerCase() ===
-                  String(playerId || "").toLowerCase();
-                const sw = row.club ? getClubSwatch(row.club) : null;
-                const medal =
-                  idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
-                return (
-                  <div
-                    key={row.playerId}
-                    className={`collector-lb-row ${isMe ? "is-me" : ""}`}
-                  >
-                    <span className="collector-lb-rank">{medal}</span>
-                    <span className="collector-lb-identity">
-                      {sw && (
-                        <span
-                          className="binder-club-dot"
-                          style={{ background: sw.primary }}
-                        />
-                      )}
-                      <div style={{ minWidth: 0 }}>
-                        <strong>
-                          {row.nickname}
-                          {isMe ? " (You)" : ""}
-                        </strong>
-                        <div className="sub" style={{ fontSize: 10.5 }}>
-                          {row.bestPct ? `${row.bestPct}%` : ""}
-                          {row.bestEffOvr ? ` · Peak Eff ${row.bestEffOvr}` : ""}
-                          {row.runs ? ` · ${row.runs} run${row.runs === 1 ? "" : "s"}` : ""}
-                          {row.brownlowSummary ? ` · 🏅 ${row.brownlowSummary}` : ""}
+            {filteredLb.length === 0 ? (
+              <div className="sub" style={{ textAlign: "center", padding: "24px 8px" }}>
+                No completed runs in this mode yet — finish a 23-round season to claim #1!
+              </div>
+            ) : (
+              <div className="collector-lb-list">
+                {filteredLb.map((row, idx) => {
+                  const isMe =
+                    String(row.playerId || "").toLowerCase() ===
+                    String(playerId || "").toLowerCase();
+                  const sw = row.club ? getClubSwatch(row.club) : null;
+                  const medal =
+                    idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                  return (
+                    <div
+                      key={row.playerId}
+                      className={`collector-lb-row ${isMe ? "is-me" : ""}`}
+                    >
+                      <span className="collector-lb-rank">{medal}</span>
+                      <span className="collector-lb-identity">
+                        {sw && (
+                          <span
+                            className="binder-club-dot"
+                            style={{ background: sw.primary }}
+                          />
+                        )}
+                        <div style={{ minWidth: 0 }}>
+                          <strong>
+                            {row.nickname}
+                            {isMe ? " (You)" : ""}{" "}
+                            <span className="chase23-lb-mode-tag">
+                              {row.poolMode === "owned" ? "🃏 My Cards" : "🏟️ All 2027"}
+                            </span>
+                          </strong>
+                          <div className="sub" style={{ fontSize: 10.5 }}>
+                            {row.bestPct ? `${row.bestPct}%` : ""}
+                            {row.bestEffOvr ? ` · Peak Eff ${row.bestEffOvr}` : ""}
+                            {row.runs ? ` · ${row.runs} run${row.runs === 1 ? "" : "s"}` : ""}
+                            {row.brownlowSummary ? ` · 🏅 ${row.brownlowSummary}` : ""}
+                          </div>
                         </div>
-                      </div>
-                    </span>
-                    <span className="collector-lb-stats">
-                      <strong>
-                        {row.bestWins === 23 ? "🔥 23–0" : `${row.bestWins}–${23 - row.bestWins}`}
-                      </strong>
-                      {row.flags > 0 && (
-                        <span className="collector-lb-legs">🏆{row.flags}</span>
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      ) : (
+                      </span>
+                      <span className="collector-lb-stats">
+                        <strong>
+                          {row.bestWins === 23 ? "🔥 23–0" : `${row.bestWins}–${23 - row.bestWins}`}
+                        </strong>
+                        {row.flags > 0 && (
+                          <span className="collector-lb-legs">🏆{row.flags}</span>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })() : (
         <>
           {/* 5 Positional Slots */}
           <div className="clash-mods-strip">
